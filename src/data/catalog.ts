@@ -199,8 +199,11 @@ export const SERVICES: Record<ServiceType, ServiceDef> = {
 
 const SEGMENT_PRICE: Record<CustomerSegment, number> = { PRIVAT: 1.1, KLEINGEWERBE: 1.0, HAUSVERWALTUNG: 0.95, MITTELSTAND: 0.95, GROSSKONZERN: 0.88 };
 
+/** Globaler Ökonomie-Hebel: Verrechnungssätze relativ zu den Basisraten in SERVICES (Balancing). */
+export const PRICE_LEVEL = 1.15;
+
 export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment'>, district: District | undefined): number {
-  return Math.round(SERVICES[offer.serviceType].baseRate * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1) * 100) / 100;
+  return Math.round(SERVICES[offer.serviceType].baseRate * PRICE_LEVEL * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1) * 100) / 100;
 }
 
 export const CLIENT_NAMES: Record<CustomerSegment, string[]> = {
@@ -271,5 +274,5 @@ export const recommendedPh = (surface: SurfaceType): PhGroup =>
   (Object.keys(PH_COMPAT[surface]) as PhGroup[]).find((p) => PH_COMPAT[surface][p] === 'BEST') ?? 'NEUTRAL';
 
 /** Konzentrat-Verbrauch in Litern pro m² und Einsatz (vor Verdünnungsfaktor). */
-export const CHEM_LITERS_PER_M2 = 0.01;
+export const CHEM_LITERS_PER_M2 = 0.005;
 export const CHEM_STARTER_LITERS = 30;

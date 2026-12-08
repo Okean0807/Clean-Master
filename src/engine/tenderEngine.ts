@@ -69,6 +69,18 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
   return null;
 }
 
+/** Zuschlagswahrscheinlichkeit beim Schnell-Angebot (kleine Aufträge ohne Ausschreibung). */
+export const QUICK_BID = { base: 0.5, priceSlope: 2.5, min: 0.03, max: 0.9 } as const;
+export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRate: number, partner?: CompetitorFirm): number {
+  if (offer.isSubcontractFromCorp) return 0.95;
+  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId));
+  const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
+  const repBonus = (s.reputation - 40) / 200;
+  const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
+  const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0);
+  return clamp(p, QUICK_BID.min, QUICK_BID.max);
+}
+
 // ---------- Gebote ----------
 
 const tierEco = (f: CompetitorFirm, offer: JobOffer): number => {

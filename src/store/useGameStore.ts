@@ -6,7 +6,7 @@ import type {
 import type { GameData } from '../types/state';
 import { CAPITAL_TIERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { advanceShift, firmSubCut, SHIFTS } from '../engine/simulation';
-import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
+import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
 import { chance, clamp, uid } from '../engine/rng';
@@ -137,13 +137,10 @@ export const useGameStore = create<GameStore>()(
         // Subunternehmer-Auftrag eines Konzerns: Festpreis mit Konzern-Abzug, keine Konkurrenz
         const corpCut = COMPETITORS.find((f) => f.tier === 'KONZERN')?.subcontractorCutPercent ?? 35;
         const rate = offer.isSubcontractFromCorp ? Math.round(market * (1 - corpCut / 100) * 100) / 100 : Math.round(b.hourlyRateNet * pkg.rateMult * 100) / 100;
-        const ratio = rate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
-        const repBonus = (s.reputation - 40) / 200;
-        const salesBonus = ['HAUSVERWALTUNG', 'MITTELSTAND'].includes(offer.segment) ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
         const partner = b.partnerId ? COMPETITORS.find((f) => f.id === b.partnerId) : undefined;
         const partnerNet = partner ? 1 - firmSubCut(s, partner.id) / 100 : 1;
         if (partner && rate * partnerNet < market * 0.4) return fail('Nach Partner-Abzug bleibt kaum Marge.');
-        const p = offer.isSubcontractFromCorp ? 0.95 : clamp(1.15 - (ratio - 1) * 3 + repBonus + salesBonus + (partner ? (partner.reputation - s.reputation) / 300 : 0), 0.05, 0.97);
+        const p = quickBidWinProbability(s, offer, rate, partner);
         const remaining = s.offers.filter((o) => o.id !== offer.id);
         if (!chance(Math.random, p)) {
           set({ offers: remaining, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });

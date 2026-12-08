@@ -8,6 +8,12 @@ import { applicantToEmployee, founderAsEmployee, generateApplicant } from './app
 import { advanceShift, chemLitersNeeded, estimateHours } from './simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, DUMPING_FLOOR, isPublicTender, makeContract, startTender } from './tenderEngine';
 import { mulberry32 } from './rng';
+import { runEconomy, summarize } from './economyBot';
+
+declare const process: { env: Record<string, string | undefined> };
+
+/** Balance-Ziele für den 180-Tage-Bot (Gründer-Szenario Mittelweg). */
+const BALANCE = { marginMin: 0.04, marginMax: 0.13, medianCashMin: -2000, medianCashMax: 12000, riskShareMin: 0.2, riskShareMax: 0.7, bankruptMax: 0.25 } as const;
 
 const r = mulberry32(42);
 const city = generateCity(r);
@@ -143,32 +149,32 @@ console.log('3b) Regression: Store-Zustand mit Funktionen');
   ok('structuredClone-Regression behoben');
 }
 
-console.log('4) Langzeit-Lauf (180 Tage, Auto-Bot)');
+console.log('4) Ökonomie über mehrere Seeds');
 {
-  let s = freshState();
-  s.cash = 25000;
-  let id = 0, stockBuys = 0;
-  for (let i = 0; i < 180 * 3; i++) {
-    if (i % 3 === 0) {
-      for (const st of s.chemicals) if (st.litersRemaining < 25) { s.cash -= 72; s.monthSupplies += 72; st.litersRemaining += 30; stockBuys++; }
-      for (const o of [...s.offers]) {
-        if (o.isUrgentNotdienst || o.requiresRki || o.requiresHeightCert || o.requiresEco || isPublicTender(o) || o.isSubcontractFromCorp) continue;
-        const days = o.frequencyPerWeek === 0 ? [] : defaultScheduleDays(o.frequencyPerWeek);
-        const emp = s.employees.find((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))));
-        if (!emp || s.contracts.length > 14) continue;
-        const ph = recommendedPh(o.surface);
-        if (!s.chemicals.some((c) => c.phGroup === ph)) s.chemicals.push({ brandId: 'KIEFER', phGroup: ph, litersRemaining: 20 });
-        s.contracts.push(makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: ph, employeeId: emp.id, machineId: null, scheduledDays: days, effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }));
-        s.offers = s.offers.filter((x) => x.id !== o.id);
-        id++;
-      }
-    }
-    s = advanceShift(s, r);
-    if (s.gameOver) throw new Error(`Game Over an Tag ${s.day}: ${s.gameOver}`);
+  const N = Number(process.env.BOT_SEEDS ?? 24);
+  const DAYS = 180;
+  const results = Array.from({ length: N }, (_, i) => runEconomy(1000 + i * 37, DAYS));
+  const fmt = (n: number) => Math.round(n).toLocaleString('de-DE').padStart(8);
+  console.log('  seed | Umsatz/Mon | Gewinn/Mon | Endkasse | Mindestkasse | Rep | Verträge | MA | Status');
+  for (const x of results) console.log(`  ${String(x.seed).padStart(4)} | ${fmt(x.revenue / (x.days / 30))} | ${fmt(x.profit / (x.days / 30))} | ${fmt(x.finalCash)} | ${fmt(x.minCash)}     | ${String(x.reputation).padStart(4)} | ${String(x.contracts).padStart(3)} | ${x.employees} | ${x.gameOver ? `PLEITE Tag ${x.gameOverDay}` : 'läuft'}`);
+  const sum = summarize(results);
+  const rev = results.reduce((a, x) => a + x.revenue, 0);
+  const mix = new Map<string, number>();
+  for (const x of results) for (const [k, v] of Object.entries(x.lines)) mix.set(k, (mix.get(k) ?? 0) + v);
+  console.log('  Kostenstruktur (Anteil am Umsatz):');
+  for (const [k, v] of [...mix.entries()].sort((a, b) => a[1] - b[1])) if (!k.startsWith('Umsatz')) console.log(`    ${k.padEnd(34)} ${((v / rev) * 100).toFixed(1).padStart(6)} %`);
+  console.log(`  SUMMARY n=${sum.n} | Median Umsatz/Mon ${Math.round(sum.medianRevenueMonth)} € | Median Gewinn/Mon ${Math.round(sum.medianProfitMonth)} € | Nettomarge ${(sum.margin * 100).toFixed(1)} % | Median Endkasse ${Math.round(sum.medianFinalCash)} € | Ø Endkasse ${Math.round(sum.meanFinalCash)} € | Seeds mit Kasse < 1.000 €: ${(sum.shareBelow1000 * 100).toFixed(0)} % | Pleiten: ${(sum.shareBankrupt * 100).toFixed(0)} % | Median Rep ${sum.medianRep}`);
+  for (const x of results) assert(Number.isFinite(x.finalCash), 'Kasse endlich');
+  if (!process.env.BOT_NO_GUARD) {
+    // Balance-Leitplanken (Regressionsschutz für die Kalibrierung)
+    assert(sum.margin >= BALANCE.marginMin && sum.margin <= BALANCE.marginMax, `Nettomarge ${(sum.margin * 100).toFixed(1)} % außerhalb ${BALANCE.marginMin * 100}–${BALANCE.marginMax * 100} %`);
+    assert(sum.medianFinalCash <= BALANCE.medianCashMax, `Median-Endkasse ${Math.round(sum.medianFinalCash)} € zu hoch (> ${BALANCE.medianCashMax})`);
+    assert(sum.medianFinalCash >= BALANCE.medianCashMin, `Median-Endkasse ${Math.round(sum.medianFinalCash)} € zu niedrig (< ${BALANCE.medianCashMin}) – Ökonomie zu hart`);
+    assert(sum.shareBelow1000 <= BALANCE.riskShareMax, `Zu hartes Kassenrisiko: ${(sum.shareBelow1000 * 100).toFixed(0)} % der Seeds unter 1.000 €`);
+    assert(sum.shareBelow1000 >= BALANCE.riskShareMin, `Zu wenig Kassenrisiko: nur ${(sum.shareBelow1000 * 100).toFixed(0)} % der Seeds unter 1.000 €`);
+    assert(sum.shareBankrupt <= BALANCE.bankruptMax, `Zu viele Pleiten: ${(sum.shareBankrupt * 100).toFixed(0)} %`);
+    ok('Balance-Leitplanken eingehalten');
   }
-  assert(s.lastReport, 'Monatsabschluss lief');
-  assert(Number.isFinite(s.cash), 'Kasse endlich');
-  console.log(`  Tag ${s.day}, Kasse ${Math.round(s.cash)} €, Rep ${s.reputation.toFixed(1)}, Verträge ${s.contracts.length}, Kunden ${Object.keys(s.customers).length}, Chemie-Nachkäufe ${stockBuys}, angenommene Aufträge ${id}`);
-  console.log(`  Letzter Monat: Ergebnis ${s.lastReport!.profit} € | ${s.lastReport!.lines.map((l) => `${l.label} ${l.amount}`).join(' | ')}`);
 }
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -25,6 +25,11 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - UI: Tabs „Lager & Geräte“ und „Markt (M&A)“, Tender-Panel in „Aufträge“.
 - Tests: `npm run test:bot` (Szenario-Asserts + 180-Tage-Lauf). Deployment: `vercel.json` (Vite, SPA-Rewrite, Asset-Caching), `engines.node >= 18.18`.
 
+## v0.11 — Balancing & Deploy-Doku
+- Ökonomie-Hebel an zentralen Stellen: `ECON` (simulation.ts: Rüstzeit, Garantiestunden, SV/Urlaub, Versicherung/BG/Steuerberater, Ruf-Dämpfung), `PRICE_LEVEL` und `CHEM_LITERS_PER_M2` (catalog.ts), `QUICK_BID` (tenderEngine.ts).
+- `engine/economyBot.ts`: Wirtschafts-Bot (Seeds), `npm run test:bot` gibt Seed-Tabelle, Kostenstruktur und SUMMARY aus und erzwingt Balance-Leitplanken (`BALANCE` in botTest.ts). `BOT_SEEDS=n` (Standard 24), `BOT_NO_GUARD=1` nur messen.
+- `npm run verify` = tsc + build + Bot-Test. Deployment: siehe `docs/DEPLOY_VERCEL.md`.
+
 ## Roadmap (offen)
 1. `shiftVisualizer.ts` (Raum-Fortschritt, 4-Farben-System) – `PH_COMPAT` und Geräte-Risiken sind bereits vorbereitet.
 2. Behörden-Kontrollen (`AuthorityInspection`), Dialog-Events (`DialogueEvent`), Beschwerden (`Complaint`) als sichtbare Objekte.

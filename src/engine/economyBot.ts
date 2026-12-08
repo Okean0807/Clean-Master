@@ -1,0 +1,152 @@
+/** Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu messen. */
+import type { Applicant, ChemicalBrandId, PhGroup } from '../types/game';
+import type { GameData } from '../types/state';
+import { CAPITAL_TIERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, marketRate, recommendedPh } from '../data/catalog';
+import { generateCity } from './cityGenerator';
+import { defaultScheduleDays, generateOffer } from './jobGenerator';
+import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
+import { advanceShift, chemLitersNeeded } from './simulation';
+import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
+import { mulberry32, type Rng } from './rng';
+
+export interface EconomyResult {
+  seed: number;
+  days: number;
+  gameOver: string | null;
+  gameOverDay: number | null;
+  finalCash: number;
+  minCash: number;
+  daysBelow1000: number;
+  revenue: number; // netto eingegangen
+  profit: number; // Summe Monatsergebnisse (nach Steuern, vor Privatentnahme-Abzug in der Kasse)
+  lastMonthProfit: number;
+  reputation: number;
+  contracts: number;
+  employees: number;
+  lines: Record<string, number>; // Summe je Kostenart über alle Monate
+  months: { revenue: number; profit: number }[];
+}
+
+export function newEconomyState(seed: number): { s: GameData; r: Rng } {
+  const r = mulberry32(seed);
+  const city = generateCity(r);
+  const tier = CAPITAL_TIERS.MITTELWEG;
+  const premise = 'GEWERBE_BOX' as const;
+  const s: GameData = {
+    setup: { scenarioId: 'FREIES_SPIEL', companyName: 'Bot GmbH', founderName: 'Bot', hasAusbildung: true, hasExperience: false, capitalTier: 'MITTELWEG', germanLevel: 'B2_C1', taxStatus: 'REGELBESTEUERUNG', hqDistrictId: 'd0', hqPremiseType: premise, ...city },
+    hq: { hqDistrictId: 'd0', premiseType: premise, installedUpgrades: [] },
+    day: 0, shift: 'FRUEH', weather: 'SONNE', cash: tier.cash - HQ_PREMISES[premise].baseRent * 2, debt: tier.debt, reputation: 40,
+    vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
+    founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
+    employees: [founderAsEmployee('Bot', true, false, true)],
+    applicants: Array.from({ length: 5 }, () => generateApplicant(r, 0)),
+    offers: Array.from({ length: 6 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
+    chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
+    machines: [], tender: null, ownedFirms: [], marketing: [], officeStaff: [],
+    fleet: [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }],
+    log: [], lastReport: null, gameOver: null,
+  };
+  return { s, r };
+}
+
+const avgStat = (a: Applicant) => Object.values(a.hiddenStats).reduce((x, y) => x + y, 0) / 8;
+
+/** Eine "Tagesentscheidung" des Bots (vor der Frühschicht). */
+function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number }) {
+  const premiseMax = HQ_PREMISES[s.hq!.premiseType].maxContracts;
+  // Chemie nachkaufen (bedarfsorientiert, nie Notkauf nötig)
+  for (const c of s.contracts) {
+    const need = chemLitersNeeded(s, c.offer, c.selectedBrand);
+    const st = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh);
+    const have = st?.litersRemaining ?? 0;
+    if (have < need * 4) {
+      const packs = Math.max(1, Math.ceil((need * 8 - have) / 10));
+      const cost = CHEMICAL_BY_ID[c.selectedBrand].pricePer10L * packs;
+      if (s.cash > cost + 300) {
+        s.cash -= cost; s.monthSupplies += cost;
+        if (st) st.litersRemaining += packs * 10; else s.chemicals.push({ brandId: c.selectedBrand, phGroup: c.selectedPh, litersRemaining: packs * 10 });
+      }
+    }
+  }
+  // Abwerbung: immer Preis anpassen
+  for (const p of [...s.poaching]) {
+    const c = s.contracts.find((x) => x.id === p.contractId);
+    if (c) { c.agreedHourlyRateNet = Math.round(c.agreedHourlyRateNet * (1 - p.discountOfferedPercent / 100) * 100) / 100; c.clientLoyalty = Math.min(100, c.clientLoyalty + 25); }
+    s.poaching = s.poaching.filter((x) => x.id !== p.id);
+  }
+  // Zusatzaufträge annehmen
+  for (const z of [...s.zusatz]) {
+    const c = s.contracts.find((x) => x.id === z.contractId);
+    const e = s.employees.find((x) => x.id === c?.assignedEmployeeId);
+    if (!c || !e) continue;
+    const vat = s.setup!.taxStatus === 'REGELBESTEUERUNG' ? z.payoutNet * 0.19 : 0;
+    s.invoices.push({ id: `zi${z.id}`, clientName: z.clientName, amountNet: z.payoutNet, vatAmount: vat, dueDay: s.day + 14, segment: c.offer.segment });
+    e.monthlyEarningsGross += z.hoursNeeded * e.hourlyGross; e.monthlyHoursWorked += z.hoursNeeded;
+    s.zusatz = s.zusatz.filter((x) => x.id !== z.id);
+  }
+  // Angebote
+  for (const o of [...s.offers].sort((a, b) => b.areaM2 - a.areaM2)) {
+    if (s.contracts.length >= premiseMax) break;
+    if (o.isUrgentNotdienst || o.requiresHeightCert || isPublicTender(o)) continue;
+    const days = o.frequencyPerWeek === 0 ? [] : defaultScheduleDays(o.frequencyPerWeek);
+    const free = s.employees.filter((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))) && (!o.requiresRki || e.certificates.includes('RKI')));
+    if (free.length === 0) { state.missedForCapacity++; continue; }
+    const emp = [...free].sort((a, b) => b.stats.sorgfalt - a.stats.sorgfalt)[0];
+    const brandId: ChemicalBrandId = o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER';
+    const ph = recommendedPh(o.surface);
+    const market = marketRate(o, s.setup!.districts.find((d) => d.id === o.districtId));
+    const rate = Math.round(market * 0.97 * 100) / 100;
+    s.offers = s.offers.filter((x) => x.id !== o.id);
+    if (r() > quickBidWinProbability(s, o, rate)) continue;
+    s.contracts.push(makeContract(s, o, { pricingPackage: 'BASIS', brandId, phGroup: ph, employeeId: emp.id, machineId: null, scheduledDays: days, effectiveRate: rate }));
+  }
+  // Einstellen, wenn Kapazität fehlt und Geld da ist (Teilzeit, bester Bewerber nach Sorgfalt/Preis)
+  const monthFrac = Math.max(1, (s.day % 30) + 1) / 30;
+  const crew = s.employees;
+  const projectedHours = crew.reduce((a, e) => a + e.monthlyHoursWorked, 0) / monthFrac / crew.length;
+  if (state.missedForCapacity >= 3 && projectedHours > 90 && s.cash > 4000 && s.employees.length < 8 && s.applicants.length) {
+    const best = [...s.applicants].sort((a, b) => avgStat(b) / b.desiredHourlyGross - avgStat(a) / a.desiredHourlyGross)[0];
+    s.employees.push(applicantToEmployee(best, 'TEILZEIT'));
+    s.applicants = s.applicants.filter((a) => a.id !== best.id);
+    state.missedForCapacity = 0;
+  }
+}
+
+export function runEconomy(seed: number, days = 180): EconomyResult {
+  let { s, r } = newEconomyState(seed);
+  const res: EconomyResult = { seed, days, gameOver: null, gameOverDay: null, finalCash: 0, minCash: s.cash, daysBelow1000: 0, revenue: 0, profit: 0, lastMonthProfit: 0, reputation: 0, contracts: 0, employees: 0, lines: {}, months: [] };
+  const state = { missedForCapacity: 0 };
+  let lastReportMonth = 0;
+  for (let i = 0; i < days * 3; i++) {
+    if (i % 3 === 0) { s = { ...s }; botDecisions(s, r, state); }
+    s = advanceShift(s, r);
+    if (s.lastReport && s.lastReport.month !== lastReportMonth) {
+      lastReportMonth = s.lastReport.month;
+      res.profit += s.lastReport.profit; res.lastMonthProfit = s.lastReport.profit;
+      res.months.push({ revenue: s.lastReport.lines.find((l) => l.label.startsWith('Umsatz'))?.amount ?? 0, profit: s.lastReport.profit });
+      for (const l of s.lastReport.lines) { res.lines[l.label] = (res.lines[l.label] ?? 0) + l.amount; if (l.label.startsWith('Umsatz')) res.revenue += l.amount; }
+    }
+    if (i % 3 === 2) { res.minCash = Math.min(res.minCash, s.cash); if (s.cash < 1000) res.daysBelow1000++; }
+    if (s.gameOver) { res.gameOver = s.gameOver; res.gameOverDay = s.day; break; }
+  }
+  res.finalCash = Math.round(s.cash); res.reputation = Math.round(s.reputation * 10) / 10; res.contracts = s.contracts.length; res.employees = s.employees.length;
+  return res;
+}
+
+export const median = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? (b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2) : 0; };
+
+export function summarize(rs: EconomyResult[]) {
+  const n = rs.length;
+  // Marge aus den letzten 3 Monaten (eingeschwungen: Zahlungsziele/Anlaufphase verzerren die ersten Monate)
+  const tail = rs.flatMap((x) => x.months.slice(-3));
+  const rev = tail.reduce((a, x) => a + x.revenue, 0);
+  const profit = tail.reduce((a, x) => a + x.profit, 0);
+  return {
+    n, medianFinalCash: median(rs.map((x) => x.finalCash)), meanFinalCash: rs.reduce((a, x) => a + x.finalCash, 0) / n,
+    minOfMin: Math.min(...rs.map((x) => x.minCash)),
+    shareBelow1000: rs.filter((x) => x.minCash < 1000).length / n,
+    shareBankrupt: rs.filter((x) => x.gameOver).length / n,
+    margin: rev ? profit / rev : 0, medianRevenueMonth: median(rs.map((x) => x.revenue / (x.days / 30))), medianProfitMonth: median(rs.map((x) => x.profit / (x.days / 30))),
+    medianRep: median(rs.map((x) => x.reputation)),
+  };
+}

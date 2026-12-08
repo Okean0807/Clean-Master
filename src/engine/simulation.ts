@@ -10,6 +10,19 @@ import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
 export const SHIFTS: ShiftType[] = ['FRUEH', 'TAG', 'SPAET'];
 export const SHIFT_LABEL: Record<ShiftType, string> = { FRUEH: 'Frühschicht', TAG: 'Tagschicht', SPAET: 'Spätschicht' };
 export const DAYS_PER_MONTH = 30;
+
+/** Ökonomie-Parameter an einer Stelle (Balancing). */
+export const ECON = {
+  setupHoursPerVisit: 0.25, // bezahlte, nicht abrechenbare Rüstzeit je Einsatz
+  guaranteedHours: { INHABER: 0, MINIJOB: 0, TEILZEIT: 60, VOLLZEIT: 140, VORARBEITER: 140 } as Record<Employee['employmentType'], number>, // bezahlte Monatsstunden, auch ohne Auslastung
+  socialRate: 0.21, // Arbeitgeberanteil SV
+  leaveRate: 0.1, // Urlaub, Krankheit, Feiertage
+  minijobRate: 0.3, // Pauschalabgaben
+  insuranceFixed: 90, // Betriebshaftpflicht etc. / Monat
+  bookkeepingFixed: 150, // Steuerberater / Monat (entfällt mit Buchhaltungskraft)
+  bgRate: 0.02, // Berufsgenossenschaft auf Bruttolohn
+  repGainDamping: 100, // Ruf-Zuwachs sinkt linear mit Ruf: gain × (1 − rep/damping)
+};
 export const weekday = (day: number) => day % 7;
 
 const POLLUTION_MULT = { LEICHT: 0.8, MITTEL: 1, STARK: 1.4 } as const;
@@ -123,7 +136,8 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng) {
   c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3, 0, 100));
   c.clientLoyalty = clamp(c.clientLoyalty + (quality >= 70 ? 2 + pkg.loyaltyBonus : quality < 45 ? -10 : 0), 0, 100);
   c.cleanVisitsStreak = quality >= 60 ? c.cleanVisitsStreak + 1 : 0;
-  s.reputation = clamp(s.reputation + (quality >= 85 ? 0.4 : quality >= 70 ? 0.15 : quality < 45 ? -0.8 : 0), 0, 100);
+  const repDelta = quality >= 85 ? 0.4 : quality >= 70 ? 0.15 : quality < 45 ? -0.8 : 0;
+  s.reputation = clamp(s.reputation + (repDelta > 0 ? repDelta * Math.max(0, 1 - s.reputation / ECON.repGainDamping) * 1.6 : repDelta), 0, 100);
   const rec = upsertCustomer(s, c, quality);
   if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
     const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
@@ -216,7 +230,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : hours;
   const { amount, deduction } = bookInvoice(s, c, billedHours * c.agreedHourlyRateNet, quality, r);
 
-  const paidHours = hours + travelH;
+  const paidHours = hours + travelH + ECON.setupHoursPerVisit;
   const wage = emp.employmentType === 'INHABER' ? 0 : paidHours * emp.hourlyGross;
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
@@ -321,12 +335,18 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const add = (label: string, amount: number) => { if (Math.abs(amount) > 0.5) lines.push({ label, amount: Math.round(amount) }); };
 
   add('Umsatz (eingegangen, netto)', s.monthRevenue);
-  let wages = 0, social = 0;
+  let wages = 0, social = 0, idle = 0;
   for (const e of s.employees) {
-    wages += e.monthlyEarningsGross;
-    social += e.monthlyEarningsGross * (e.employmentType === 'MINIJOB' ? 0.30 : 0.21);
+    const guaranteed = ECON.guaranteedHours[e.employmentType];
+    const idleHours = Math.max(0, guaranteed - e.monthlyHoursWorked);
+    const idleCost = idleHours * e.hourlyGross;
+    idle += idleCost;
+    const gross = e.monthlyEarningsGross + idleCost;
+    wages += gross;
+    social += gross * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : ECON.socialRate + ECON.leaveRate);
     e.monthlyHoursWorked = 0; e.monthlyEarningsGross = 0;
   }
+  const insurance = ECON.insuranceFixed + (s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? 0 : ECON.bookkeepingFixed) + wages * ECON.bgRate;
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
   const premise = s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
@@ -338,12 +358,12 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const repay = Math.min(s.debt, tier.monthlyDebtService);
   const interest = s.debt * 0.004;
 
-  add('Löhne (brutto)', -wages); add('Sozialabgaben', -social); add('Büropersonal', -office);
+  add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Büropersonal', -office);
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);
   add('Werbung', -s.monthMarketing); add('Kreditzinsen', -interest);
   add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
 
-  const profitBeforeTax = s.monthRevenue + holdings - wages - social - office - premise - lease - maint - fuel - machineMaint - s.monthSupplies - s.monthMarketing - interest;
+  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - s.monthSupplies - s.monthMarketing - interest;
   const incomeTax = Math.max(0, (profitBeforeTax - s.founder.monthlyPersonalDraw) * 0.2);
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
   const vatPay = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? s.vatLiability : 0;
@@ -352,7 +372,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Privatentnahme', -s.founder.monthlyPersonalDraw);
 
   // Umsatz/Marketing wurden bereits (bzw. wöchentlich) verbucht; echte Barabflüsse hier:
-  const outflow = wages + social + office + premise + lease + maint + fuel + machineMaint - holdings + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
+  const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint - holdings + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
   s.cash -= outflow;
   s.debt = Math.max(0, s.debt - repay);
 
