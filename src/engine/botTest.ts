@@ -13,6 +13,9 @@ import { runEconomy, summarize } from './economyBot';
 import { useGameStore } from '../store/useGameStore';
 import { scenarioGoal, startingCash } from './scenarios';
 import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
+import { createComplaint, inspectionViolations, resolveEvent, expireEvents } from './events';
+import { buildShiftPreviews, CLOTH } from './shiftVisualizer';
+import { liveCompetitors, updateCompetitors } from './competitors';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -33,7 +36,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], teamClimate: 60, marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -212,6 +215,90 @@ console.log('3c) Store-Integration (wie die UI) & Szenarien');
   assert(saved.state && typeof saved.state.day === 'number' && !('advanceShifts' in saved.state), 'Persistenz speichert nur Daten');
   ok('Store-Schleife über ~6 Monate ohne Fehler, Persistenz sauber');
   st().resetGame();
+}
+
+console.log('3d) Schicht-Visualizer, Ereignisse, Konkurrenz-Dynamik');
+{
+  // --- Visualizer: Räume, 4-Farben-System, pH-Warnungen ---
+  let s = freshState();
+  s.cash = 25000;
+  const emp = applicantToEmployee(generateApplicant(mulberry32(5), 0), 'TEILZEIT');
+  s.employees.push(emp);
+  const offer = { ...generateOffer(mulberry32(8), s.setup!.districts), requiredShift: 'FRUEH' as const, frequencyPerWeek: 0, surface: 'MARMOR_NATURSTEIN' as const, serviceType: 'UNTERHALT' as const, areaM2: 200, requiresRki: false, requiresEco: false };
+  const ct = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'SAUER', employeeId: emp.id, machineId: null, scheduledDays: [], effectiveRate: 30 });
+  s.contracts.push(ct);
+  s.chemicals = [{ brandId: 'KIEFER', phGroup: 'SAUER', litersRemaining: 50 }] as GameData['chemicals'];
+  const pv = buildShiftPreviews(s);
+  assert(pv.length === 1, 'Visualizer findet den Einsatz der aktuellen Schicht');
+  const colors = new Set(pv[0].rooms.map((x) => x.clothColor));
+  assert(colors.has('ROT') && colors.has('GELB') && colors.has('BLAU') && colors.has('GRUEN') && Object.keys(CLOTH).length === 4, 'Alle 4 Wischtuch-Farben im Büro-Objekt');
+  const main = pv[0].rooms.find((x) => x.name === 'Hauptfläche')!;
+  assert(main.status === 'DAMAGED' && !!main.warningFlag, 'Saure Chemie auf Marmor wird als Schaden markiert (PH_COMPAT)');
+  assert(Math.round(pv[0].rooms.reduce((a, x) => a + x.areaM2, 0)) >= 190, 'Raumflächen summieren sich zur Objektfläche');
+  s.shift = 'SPAET';
+  assert(buildShiftPreviews(s).length === 0, 'Andere Schicht → keine Vorschau');
+  ok('Visualizer: Räume, Farben, pH-Schadenswarnung');
+
+  // --- Beschwerde: erzeugen, auflösen, Ablauf ---
+  s = freshState(); s.cash = 20000; s.employees.push(emp);
+  const o2 = generateOffer(mulberry32(9), s.setup!.districts);
+  const c2 = makeContract(s, o2, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [0], effectiveRate: 30 });
+  s.contracts.push(c2);
+  createComplaint(s, c2, 25, mulberry32(1), () => {});
+  assert(s.events.length === 1 && s.events[0].severity === 'KRITISCH', 'Beschwerde (Qualität 25 %) wird kritisch');
+  createComplaint(s, c2, 25, mulberry32(2), () => {});
+  assert(s.events.length === 1, 'Keine doppelte Beschwerde je Vertrag');
+  const cashBefore = s.cash;
+  const res = resolveEvent(s, s.events[0].id, 'REDO', mulberry32(3));
+  assert(res.ok && res.state.events.length === 0 && res.state.cash < cashBefore && s.events.length === 1, 'Nachreinigen kostet Geld, Eingabezustand unverändert');
+  assert(res.state.contracts[0].satisfaction > c2.satisfaction, 'Nachreinigen steigert Zufriedenheit');
+  const rep0 = s.reputation;
+  s.day += 6; expireEvents(s, mulberry32(4));
+  assert(s.events.length === 0 && s.reputation < rep0 && s.eventHistory.length === 1, 'Abgelaufene Beschwerde → Standard-Reaktion (Ruf sinkt) + Verlauf');
+  ok('Beschwerde: Optionen, Kosten, Ablauf');
+
+  // --- Behörden: Verstöße aus echtem Zustand ---
+  s = freshState();
+  const mini = { ...applicantToEmployee(generateApplicant(mulberry32(6), 0), 'MINIJOB'), monthlyEarningsGross: MINIJOB_LIMIT + 100 };
+  s.employees.push(mini);
+  const z = inspectionViolations(s, 'ZOLL_SCHWARZARBEIT');
+  assert(z.violations.length >= 1 && z.fine >= 900, 'Zoll findet Minijob-Überschreitung');
+  const clean = inspectionViolations(freshState(), 'ZOLL_SCHWARZARBEIT');
+  assert(clean.violations.length === 0 && clean.fine === 0, 'Sauberer Betrieb: keine Beanstandung');
+  s.events.push({ id: 'ev_t', kind: 'INSPECTION', title: 'Test', authority: 'ZOLL_SCHWARZARBEIT', amount: z.fine, violations: z.violations, text: '', createdDay: 0, expiresDay: 3, options: [{ id: 'COOPERATE', label: '', hint: '' }, { id: 'LAWYER', label: '', hint: '' }, { id: 'STALL', label: '', hint: '' }] });
+  const c0 = resolveEvent(s, 'ev_t', 'COOPERATE', mulberry32(1)).state.cash;
+  const cl = resolveEvent(s, 'ev_t', 'LAWYER', mulberry32(1)).state.cash;
+  const cs = resolveEvent(s, 'ev_t', 'STALL', mulberry32(1)).state.cash;
+  assert(s.cash - c0 === z.fine && cs < c0 && cl > cs, `Bußgeld: kooperieren −${z.fine}, Anwalt günstiger als Ausweichen (${c0}/${cl}/${cs})`);
+  ok('Behördenkontrolle: Zoll-Verstoß, Optionen, Bußgeld-Staffelung');
+
+  // --- Dialog: Teamklima ---
+  s = freshState(); s.employees.push(emp);
+  s.events.push({ id: 'ev_d', kind: 'DIALOGUE', title: 'T', trigger: 'TEAM_KONFLIKT', employeeId: emp.id, text: '', createdDay: 0, expiresDay: 4, options: [] });
+  s.teamClimate = 40;
+  assert(resolveEvent(s, 'ev_d', 'TEAMEVENT', mulberry32(1)).state.teamClimate === 54, 'Teamessen: Klima +14');
+  assert(resolveEvent(s, 'ev_d', 'IGNORE', mulberry32(1)).state.teamClimate === 32, 'Ignorieren: Klima −8');
+  ok('Dialog: Folgen für Teamklima');
+
+  // --- Konkurrenz-Dynamik: Katalog bleibt Basis, Markt bewegt sich innerhalb Grenzen ---
+  s = freshState();
+  assert(liveCompetitors(s).every((f, i) => f.priceMultiplier === COMPETITORS[i].priceMultiplier), 'Ohne Marktzug = Katalogwerte');
+  const logs: string[] = [];
+  for (let m = 0; m < 24; m++) updateCompetitors(s, r, (_t, x) => logs.push(x));
+  const live = liveCompetitors(s);
+  assert(live.some((f, i) => f.priceMultiplier !== COMPETITORS[i].priceMultiplier || f.reputation !== COMPETITORS[i].reputation), 'Konkurrenten verändern Preis/Ruf');
+  assert(live.every((f, i) => f.priceMultiplier >= COMPETITORS[i].priceMultiplier * 0.88 - 0.011 && f.priceMultiplier <= COMPETITORS[i].priceMultiplier * 1.12 + 0.011 && f.reputation >= 5 && f.reputation <= 95 && f.buyoutPrice > 0), 'Marktwerte bleiben in Grenzen');
+  assert(logs.some((x) => x.includes('Preisoffensive')), 'Marktnachricht „Preisoffensive“ erscheint');
+  s.ownedFirms = ['c3'];
+  const owned = s.market['c3'];
+  updateCompetitors(s, r, () => {});
+  assert(s.market['c3'] === owned, 'Übernommene Firmen werden nicht mehr bewegt');
+  ok('Konkurrenz-Dynamik: Bewegung, Grenzen, Nachrichten');
+
+  // --- 120-Tage-Lauf mit Auto-Strategie: Ereignisse treten auf und blockieren nichts ---
+  const run = runEconomy(777, 120);
+  assert(Number.isFinite(run.finalCash), 'Lauf mit Ereignissen liefert endliche Kasse');
+  ok(`120-Tage-Lauf mit Ereignissen (Endkasse ${run.finalCash} €)`);
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

@@ -4,7 +4,9 @@ import type {
   DealerOffer, FounderSetup, HqUpgradeId, PricingPackageId, ChemicalBrandId, EmploymentType, PhGroup,
 } from '../types/game';
 import type { GameData } from '../types/state';
-import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
+import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
+import { liveCompetitor } from '../engine/competitors';
+import { resolveEvent } from '../engine/events';
 import { advanceShift, firmSubCut, SHIFTS } from '../engine/simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
@@ -16,7 +18,7 @@ const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
-  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [],
+  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], teamClimate: 60,
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
 });
 
@@ -40,6 +42,7 @@ interface GameActions {
   startGame: (setup: FounderSetup) => void;
   resetGame: () => void;
   advanceShifts: (n: number) => void;
+  resolveEvent: (eventId: string, optionId: string) => ActionResult;
   hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>) => ActionResult;
   rejectApplicant: (id: string) => void;
   fireEmployee: (id: string) => void;
@@ -109,12 +112,18 @@ export const useGameStore = create<GameStore>()(
       advanceShifts: (n) => {
         let s = get() as GameData;
         for (let i = 0; i < n && !s.gameOver; i++) {
-          const before = { poach: s.poaching.length, zus: s.zusatz.length, log: s.log.length ? s.log[0] : null, won: !!s.victory };
+          const before = { ev: s.events.length, poach: s.poaching.length, zus: s.zusatz.length, log: s.log.length ? s.log[0] : null, won: !!s.victory };
           s = advanceShift(s);
           // Automatisch anhalten, wenn der Spieler reagieren muss (nur bei Mehrfach-Vorlauf)
-          if (n > 1 && (s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || (s.log[0] !== before.log && s.log[0]?.type === 'DANGER'))) break;
+          if (n > 1 && (s.events.length > before.ev || s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || (s.log[0] !== before.log && s.log[0]?.type === 'DANGER'))) break;
         }
         set(s);
+      },
+
+      resolveEvent: (eventId, optionId) => {
+        const res = resolveEvent(get() as GameData, eventId, optionId, Math.random);
+        if (res.ok) set(res.state);
+        return res.ok ? ok(res.message) : fail(res.message);
       },
 
       hireApplicant: (id, type) => {
@@ -152,9 +161,9 @@ export const useGameStore = create<GameStore>()(
         const district = s.setup.districts.find((d) => d.id === offer.districtId);
         const market = marketRate(offer, district);
         // Subunternehmer-Auftrag eines Konzerns: Festpreis mit Konzern-Abzug, keine Konkurrenz
-        const corpCut = COMPETITORS.find((f) => f.tier === 'KONZERN')?.subcontractorCutPercent ?? 35;
+        const corpCut = liveCompetitor(s, 'c7')?.subcontractorCutPercent ?? 35;
         const rate = offer.isSubcontractFromCorp ? Math.round(market * (1 - corpCut / 100) * 100) / 100 : Math.round(b.hourlyRateNet * pkg.rateMult * 100) / 100;
-        const partner = b.partnerId ? COMPETITORS.find((f) => f.id === b.partnerId) : undefined;
+        const partner = b.partnerId ? liveCompetitor(s, b.partnerId) : undefined;
         const partnerNet = partner ? 1 - firmSubCut(s, partner.id) / 100 : 1;
         if (partner && rate * partnerNet < market * 0.4) return fail('Nach Partner-Abzug bleibt kaum Marge.');
         const p = quickBidWinProbability(s, offer, rate, partner);

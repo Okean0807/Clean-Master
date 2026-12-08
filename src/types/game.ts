@@ -484,6 +484,8 @@ export interface ObjectRoom {
   quality: number;
   status: 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'SKIPPED_TIME_OUT' | 'DAMAGED';
   warningFlag?: string;
+  /** Geplantes Zeitbudget des Raums in Minuten (Visualisierung). */
+  minutes?: number;
 }
 
 export interface LiveShiftPreview {

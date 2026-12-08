@@ -1,3 +1,4 @@
+import { liveCompetitors } from '../engine/competitors';
 import { COMPETITORS } from '../data/catalog';
 import { checkBuyout } from '../engine/tenderEngine';
 import { useGameStore } from '../store/useGameStore';
@@ -13,12 +14,15 @@ export default function MarktView() {
       <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="text-left text-slate-400"><th>Firma</th><th>Typ</th><th>Spezialgebiet</th><th>MA</th><th>Ruf</th><th>Preis ×</th><th>Gewinn/M</th><th>Sub-Abzug</th><th /></tr></thead>
         <tbody>
-          {COMPETITORS.map((f) => {
+          {liveCompetitors(s).map((f) => {
+            const base = COMPETITORS.find((x) => x.id === f.id)!;
+            const mood = s.market[f.id]?.mood;
+            const arrow = (a: number, b: number) => (a > b ? ' ▲' : a < b ? ' ▼' : '');
             const owned = s.ownedFirms.includes(f.id);
             const chk = checkBuyout(s, f.id);
             return (
               <tr key={f.id} className="border-t border-slate-800">
-                <td className="py-1.5 font-medium">{f.name}</td><td>{TIER[f.tier]}</td><td>{f.specialty}</td><td>{f.employeesCount}</td><td>{f.reputation}</td><td>{f.priceMultiplier}</td><td>{eur(f.monthlyProfit)}</td>
+                <td className="py-1.5 font-medium">{f.name}</td><td>{TIER[f.tier]}</td><td>{f.specialty}</td><td>{f.employeesCount}</td><td>{f.reputation}{arrow(f.reputation, base.reputation)}</td><td>{f.priceMultiplier}{arrow(f.priceMultiplier, base.priceMultiplier)}{mood === 'AGGRESSIV' && <span className="ml-1"><Badge tone="red">Preiskampf</Badge></span>}</td><td>{eur(f.monthlyProfit)}</td>
                 <td>{f.canActAsSubcontractor ? `${owned ? 10 : f.subcontractorCutPercent} %` : '–'}</td>
                 <td className="text-right">{owned ? <Badge tone="green">in Besitz</Badge> : <Btn disabled={!chk.ok} onClick={() => { const r = s.buyFirm(f.id); if (!r.ok) alert(r.message); }}>{eur(f.buyoutPrice)}</Btn>}{!owned && !chk.ok && <div className="text-xs text-slate-500">{chk.reason}</div>}</td>
               </tr>

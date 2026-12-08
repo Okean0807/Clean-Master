@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
-import { CHEMICAL_CATALOG, COMPETITORS, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
+import { liveCompetitors } from '../engine/competitors';
+import { CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
 import { DUMPING_FLOOR, isPublicTender, tenderWeights } from '../engine/tenderEngine';
 import { useGameStore } from '../store/useGameStore';
 import { chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelMinutes } from '../engine/simulation';
@@ -57,7 +58,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
       <div className="mt-2 grid gap-2 sm:grid-cols-4">
         <select className="rounded border border-slate-700 bg-slate-900 p-1" value={partnerId} onChange={(e) => setPartner(e.target.value)}>
           <option value="">Eigener Mitarbeiter</option>
-          {COMPETITORS.filter((f) => f.canActAsSubcontractor).map((f) => <option key={f.id} value={f.id}>Subunternehmer: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
+          {liveCompetitors(s).filter((f) => f.canActAsSubcontractor).map((f) => <option key={f.id} value={f.id}>Subunternehmer: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
         </select>
         <select disabled={!!partnerId} className="rounded border border-slate-700 bg-slate-900 p-1 disabled:opacity-40" value={empId} onChange={(e) => setEmp(e.target.value)}>
           <option value="">Mitarbeiter…</option>
@@ -151,7 +152,7 @@ export default function AuftraegeView() {
             const e = s.employees.find((x) => x.id === c.assignedEmployeeId);
             return (
               <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 py-1.5 text-sm first:border-0">
-                <span>{c.offer.title} · {SERVICES[c.offer.serviceType].label} · {SHIFT_LABEL[c.offer.requiredShift]} {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : '(einmalig)'} · {c.subcontractedToPartner ? `Partner: ${COMPETITORS.find((f) => f.id === c.partnerId)?.name}` : e?.name ?? <span className="text-rose-400">kein MA!</span>}</span>
+                <span>{c.offer.title} · {SERVICES[c.offer.serviceType].label} · {SHIFT_LABEL[c.offer.requiredShift]} {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : '(einmalig)'} · {c.subcontractedToPartner ? `Partner: ${liveCompetitors(s).find((f) => f.id === c.partnerId)?.name}` : e?.name ?? <span className="text-rose-400">kein MA!</span>}</span>
                 <span className="flex items-center gap-2"><Badge tone={c.satisfaction >= 70 ? 'green' : c.satisfaction >= 50 ? 'amber' : 'red'}>Zufriedenheit {c.satisfaction}%</Badge><Badge>{c.customerStatus}</Badge><span className="text-slate-400">{c.agreedHourlyRateNet.toFixed(2)} €/h</span><Btn tone="ghost" onClick={() => s.cancelContract(c.id)}>Kündigen</Btn></span>
               </div>
             );

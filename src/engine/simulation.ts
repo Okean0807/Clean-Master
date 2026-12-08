@@ -2,11 +2,13 @@ import type {
   ActiveContract, CustomerStatus, DailyLogEntry, Employee, JobOffer, MachineItem, ShiftType, WeatherType,
 } from '../types/game';
 import type { GameData, MonthReport } from '../types/state';
-import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
+import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
 import { generateApplicant } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
+import { liveCompetitor, liveCompetitors, marketPressure, updateCompetitors } from './competitors';
+import { createComplaint, expireEvents, maybeDialogue, maybeInspection } from './events';
 
 export const SHIFTS: ShiftType[] = ['FRUEH', 'TAG', 'SPAET'];
 export const SHIFT_LABEL: Record<ShiftType, string> = { FRUEH: 'Frühschicht', TAG: 'Tagschicht', SPAET: 'Spätschicht' };
@@ -81,8 +83,8 @@ export function chemLitersNeeded(s: Pick<GameData, 'hq'>, offer: JobOffer, brand
   return Math.max(0.1, Math.round(l * 100) / 100);
 }
 
-export const firmSubCut = (s: Pick<GameData, 'ownedFirms'>, firmId: string): number => {
-  const f = COMPETITORS.find((c) => c.id === firmId);
+export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: string): number => {
+  const f = liveCompetitor(s, firmId);
   if (!f) return 0;
   return s.ownedFirms.includes(firmId) ? 10 : f.subcontractorCutPercent;
 };
@@ -140,6 +142,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng) {
   const repDelta = quality >= 85 ? 0.4 : quality >= 70 ? 0.15 : quality < 45 ? -0.8 : 0;
   s.reputation = clamp(s.reputation + (repDelta > 0 ? repDelta * Math.max(0, 1 - s.reputation / ECON.repGainDamping) * 1.6 : repDelta), 0, 100);
   const rec = upsertCustomer(s, c, quality);
+  if (quality < 50 && chance(r, quality < 30 ? 0.6 : 0.3)) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x));
   if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
     const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
     const area = randInt(r, 4, 20) * 5;
@@ -152,7 +155,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng) {
 /** Einsatz durch einen Subunternehmer (Konkurrent als Partner): kein Lohn, keine Chemie, Qualität = Ruf des Partners. */
 function runPartnerVisit(s: GameData, c: ActiveContract, r: Rng) {
   const o = c.offer;
-  const partner = COMPETITORS.find((f) => f.id === c.partnerId);
+  const partner = liveCompetitor(s, c.partnerId ?? '');
   if (!partner) { c.satisfaction -= 10; addLog(s, 'WARNING', `${o.title}: Partner nicht verfügbar.`); return; }
   const quality = Math.round(clamp(partner.reputation * 0.8 + 10 + (r() - 0.5) * 20, 5, 100));
   const hours = estimateHours(o, undefined);
@@ -185,6 +188,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   let quality = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod + (r() - 0.5) * 16 - emp.exhaustion * 0.15;
   if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) quality += 4;
+  quality += (s.teamClimate - 50) * 0.08;
   if (o.requiresEco && !brand?.ecoCertified) quality -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) quality -= 30;
   if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) quality -= 10;
@@ -300,6 +304,8 @@ function nextDay(s: GameData, r: Rng) {
     addLog(s, 'DANGER', `${p.clientName} wechselt zu ${p.competitorName}!`);
   }
   s.poaching = s.poaching.filter((p) => s.day - p.createdDay <= 4);
+  expireEvents(s, r);
+  maybeDialogue(s, r, (t, x) => addLog(s, t, x));
 
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
@@ -317,13 +323,23 @@ function nextWeek(s: GameData, r: Rng) {
   // Bewerber
   const fresh = Array.from({ length: randInt(r, 2, 4) }, () => generateApplicant(r, s.day));
   s.applicants = [...s.applicants.filter((a) => s.day - a.createdDay < 21), ...fresh].slice(-14);
+  maybeInspection(s, r, (t, x) => addLog(s, t, x));
+  // Kündigungen bei dauerhaft schlechter Stimmung
+  for (const e of [...s.employees]) {
+    if (e.employmentType !== 'INHABER' && e.loyalty < 15 && e.morale < 25 && chance(r, 0.35)) {
+      s.employees = s.employees.filter((x) => x.id !== e.id);
+      for (const c of s.contracts) if (c.assignedEmployeeId === e.id) c.assignedEmployeeId = '';
+      s.teamClimate = clamp(s.teamClimate - 6, 0, 100);
+      addLog(s, 'DANGER', `${e.name} hat gekündigt (Moral und Treue am Boden)! Verträge neu besetzen.`);
+    }
+  }
   // Wochenzuwachs Vertragsalter + Abwerbung
   for (const c of s.contracts) {
     c.weeksActive += 1;
     const vipSafe = c.customerStatus === 'VIP_PARTNER' && c.satisfaction >= 75;
-    const p = 0.3 * (1 - c.clientLoyalty / 100) * (c.satisfaction < 70 ? 1.5 : 0.5);
+    const p = 0.3 * (1 + marketPressure(s)) * (1 - c.clientLoyalty / 100) * (c.satisfaction < 70 ? 1.5 : 0.5);
     if (!vipSafe && !s.poaching.some((x) => x.contractId === c.id) && chance(r, p)) {
-      const comp = pick(r, COMPETITORS.filter((x) => x.tier !== 'KONZERN'));
+      const comp = pick(r, liveCompetitors(s).filter((x) => x.tier !== 'KONZERN'));
       s.poaching.push({ id: uid('poach', r), contractId: c.id, clientName: c.offer.clientName, competitorName: comp.name, discountOfferedPercent: randInt(r, 8, 15), createdDay: s.day });
       addLog(s, 'WARNING', `${comp.name} wirbt ${c.offer.clientName} ab – reagiere im Aufträge-Tab!`);
     }
@@ -354,7 +370,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const maint = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
   const fuel = s.fleet.reduce((a, v) => a + v.dailyFuel * 20, 0);
   const machineMaint = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
-  const holdings = s.ownedFirms.reduce((a, id) => a + (COMPETITORS.find((f) => f.id === id)?.monthlyProfit ?? 0) * 0.5, 0);
+  const holdings = s.ownedFirms.reduce((a, id) => a + (liveCompetitor(s, id)?.monthlyProfit ?? 0) * 0.5, 0);
   const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;
   const repay = Math.min(s.debt, tier.monthlyDebtService);
   const interest = s.debt * 0.004;
@@ -376,6 +392,11 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint - holdings + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
   s.cash -= outflow;
   s.debt = Math.max(0, s.debt - repay);
+
+  // Betriebsklima & Markt
+  const crew = s.employees.filter((e) => e.employmentType !== 'INHABER');
+  if (crew.length) s.teamClimate = clamp(s.teamClimate + (crew.reduce((a, e) => a + e.morale, 0) / crew.length - s.teamClimate) * 0.15, 0, 100);
+  updateCompetitors(s, r, (t, x) => addLog(s, t, x));
 
   // Privatleben
   const draw = s.founder.monthlyPersonalDraw;

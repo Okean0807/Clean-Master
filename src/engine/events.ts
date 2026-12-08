@@ -1,0 +1,234 @@
+/**
+ * Ereignis-System: Kundenbeschwerden, Behördenkontrollen und Personal-Dialoge als eigene Entitäten
+ * (`GameData.events`). Jedes Ereignis bietet Handlungsoptionen mit Folgen für Kasse, Ruf und Teamklima.
+ * Unbeantwortete Ereignisse laufen ab und lösen die schlechteste Standard-Reaktion aus.
+ * Alles rein: `resolveEvent` und `expireEvents` arbeiten auf einer Kopie.
+ */
+import type { ActiveContract, DailyLogEntry } from '../types/game';
+import type { GameData } from '../types/state';
+import { CHEMICAL_BY_ID } from '../data/catalog';
+import { MINIJOB_LIMIT } from './tenderEngine';
+import { chance, clamp, pick, uid, type Rng } from './rng';
+
+export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE';
+export type Authority = 'ZOLL_SCHWARZARBEIT' | 'ORDNUNGSAMT' | 'GESUNDHEITSAMT_RKI';
+export type DialogueTrigger = 'EKEL_ANGST' | 'UEBERLASTUNG' | 'TEAM_KONFLIKT' | 'FAMILIE_NOTFALL';
+
+export interface EventOption { id: string; label: string; hint: string }
+export interface PendingEvent {
+  id: string;
+  kind: EventKind;
+  title: string;
+  text: string;
+  createdDay: number;
+  expiresDay: number;
+  options: EventOption[];
+  contractId?: string;
+  employeeId?: string;
+  clientName?: string;
+  authority?: Authority;
+  trigger?: DialogueTrigger;
+  severity?: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
+  /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
+  amount?: number;
+  violations?: string[];
+}
+export interface EventHistoryEntry { day: number; title: string; choice: string; effect: string }
+
+export const AUTHORITY_LABEL: Record<Authority, string> = { ZOLL_SCHWARZARBEIT: 'Zoll (Schwarzarbeit)', ORDNUNGSAMT: 'Ordnungsamt', GESUNDHEITSAMT_RKI: 'Gesundheitsamt / RKI' };
+export const MAX_PENDING_EVENTS = 5;
+
+type Logger = (type: DailyLogEntry['type'], text: string) => void;
+const eurS = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+
+// ---------- Behörden: Verstöße aus dem echten Spielzustand ----------
+export function inspectionViolations(s: GameData, a: Authority): { violations: string[]; fine: number } {
+  const v: string[] = [];
+  let fine = 0;
+  if (a === 'ZOLL_SCHWARZARBEIT') {
+    for (const e of s.employees) {
+      if (e.employmentType === 'MINIJOB' && e.monthlyEarningsGross > MINIJOB_LIMIT) { v.push(`${e.name}: Minijob-Grenze überschritten (${eurS(e.monthlyEarningsGross)})`); fine += 900; }
+      if (e.exhaustion >= 90) { v.push(`${e.name}: Arbeitszeitverstoß (dauerhaft erschöpft)`); fine += 400; }
+    }
+  } else if (a === 'ORDNUNGSAMT') {
+    for (const c of s.contracts) {
+      const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
+      if (m && m.noiseDb > 78 && c.offer.requiredShift !== 'TAG') { v.push(`Lärm: ${m.name} (${m.noiseDb} dB) in ${c.offer.requiredShift === 'FRUEH' ? 'Früh' : 'Spät'}schicht bei ${c.offer.clientName}`); fine += 350; }
+    }
+    if (s.machines.some((m) => m.requiresTransporter) && !s.fleet.some((f) => f.vehicleClass === 'TRANSPORTER_RAMPE')) { v.push('Geräte ohne Transporter mit Rampe transportiert (Ladungssicherung)'); fine += 250; }
+  } else {
+    for (const c of s.contracts) {
+      if (c.offer.requiresRki && !c.subcontractedToPartner && !CHEMICAL_BY_ID[c.selectedBrand]?.disinfectionRki) { v.push(`${c.offer.clientName}: kein RKI-gelistetes Desinfektionsmittel`); fine += 800; }
+    }
+    const liters = s.chemicals.reduce((a, x) => a + x.litersRemaining, 0);
+    if (liters > 120 && !s.hq?.installedUpgrades.includes('GEFAHRSTOFF_DOSIER')) { v.push(`Gefahrstofflager (${Math.round(liters)} L) ohne Dosier-/Lagersystem`); fine += 450; }
+  }
+  return { violations: v, fine };
+}
+
+// ---------- Erzeugung ----------
+const hasPending = (s: GameData, f: (e: PendingEvent) => boolean) => (s.events ?? []).some(f);
+
+export function createComplaint(s: GameData, c: ActiveContract, quality: number, r: Rng, log: Logger): void {
+  if ((s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'COMPLAINT' && e.contractId === c.id)) return;
+  const rec = s.customers[c.offer.clientName];
+  const severity = quality < 30 ? 'KRITISCH' : rec && rec.jobsDone >= 3 && rec.avgQuality < 65 ? 'WIEDERHOLT' : 'LEICHT';
+  const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
+  const redo = Math.round(c.estimatedHoursPerVisit * c.agreedHourlyRateNet * 0.5);
+  const reason = quality < 30 ? 'grobe Mängel und sichtbare Schäden' : 'unsaubere Arbeit und Beanstandungen';
+  s.events.push({
+    id: uid('ev', r), kind: 'COMPLAINT', title: `Beschwerde: ${c.offer.clientName}`, severity, contractId: c.id, employeeId: emp?.id, clientName: c.offer.clientName, amount: redo,
+    text: `${c.offer.clientName} beschwert sich über „${c.offer.title}“ – ${reason} (Qualität ${quality} %).${severity === 'WIEDERHOLT' ? ' Es ist nicht die erste Beschwerde.' : ''}`,
+    createdDay: s.day, expiresDay: s.day + 5,
+    options: [
+      { id: 'REDO', label: 'Entschuldigen & kostenlos nachreinigen', hint: `ca. −${eurS(redo)} Kasse, Zufriedenheit & Treue steigen deutlich` },
+      { id: 'DISCOUNT', label: '20 % Preisnachlass anbieten', hint: 'Letzte Rechnung −20 %, Zufriedenheit leicht +' },
+      { id: 'REJECT', label: 'Beschwerde zurückweisen', hint: 'Kostenlos, aber riskant: Ruf & Treue können stark fallen' },
+      { id: 'BLAME', label: 'Mitarbeiter abmahnen', hint: 'Kunde beruhigt sich etwas, Moral & Teamklima sinken' },
+    ],
+  });
+  log('WARNING', `📣 Beschwerde von ${c.offer.clientName} – Entscheidung nötig (Ereignisse-Tab).`);
+}
+
+export function maybeInspection(s: GameData, r: Rng, log: Logger): void {
+  if (s.day < 14 || (s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'INSPECTION')) return;
+  if (!chance(r, 0.12)) return;
+  const a = pick(r, ['ZOLL_SCHWARZARBEIT', 'ORDNUNGSAMT', 'GESUNDHEITSAMT_RKI'] as const);
+  const { violations, fine } = inspectionViolations(s, a);
+  const intro = { ZOLL_SCHWARZARBEIT: 'Der Zoll prüft Lohnunterlagen und Beschäftigungsverhältnisse.', ORDNUNGSAMT: 'Das Ordnungsamt kontrolliert Lärm, Gewerbeauflagen und Transport.', GESUNDHEITSAMT_RKI: 'Das Gesundheitsamt prüft Desinfektionsmittel und Gefahrstofflagerung.' }[a];
+  s.events.push({
+    id: uid('ev', r), kind: 'INSPECTION', title: `Kontrolle: ${AUTHORITY_LABEL[a]}`, authority: a, amount: fine, violations,
+    text: `${intro} Die Prüfer stehen vor der Tür. Wie gehst du vor?`, createdDay: s.day, expiresDay: s.day + 3,
+    options: [
+      { id: 'COOPERATE', label: 'Offen kooperieren, Unterlagen vorlegen', hint: 'Verstöße kosten das volle Bußgeld; ohne Verstoß +Ruf' },
+      { id: 'LAWYER', label: 'Steuerberater/Anwalt hinzuziehen (250 €)', hint: 'Bußgeld halbiert, Ruf bleibt stabil' },
+      { id: 'STALL', label: 'Zeit schinden / ausweichen', hint: 'Verstöße: doppeltes Bußgeld & Rufschaden; ohne Verstoß nur Misstrauen' },
+    ],
+  });
+  log('WARNING', `🏛 ${AUTHORITY_LABEL[a]} kündigt sich an – Entscheidung nötig.`);
+}
+
+const DIALOGUE_TEXT: Record<DialogueTrigger, (n: string, ctx: string) => string> = {
+  EKEL_ANGST: (n, ctx) => `${n}: „Chef, die Sanitär-Bereiche bei ${ctx} machen mich fertig – mir wird jedes Mal schlecht.“`,
+  UEBERLASTUNG: (n) => `${n}: „Ich schaffe die vielen Schichten nicht mehr. Ich bin am Limit.“`,
+  TEAM_KONFLIKT: (n) => `${n}: „So wie die Aufgaben verteilt werden, ist das unfair – im Team knirscht es gewaltig.“`,
+  FAMILIE_NOTFALL: (n) => `${n}: „Mein Kind ist krank und die Betreuung fällt aus. Kann ich morgen früher los?“`,
+};
+const DIALOGUE_OPTIONS: Record<DialogueTrigger, EventOption[]> = {
+  EKEL_ANGST: [
+    { id: 'TRAIN', label: 'Hygiene-Schulung bezahlen (120 €)', hint: 'Moral & Treue +, Kasse −120 €' },
+    { id: 'SWAP', label: 'Einsatz mit Kollegen tauschen', hint: 'Moral +, Teamklima leicht −' },
+    { id: 'PUSH', label: '„Stell dich nicht an.“', hint: 'Kostenlos, aber Moral, Treue & Klima sinken' },
+  ],
+  UEBERLASTUNG: [
+    { id: 'REST', label: 'Freien Tag gewähren', hint: 'Erschöpfung stark −, Moral +' },
+    { id: 'BONUS', label: 'Prämie zahlen (100 €)', hint: 'Moral +10, Erschöpfung leicht −' },
+    { id: 'PUSH', label: 'Durchhalten verlangen', hint: 'Moral & Treue sinken, Klima −' },
+  ],
+  TEAM_KONFLIKT: [
+    { id: 'MEDIATE', label: 'Teamgespräch führen', hint: 'Klima +10, dein Stress +2' },
+    { id: 'TEAMEVENT', label: 'Teamessen spendieren (150 €)', hint: 'Klima +14, Moral aller +4' },
+    { id: 'IGNORE', label: 'Ignorieren', hint: 'Klima −8' },
+  ],
+  FAMILIE_NOTFALL: [
+    { id: 'GRANT', label: 'Freigeben mit Lohnfortzahlung (80 €)', hint: 'Treue +10, Moral +5' },
+    { id: 'FLEX', label: 'Flexible Schichten anbieten', hint: 'Treue +5, Erschöpfung +10' },
+    { id: 'REFUSE', label: 'Ablehnen', hint: 'Treue −15, Moral −10, Klima −5' },
+  ],
+};
+
+export function maybeDialogue(s: GameData, r: Rng, log: Logger): void {
+  if (s.day < 7 || (s.events ?? []).length >= MAX_PENDING_EVENTS || !chance(r, 0.1)) return;
+  const crew = s.employees.filter((e) => e.employmentType !== 'INHABER' && !hasPending(s, (x) => x.kind === 'DIALOGUE' && x.employeeId === e.id));
+  if (!crew.length) return;
+  const emp = pick(r, crew);
+  const options: DialogueTrigger[] = [];
+  const sanitary = s.contracts.find((c) => c.assignedEmployeeId === emp.id && ['PRAXIS_RKI', 'NOTDIENST_BIO', 'WOHNUNGSEND'].includes(c.offer.serviceType));
+  if (sanitary && (emp.traits.includes('GERUCHSEMPFINDLICH') || emp.traits.includes('NOERGELER'))) options.push('EKEL_ANGST');
+  if (emp.exhaustion > 65) options.push('UEBERLASTUNG');
+  if (crew.length >= 2 && s.teamClimate < 55) options.push('TEAM_KONFLIKT');
+  if (emp.childrenCount > 0) options.push('FAMILIE_NOTFALL');
+  if (!options.length) return;
+  const trigger = pick(r, options);
+  s.events.push({ id: uid('ev', r), kind: 'DIALOGUE', title: `Gespräch mit ${emp.name}`, trigger, employeeId: emp.id, text: DIALOGUE_TEXT[trigger](emp.name, sanitary?.offer.clientName ?? 'Kunde'), createdDay: s.day, expiresDay: s.day + 4, options: DIALOGUE_OPTIONS[trigger] });
+  log('INFO', `💬 ${emp.name} möchte mit dir sprechen.`);
+}
+
+// ---------- Auflösung ----------
+function addHistory(s: GameData, e: PendingEvent, choice: string, effect: string) {
+  s.eventHistory = [{ day: s.day, title: e.title, choice, effect }, ...(s.eventHistory ?? [])].slice(0, 30);
+}
+
+export function resolveEvent(data: GameData, eventId: string, optionId: string, r: Rng, expired = false): { state: GameData; ok: boolean; message: string } {
+  const ev = (data.events ?? []).find((e) => e.id === eventId);
+  if (!ev) return { state: data, ok: false, message: 'Ereignis nicht mehr vorhanden.' };
+  const s = JSON.parse(JSON.stringify(data)) as GameData;
+  s.events = s.events.filter((e) => e.id !== eventId);
+  const emp = s.employees.find((e) => e.id === ev.employeeId);
+  const c = s.contracts.find((x) => x.id === ev.contractId);
+  const parts: string[] = [];
+  const cash = (d: number) => { s.cash += d; parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
+  const rep = (d: number) => { s.reputation = clamp(s.reputation + d, 0, 100); parts.push(`Ruf ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
+  const climate = (d: number) => { s.teamClimate = clamp(s.teamClimate + d, 0, 100); parts.push(`Klima ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
+  const morale = (d: number, who = emp) => { if (who) who.morale = clamp(who.morale + d, 0, 100); parts.push(`Moral ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
+  const loyalty = (d: number) => { if (emp) emp.loyalty = clamp(emp.loyalty + d, 0, 100); parts.push(`Treue ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
+  const sat = (d: number) => { if (c) { c.satisfaction = clamp(c.satisfaction + d, 0, 100); c.clientLoyalty = clamp(c.clientLoyalty + d / 2, 0, 100); } parts.push(`Kundenzufriedenheit ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
+  const choice = ev.options.find((o) => o.id === optionId)?.label ?? 'Keine Reaktion';
+
+  if (ev.kind === 'COMPLAINT') {
+    const redo = ev.amount ?? 0;
+    if (expired || optionId === 'IGNORE') { rep(-1.5); sat(-8); }
+    else if (optionId === 'REDO') { cash(-redo); sat(14); }
+    else if (optionId === 'DISCOUNT') {
+      const inv = [...s.invoices].reverse().find((i) => i.clientName === ev.clientName);
+      if (inv) { const cut = Math.round(inv.amountNet * 0.2 * 100) / 100; inv.amountNet -= cut; inv.vatAmount = Math.round(inv.vatAmount * 0.8 * 100) / 100; parts.push(`Rechnung −${eurS(cut)}`); }
+      sat(8);
+    } else if (optionId === 'REJECT') {
+      const lucky = chance(r, ev.severity === 'LEICHT' ? 0.55 : ev.severity === 'WIEDERHOLT' ? 0.3 : 0.12);
+      if (lucky) { sat(-2); parts.push('Kunde lenkt ein'); } else { rep(-2); sat(-12); }
+    } else if (optionId === 'BLAME') {
+      sat(6); if (emp) { emp.warningsCount += 1; morale(-10); loyalty(-4); } climate(-5);
+    }
+  } else if (ev.kind === 'INSPECTION') {
+    const fine = ev.amount ?? 0;
+    const clean = (ev.violations ?? []).length === 0;
+    if (expired) optionId = 'STALL';
+    if (optionId === 'COOPERATE') { if (clean) { rep(0.8); parts.push('keine Beanstandung'); } else { cash(-fine); rep(-0.5); } }
+    else if (optionId === 'LAWYER') { cash(-250); if (!clean) cash(Math.round(-fine / 2)); }
+    else { if (clean) { rep(-0.5); parts.push('Misstrauen der Behörde'); } else { cash(-fine * 2); rep(-3); } }
+    if (!clean && ev.authority === 'ZOLL_SCHWARZARBEIT') s.founder.stressLevel = clamp(s.founder.stressLevel + 6, 0, 100);
+  } else {
+    const t = ev.trigger!;
+    const rest = () => { if (emp) emp.exhaustion = clamp(emp.exhaustion - 40, 0, 100); parts.push('Erschöpfung −40'); };
+    if (expired) { morale(-8); loyalty(-6); }
+    else if (t === 'EKEL_ANGST') {
+      if (optionId === 'TRAIN') { cash(-120); morale(8); loyalty(5); } else if (optionId === 'SWAP') { morale(4); climate(-2); } else { morale(-10); loyalty(-8); climate(-4); }
+    } else if (t === 'UEBERLASTUNG') {
+      if (optionId === 'REST') { rest(); morale(6); } else if (optionId === 'BONUS') { cash(-100); morale(10); if (emp) emp.exhaustion = clamp(emp.exhaustion - 10, 0, 100); } else { morale(-12); loyalty(-8); climate(-3); }
+    } else if (t === 'TEAM_KONFLIKT') {
+      if (optionId === 'MEDIATE') { climate(10); s.founder.stressLevel = clamp(s.founder.stressLevel + 2, 0, 100); }
+      else if (optionId === 'TEAMEVENT') { cash(-150); climate(14); for (const e of s.employees) e.morale = clamp(e.morale + 4, 0, 100); parts.push('Moral aller +4'); }
+      else climate(-8);
+    } else {
+      if (optionId === 'GRANT') { cash(-80); loyalty(10); morale(5); } else if (optionId === 'FLEX') { loyalty(5); if (emp) emp.exhaustion = clamp(emp.exhaustion + 10, 0, 100); } else { loyalty(-15); morale(-10); climate(-5); }
+    }
+  }
+  const effect = parts.join(', ') || 'keine Folgen';
+  addHistory(s, ev, expired ? 'Keine Reaktion (abgelaufen)' : choice, effect);
+  s.log = [{ day: s.day, type: (expired ? 'DANGER' : 'INFO') as DailyLogEntry['type'], text: `${ev.title}: ${expired ? 'nicht rechtzeitig reagiert' : choice} → ${effect}.` }, ...s.log].slice(0, 120);
+  return { state: s, ok: true, message: effect };
+}
+
+/** Abgelaufene Ereignisse lösen die Standard-Reaktion aus (in-place auf dem Zustand der Simulation). */
+export function expireEvents(s: GameData, r: Rng): void {
+  for (const e of [...(s.events ?? [])]) {
+    if (s.day >= e.expiresDay) Object.assign(s, resolveEvent(s, e.id, 'IGNORE', r, true).state);
+  }
+}
+
+/** Bot-/Auto-Strategie: wählt für jede Ereignisart eine vernünftige Option. */
+export function autoPolicy(e: PendingEvent): string {
+  if (e.kind === 'COMPLAINT') return e.severity === 'LEICHT' ? 'DISCOUNT' : 'REDO';
+  if (e.kind === 'INSPECTION') return 'COOPERATE';
+  return e.options[0].id;
+}

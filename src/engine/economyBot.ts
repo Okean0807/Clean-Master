@@ -7,6 +7,7 @@ import { defaultScheduleDays, generateOffer } from './jobGenerator';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
 import { advanceShift, chemLitersNeeded } from './simulation';
 import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
+import { autoPolicy, resolveEvent } from './events';
 import { mulberry32, type Rng } from './rng';
 
 export interface EconomyResult {
@@ -42,7 +43,7 @@ export function newEconomyState(seed: number): { s: GameData; r: Rng } {
     applicants: Array.from({ length: 5 }, () => generateApplicant(r, 0)),
     offers: Array.from({ length: 6 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], teamClimate: 60, marketing: [], officeStaff: [],
     fleet: [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -54,6 +55,8 @@ const avgStat = (a: Applicant) => Object.values(a.hiddenStats).reduce((x, y) => 
 /** Eine "Tagesentscheidung" des Bots (vor der Frühschicht). */
 function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number }) {
   const premiseMax = HQ_PREMISES[s.hq!.premiseType].maxContracts;
+  // Ereignisse: Standard-Strategie des Bots (Beschwerde → Entgegenkommen, Kontrolle → kooperieren)
+  for (const e of [...s.events]) Object.assign(s, resolveEvent(s, e.id, autoPolicy(e), r).state);
   // Chemie nachkaufen (bedarfsorientiert, nie Notkauf nötig)
   for (const c of s.contracts) {
     const need = chemLitersNeeded(s, c.offer, c.selectedBrand);

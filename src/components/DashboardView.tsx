@@ -2,6 +2,7 @@ import { useGameStore } from '../store/useGameStore';
 import { SHIFT_LABEL, DAYS_PER_MONTH, weekday } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import { scenarioGoal } from '../engine/scenarios';
+import ShiftLiveCard from './ShiftLiveCard';
 import { Bar, Btn, Card, Term, eur } from './ui';
 
 const WEATHER = { SONNE: '☀️ Sonne', REGEN: '🌧 Regen', SCHNEE_FROST: '❄️ Schnee/Frost', STURM_GLAETTE: '🌪 Sturm/Glätte' } as const;
@@ -32,6 +33,10 @@ export default function DashboardView() {
             <Kpi label="Reputation" value={`${Math.round(s.reputation)} %`} />
           </div>
         </Card>
+
+        {!s.gameOver && <ShiftLiveCard />}
+
+        {s.events.length > 0 && <div className="rounded border border-amber-700 bg-amber-950 p-3 text-sm text-amber-200">⚖️ {s.events.length} offene Entscheidung(en) im Tab „Ereignisse“ – unbeantwortet laufen sie mit der schlechtesten Reaktion ab.</div>}
 
         {goal && (
           <Card title={`🎯 Szenario-Ziel: ${goal.title}`} right={goal.done ? <span className="text-sm text-emerald-400">erreicht ✔</span> : undefined}>

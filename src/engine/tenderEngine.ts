@@ -6,8 +6,9 @@ import type {
   ActiveContract, ActiveTenderSession, ChemicalBrandId, CompetitorFirm, JobOffer, PhGroup, PricingPackageId, TenderBid,
 } from '../types/game';
 import type { GameData } from '../types/state';
-import { CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
+import { CHEMICAL_BY_ID, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
 import { cloneData, estimateHours, firmSubCut } from './simulation';
+import { liveCompetitor, liveCompetitors } from './competitors';
 import { clamp, shuffle, uid, type Rng } from './rng';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
@@ -48,7 +49,7 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
   if (offer.segment === 'GROSSKONZERN' && !offer.isSubcontractFromCorp && s.hq.premiseType === 'HOMEOFFICE_GARAGE') return 'Konzerne arbeiten nicht mit Garagen-Firmen – such dir ein Gewerbeobjekt.';
   if (s.contracts.length >= HQ_PREMISES[s.hq.premiseType].maxContracts) return 'Kapazität deines Standorts erreicht.';
   if (a.partnerId) {
-    const f = COMPETITORS.find((x) => x.id === a.partnerId);
+    const f = liveCompetitor(s, a.partnerId);
     if (!f || !f.canActAsSubcontractor) return 'Dieser Betrieb arbeitet nicht als Subunternehmer.';
     if (offer.requiresRki && !(f.specialty.includes('RKI') || f.tier === 'KONZERN')) return `${f.name} hat keine RKI-Zulassung.`;
     return null;
@@ -113,7 +114,7 @@ function competitorBid(f: CompetitorFirm, offer: JobOffer, market: number, hours
 function playerBid(s: GameData, session: ActiveTenderSession, market: number): TenderBid {
   const o = session.offer;
   const pkg = PRICING_PACKAGES[session.pricingPackage];
-  const partner = session.asSubcontractor ? COMPETITORS.find((f) => f.id === session.partnerId) : undefined;
+  const partner = session.asSubcontractor ? liveCompetitor(s, session.partnerId ?? '') : undefined;
   const emp = s.employees.find((e) => e.id === session.employeeId);
   const machine = session.machineId ? s.machines.find((m) => m.id === session.machineId) : undefined;
   const brand = CHEMICAL_BY_ID[session.brandId];
@@ -169,9 +170,9 @@ export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r:
   if (!isPublicTender(offer)) return { error: 'Für diese Anfrage gibt es keine Ausschreibung.' };
   const district = s.setup!.districts.find((d) => d.id === offer.districtId);
   const market = marketRate(offer, district);
-  const partner = input.partnerId ? COMPETITORS.find((f) => f.id === input.partnerId) : undefined;
+  const partner = input.partnerId ? liveCompetitor(s, input.partnerId) : undefined;
   const big = offer.segment === 'GROSSKONZERN' || offer.areaM2 >= 800;
-  const pool = COMPETITORS.filter((f) => !s.ownedFirms.includes(f.id) && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
+  const pool = liveCompetitors(s).filter((f) => !s.ownedFirms.includes(f.id) && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
   const rivals = shuffle(r, pool).slice(0, 4);
   const base: ActiveTenderSession = {
     offer, round: 1, isPublicTender: true, weighting: tenderWeights(offer), pricingPackage: input.pricingPackage,
@@ -195,7 +196,7 @@ export function advanceTender(s: GameData, session: ActiveTenderSession, update:
   const emp = s.employees.find((e) => e.id === next.employeeId);
   const machine = next.machineId ? s.machines.find((m) => m.id === next.machineId) : undefined;
   const hours = estimateHours(next.offer, emp, machine);
-  const rivals = session.bids.filter((b) => b.competitorId !== 'PLAYER').map((b) => competitorBid(COMPETITORS.find((f) => f.id === b.competitorId)!, next.offer, market, hours, r, b));
+  const rivals = session.bids.filter((b) => b.competitorId !== 'PLAYER').map((b) => competitorBid(liveCompetitor(s, b.competitorId)!, next.offer, market, hours, r, b));
   let bids = scoreBids([playerBid(s, next, market), ...rivals], next.weighting);
   if (next.round < 3) {
     const rivalsLeft = bids.filter((b) => b.competitorId !== 'PLAYER');
@@ -253,7 +254,7 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
 // ---------- M&A ----------
 
 export function checkBuyout(s: GameData, firmId: string): { ok: boolean; price: number; reason: string } {
-  const f = COMPETITORS.find((x) => x.id === firmId);
+  const f = liveCompetitor(s, firmId);
   if (!f) return { ok: false, price: 0, reason: 'Unbekannte Firma.' };
   if (s.ownedFirms.includes(firmId)) return { ok: false, price: 0, reason: 'Bereits übernommen.' };
   if (f.tier === 'KONZERN') return { ok: false, price: f.buyoutPrice, reason: 'Konzerne stehen nicht zum Verkauf.' };
@@ -265,7 +266,7 @@ export function checkBuyout(s: GameData, firmId: string): { ok: boolean; price: 
 export function applyBuyout(s: GameData, firmId: string): GameData {
   const chk = checkBuyout(s, firmId);
   if (!chk.ok) return s;
-  const f = COMPETITORS.find((x) => x.id === firmId)!;
+  const f = liveCompetitor(s, firmId)!;
   const n = cloneData(s);
   n.cash -= chk.price;
   n.ownedFirms.push(firmId);

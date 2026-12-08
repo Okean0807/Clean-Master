@@ -4,6 +4,9 @@ import type {
   PoachingAlert, ShiftType, WeatherType, ZusatzauftragOffer,
 } from './game';
 
+import type { MarketState } from '../engine/competitors';
+import type { EventHistoryEntry, PendingEvent } from '../engine/events';
+
 export interface MonthReport {
   month: number;
   lines: { label: string; amount: number }[];
@@ -41,6 +44,10 @@ export interface GameData {
   machines: MachineItem[]; // Eigene Geräte (Instanz-IDs)
   tender: ActiveTenderSession | null;
   ownedFirms: string[]; // M&A: übernommene Konkurrenten
+  market: MarketState; // Konkurrenz-Dynamik: Abweichungen vom Katalog (Preis, Ruf, Aufträge, Stimmung)
+  events: PendingEvent[]; // offene Entscheidungen (Beschwerden, Kontrollen, Gespräche)
+  eventHistory: EventHistoryEntry[];
+  teamClimate: number; // 0–100, Betriebsklima
   log: DailyLogEntry[];
   lastReport: MonthReport | null;
   gameOver: string | null;
