@@ -23,7 +23,7 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `engine/tenderEngine.ts`: 3-Runden-Ausschreibung (`startTender` → `advanceTender`), Gewichtung Preis/Qualität/Eco, Dumping-Ausschluss (< 78 % Marktpreis), RKI-/Eco-Anforderungen, Subunternehmer (Weitergabe an `COMPETITORS` mit `canActAsSubcontractor`; Konzern-Sub-Aufträge als Festpreis), M&A (`checkBuyout`/`applyBuyout`). Rein, ohne Mutation.
 - `engine/simulation.ts`: Chemie-Verbrauch aus `GameData.chemicals`, pH-Verträglichkeit (`PH_COMPAT`), Geräte (`machines`, `assignedMachineId`): Tempo, Verschleiß, Ausfall, Schadensrisiko, Lärmgrenze; Partner-Einsätze; Beteiligungsgewinne im `Monatsabschluss`. `cloneData()` ersetzt rohes `structuredClone` (Store-Funktionen!).
 - UI: Tabs „Lager & Geräte“ und „Markt (M&A)“, Tender-Panel in „Aufträge“.
-- Tests: `npm run test:bot` (Szenario-Asserts + 180-Tage-Lauf). Deployment: `vercel.json` (Vite, SPA-Rewrite, Asset-Caching), `engines.node >= 18.18`.
+- Tests: `npm run test:bot` (Szenario-Asserts + 180-Tage-Lauf). Deployment: `vercel.json` (Vite, SPA-Rewrite, Asset-Caching), `engines.node = 22.x`.
 
 ## v0.11 — Balancing & Deploy-Doku
 - Ökonomie-Hebel an zentralen Stellen: `ECON` (simulation.ts: Rüstzeit, Garantiestunden, SV/Urlaub, Versicherung/BG/Steuerberater, Ruf-Dämpfung), `PRICE_LEVEL` und `CHEM_LITERS_PER_M2` (catalog.ts), `QUICK_BID` (tenderEngine.ts).

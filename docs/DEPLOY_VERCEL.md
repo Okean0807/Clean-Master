@@ -14,7 +14,7 @@ Erwartung: `tsc` 0 Fehler, `vite build` ohne Warnungen (JS ≈ 245 kB / 80 kB gz
 ## 2. Repository mit Vercel verbinden
 1. vercel.com → **Add New… → Project** → GitHub-Repo `clean-master` importieren (ggf. Vercel-GitHub-App für das Repo freigeben).
 2. **Framework Preset:** Vite (wird aus `vercel.json` erkannt). Build Command `npm run build`, Output `dist`, Install `npm ci` – alles bereits in `vercel.json` gesetzt, nichts überschreiben.
-3. **Environment Variables:** keine nötig. Node-Version: ≥ 18.18 (`engines`), Vercel-Standard (20/22) passt.
+3. **Environment Variables:** keine nötig. Node-Version: `engines` = 22.x (vermeidet die Vercel-Warnung zu automatischen Major-Upgrades).
 4. **Deploy** klicken.
 
 ## 3. Branch `ccr-d192f9ef-7daf0k` live ansehen
