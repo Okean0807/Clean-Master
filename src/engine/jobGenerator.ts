@@ -1,0 +1,39 @@
+import type { CustomerSegment, District, JobOffer, ServiceType } from '../types/game';
+import { CLIENT_NAMES, SERVICES } from '../data/catalog';
+import { chance, pick, randInt, uid, type Rng } from './rng';
+
+export function generateOffer(r: Rng, districts: District[], opts: { segments?: CustomerSegment[] } = {}): JobOffer {
+  const types = Object.keys(SERVICES) as ServiceType[];
+  let serviceType = pick(r, types);
+  let district = pick(r, districts);
+  // Notdienst häufiger in Brennpunkten
+  if (r() < district.notdienstFrequency * 0.08) serviceType = 'NOTDIENST_BIO';
+  const def = SERVICES[serviceType];
+  const segPool = opts.segments?.filter((s) => def.segments.includes(s));
+  const segment = pick(r, segPool && segPool.length ? segPool : def.segments);
+  if (segment === 'GROSSKONZERN' || segment === 'MITTELSTAND') {
+    const rich = districts.filter((d) => d.incomeClass !== 'BRENNPUNKT');
+    if (district.incomeClass === 'BRENNPUNKT' && rich.length) district = pick(r, rich);
+  }
+  const areaM2 = Math.round(randInt(r, def.areaRange[0], def.areaRange[1]) / 5) * 5;
+  const clientName = pick(r, CLIENT_NAMES[segment]);
+  const eco = chance(r, segment === 'GROSSKONZERN' ? 0.5 : 0.12);
+  return {
+    id: uid('job', r),
+    title: `${def.label} – ${clientName}`,
+    clientName, segment, serviceType, districtId: district.id, areaM2,
+    surface: pick(r, def.surfaces),
+    pollution: def.urgent ? 'STARK' : pick(r, ['LEICHT', 'MITTEL', 'MITTEL', 'STARK'] as const),
+    requiredShift: pick(r, def.shifts),
+    frequencyPerWeek: def.oneTime ? 0 : randInt(r, 1, segment === 'PRIVAT' ? 2 : 5),
+    isUrgentNotdienst: !!def.urgent,
+    requiresEco: eco,
+    requiresRki: !!def.rki,
+    requiresHeightCert: serviceType === 'FASSADE_SOLAR',
+    paymentTermDays: segment === 'GROSSKONZERN' ? 45 : segment === 'PRIVAT' ? 7 : 30,
+    expiresInDays: def.urgent ? 2 : randInt(r, 6, 14),
+  };
+}
+
+export const WEEKDAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+export const defaultScheduleDays = (freq: number): number[] => [0, 2, 4, 1, 3, 5].slice(0, Math.max(freq, 0)).sort();

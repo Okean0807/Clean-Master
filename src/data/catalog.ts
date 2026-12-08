@@ -1,0 +1,257 @@
+import type {
+  ChemicalBrand, CompetitorFirm, CustomerSegment, District, HqPremiseType, HqUpgradeId, JobOffer, MachineItem,
+  PricingPackageId, ScenarioId, ServiceType, ShiftType, SurfaceType,
+} from '../types/game';
+
+
+export const MARKETING_CATALOG: import('../types/game').MarketingCampaign[] = [
+  {
+    id: 'mkt_newspaper',
+    channel: 'NEWSPAPER',
+    title: 'Lokalzeitung & Anzeigenblatt (Wochenend-Anzeige)',
+    weeklyCost: 85,
+    privatReachBonus: 12,
+    gewerbeReachBonus: 3,
+    extraOffersPerCycle: 1,
+    active: false,
+  },
+  {
+    id: 'mkt_online',
+    channel: 'ONLINE',
+    title: 'Internet & Social Media Ads (Instagram / Facebook / Google)',
+    weeklyCost: 140,
+    privatReachBonus: 18,
+    gewerbeReachBonus: 10,
+    extraOffersPerCycle: 2,
+    active: false,
+  },
+  {
+    id: 'mkt_radio',
+    channel: 'RADIO',
+    title: 'Lokalradio-Spot (Morgen- & Feierabendverkehr)',
+    weeklyCost: 260,
+    privatReachBonus: 15,
+    gewerbeReachBonus: 16,
+    extraOffersPerCycle: 2,
+    active: false,
+  },
+  {
+    id: 'mkt_tv',
+    channel: 'TV',
+    title: 'Regional-TV Sponsoring & Werbespot',
+    weeklyCost: 620,
+    privatReachBonus: 25,
+    gewerbeReachBonus: 28,
+    extraOffersPerCycle: 3,
+    active: false,
+  },
+];
+
+export const OFFICE_STAFF_CANDIDATES: import('../types/game').OfficeEmployee[] = [
+  {
+    id: 'off_dispo_1',
+    name: 'Katrin Sommer (Disponentin)',
+    role: 'DISPOSITION',
+    monthlySalaryGross: 1450,
+    efficiencyBonus: 0.18,
+    description: 'Plant Touren & Vertretungen (−18% Wegezeit und weniger Schichtausfälle).',
+  },
+  {
+    id: 'off_buch_1',
+    name: 'Thomas Lindner (Bürokraft & Buchhaltung)',
+    role: 'BUCHHALTUNG',
+    monthlySalaryGross: 1380,
+    efficiencyBonus: 0.25,
+    description: 'Überwacht Zahlungsziele & Mahnwesen (verkürzt Zahlungseingang bei Gewerbe um 5 Tage).',
+  },
+  {
+    id: 'off_vertrieb_1',
+    name: 'Melanie Vogt (Kalkulation & Vertrieb)',
+    role: 'VERTRIEB',
+    monthlySalaryGross: 1620,
+    efficiencyBonus: 0.1,
+    description: 'Erstellt professionelle B2B-Angebote (+10% Zuschlag-Chance bei Hausverwaltungen & Mittelstand).',
+  },
+];
+
+export const CAR_DEALER_OFFERS: import('../types/game').DealerOffer[] = [
+  {
+    id: 'car_used_kombi',
+    dealerName: 'Auto-Basar Südstadt (Gebrauchtwagen)',
+    dealerTier: 'GEBRAUCHT',
+    modelName: 'Gebrauchter Opel Astra Caravan (165.000 km)',
+    vehicleClass: 'KOMBI',
+    canCarryHeavyMachines: false,
+    buyPrice: 3200,
+    monthlyLease: 145,
+    leaseDownPayment: 200,
+    dailyFuel: 13,
+    initialCondition: 74,
+    description: 'Günstiger Einstieg für Wohnungen & Treppenhäuser. Keine Rampe für Scheuersaugmaschinen.',
+  },
+  {
+    id: 'car_caddy_pro',
+    dealerName: 'Nutzfahrzeug-Zentrum Nord',
+    dealerTier: 'NUTZFAHRZEUG',
+    modelName: 'VW Caddy Cargo Maxi (Neuwagen)',
+    vehicleClass: 'KASTENWAGEN',
+    canCarryHeavyMachines: false,
+    buyPrice: 14800,
+    monthlyLease: 289,
+    leaseDownPayment: 650,
+    dailyFuel: 10,
+    initialCondition: 100,
+    description: 'Zuverlässiger Kastenwagen mit Trenngitter, Regal-System & sparsamem Diesel.',
+  },
+  {
+    id: 'car_sprinter_rampe',
+    dealerName: 'FlexLease Gewerbepark & Transporter',
+    dealerTier: 'LEASING_PRO',
+    modelName: 'Mercedes Sprinter 314 CDI mit Auffahrrampe',
+    vehicleClass: 'TRANSPORTER_RAMPE',
+    canCarryHeavyMachines: true,
+    buyPrice: 26500,
+    monthlyLease: 465,
+    leaseDownPayment: 1100,
+    dailyFuel: 14,
+    initialCondition: 100,
+    description: 'Pflicht für Aufsitz-Scheuersaugmaschinen (Nilsfisk / Hako-Mat) und Großbaustellen.',
+  },
+];
+
+// ================= Szenarien, Kapital, Standort =================
+export const SCENARIOS: Record<ScenarioId, { label: string; description: string; cashOverride?: number; reputation: number }> = {
+  FREIES_SPIEL: { label: 'Freies Spiel', description: 'Kein Druck, keine Vorgaben.', reputation: 40 },
+  CASHFLOW_KRISE: { label: 'Cashflow-Krise', description: 'Offene Rechnungen, wenig Puffer: Zahlungsziele sind dein Feind.', cashOverride: 3000, reputation: 35 },
+  SPARSTART_1500: { label: 'Sparstart 1.500 €', description: 'Du startest mit nur 1.500 € auf dem Konto.', cashOverride: 1500, reputation: 30 },
+  KONZERN_AUFSTIEG: { label: 'Konzern-Aufstieg', description: 'Ziel: Rahmenvertrag mit einem Großkonzern (Rep. ≥ 85).', reputation: 45 },
+};
+
+export const CAPITAL_TIERS = {
+  SPARER: { label: 'Sparer (eigene Ersparnisse)', cash: 12000, debt: 0, monthlyDebtService: 0 },
+  MITTELWEG: { label: 'Mittelweg (Ersparnisse + kleiner Kredit)', cash: 20000, debt: 8000, monthlyDebtService: 250 },
+  KREDIT: { label: 'Kredit (Gründerdarlehen)', cash: 35000, debt: 25000, monthlyDebtService: 520 },
+} as const;
+
+export const HQ_PREMISES: Record<HqPremiseType, { label: string; baseRent: number; maxContracts: number; description: string }> = {
+  HOMEOFFICE_GARAGE: { label: 'Homeoffice & Keller/Garage', baseRent: 0, maxContracts: 8, description: 'Keine Miete, aber wenig Platz und kein Image bei Konzernen.' },
+  GEWERBE_BOX: { label: 'Gewerbe-Box & Mini-Büro', baseRent: 520, maxContracts: 18, description: 'Solider Mittelweg mit Lagerbox.' },
+  LAGERHALLE_BUERO: { label: 'Büro & Lagerhalle mit Rampe', baseRent: 1450, maxContracts: 40, description: 'Platz für Großaufträge und Aufsitzmaschinen.' },
+};
+
+export const HQ_UPGRADES: Record<HqUpgradeId, { label: string; cost: number; description: string }> = {
+  SCHWERLASTREGALE: { label: 'Lager-Schwerlastregale', cost: 650, description: 'Ordnung spart Zeit: −4 % Rüstzeit pro Einsatz.' },
+  GEFAHRSTOFF_DOSIER: { label: 'Gefahrstoffschrank & Dosieranlage', cost: 1400, description: 'Weniger Chemieverbrauch und Unfälle.' },
+  GEWERBE_WAESCHEREI: { label: 'Mopp-Waschmaschine', cost: 900, description: 'Saubere Tücher: weniger Keimübertragung, bessere Qualität.' },
+  SCHLUESSELTRESOR: { label: 'Elektronischer Schlüssel-Tresor', cost: 480, description: 'Schlüssel gehen nicht verloren.' },
+  PAUSENRAUM_KAFFEE: { label: 'Pausenraum & Kaffeemaschine', cost: 550, description: 'Moral +, Fluktuation −.' },
+  BESPRECHUNG_PC: { label: 'Besprechungsraum & Büro-PC', cost: 1200, description: 'Schaltet Marketing-Center & Büropersonal frei.' },
+};
+
+export const GLOSSARY: Record<string, string> = {
+  Monatsabschluss: 'Abrechnung alle 30 Tage: Löhne, Abgaben, Miete, Leasing, Steuern, Privatentnahme.',
+  Privatentnahme: 'Dein privates Gehalt als Inhaber – zu wenig erhöht den Stress.',
+  Kleinunternehmer: '§ 19 UStG: keine Umsatzsteuer auf Rechnungen, dafür kein Vorsteuerabzug.',
+  Regelbesteuerung: '19 % USt. wird auf Rechnungen aufgeschlagen und monatlich abgeführt.',
+  Stammkunde: 'Wiederkehrender Kunde mit mehr Zusatzaufträgen – aber auch Ziel der Konkurrenz.',
+  Wegezeit: 'Fahrzeit zwischen Firmensitz und Objekt – wird bezahlt, aber nicht abgerechnet.',
+  Notdienst: 'Dringender Einsatz zu Express-Tarif.',
+  Vorarbeiter: 'Beförderte Fachkraft, die Teams führt.',
+};
+
+// ================= Preis-Pakete =================
+export const PRICING_PACKAGES: Record<PricingPackageId, { label: string; rateMult: number; termDays: number; fixedPrice: boolean; loyaltyBonus: number; urgentOnly?: boolean; description: string }> = {
+  BASIS: { label: 'Basis-Tarif', rateMult: 1, termDays: 30, fixedPrice: false, loyaltyBonus: 0, description: 'Abrechnung nach tatsächlicher Zeit, 30 Tage Zahlungsziel.' },
+  SKONTO: { label: 'Schnellzahler-Skonto', rateMult: 0.97, termDays: 10, fixedPrice: false, loyaltyBonus: 1, description: '−3 %, dafür Zahlung in 10 Tagen.' },
+  FESTPREIS_KOMPLETT: { label: 'Komplett- & Festpreis-Paket', rateMult: 1.08, termDays: 30, fixedPrice: true, loyaltyBonus: 2, description: '+8 %, aber Abrechnung nach Schätzzeit – langsame Kräfte kosten dich Geld.' },
+  RAHMENVERTRAG: { label: 'Rahmenvertrag / Langzeit-Rabatt', rateMult: 0.92, termDays: 45, fixedPrice: false, loyaltyBonus: 4, description: '−8 %, 45 Tage Ziel, aber hohe Kundenbindung.' },
+  NOTDIENST_EXPRESS: { label: 'Notdienst- & Express-Tarif', rateMult: 1.6, termDays: 14, fixedPrice: false, loyaltyBonus: 0, urgentOnly: true, description: '+60 % für Notfälle.' },
+};
+
+// ================= Leistungen =================
+export interface ServiceDef {
+  label: string;
+  segments: CustomerSegment[];
+  baseRate: number; // € netto / Std. Marktpreis
+  m2PerHour: number;
+  areaRange: [number, number];
+  shifts: ShiftType[];
+  surfaces: SurfaceType[];
+  oneTime: boolean;
+  urgent?: boolean;
+  rki?: boolean;
+}
+
+export const SERVICES: Record<ServiceType, ServiceDef> = {
+  HAUSHALT: { label: 'Haushaltsreinigung', segments: ['PRIVAT'], baseRate: 28, m2PerHour: 45, areaRange: [50, 140], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: false },
+  TREPPENHAUS: { label: 'Treppenhausreinigung', segments: ['HAUSVERWALTUNG'], baseRate: 26, m2PerHour: 70, areaRange: [80, 300], shifts: ['FRUEH', 'TAG'], surfaces: ['SANITAER_FLIESEN', 'MARMOR_NATURSTEIN', 'STANDARD_PVC'], oneTime: false },
+  UNTERHALT: { label: 'Unterhaltsreinigung Büro', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'GROSSKONZERN'], baseRate: 27, m2PerHour: 90, areaRange: [150, 1500], shifts: ['FRUEH', 'SPAET'], surfaces: ['STANDARD_PVC', 'TEXTIL_POLSTER', 'PARKETT'], oneTime: false },
+  GLAS: { label: 'Glas- & Rahmenreinigung', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'HAUSVERWALTUNG'], baseRate: 32, m2PerHour: 60, areaRange: [40, 400], shifts: ['TAG'], surfaces: ['GLAS_METALL'], oneTime: false },
+  PRAXIS_RKI: { label: 'Praxisreinigung (RKI-Hygiene)', segments: ['KLEINGEWERBE', 'MITTELSTAND'], baseRate: 38, m2PerHour: 55, areaRange: [80, 350], shifts: ['FRUEH', 'SPAET'], surfaces: ['SANITAER_FLIESEN', 'STANDARD_PVC'], oneTime: false, rki: true },
+  BAUEND: { label: 'Bauendreinigung', segments: ['MITTELSTAND', 'GROSSKONZERN', 'HAUSVERWALTUNG'], baseRate: 30, m2PerHour: 35, areaRange: [200, 1200], shifts: ['TAG'], surfaces: ['INDUSTRIEBETON', 'STANDARD_PVC'], oneTime: true },
+  WOHNUNGSEND: { label: 'Wohnungsendreinigung', segments: ['PRIVAT', 'HAUSVERWALTUNG'], baseRate: 30, m2PerHour: 30, areaRange: [45, 130], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: true },
+  NOTDIENST_BIO: { label: 'Notdienst: Urin- & Kotentfernung', segments: ['PRIVAT', 'HAUSVERWALTUNG', 'KLEINGEWERBE'], baseRate: 55, m2PerHour: 20, areaRange: [10, 60], shifts: ['FRUEH', 'TAG', 'SPAET'], surfaces: ['STANDARD_PVC', 'TEXTIL_POLSTER', 'SANITAER_FLIESEN'], oneTime: true, urgent: true },
+  SONDER_BODEN: { label: 'Grundreinigung Sonderböden', segments: ['MITTELSTAND', 'KLEINGEWERBE'], baseRate: 40, m2PerHour: 25, areaRange: [60, 500], shifts: ['SPAET'], surfaces: ['MARMOR_NATURSTEIN', 'PARKETT'], oneTime: true },
+  TEPPICH_POLSTER: { label: 'Teppich- & Polsterreinigung', segments: ['PRIVAT', 'KLEINGEWERBE', 'MITTELSTAND'], baseRate: 35, m2PerHour: 30, areaRange: [20, 300], shifts: ['TAG'], surfaces: ['TEXTIL_POLSTER'], oneTime: true },
+  FASSADE_SOLAR: { label: 'Fassaden- & Solarreinigung', segments: ['HAUSVERWALTUNG', 'MITTELSTAND', 'GROSSKONZERN'], baseRate: 45, m2PerHour: 40, areaRange: [150, 900], shifts: ['TAG'], surfaces: ['GLAS_METALL', 'INDUSTRIEBETON'], oneTime: true },
+  WINTERDIENST: { label: 'Winterdienst (Räumen & Streuen)', segments: ['HAUSVERWALTUNG', 'KLEINGEWERBE', 'MITTELSTAND'], baseRate: 33, m2PerHour: 120, areaRange: [100, 800], shifts: ['FRUEH'], surfaces: ['INDUSTRIEBETON', 'STANDARD_PVC'], oneTime: false },
+};
+
+const SEGMENT_PRICE: Record<CustomerSegment, number> = { PRIVAT: 1.1, KLEINGEWERBE: 1.0, HAUSVERWALTUNG: 0.95, MITTELSTAND: 0.95, GROSSKONZERN: 0.88 };
+
+export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment'>, district: District | undefined): number {
+  return Math.round(SERVICES[offer.serviceType].baseRate * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1) * 100) / 100;
+}
+
+export const CLIENT_NAMES: Record<CustomerSegment, string[]> = {
+  PRIVAT: ['Fam. Becker', 'Fr. Hoffmann', 'Hr. Yılmaz', 'Fam. Schulz', 'Fr. Nowak', 'Hr. Weber', 'Fr. Petrova', 'Fam. Krüger'],
+  KLEINGEWERBE: ['Friseur Haarscharf', 'Bäckerei Korn', 'Zahnarztpraxis Dr. Lenz', 'Kanzlei Brandt', 'Fitnessstudio Vital', 'Café Lindenhof'],
+  HAUSVERWALTUNG: ['Immo-Verwaltung Nordwest', 'HV Stadtgrund', 'Wohnbau Süd GmbH', 'Hausverwaltung Klar'],
+  MITTELSTAND: ['Maschinenbau Kroll', 'Logistik Reimers', 'Autohaus Dreßler', 'Pharmahandel Merz'],
+  GROSSKONZERN: ['Allgäu Versicherung AG', 'EnerNord SE', 'Metropol Bank AG'],
+};
+
+export const COMPETITORS: CompetitorFirm[] = [
+  { id: 'c1', name: 'Billig-Blitz GmbH', tier: 'DUMPING', specialty: 'Preisdumping', employeesCount: 14, priceMultiplier: 0.72, reputation: 30, buyoutPrice: 18000, monthlyProfit: 900, contractsCount: 20, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
+  { id: 'c2', name: 'Saubermann & Söhne', tier: 'FAMILIENBETRIEB', specialty: 'Privat & Treppenhaus', employeesCount: 6, priceMultiplier: 1.02, reputation: 65, buyoutPrice: 42000, monthlyProfit: 2400, contractsCount: 22, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
+  { id: 'c3', name: 'ProClean Partner', tier: 'SUB_PARTNER', specialty: 'Subunternehmer', employeesCount: 25, priceMultiplier: 0.85, reputation: 50, buyoutPrice: 60000, monthlyProfit: 3100, contractsCount: 30, canActAsSubcontractor: true, subcontractorCutPercent: 25 },
+  { id: 'c4', name: 'Glanzwerk Spezial', tier: 'SPEZIALIST', specialty: 'Glas & Fassade', employeesCount: 9, priceMultiplier: 1.2, reputation: 80, buyoutPrice: 75000, monthlyProfit: 4800, contractsCount: 14, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
+  { id: 'c5', name: 'MediHygiene Nord', tier: 'SPEZIALIST', specialty: 'Praxis & RKI', employeesCount: 12, priceMultiplier: 1.25, reputation: 85, buyoutPrice: 95000, monthlyProfit: 6100, contractsCount: 18, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
+  { id: 'c6', name: 'Kowalski Reinigung', tier: 'FAMILIENBETRIEB', specialty: 'Büro', employeesCount: 8, priceMultiplier: 0.95, reputation: 58, buyoutPrice: 38000, monthlyProfit: 2100, contractsCount: 16, canActAsSubcontractor: true, subcontractorCutPercent: 22 },
+  { id: 'c7', name: 'EuroFacility Group', tier: 'KONZERN', specialty: 'Großkunden', employeesCount: 400, priceMultiplier: 1.1, reputation: 90, buyoutPrice: 900000, monthlyProfit: 60000, contractsCount: 250, canActAsSubcontractor: true, subcontractorCutPercent: 35 },
+  { id: 'c8', name: 'Rein & Fein Express', tier: 'DUMPING', specialty: 'Schwarzarbeit-Verdacht', employeesCount: 10, priceMultiplier: 0.68, reputation: 22, buyoutPrice: 12000, monthlyProfit: 500, contractsCount: 12, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
+  { id: 'c9', name: 'Allround Dienste Müller', tier: 'SUB_PARTNER', specialty: 'Vertretung & Springer', employeesCount: 18, priceMultiplier: 0.9, reputation: 55, buyoutPrice: 52000, monthlyProfit: 2800, contractsCount: 24, canActAsSubcontractor: true, subcontractorCutPercent: 28 },
+];
+
+// ================= Chemie & Maschinen =================
+const chem = (c: Omit<ChemicalBrand, 'reputationBonus'> & { reputationBonus?: number }): ChemicalBrand => ({ reputationBonus: 0, ...c });
+
+export const CHEMICAL_CATALOG: ChemicalBrand[] = [
+  chem({ id: 'KIEFER', name: 'Kiefer Allzweck', parodyOf: 'Kiehl', specialty: 'Allrounder', pricePer10L: 24, dilutionRatio: 100, phTypical: { SAUER: 3, NEUTRAL: 7, ALKALISCH: 10 }, speedFactor: 1, damageRiskModifier: 1, ecoCertified: false, disinfectionRki: false, allergenFree: false, fragranceLevel: 'FRISCH', foamLevel: 'NORMAL', description: 'Solide Standardware.' }),
+  chem({ id: 'DR_SCHNUR', name: 'Dr. Schnur Power', parodyOf: 'Dr. Schnell', specialty: 'Fettlöser', pricePer10L: 31, dilutionRatio: 80, phTypical: { SAUER: 2.5, NEUTRAL: 7, ALKALISCH: 12 }, speedFactor: 1.12, damageRiskModifier: 1.25, ecoCertified: false, disinfectionRki: false, allergenFree: false, fragranceLevel: 'STARK_CHEMISCH', foamLevel: 'AKTIVSCHAUM', description: 'Schnell, aber aggressiv auf empfindlichen Böden.' }),
+  chem({ id: 'BLITZCLEAN', name: 'BlitzClean Discount', parodyOf: 'Blitz-Blank', specialty: 'Billig', pricePer10L: 12, dilutionRatio: 60, phTypical: { SAUER: 3.5, NEUTRAL: 7, ALKALISCH: 11 }, speedFactor: 0.92, damageRiskModifier: 1.15, ecoCertified: false, disinfectionRki: false, allergenFree: false, fragranceLevel: 'STARK_CHEMISCH', foamLevel: 'NORMAL', reputationBonus: -1, description: 'Günstig, aber schwache Wirkung.' }),
+  chem({ id: 'OEKOFROSCH', name: 'Ökofrosch Natur', parodyOf: 'Frosch', specialty: 'Eco', pricePer10L: 36, dilutionRatio: 100, phTypical: { SAUER: 4, NEUTRAL: 7, ALKALISCH: 9 }, speedFactor: 0.9, damageRiskModifier: 0.7, ecoCertified: true, disinfectionRki: false, allergenFree: true, fragranceLevel: 'NEUTRAL', foamLevel: 'SCHAUMARM', reputationBonus: 1, description: 'Eco-zertifiziert, materialschonend.' }),
+  chem({ id: 'BUZIL_PRO', name: 'Buzzil Pro', parodyOf: 'Buzil', specialty: 'Profi Sanitär', pricePer10L: 38, dilutionRatio: 120, phTypical: { SAUER: 2, NEUTRAL: 7, ALKALISCH: 11 }, speedFactor: 1.1, damageRiskModifier: 1.05, ecoCertified: false, disinfectionRki: false, allergenFree: false, fragranceLevel: 'FRISCH', foamLevel: 'NORMAL', description: 'Kalklöser für Sanitär.' }),
+  chem({ id: 'ECOLAB_MED', name: 'EcoLab Med', parodyOf: 'Ecolab', specialty: 'RKI-Desinfektion', pricePer10L: 72, dilutionRatio: 150, phTypical: { SAUER: 4, NEUTRAL: 7, ALKALISCH: 9 }, speedFactor: 0.95, damageRiskModifier: 0.9, ecoCertified: false, disinfectionRki: true, allergenFree: true, fragranceLevel: 'NEUTRAL', foamLevel: 'SCHAUMARM', reputationBonus: 2, description: 'RKI-gelistet für Praxen.' }),
+  chem({ id: 'DIVERSEY_MAX', name: 'Diversity Max', parodyOf: 'Diversey', specialty: 'Großobjekt', pricePer10L: 45, dilutionRatio: 200, phTypical: { SAUER: 3, NEUTRAL: 7, ALKALISCH: 11 }, speedFactor: 1.15, damageRiskModifier: 1, ecoCertified: false, disinfectionRki: false, allergenFree: false, fragranceLevel: 'FRISCH', foamLevel: 'NORMAL', reputationBonus: 1, description: 'Hochkonzentrat für Maschinen.' }),
+  chem({ id: 'DREITURM_CLASSIC', name: 'Dreiturm Classic', parodyOf: 'Dreiturm', specialty: 'Klassiker', pricePer10L: 20, dilutionRatio: 90, phTypical: { SAUER: 3, NEUTRAL: 7, ALKALISCH: 10 }, speedFactor: 1, damageRiskModifier: 0.95, ecoCertified: false, disinfectionRki: false, allergenFree: false, fragranceLevel: 'FRISCH', foamLevel: 'NORMAL', description: 'Zuverlässig und günstig.' }),
+  chem({ id: 'TANA_GREEN', name: 'Tonia Green', parodyOf: 'Tana', specialty: 'Eco Profi', pricePer10L: 52, dilutionRatio: 130, phTypical: { SAUER: 4, NEUTRAL: 7, ALKALISCH: 9.5 }, speedFactor: 1, damageRiskModifier: 0.75, ecoCertified: true, disinfectionRki: false, allergenFree: true, fragranceLevel: 'NEUTRAL', foamLevel: 'SCHAUMARM', reputationBonus: 2, description: 'Eco in Profi-Qualität.' }),
+  chem({ id: 'CHEMO_FORCE', name: 'ChemoForce X', parodyOf: 'Chemo', specialty: 'Extrem-Löser', pricePer10L: 58, dilutionRatio: 50, phTypical: { SAUER: 1, NEUTRAL: 7, ALKALISCH: 13 }, speedFactor: 1.3, damageRiskModifier: 1.6, ecoCertified: false, disinfectionRki: false, allergenFree: false, fragranceLevel: 'STARK_CHEMISCH', foamLevel: 'AKTIVSCHAUM', reputationBonus: -1, description: 'Löst alles – auch den Boden.' }),
+];
+
+const mach = (m: Omit<MachineItem, 'condition' | 'tankLiters' | 'weightKg' | 'batteryMinutes'> & Partial<MachineItem>): MachineItem => ({ condition: 100, tankLiters: 0, weightKg: 10, batteryMinutes: 0, ...m });
+
+export const MACHINE_CATALOG: MachineItem[] = [
+  mach({ id: 'm_vermop', name: 'Vermop Wischsystem', brand: 'VERMOP', parodyOf: 'Vermop', machineClass: 'MANUAL', category: 'MANUAL_SYSTEM', price: 180, speedFactor: 1, noiseDb: 0, maintenanceCostMonthly: 3, requiresTransporter: false, suitableServices: ['HAUSHALT', 'TREPPENHAUS', 'UNTERHALT', 'PRAXIS_RKI'], description: 'Wagen mit Mopps.' }),
+  mach({ id: 'm_kaercher_home', name: 'Kerscher Haushaltssauger', brand: 'KERCHER', parodyOf: 'Kärcher', machineClass: 'CONSUMER', category: 'VACUUM', price: 160, speedFactor: 1.05, noiseDb: 76, maintenanceCostMonthly: 5, requiresTransporter: false, suitableServices: ['HAUSHALT', 'WOHNUNGSEND'], description: 'Für Privat.' }),
+  mach({ id: 'm_nummy', name: 'Nummy Gewerbesauger', brand: 'NUMMY', parodyOf: 'Numatic', machineClass: 'COMMERCIAL', category: 'VACUUM', price: 420, speedFactor: 1.15, noiseDb: 70, maintenanceCostMonthly: 8, requiresTransporter: false, suitableServices: ['UNTERHALT', 'PRAXIS_RKI', 'BAUEND', 'TREPPENHAUS'], description: 'Robust und leise.' }),
+  mach({ id: 'm_taski_vac', name: 'Taski Rucksacksauger', brand: 'TASKI_PRO', parodyOf: 'Taski', machineClass: 'COMMERCIAL', category: 'VACUUM', price: 600, speedFactor: 1.25, noiseDb: 62, batteryMinutes: 45, maintenanceCostMonthly: 10, requiresTransporter: false, suitableServices: ['UNTERHALT', 'PRAXIS_RKI'], description: 'Leise für Praxen & Büros.' }),
+  mach({ id: 'm_nilsfisk', name: 'Nilsfisk Scheuersaugmaschine', brand: 'NILSFISK', parodyOf: 'Nilfisk', machineClass: 'COMMERCIAL', category: 'SCRUBBER', price: 2900, speedFactor: 1.8, noiseDb: 68, batteryMinutes: 90, tankLiters: 25, maintenanceCostMonthly: 35, requiresTransporter: true, suitableServices: ['UNTERHALT', 'SONDER_BODEN', 'BAUEND'], description: 'Hinterherlauf-Scheuersauger.' }),
+  mach({ id: 'm_hako', name: 'Hako-Mat Aufsitzer', brand: 'HAKO_MAT', parodyOf: 'Hako', machineClass: 'INDUSTRIAL', category: 'SCRUBBER', price: 14500, speedFactor: 3.2, noiseDb: 74, batteryMinutes: 180, tankLiters: 120, maintenanceCostMonthly: 120, requiresTransporter: true, suitableServices: ['BAUEND', 'SONDER_BODEN', 'WINTERDIENST'], description: 'Für Hallen.' }),
+  mach({ id: 'm_ungar_extract', name: 'Ungar Sprühextraktor', brand: 'UNGAR', parodyOf: 'Ungar', machineClass: 'COMMERCIAL', category: 'EXTRACTOR', price: 1400, speedFactor: 1.5, noiseDb: 78, tankLiters: 15, maintenanceCostMonthly: 20, requiresTransporter: false, suitableServices: ['TEPPICH_POLSTER', 'NOTDIENST_BIO'], description: 'Tiefenreinigung Textil.' }),
+  mach({ id: 'm_osmose', name: 'Osmose-Teleskopstange', brand: 'UNGAR', parodyOf: 'Unger', machineClass: 'COMMERCIAL', category: 'OSMOSE', price: 950, speedFactor: 1.4, noiseDb: 55, tankLiters: 40, maintenanceCostMonthly: 12, requiresTransporter: false, suitableServices: ['GLAS', 'FASSADE_SOLAR'], description: 'Streifenfrei per Reinwasser.' }),
+  mach({ id: 'm_steam', name: 'Kerscher Dampfreiniger', brand: 'KERCHER', parodyOf: 'Kärcher', machineClass: 'COMMERCIAL', category: 'STEAM', price: 780, speedFactor: 1.2, noiseDb: 66, tankLiters: 5, maintenanceCostMonthly: 14, requiresTransporter: false, suitableServices: ['NOTDIENST_BIO', 'PRAXIS_RKI', 'WOHNUNGSEND'], description: 'Hygienisch ohne Chemie.' }),
+  mach({ id: 'm_sprutz', name: 'Sprutz-Ex Hochdruckreiniger', brand: 'SPRUTZ_EX', parodyOf: 'Kärcher', machineClass: 'COMMERCIAL', category: 'PRESSURE_WASHER', price: 650, speedFactor: 1.6, noiseDb: 85, maintenanceCostMonthly: 15, requiresTransporter: false, suitableServices: ['FASSADE_SOLAR', 'WINTERDIENST', 'BAUEND'], description: 'Laut, aber stark.' }),
+];
+
+export const CHEMICAL_BY_ID = Object.fromEntries(CHEMICAL_CATALOG.map((c) => [c.id, c])) as Record<ChemicalBrand['id'], ChemicalBrand>;

@@ -1,0 +1,503 @@
+export type ShiftType = 'FRUEH' | 'TAG' | 'SPAET';
+export type WeatherType = 'SONNE' | 'REGEN' | 'SCHNEE_FROST' | 'STURM_GLAETTE';
+export type SeasonType = 'FRUEHLING' | 'SOMMER' | 'HERBST' | 'WINTER';
+export type ScenarioId = 'FREIES_SPIEL' | 'CASHFLOW_KRISE' | 'SPARSTART_1500' | 'KONZERN_AUFSTIEG';
+
+export type HqPremiseType = 'HOMEOFFICE_GARAGE' | 'GEWERBE_BOX' | 'LAGERHALLE_BUERO';
+export type HqUpgradeId =
+  | 'SCHWERLASTREGALE'
+  | 'GEFAHRSTOFF_DOSIER'
+  | 'GEWERBE_WAESCHEREI'
+  | 'SCHLUESSELTRESOR'
+  | 'PAUSENRAUM_KAFFEE'
+  | 'BESPRECHUNG_PC';
+
+export interface HeadquartersState {
+  hqDistrictId: string;
+  premiseType: HqPremiseType;
+  installedUpgrades: HqUpgradeId[];
+}
+
+export type DistrictClass = 'LUXUS' | 'GEHOBEN' | 'BUERGERLICH' | 'ARBEITER' | 'BRENNPUNKT';
+
+export interface District {
+  id: string;
+  name: string;
+  incomeClass: DistrictClass;
+  priceMultiplier: number;
+  complaintSensitivity: number;
+  notdienstFrequency: number;
+}
+
+export type CustomerSegment = 'PRIVAT' | 'KLEINGEWERBE' | 'HAUSVERWALTUNG' | 'MITTELSTAND' | 'GROSSKONZERN';
+export type CustomerStatus = 'NEUKUNDE' | 'STAMMKUNDE' | 'VIP_PARTNER';
+export type PricingPackageId = 'BASIS' | 'SKONTO' | 'FESTPREIS_KOMPLETT' | 'RAHMENVERTRAG' | 'NOTDIENST_EXPRESS';
+
+export type ServiceType =
+  | 'HAUSHALT'
+  | 'TREPPENHAUS'
+  | 'UNTERHALT'
+  | 'GLAS'
+  | 'PRAXIS_RKI'
+  | 'BAUEND'
+  | 'WOHNUNGSEND'
+  | 'NOTDIENST_BIO'
+  | 'SONDER_BODEN'
+  | 'TEPPICH_POLSTER'
+  | 'FASSADE_SOLAR'
+  | 'WINTERDIENST';
+
+export type SurfaceType =
+  | 'STANDARD_PVC'
+  | 'MARMOR_NATURSTEIN'
+  | 'PARKETT'
+  | 'GLAS_METALL'
+  | 'SANITAER_FLIESEN'
+  | 'TEXTIL_POLSTER'
+  | 'INDUSTRIEBETON';
+
+export type PollutionLevel = 'LEICHT' | 'MITTEL' | 'STARK';
+
+export type ChemicalBrandId =
+  | 'KIEFER'
+  | 'DR_SCHNUR'
+  | 'BLITZCLEAN'
+  | 'OEKOFROSCH'
+  | 'BUZIL_PRO'
+  | 'ECOLAB_MED'
+  | 'DIVERSEY_MAX'
+  | 'DREITURM_CLASSIC'
+  | 'TANA_GREEN'
+  | 'CHEMO_FORCE';
+
+export type PhGroup = 'SAUER' | 'NEUTRAL' | 'ALKALISCH';
+
+export interface ChemicalBrand {
+  id: ChemicalBrandId;
+  name: string;
+  parodyOf: string;
+  specialty: string;
+  pricePer10L: number;
+  dilutionRatio: number;
+  phTypical: Record<PhGroup, number>;
+  speedFactor: number;
+  damageRiskModifier: number;
+  ecoCertified: boolean;
+  disinfectionRki: boolean;
+  allergenFree: boolean;
+  fragranceLevel: 'NEUTRAL' | 'FRISCH' | 'STARK_CHEMISCH';
+  foamLevel: 'SCHAUMARM' | 'NORMAL' | 'AKTIVSCHAUM';
+  reputationBonus: number;
+  description: string;
+}
+
+export interface ChemicalStock {
+  brandId: ChemicalBrandId;
+  phGroup: PhGroup;
+  litersRemaining: number;
+}
+
+export type MachineBrandId =
+  | 'KERCHER'
+  | 'NILSFISK'
+  | 'NUMMY'
+  | 'UNGAR'
+  | 'HAKO_MAT'
+  | 'TASKI_PRO'
+  | 'VERMOP'
+  | 'SPRUTZ_EX';
+
+export type MachineClass = 'MANUAL' | 'CONSUMER' | 'COMMERCIAL' | 'INDUSTRIAL';
+export type MachineCategory =
+  | 'MANUAL_SYSTEM'
+  | 'VACUUM'
+  | 'SCRUBBER'
+  | 'EXTRACTOR'
+  | 'OSMOSE'
+  | 'STEAM'
+  | 'PRESSURE_WASHER';
+
+export interface MachineItem {
+  id: string;
+  name: string;
+  brand: MachineBrandId;
+  parodyOf: string;
+  machineClass: MachineClass;
+  category: MachineCategory;
+  price: number;
+  speedFactor: number;
+  noiseDb: number;
+  batteryMinutes: number;
+  weightKg: number;
+  tankLiters: number;
+  maintenanceCostMonthly: number;
+  condition: number;
+  brokenDown?: boolean;
+  requiresTransporter: boolean;
+  suitableServices: ServiceType[];
+  description: string;
+}
+
+export type EmploymentType = 'INHABER' | 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' | 'VORARBEITER';
+export type CertificateType = 'BASIS' | 'RKI' | 'HOEHENARBEIT' | 'GRUNDREINIGUNG' | 'PSA_BIO';
+export type LanguageSkill = 'C2_MUTTERSPRACHE' | 'B2_GUT' | 'A2_BASIS' | 'KAUM_DEUTSCH';
+
+export type EmployeeTrait =
+  | 'PERFEKTIONIST'
+  | 'FRUEHAUFSTEHER'
+  | 'ANPACKER'
+  | 'KUNDENLIEBLING'
+  | 'ORGANISATIONSTALENT'
+  | 'CHEMIE_PROFI'
+  | 'MASCHINEN_FLUESSTERER'
+  | 'STAHL_MAGEN'
+  | 'NACHTEULE'
+  | 'SPRINGER_MENTALITAET'
+  | 'MORGENMUFFEL'
+  | 'SCHLAMPIG'
+  | 'CHEMIESKEPTIKER'
+  | 'RUECKENPROBLEME'
+  | 'EINZELGAENGER'
+  | 'GERUCHSEMPFINDLICH'
+  | 'TECHNIK_MUFFEL'
+  | 'QUATSCHTASSE'
+  | 'SCHLUESSEL_SCHUSSEL'
+  | 'NOERGELER';
+
+export interface EmployeeStats {
+  tempo: number;
+  sorgfalt: number;
+  belastbarkeit: number;
+  zuverlaessigkeit: number;
+  chemieKompetenz: number;
+  kundenumgang: number;
+  technikAffinitaet: number;
+  stressresistenz: number;
+}
+
+export interface Employee {
+  id: string;
+  name: string;
+  age: number;
+  backgroundStory: string;
+  languageLevel: LanguageSkill;
+  employmentType: EmploymentType;
+  hourlyGross: number;
+  hasDrivingLicense: boolean;
+  hasOwnCar: boolean;
+  hasFamily: boolean;
+  childrenCount: number;
+  familyNote: string;
+  certificates: CertificateType[];
+  stats: EmployeeStats;
+  traits: EmployeeTrait[];
+  revealedTraits: EmployeeTrait[];
+  shiftsWorked: number;
+  exhaustion: number;
+  morale: number;
+  loyalty: number;
+  monthlyHoursWorked: number;
+  monthlyEarningsGross: number;
+  warningsCount: number;
+}
+
+export type RecruitmentChannel = 'KLEINANZEIGEN' | 'ARBEITSAGENTUR' | 'EMPFEHLUNG';
+
+export interface Applicant {
+  id: string;
+  name: string;
+  age: number;
+  backgroundStory: string;
+  languageLevel: LanguageSkill;
+  desiredType: Exclude<EmploymentType, 'INHABER'>;
+  desiredHourlyGross: number;
+  hasDrivingLicense: boolean;
+  hasOwnCar: boolean;
+  hasFamily: boolean;
+  childrenCount: number;
+  familyNote: string;
+  certificates: CertificateType[];
+  resumeSummary: string;
+  coverLetterHint: string;
+  jobHopsLastYear: number;
+  hiddenStats: EmployeeStats;
+  hiddenTraits: EmployeeTrait[];
+  visibleTraits: EmployeeTrait[];
+  channel: RecruitmentChannel;
+  createdDay: number;
+}
+
+// Office Staff (Büropersonal)
+export type OfficeRole = 'DISPOSITION' | 'BUCHHALTUNG' | 'VERTRIEB';
+
+export interface OfficeEmployee {
+  id: string;
+  name: string;
+  role: OfficeRole;
+  monthlySalaryGross: number;
+  efficiencyBonus: number;
+  description: string;
+}
+
+// Marketing Campaigns in Büro-PC
+export type MarketingChannel = 'RADIO' | 'NEWSPAPER' | 'ONLINE' | 'TV';
+
+export interface MarketingCampaign {
+  id: string;
+  channel: MarketingChannel;
+  title: string;
+  weeklyCost: number;
+  privatReachBonus: number;
+  gewerbeReachBonus: number;
+  extraOffersPerCycle: number;
+  active: boolean;
+}
+
+// Car Dealerships & Fleet (Autohändler, Kauf & Leasing)
+export interface FleetVehicle {
+  id: string;
+  dealerName: string;
+  modelName: string;
+  vehicleClass: 'KOMBI' | 'KASTENWAGEN' | 'TRANSPORTER_RAMPE';
+  canCarryHeavyMachines: boolean;
+  acquisitionType: 'BUY' | 'LEASE';
+  buyPrice: number;
+  monthlyLease: number;
+  dailyFuel: number;
+  condition: number;
+}
+
+export interface DealerOffer {
+  id: string;
+  dealerName: string;
+  dealerTier: 'GEBRAUCHT' | 'NUTZFAHRZEUG' | 'LEASING_PRO';
+  modelName: string;
+  vehicleClass: FleetVehicle['vehicleClass'];
+  canCarryHeavyMachines: boolean;
+  buyPrice: number;
+  monthlyLease: number;
+  leaseDownPayment: number;
+  dailyFuel: number;
+  initialCondition: number;
+  description: string;
+}
+
+export interface FounderLifeState {
+  monthlyPersonalDraw: number; // €1100 - €2400
+  stressLevel: number; // 0 - 100
+  familyHappiness: number; // 0 - 100
+}
+
+export interface JobOffer {
+  id: string;
+  title: string;
+  clientName: string;
+  segment: CustomerSegment;
+  serviceType: ServiceType;
+  districtId: string;
+  areaM2: number;
+  surface: SurfaceType;
+  pollution: PollutionLevel;
+  requiredShift: ShiftType;
+  frequencyPerWeek: number;
+  isUrgentNotdienst: boolean;
+  requiresEco: boolean;
+  requiresRki: boolean;
+  requiresHeightCert?: boolean;
+  maxNoiseDb?: number;
+  paymentTermDays: number;
+  isSubcontractFromCorp?: boolean;
+  expiresInDays: number;
+}
+
+export interface ActiveContract {
+  id: string;
+  offer: JobOffer;
+  pricingPackage: PricingPackageId;
+  agreedHourlyRateNet: number;
+  estimatedHoursPerVisit: number;
+  selectedBrand: ChemicalBrandId;
+  selectedPh: PhGroup;
+  assignedMachineId: string | null;
+  assignedEmployeeId: string;
+  scheduledDays: number[];
+  subcontractedToPartner: boolean;
+  partnerCutPercent: number;
+  satisfaction: number;
+  clientLoyalty: number;
+  customerStatus: CustomerStatus;
+  weeksActive: number;
+  cleanVisitsStreak: number;
+  hasKey: boolean;
+}
+
+export interface ZusatzauftragOffer {
+  id: string;
+  contractId: string;
+  clientName: string;
+  customerStatus: CustomerStatus;
+  title: string;
+  serviceType: ServiceType;
+  areaM2: number;
+  payoutNet: number;
+  hoursNeeded: number;
+  createdDay: number;
+}
+
+export interface PoachingAlert {
+  id: string;
+  contractId: string;
+  clientName: string;
+  competitorName: string;
+  discountOfferedPercent: number;
+  createdDay: number;
+}
+
+export interface PendingInvoice {
+  id: string;
+  clientName: string;
+  amountNet: number;
+  vatAmount: number;
+  dueDay: number;
+  segment: CustomerSegment;
+}
+
+export interface Complaint {
+  id: string;
+  contractId: string;
+  clientName: string;
+  employeeId: string;
+  reason: string;
+  severity: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
+  invoiceDeductionPercent: number;
+  createdDay: number;
+}
+
+export interface DialogueEvent {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  contractTitle: string;
+  districtClass: DistrictClass;
+  triggerType: 'EKEL_ANGST' | 'UEBERLASTUNG' | 'TEAM_KONFLIKT' | 'FAMILIE_NOTFALL';
+  quoteText: string;
+}
+
+export interface AuthorityInspection {
+  id: string;
+  authority: 'ZOLL_SCHWARZARBEIT' | 'ORDNUNGSAMT' | 'GESUNDHEITSAMT_RKI';
+  title: string;
+  description: string;
+  baseFine: number;
+  createdDay: number;
+}
+
+export interface CompetitorFirm {
+  id: string;
+  name: string;
+  tier: 'DUMPING' | 'SUB_PARTNER' | 'FAMILIENBETRIEB' | 'SPEZIALIST' | 'KONZERN';
+  specialty: string;
+  employeesCount: number;
+  priceMultiplier: number;
+  reputation: number;
+  buyoutPrice: number;
+  monthlyProfit: number;
+  contractsCount: number;
+  canActAsSubcontractor: boolean;
+  subcontractorCutPercent: number;
+}
+
+export interface FounderSetup {
+  scenarioId: ScenarioId;
+  companyName: string;
+  founderName: string;
+  hasAusbildung: boolean;
+  hasExperience: boolean;
+  capitalTier: 'SPARER' | 'MITTELWEG' | 'KREDIT';
+  germanLevel: 'B2_C1' | 'A2_B1';
+  taxStatus: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG';
+  hqDistrictId: string;
+  hqPremiseType: HqPremiseType;
+  cityName: string;
+  districts: District[];
+  travelMatrix: Record<string, Record<string, number>>;
+}
+
+export interface DailyLogEntry {
+  day: number;
+  type: 'INFO' | 'SUCCESS' | 'WARNING' | 'DANGER';
+  text: string;
+}
+
+export interface TenderBid {
+  competitorId: string;
+  firmName: string;
+  tier: CompetitorFirm['tier'] | 'PLAYER';
+  hourlyRateNet: number;
+  visitTotalNet: number;
+  qualityScore: number;
+  ecoScore: number;
+  totalScore: number;
+  disqualifiedDumping: boolean;
+  note: string;
+}
+
+export interface ActiveTenderSession {
+  offer: JobOffer;
+  round: 1 | 2 | 3;
+  isPublicTender: boolean;
+  weighting: {
+    priceWeight: number;
+    qualityWeight: number;
+    ecoWeight: number;
+  };
+  pricingPackage: PricingPackageId;
+  playerHourlyRateNet: number;
+  playerQualityBonusAdded: boolean;
+  playerFreeDeepCleanAdded: boolean;
+  brandId: ChemicalBrandId;
+  phGroup: PhGroup;
+  machineId: string | null;
+  employeeId: string;
+  scheduledDays: number[];
+  asSubcontractor: boolean;
+  partnerCutPercent: number;
+  bids: TenderBid[];
+}
+
+export type ClothColor = 'ROT' | 'GELB' | 'BLAU' | 'GRUEN';
+
+export interface ObjectRoom {
+  id: string;
+  name: string;
+  areaM2: number;
+  surface: SurfaceType;
+  clothColor: ClothColor;
+  progress: number;
+  quality: number;
+  status: 'PENDING' | 'IN_PROGRESS' | 'DONE' | 'SKIPPED_TIME_OUT' | 'DAMAGED';
+  warningFlag?: string;
+}
+
+export interface LiveShiftPreview {
+  contractId: string;
+  contractTitle: string;
+  clientName: string;
+  districtName: string;
+  employeeName: string;
+  hasChemieSkeptiker: boolean;
+  brandName: string;
+  phGroup: PhGroup;
+  totalMinutesBudget: number;
+  rooms: ObjectRoom[];
+}
+
+// ---- v0.9: Kundenstamm (Stammkunden-System) ----
+export interface CustomerRecord {
+  name: string;
+  segment: CustomerSegment;
+  status: CustomerStatus;
+  jobsDone: number;
+  avgQuality: number;
+  lastJobDay: number;
+}
