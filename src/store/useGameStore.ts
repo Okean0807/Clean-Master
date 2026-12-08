@@ -5,7 +5,7 @@ import type {
 } from '../types/game';
 import type { GameData } from '../types/state';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
-import { liveCompetitor } from '../engine/competitors';
+import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
 import { advanceShift, firmSubCut, SHIFTS } from '../engine/simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
@@ -18,7 +18,7 @@ const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
-  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], teamClimate: 60,
+  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], teamClimate: 60, shiftResults: [],
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
 });
 
@@ -173,7 +173,10 @@ export const useGameStore = create<GameStore>()(
           return fail(`Absage: ${offer.clientName} hat ein günstigeres/besseres Angebot erhalten.`);
         }
         const contract = makeContract(s, offer, { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, effectiveRate: rate });
-        set({ contracts: [...s.contracts, contract], offers: remaining, log: [{ day: s.day, type: 'SUCCESS' as const, text: `Zuschlag: ${offer.title} zu ${rate.toFixed(2)} €/h${partner ? ` (Partner ${partner.name})` : ''}.` }, ...s.log].slice(0, 120) });
+        const react = { market: JSON.parse(JSON.stringify(s.market ?? {})) as GameData['market'], ownedFirms: s.ownedFirms };
+        const reactLog: GameData['log'] = [];
+        if (!offer.isSubcontractFromCorp && !partner) reactToPlayer(react, { kind: 'QUICK_WIN', rate, market }, (type, text) => reactLog.push({ day: s.day, type, text }));
+        set({ contracts: [...s.contracts, contract], offers: remaining, market: react.market, log: [...reactLog, { day: s.day, type: 'SUCCESS' as const, text: `Zuschlag: ${offer.title} zu ${rate.toFixed(2)} €/h${partner ? ` (Partner ${partner.name})` : ''}.` }, ...s.log].slice(0, 120) });
         return ok(`Zuschlag! ${offer.title}`);
       },
 

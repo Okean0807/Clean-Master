@@ -1,14 +1,15 @@
 import type {
-  ActiveContract, CustomerStatus, DailyLogEntry, Employee, JobOffer, MachineItem, ShiftType, WeatherType,
+  ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, JobOffer, MachineItem, ShiftType, WeatherType,
 } from '../types/game';
 import type { GameData, MonthReport } from '../types/state';
 import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
 import { generateApplicant } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
+import { DAMAGE_PENALTY, CROSS_PENALTY, evaluateRooms, overallQuality, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
-import { liveCompetitor, liveCompetitors, marketPressure, updateCompetitors } from './competitors';
-import { createComplaint, expireEvents, maybeDialogue, maybeInspection } from './events';
+import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
+import { createComplaint, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
 
 export const SHIFTS: ShiftType[] = ['FRUEH', 'TAG', 'SPAET'];
 export const SHIFT_LABEL: Record<ShiftType, string> = { FRUEH: 'Frühschicht', TAG: 'Tagschicht', SPAET: 'Spätschicht' };
@@ -89,7 +90,18 @@ export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: s
   return s.ownedFirms.includes(firmId) ? 10 : f.subcontractorCutPercent;
 };
 
-function traitMod(emp: Employee, shift: ShiftType) {
+/** Deterministischer Teil der Einsatzqualität (ohne Zufall) – Grundlage für Simulation und Visualizer-Prognose. */
+export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate'>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
+  let q = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod - emp.exhaustion * 0.15;
+  if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) q += 4;
+  q += (s.teamClimate - 50) * 0.08;
+  if (o.requiresEco && !brand?.ecoCertified) q -= 22;
+  if (o.requiresRki && !brand?.disinfectionRki) q -= 30;
+  if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) q -= 10;
+  return q;
+}
+
+export function traitMod(emp: Employee, shift: ShiftType) {
   let q = 0;
   let t = 1;
   const has = (x: Employee['traits'][number]) => emp.traits.includes(x);
@@ -186,12 +198,9 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
   const travelH = travelMinutes(s, o.districtId) / 60;
 
-  let quality = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod + (r() - 0.5) * 16 - emp.exhaustion * 0.15;
-  if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) quality += 4;
-  quality += (s.teamClimate - 50) * 0.08;
-  if (o.requiresEco && !brand?.ecoCertified) quality -= 22;
-  if (o.requiresRki && !brand?.disinfectionRki) quality -= 30;
-  if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) quality -= 10;
+  const baseQ = baseQuality(s, o, emp, brand, qMod) + (r() - 0.5) * 16;
+  let chemPenalty = 0;
+  let visitPenalty = 0;
 
   // ---- Chemie-Lager ----
   const need = chemLitersNeeded(s, o, c.selectedBrand);
@@ -204,33 +213,32 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     // Teilmenge / Leerstand: Qualität und Tempo leiden
     const share = need > 0 ? have / need : 0;
     if (stock) stock.litersRemaining = 0;
-    quality -= 30 * (1 - share);
+    chemPenalty = 30 * (1 - share);
     hours = Math.round(hours * (1 + 0.3 * (1 - share)) * 10) / 10;
     addLog(s, 'DANGER', `${o.title}: Chemie leer (${brand?.name}, ${c.selectedPh})! Nachbestellen im Lager-Tab.`);
   }
 
-  // ---- pH-Verträglichkeit & Oberflächenrisiko ----
-  const compat = PH_COMPAT[o.surface][c.selectedPh];
-  const dmgMod = brand?.damageRiskModifier ?? 1;
-  let damageChance = compat === 'DAMAGE' ? 0.45 * dmgMod : compat === 'RISK' ? 0.1 * dmgMod : (o.surface === 'MARMOR_NATURSTEIN' || o.surface === 'PARKETT') ? 0.03 * dmgMod : 0;
-  if (compat === 'BEST') quality += 4;
-  if (compat === 'RISK') quality -= 8;
+  // ---- Räume: pH-Verträglichkeit & Oberflächenrisiko je Raum (gemeinsames Modell mit dem Visualizer) ----
+  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp });
 
   // ---- Geräte-Verschleiß & Risiken ----
   if (machine) {
-    const aggressive = machine.category === 'SCRUBBER' || machine.category === 'PRESSURE_WASHER';
-    if (aggressive && (o.surface === 'PARKETT' || o.surface === 'MARMOR_NATURSTEIN')) damageChance += 0.1 + (100 - machine.condition) / 500;
     const careful = emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1;
     machine.condition = clamp(Math.round((machine.condition - (1.5 + r() * 1.5) * careful) * 10) / 10, 0, 100);
     const breakChance = machine.condition < 40 ? (40 - machine.condition) / 150 : 0;
-    if (chance(r, breakChance)) { machine.brokenDown = true; quality -= 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
+    if (chance(r, breakChance)) { machine.brokenDown = true; visitPenalty += 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
     else if (machine.condition < 25) addLog(s, 'WARNING', `${machine.name}: Zustand nur noch ${machine.condition}% – bald Ausfall.`);
   }
-  if (damageChance > 0 && chance(r, damageChance)) {
-    quality -= 35;
-    addLog(s, 'DANGER', `Oberflächenschaden bei ${o.clientName}: ${o.surface} (pH ${c.selectedPh}${machine ? `, ${machine.name}` : ''})!`);
-  }
-  quality = Math.round(clamp(quality, 5, 100));
+  const roomResults: RoomResult[] = roomEvals.map((re) => {
+    let q = baseQ + re.qAdj - chemPenalty - visitPenalty;
+    const damaged = re.damageChance > 0 && chance(r, re.damageChance);
+    const crossContaminated = re.crossChance > 0 && chance(r, re.crossChance);
+    if (damaged) { q -= DAMAGE_PENALTY; addLog(s, 'DANGER', `Oberflächenschaden bei ${o.clientName} (${re.name}): ${re.surface} (pH ${c.selectedPh}${machine ? `, ${machine.name}` : ''})!`); }
+    if (crossContaminated) { q -= CROSS_PENALTY; addLog(s, 'DANGER', `Kreuzkontamination bei ${o.clientName} (${re.name}): rotes Tuch in der Küche – Tuchwechsel vergessen!`); }
+    return { name: re.name, color: re.color, surface: re.surface, quality: Math.round(clamp(q, 5, 100)), damaged, crossContaminated };
+  });
+  const quality = overallQuality(roomEvals.map((re, i) => ({ share: re.share, quality: roomResults[i].quality })));
+  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: emp.name, quality, rooms: roomResults });
 
   const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : hours;
   const { amount, deduction } = bookInvoice(s, c, billedHours * c.agreedHourlyRateNet, quality, r);
@@ -250,6 +258,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 }
 
 function executeShift(s: GameData, r: Rng) {
+  s.shiftResults = [];
   const busy = new Set<string>();
   const ctx: VisitCtx = { busyMachines: new Set() };
   const done: string[] = [];
@@ -305,6 +314,7 @@ function nextDay(s: GameData, r: Rng) {
   }
   s.poaching = s.poaching.filter((p) => s.day - p.createdDay <= 4);
   expireEvents(s, r);
+  runDueInspections(s, r, (t, x) => addLog(s, t, x));
   maybeDialogue(s, r, (t, x) => addLog(s, t, x));
 
   if (weekday(s.day) === 0) nextWeek(s, r);
@@ -339,7 +349,7 @@ function nextWeek(s: GameData, r: Rng) {
     const vipSafe = c.customerStatus === 'VIP_PARTNER' && c.satisfaction >= 75;
     const p = 0.3 * (1 + marketPressure(s)) * (1 - c.clientLoyalty / 100) * (c.satisfaction < 70 ? 1.5 : 0.5);
     if (!vipSafe && !s.poaching.some((x) => x.contractId === c.id) && chance(r, p)) {
-      const comp = pick(r, liveCompetitors(s).filter((x) => x.tier !== 'KONZERN'));
+      const comp = pickRival(s, r);
       s.poaching.push({ id: uid('poach', r), contractId: c.id, clientName: c.offer.clientName, competitorName: comp.name, discountOfferedPercent: randInt(r, 8, 15), createdDay: s.day });
       addLog(s, 'WARNING', `${comp.name} wirbt ${c.offer.clientName} ab – reagiere im Aufträge-Tab!`);
     }

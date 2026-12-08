@@ -17,14 +17,15 @@ export default function MarktView() {
           {liveCompetitors(s).map((f) => {
             const base = COMPETITORS.find((x) => x.id === f.id)!;
             const mood = s.market[f.id]?.mood;
+            const grudge = s.market[f.id]?.grudge ?? 0;
             const arrow = (a: number, b: number) => (a > b ? ' ▲' : a < b ? ' ▼' : '');
             const owned = s.ownedFirms.includes(f.id);
             const chk = checkBuyout(s, f.id);
             return (
-              <tr key={f.id} className="border-t border-slate-800">
-                <td className="py-1.5 font-medium">{f.name}</td><td>{TIER[f.tier]}</td><td>{f.specialty}</td><td>{f.employeesCount}</td><td>{f.reputation}{arrow(f.reputation, base.reputation)}</td><td>{f.priceMultiplier}{arrow(f.priceMultiplier, base.priceMultiplier)}{mood === 'AGGRESSIV' && <span className="ml-1"><Badge tone="red">Preiskampf</Badge></span>}</td><td>{eur(f.monthlyProfit)}</td>
+              <tr key={f.id} className={`border-t border-slate-800 ${f.acquiredBy ? 'opacity-50' : ''}`}>
+                <td className="py-1.5 font-medium">{f.name}</td><td>{TIER[f.tier]}</td><td>{f.specialty}</td><td>{f.employeesCount}</td><td>{f.reputation}{arrow(f.reputation, base.reputation)}</td><td>{f.priceMultiplier}{arrow(f.priceMultiplier, base.priceMultiplier)}{!f.acquiredBy && mood === 'AGGRESSIV' && <span className="ml-1"><Badge tone="red">Preiskampf</Badge></span>}{!f.acquiredBy && grudge > 0 && <span className="ml-1"><Badge tone="amber">Groll {grudge}</Badge></span>}</td><td>{eur(f.monthlyProfit)}</td>
                 <td>{f.canActAsSubcontractor ? `${owned ? 10 : f.subcontractorCutPercent} %` : '–'}</td>
-                <td className="text-right">{owned ? <Badge tone="green">in Besitz</Badge> : <Btn disabled={!chk.ok} onClick={() => { const r = s.buyFirm(f.id); if (!r.ok) alert(r.message); }}>{eur(f.buyoutPrice)}</Btn>}{!owned && !chk.ok && <div className="text-xs text-slate-500">{chk.reason}</div>}</td>
+                <td className="text-right">{f.acquiredBy ? <Badge tone="slate">von {liveCompetitors(s).find((x) => x.id === f.acquiredBy)?.name} übernommen</Badge> : owned ? <Badge tone="green">in Besitz</Badge> : <Btn disabled={!chk.ok} onClick={() => { const r = s.buyFirm(f.id); if (!r.ok) alert(r.message); }}>{eur(f.buyoutPrice)}</Btn>}{!owned && !f.acquiredBy && !chk.ok && <div className="text-xs text-slate-500">{chk.reason}</div>}</td>
               </tr>
             );
           })}

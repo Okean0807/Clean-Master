@@ -8,7 +8,7 @@ import type {
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
 import { cloneData, estimateHours, firmSubCut } from './simulation';
-import { liveCompetitor, liveCompetitors } from './competitors';
+import { liveCompetitor, liveCompetitors, reactToPlayer } from './competitors';
 import { clamp, shuffle, uid, type Rng } from './rng';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
@@ -50,7 +50,7 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
   if (s.contracts.length >= HQ_PREMISES[s.hq.premiseType].maxContracts) return 'Kapazität deines Standorts erreicht.';
   if (a.partnerId) {
     const f = liveCompetitor(s, a.partnerId);
-    if (!f || !f.canActAsSubcontractor) return 'Dieser Betrieb arbeitet nicht als Subunternehmer.';
+    if (!f || !f.canActAsSubcontractor || f.acquiredBy) return 'Dieser Betrieb arbeitet nicht (mehr) als Subunternehmer.';
     if (offer.requiresRki && !(f.specialty.includes('RKI') || f.tier === 'KONZERN')) return `${f.name} hat keine RKI-Zulassung.`;
     return null;
   }
@@ -172,7 +172,7 @@ export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r:
   const market = marketRate(offer, district);
   const partner = input.partnerId ? liveCompetitor(s, input.partnerId) : undefined;
   const big = offer.segment === 'GROSSKONZERN' || offer.areaM2 >= 800;
-  const pool = liveCompetitors(s).filter((f) => !s.ownedFirms.includes(f.id) && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
+  const pool = liveCompetitors(s).filter((f) => !s.ownedFirms.includes(f.id) && !f.acquiredBy && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
   const rivals = shuffle(r, pool).slice(0, 4);
   const base: ActiveTenderSession = {
     offer, round: 1, isPublicTender: true, weighting: tenderWeights(offer), pricingPackage: input.pricingPackage,
@@ -236,7 +236,14 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
   n.tender = null;
   n.offers = n.offers.filter((x) => x.id !== o.id);
   const log = (type: 'SUCCESS' | 'WARNING', text: string) => { n.log = [{ day: n.day, type, text }, ...n.log].slice(0, 120); };
-  if (!result.won) { log('WARNING', `Ausschreibung ${o.title} verloren: ${result.message}`); return n; }
+  const district = n.setup?.districts.find((d) => d.id === o.districtId);
+  const mkt = marketRate(o, district);
+  const cLog = (t: 'INFO' | 'WARNING', text: string) => { n.log = [{ day: n.day, type: t, text }, ...n.log].slice(0, 120); };
+  if (!result.won) {
+    log('WARNING', `Ausschreibung ${o.title} verloren: ${result.message}`);
+    reactToPlayer(n, { kind: 'TENDER_LOSS', rate: session.playerHourlyRateNet, market: mkt, winnerId: result.winner.competitorId }, cLog);
+    return n;
+  }
   const me = session.bids.find((b) => b.competitorId === 'PLAYER')!;
   const emp = n.employees.find((e) => e.id === session.employeeId);
   if (session.playerFreeDeepCleanAdded) {
@@ -248,6 +255,8 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
   n.contracts.push(c);
   n.reputation = clamp(n.reputation + (o.segment === 'GROSSKONZERN' ? 2 : 1), 0, 100);
   log('SUCCESS', `Ausschreibung gewonnen: ${o.title} zu ${me.hourlyRateNet.toFixed(2)} €/h.`);
+  const runnerUp = [...session.bids].filter((b) => b.competitorId !== 'PLAYER' && !b.disqualifiedDumping).sort((a, b) => b.totalScore - a.totalScore)[0];
+  reactToPlayer(n, { kind: 'TENDER_WIN', rate: me.hourlyRateNet, market: mkt, rivalIds: runnerUp ? [runnerUp.competitorId] : [] }, cLog);
   return n;
 }
 
@@ -257,6 +266,7 @@ export function checkBuyout(s: GameData, firmId: string): { ok: boolean; price: 
   const f = liveCompetitor(s, firmId);
   if (!f) return { ok: false, price: 0, reason: 'Unbekannte Firma.' };
   if (s.ownedFirms.includes(firmId)) return { ok: false, price: 0, reason: 'Bereits übernommen.' };
+  if (f.acquiredBy) return { ok: false, price: 0, reason: `Bereits von ${liveCompetitor(s, f.acquiredBy)?.name ?? 'einem Konkurrenten'} übernommen.` };
   if (f.tier === 'KONZERN') return { ok: false, price: f.buyoutPrice, reason: 'Konzerne stehen nicht zum Verkauf.' };
   if (s.reputation < 30) return { ok: false, price: f.buyoutPrice, reason: 'Reputation ≥ 30 nötig (Bank-Finanzierung).' };
   if (s.cash < f.buyoutPrice) return { ok: false, price: f.buyoutPrice, reason: 'Nicht genug Geld.' };

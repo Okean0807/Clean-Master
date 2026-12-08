@@ -17,13 +17,14 @@ export default function EreignisseView() {
               <div key={e.id} className="rounded border border-slate-700 bg-slate-950 p-3">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{KIND[e.kind].icon} {e.title}</span>
-                  <Badge tone={KIND[e.kind].tone}>{e.kind === 'COMPLAINT' ? `Beschwerde · ${e.severity}` : e.kind === 'INSPECTION' ? AUTHORITY_LABEL[e.authority!] : 'Personal'}</Badge>
+                  <Badge tone={KIND[e.kind].tone}>{e.kind === 'COMPLAINT' ? `Beschwerde · ${e.severity}` : e.kind === 'INSPECTION' ? `${AUTHORITY_LABEL[e.authority!]}${e.phase === 'NOTICE' ? ' · Vorwarnung' : e.followUp ? ' · Nachkontrolle' : ''}` : 'Personal'}</Badge>{e.kind === 'INSPECTION' && e.risk && <Badge tone={e.risk === 'HOCH' ? 'red' : e.risk === 'MITTEL' ? 'amber' : 'green'}>Risiko {e.risk}</Badge>}
                   <span className="ml-auto text-xs text-slate-500">noch {Math.max(0, e.expiresDay - s.day)} Tag(e)</span>
                 </div>
                 <p className="mb-2 text-sm text-slate-300">{e.text}</p>
                 {e.kind === 'INSPECTION' && (
                   <div className="mb-2 rounded bg-slate-900 p-2 text-xs text-slate-400">
                     {e.violations && e.violations.length > 0 ? <>Mögliche Beanstandungen (Bußgeld ca. {(e.amount ?? 0).toLocaleString('de-DE')} €):<ul className="ml-4 list-disc">{e.violations.map((v) => <li key={v}>{v}</li>)}</ul></> : 'Dein Betrieb ist aktuell in Ordnung – keine Beanstandung zu erwarten.'}
+                    {e.phase === 'NOTICE' && <div className="mt-1 text-amber-400">Geprüft wird der Zustand am Prüftermin – behebe Mängel bis dahin (Lager, Geräte, Verträge, Personal).</div>}{''}
                   </div>
                 )}
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -38,6 +39,11 @@ export default function EreignisseView() {
             ))}
           </div>
         </Card>
+        {s.inspections.length > 0 && (
+          <Card title="Anstehende Kontrollen">
+            <ul className="space-y-1 text-sm">{s.inspections.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-2 border-t border-slate-800 py-1"><b>{AUTHORITY_LABEL[x.authority]}</b>{x.followUp && <Badge tone="red">Nachkontrolle</Badge>}{x.prepared && <Badge tone="green">vorbereitet</Badge>}<span className="ml-auto text-slate-400">Tag {x.dueDay + 1} (in {Math.max(0, x.dueDay - s.day)} Tagen)</span></li>)}</ul>
+          </Card>
+        )}
         <Card title="Verlauf der Entscheidungen">
           {s.eventHistory.length === 0 ? <p className="text-sm text-slate-500">Noch keine Entscheidungen getroffen.</p> : (
             <ul className="space-y-1 text-sm">{s.eventHistory.map((h, i) => <li key={i} className="border-t border-slate-800 py-1"><span className="mr-1 text-slate-600">T{h.day + 1}</span><b>{h.title}</b> – {h.choice} <span className="text-slate-400">→ {h.effect}</span></li>)}</ul>

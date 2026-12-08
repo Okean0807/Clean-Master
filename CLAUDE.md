@@ -41,8 +41,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `engine/competitors.ts`: `GameData.market` hält Abweichungen vom Katalog; **alle Engine-Zugriffe über `liveCompetitors(s)`/`liveCompetitor(s,id)`** (nie direkt `COMPETITORS`). Monatlicher Marktzug (`updateCompetitors`): Preis, Ruf, Aufträge, Stimmung (`AGGRESSIV` erhöht Abwerbe-Druck).
 - UI: Tab „Ereignisse“, Markt-Tab mit Trendpfeilen/Preiskampf-Badge. Store: `resolveEvent`; Auto-Stopp bei neuem Ereignis.
 
+## v1.2 — Raum-Modell, Kontrollen mit Vorwarnung, reagierende Konkurrenz
+- `engine/roomModel.ts`: **gemeinsames Raum-Modell** für Simulation (`runVisit`) und Visualizer: Raumvorlagen, pH-Verträglichkeit je Raum, Schadensrisiko, Kreuzkontamination (Rot→Grün, Tuchwechsel), `overallQuality`. `simulation.baseQuality()` ist der deterministische Qualitätsanteil. Ohne Zufall/Zwischenfall ist Prognose = Ergebnis (Test). `GameData.shiftResults` hält die tatsächlichen Raumergebnisse der letzten Schicht (UI vergleicht mit der Prognose).
+- Behörden: `GameData.inspections` (Prüftermine). Wöchentlich Vorwarnung (3 Tage, Risiko NIEDRIG/MITTEL/HOCH, Vorbereitung 150 € = −40 % Bußgeld); am Prüftermin zählt der **aktuelle Zustand**; bei Verstoß Nachkontrolle nach 14 Tagen (×1,5, bei erneutem Verstoß Ruf −2, keine Endlos-Kette).
+- Konkurrenz: `reactToPlayer` (Niedrigpreise <92 % Markt, Tender-Siege/-Niederlagen → Groll, Preissenkung, Preiskampf), `pickRival` gewichtet Abwerbung nach Groll; `aiTakeover` (stärkerer Betrieb kauft schwächeren, max. 3/Spiel, `acquiredBy`; Partnerverträge werden umgehängt/gelöst). Immer `liveCompetitors(s)` nutzen und `!acquiredBy` filtern.
+- Deploy: `main` = Arbeitsbranch (fast-forward), Vercel-Production-Branch `main`.
+
 ## Roadmap (offen)
-1. Visualizer an echte Raum-Simulation koppeln (heute Prognose; Nebenräume wirken nicht auf Ergebnis), Behörden mit Vorwarnung/Wiederholungsprüfungen.
-2. Konkurrenten reagieren auf Spieler-Angebote und übernehmen sich gegenseitig.
+1. Raum-Zeitbudget (Rooms ohne Zeit → SKIPPED_TIME_OUT), Gerät/Tuchwechsel als Spieler-Entscheidung statt Zufall.
+2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Preisverhandlungen/Gegenangebote.
 3. Balancing (Umsatz stark seed-abhängig, tendenziell großzügig), Kleinunternehmer-Umsatzgrenze.
 4. Konkurrenz-Dynamik (Firmen wachsen/kaufen sich gegenseitig), Verkauf der eigenen Firma, Chemie-Rabatte bei Großabnahme.

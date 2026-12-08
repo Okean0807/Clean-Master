@@ -32,7 +32,13 @@ export interface PendingEvent {
   /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
   amount?: number;
   violations?: string[];
+  /** Behörde: NOTICE = Vorwarnung (Zustand jetzt prüfen/beheben), ACTIVE = Prüfer sind da. */
+  phase?: 'NOTICE' | 'ACTIVE';
+  followUp?: boolean;
+  inspectionId?: string;
+  risk?: 'NIEDRIG' | 'MITTEL' | 'HOCH';
 }
+export interface ScheduledInspection { id: string; authority: Authority; dueDay: number; prepared: boolean; followUp: boolean }
 export interface EventHistoryEntry { day: number; title: string; choice: string; effect: string }
 
 export const AUTHORITY_LABEL: Record<Authority, string> = { ZOLL_SCHWARZARBEIT: 'Zoll (Schwarzarbeit)', ORDNUNGSAMT: 'Ordnungsamt', GESUNDHEITSAMT_RKI: 'Gesundheitsamt / RKI' };
@@ -90,22 +96,51 @@ export function createComplaint(s: GameData, c: ActiveContract, quality: number,
   log('WARNING', `📣 Beschwerde von ${c.offer.clientName} – Entscheidung nötig (Ereignisse-Tab).`);
 }
 
+export const inspectionRisk = (fine: number): 'NIEDRIG' | 'MITTEL' | 'HOCH' => (fine <= 0 ? 'NIEDRIG' : fine < 1000 ? 'MITTEL' : 'HOCH');
+export const PREPARE_COST = 150;
+const INTRO: Record<Authority, string> = { ZOLL_SCHWARZARBEIT: 'prüft Lohnunterlagen und Beschäftigungsverhältnisse', ORDNUNGSAMT: 'kontrolliert Lärm, Gewerbeauflagen und Transport', GESUNDHEITSAMT_RKI: 'prüft Desinfektionsmittel und Gefahrstofflagerung' };
+
+/** Wöchentlicher Wurf: kündigt eine Kontrolle an (Vorwarnung 3 Tage). Der Zustand zum Prüftermin entscheidet über das Bußgeld. */
 export function maybeInspection(s: GameData, r: Rng, log: Logger): void {
-  if (s.day < 14 || (s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'INSPECTION')) return;
+  if (s.day < 14 || (s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'INSPECTION' && e.phase === 'NOTICE') || (s.inspections ?? []).some((x) => !x.followUp)) return;
   if (!chance(r, 0.12)) return;
   const a = pick(r, ['ZOLL_SCHWARZARBEIT', 'ORDNUNGSAMT', 'GESUNDHEITSAMT_RKI'] as const);
+  const insp: ScheduledInspection = { id: uid('insp', r), authority: a, dueDay: s.day + 3, prepared: false, followUp: false };
+  s.inspections.push(insp);
   const { violations, fine } = inspectionViolations(s, a);
-  const intro = { ZOLL_SCHWARZARBEIT: 'Der Zoll prüft Lohnunterlagen und Beschäftigungsverhältnisse.', ORDNUNGSAMT: 'Das Ordnungsamt kontrolliert Lärm, Gewerbeauflagen und Transport.', GESUNDHEITSAMT_RKI: 'Das Gesundheitsamt prüft Desinfektionsmittel und Gefahrstofflagerung.' }[a];
+  const risk = inspectionRisk(fine);
   s.events.push({
-    id: uid('ev', r), kind: 'INSPECTION', title: `Kontrolle: ${AUTHORITY_LABEL[a]}`, authority: a, amount: fine, violations,
-    text: `${intro} Die Prüfer stehen vor der Tür. Wie gehst du vor?`, createdDay: s.day, expiresDay: s.day + 3,
+    id: uid('ev', r), kind: 'INSPECTION', phase: 'NOTICE', title: `Ankündigung: ${AUTHORITY_LABEL[a]}`, authority: a, amount: fine, violations, risk, inspectionId: insp.id,
+    text: `${AUTHORITY_LABEL[a]} ${INTRO[a]} und kommt in 3 Tagen (Tag ${insp.dueDay + 1}). Risiko nach aktuellem Stand: ${risk}. Behebe Mängel bis dahin – geprüft wird der Zustand am Prüftermin.`,
+    createdDay: s.day, expiresDay: s.day + 2,
     options: [
-      { id: 'COOPERATE', label: 'Offen kooperieren, Unterlagen vorlegen', hint: 'Verstöße kosten das volle Bußgeld; ohne Verstoß +Ruf' },
-      { id: 'LAWYER', label: 'Steuerberater/Anwalt hinzuziehen (250 €)', hint: 'Bußgeld halbiert, Ruf bleibt stabil' },
-      { id: 'STALL', label: 'Zeit schinden / ausweichen', hint: 'Verstöße: doppeltes Bußgeld & Rufschaden; ohne Verstoß nur Misstrauen' },
+      { id: 'PREPARE', label: `Unterlagen ordnen & vorbereiten (${PREPARE_COST} €)`, hint: 'Bußgeld bei Verstößen −40 %' },
+      { id: 'WAIT', label: 'Abwarten', hint: 'Kostenlos – Zeit, Mängel selbst zu beheben' },
     ],
   });
-  log('WARNING', `🏛 ${AUTHORITY_LABEL[a]} kündigt sich an – Entscheidung nötig.`);
+  log('WARNING', `🏛 ${AUTHORITY_LABEL[a]} kündigt Kontrolle für Tag ${insp.dueDay + 1} an (Risiko ${risk}).`);
+}
+
+/** Löst fällige Prüftermine aus (Erst- und Nachkontrollen) – unabhängig vom Ereignis-Limit. */
+export function runDueInspections(s: GameData, r: Rng, log: Logger): void {
+  const due = (s.inspections ?? []).filter((x) => x.dueDay <= s.day);
+  if (!due.length) return;
+  s.inspections = s.inspections.filter((x) => x.dueDay > s.day);
+  for (const x of due) {
+    const { violations, fine } = inspectionViolations(s, x.authority);
+    const amount = Math.round(fine * (x.prepared ? 0.6 : 1) * (x.followUp ? 1.5 : 1));
+    s.events.push({
+      id: uid('ev', r), kind: 'INSPECTION', phase: 'ACTIVE', followUp: x.followUp, title: `${x.followUp ? 'Nachkontrolle' : 'Kontrolle'}: ${AUTHORITY_LABEL[x.authority]}`, authority: x.authority, amount, violations, risk: inspectionRisk(amount),
+      text: `${x.followUp ? 'Die Behörde prüft, ob die Auflagen erfüllt sind – bei erneuten Verstößen drohen höhere Bußgelder (×1,5).' : `${AUTHORITY_LABEL[x.authority]} ${INTRO[x.authority]}.`}${x.prepared ? ' Du hast dich vorbereitet (Bußgeld −40 %).' : ''} Die Prüfer stehen vor der Tür.`,
+      createdDay: s.day, expiresDay: s.day + 1,
+      options: [
+        { id: 'COOPERATE', label: 'Offen kooperieren, Unterlagen vorlegen', hint: 'Verstöße kosten das volle Bußgeld; ohne Verstoß +Ruf' },
+        { id: 'LAWYER', label: 'Steuerberater/Anwalt hinzuziehen (250 €)', hint: 'Bußgeld halbiert, Ruf bleibt stabil' },
+        { id: 'STALL', label: 'Zeit schinden / ausweichen', hint: 'Verstöße: doppeltes Bußgeld & Rufschaden; ohne Verstoß nur Misstrauen' },
+      ],
+    });
+    log('DANGER', `🏛 ${x.followUp ? 'Nachkontrolle' : 'Kontrolle'} durch ${AUTHORITY_LABEL[x.authority]} – Entscheidung nötig!`);
+  }
 }
 
 const DIALOGUE_TEXT: Record<DialogueTrigger, (n: string, ctx: string) => string> = {
@@ -189,6 +224,9 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
     } else if (optionId === 'BLAME') {
       sat(6); if (emp) { emp.warningsCount += 1; morale(-10); loyalty(-4); } climate(-5);
     }
+  } else if (ev.kind === 'INSPECTION' && ev.phase === 'NOTICE') {
+    const insp = s.inspections.find((x) => x.id === ev.inspectionId);
+    if (!expired && optionId === 'PREPARE' && insp) { cash(-PREPARE_COST); insp.prepared = true; parts.push('Kontrolle vorbereitet'); }
   } else if (ev.kind === 'INSPECTION') {
     const fine = ev.amount ?? 0;
     const clean = (ev.violations ?? []).length === 0;
@@ -196,6 +234,9 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
     if (optionId === 'COOPERATE') { if (clean) { rep(0.8); parts.push('keine Beanstandung'); } else { cash(-fine); rep(-0.5); } }
     else if (optionId === 'LAWYER') { cash(-250); if (!clean) cash(Math.round(-fine / 2)); }
     else { if (clean) { rep(-0.5); parts.push('Misstrauen der Behörde'); } else { cash(-fine * 2); rep(-3); } }
+    if (!clean && !ev.followUp) { s.inspections.push({ id: uid('insp', r), authority: ev.authority!, dueDay: s.day + 14, prepared: false, followUp: true }); parts.push('Nachkontrolle in 14 Tagen'); }
+    if (!clean && ev.followUp) { rep(-2); parts.push('wiederholter Verstoß'); }
+    if (clean && ev.followUp) { rep(1); parts.push('Auflagen erfüllt'); }
     if (!clean && ev.authority === 'ZOLL_SCHWARZARBEIT') s.founder.stressLevel = clamp(s.founder.stressLevel + 6, 0, 100);
   } else {
     const t = ev.trigger!;
@@ -229,6 +270,6 @@ export function expireEvents(s: GameData, r: Rng): void {
 /** Bot-/Auto-Strategie: wählt für jede Ereignisart eine vernünftige Option. */
 export function autoPolicy(e: PendingEvent): string {
   if (e.kind === 'COMPLAINT') return e.severity === 'LEICHT' ? 'DISCOUNT' : 'REDO';
-  if (e.kind === 'INSPECTION') return 'COOPERATE';
+  if (e.kind === 'INSPECTION') return e.phase === 'NOTICE' ? (e.risk === 'NIEDRIG' ? 'WAIT' : 'PREPARE') : 'COOPERATE';
   return e.options[0].id;
 }

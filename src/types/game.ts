@@ -407,6 +407,10 @@ export interface CompetitorFirm {
   contractsCount: number;
   canActAsSubcontractor: boolean;
   subcontractorCutPercent: number;
+  /** Dynamik: von welchem Konkurrenten übernommen (nicht mehr am Markt aktiv). */
+  acquiredBy?: string;
+  /** Dynamik: Groll gegen den Spieler (0–3) nach Preisunterbietung/Tender-Siegen. */
+  grudge?: number;
 }
 
 export interface FounderSetup {
@@ -486,6 +490,8 @@ export interface ObjectRoom {
   warningFlag?: string;
   /** Geplantes Zeitbudget des Raums in Minuten (Visualisierung). */
   minutes?: number;
+  /** Wahrscheinlichkeit eines Zwischenfalls in diesem Raum (Schaden/Kreuzkontamination), 0–1. */
+  riskPct?: number;
 }
 
 export interface LiveShiftPreview {
@@ -498,6 +504,8 @@ export interface LiveShiftPreview {
   brandName: string;
   phGroup: PhGroup;
   totalMinutesBudget: number;
+  /** Erwartete Gesamtqualität ohne Zwischenfall (Normalverlauf). */
+  forecastQuality?: number;
   rooms: ObjectRoom[];
 }
 

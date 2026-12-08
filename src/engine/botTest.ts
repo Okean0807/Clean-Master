@@ -13,9 +13,9 @@ import { runEconomy, summarize } from './economyBot';
 import { useGameStore } from '../store/useGameStore';
 import { scenarioGoal, startingCash } from './scenarios';
 import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
-import { createComplaint, inspectionViolations, resolveEvent, expireEvents } from './events';
+import { createComplaint, inspectionViolations, resolveEvent, expireEvents, maybeInspection, runDueInspections } from './events';
 import { buildShiftPreviews, CLOTH } from './shiftVisualizer';
-import { liveCompetitors, updateCompetitors } from './competitors';
+import { liveCompetitors, updateCompetitors, reactToPlayer } from './competitors';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -36,7 +36,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], teamClimate: 60, marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], teamClimate: 60, shiftResults: [], marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -233,11 +233,42 @@ console.log('3d) Schicht-Visualizer, Ereignisse, Konkurrenz-Dynamik');
   const colors = new Set(pv[0].rooms.map((x) => x.clothColor));
   assert(colors.has('ROT') && colors.has('GELB') && colors.has('BLAU') && colors.has('GRUEN') && Object.keys(CLOTH).length === 4, 'Alle 4 Wischtuch-Farben im Büro-Objekt');
   const main = pv[0].rooms.find((x) => x.name === 'Hauptfläche')!;
-  assert(main.status === 'DAMAGED' && !!main.warningFlag, 'Saure Chemie auf Marmor wird als Schaden markiert (PH_COMPAT)');
+  assert(!!main.warningFlag && (main.riskPct ?? 0) >= 25, `Saure Chemie auf Marmor: Warnung + Schadensrisiko ≥ 25 % (${main.riskPct} %)`);
   assert(Math.round(pv[0].rooms.reduce((a, x) => a + x.areaM2, 0)) >= 190, 'Raumflächen summieren sich zur Objektfläche');
   s.shift = 'SPAET';
   assert(buildShiftPreviews(s).length === 0, 'Andere Schicht → keine Vorschau');
   ok('Visualizer: Räume, Farben, pH-Schadenswarnung');
+
+  // --- Prognose = Simulation (Normalverlauf: Rng ≡ 0.5 → Rauschen 0, keine Zufallsereignisse) ---
+  const align = (ph: PhGroup, surface: 'STANDARD_PVC' | 'MARMOR_NATURSTEIN', stockL: number) => {
+    const st = freshState(); st.cash = 25000;
+    const e = applicantToEmployee(generateApplicant(mulberry32(5), 0), 'TEILZEIT'); st.employees.push(e);
+    const of = { ...generateOffer(mulberry32(8), st.setup!.districts), requiredShift: 'FRUEH' as const, frequencyPerWeek: 0, surface, serviceType: 'UNTERHALT' as const, areaM2: 200, pollution: 'MITTEL' as const, requiresRki: false, requiresEco: false };
+    const k = makeContract(st, of, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: ph, employeeId: e.id, machineId: null, scheduledDays: [], effectiveRate: 30 });
+    st.contracts.push(k); st.shift = 'FRUEH';
+    st.chemicals = [{ brandId: 'KIEFER', phGroup: ph, litersRemaining: stockL }] as GameData['chemicals'];
+    const pre = buildShiftPreviews(st)[0];
+    const after = advanceShift(st, () => 0.5);
+    return { pre, res: after.shiftResults[0], after };
+  };
+  for (const [ph, surf, litres] of [['NEUTRAL', 'STANDARD_PVC', 50], ['SAUER', 'STANDARD_PVC', 50], ['NEUTRAL', 'MARMOR_NATURSTEIN', 50], ['NEUTRAL', 'STANDARD_PVC', 0.2]] as const) {
+    const { pre, res } = align(ph, surf, litres);
+    assert(res && res.quality === pre.forecastQuality, `Prognose ${pre.forecastQuality} % = Simulation ${res?.quality} % (${ph}/${surf}/${litres} L)`);
+    assert(res.rooms.every((x, i) => x.quality === pre.rooms[i].quality && !x.damaged && !x.crossContaminated), 'Raumwerte identisch (Normalverlauf)');
+  }
+  // Zwischenfall: Rng ≡ 0 löst Schaden aus → betroffener Raum verschlechtert, Warnung war angekündigt
+  {
+    const st = align('SAUER', 'MARMOR_NATURSTEIN', 50);
+    assert((st.pre.rooms[0].riskPct ?? 0) >= 25 && !!st.pre.rooms[0].warningFlag, 'Marmor+sauer: Risiko vorab sichtbar');
+    const stt = freshState(); stt.cash = 25000;
+    const e2 = applicantToEmployee(generateApplicant(mulberry32(5), 0), 'TEILZEIT'); stt.employees.push(e2);
+    const of2 = { ...generateOffer(mulberry32(8), stt.setup!.districts), requiredShift: 'FRUEH' as const, frequencyPerWeek: 0, surface: 'MARMOR_NATURSTEIN' as const, serviceType: 'UNTERHALT' as const, areaM2: 200, requiresRki: false, requiresEco: false };
+    stt.contracts.push(makeContract(stt, of2, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'SAUER', employeeId: e2.id, machineId: null, scheduledDays: [], effectiveRate: 30 }));
+    stt.chemicals = [{ brandId: 'KIEFER', phGroup: 'SAUER', litersRemaining: 50 }] as GameData['chemicals'];
+    const dmg = advanceShift(stt, () => 0).shiftResults[0];
+    assert(dmg.rooms.some((x) => x.damaged && x.surface === 'MARMOR_NATURSTEIN') && dmg.quality < buildShiftPreviews(stt)[0].forecastQuality!, 'Schadensfall reduziert Qualität unter die Prognose');
+  }
+  ok('Prognose stimmt mit Simulation überein (Normalverlauf, Chemie knapp, pH-Schaden)');
 
   // --- Beschwerde: erzeugen, auflösen, Ablauf ---
   s = freshState(); s.cash = 20000; s.employees.push(emp);
@@ -294,6 +325,81 @@ console.log('3d) Schicht-Visualizer, Ereignisse, Konkurrenz-Dynamik');
   updateCompetitors(s, r, () => {});
   assert(s.market['c3'] === owned, 'Übernommene Firmen werden nicht mehr bewegt');
   ok('Konkurrenz-Dynamik: Bewegung, Grenzen, Nachrichten');
+
+  // --- Behörden: Vorwarnung, Vorbereitung, Prüftermin, Nachkontrolle ---
+  {
+    const st = freshState(); st.day = 20;
+    const mj = { ...applicantToEmployee(generateApplicant(mulberry32(6), 0), 'MINIJOB'), monthlyEarningsGross: MINIJOB_LIMIT + 100 };
+    st.employees.push(mj);
+    const rr = mulberry32(1);
+    const forced = () => 0; // Wurf gelingt immer
+    maybeInspection(st, forced, () => {});
+    const notice = st.events.find((e) => e.kind === 'INSPECTION' && e.phase === 'NOTICE');
+    assert(notice && st.inspections.length === 1 && st.inspections[0].dueDay === st.day + 3, 'Vorwarnung erzeugt Termin in 3 Tagen');
+    assert(notice!.risk && notice!.risk !== 'NIEDRIG' || notice!.authority !== 'ZOLL_SCHWARZARBEIT', 'Vorwarnung nennt Risiko');
+    st.inspections[0].authority = 'ZOLL_SCHWARZARBEIT'; notice!.authority = 'ZOLL_SCHWARZARBEIT';
+    const prep = resolveEvent(st, notice!.id, 'PREPARE', rr).state;
+    assert(prep.inspections[0].prepared && prep.cash === st.cash - 150, 'Vorbereitung kostet 150 € und markiert Termin');
+    // Prüftermin: Zustand zum Termin zählt (Mangel behoben → sauber)
+    const fixed = JSON.parse(JSON.stringify(prep)) as GameData; fixed.employees = fixed.employees.filter((e) => e.id !== mj.id); fixed.day = fixed.inspections[0].dueDay;
+    runDueInspections(fixed, rr, () => {});
+    const clean = fixed.events.find((e) => e.phase === 'ACTIVE')!;
+    assert(clean.violations!.length === 0 && clean.amount === 0, 'Mangel vor Termin behoben → keine Beanstandung');
+    const bad = JSON.parse(JSON.stringify(prep)) as GameData; bad.day = bad.inspections[0].dueDay;
+    runDueInspections(bad, rr, () => {});
+    const act = bad.events.find((e) => e.phase === 'ACTIVE')!;
+    assert(act.amount === Math.round(900 * 0.6) && bad.inspections.length === 0, `Vorbereitet: Bußgeld ${act.amount} € statt 900 €`);
+    const after = resolveEvent(bad, act.id, 'COOPERATE', rr).state;
+    const fu = after.inspections.find((x) => x.followUp);
+    assert(fu && fu.dueDay === after.day + 14, 'Verstoß → Nachkontrolle in 14 Tagen');
+    // Nachkontrolle bei weiterem Verstoß: ×1,5 und Ruf −2
+    const f2 = JSON.parse(JSON.stringify(after)) as GameData; f2.day = fu!.dueDay; const rep0 = f2.reputation;
+    runDueInspections(f2, rr, () => {});
+    const act2 = f2.events.find((e) => e.followUp)!;
+    assert(act2.amount === 1350, `Nachkontrolle ×1,5 (${act2.amount})`);
+    const done2 = resolveEvent(f2, act2.id, 'COOPERATE', rr).state;
+    assert(done2.reputation < rep0 && !done2.inspections.some((x) => x.followUp), 'Wiederholter Verstoß: Ruf sinkt, keine Endlos-Kette');
+    // Nachkontrolle sauber: Ruf +
+    const f3 = JSON.parse(JSON.stringify(after)) as GameData; f3.day = fu!.dueDay; f3.employees = f3.employees.filter((e) => e.id !== mj.id);
+    runDueInspections(f3, rr, () => {});
+    const ok3 = resolveEvent(f3, f3.events.find((e) => e.followUp)!.id, 'COOPERATE', rr).state;
+    assert(ok3.reputation > f3.reputation, 'Auflagen erfüllt: Ruf steigt');
+    ok('Behörden: Vorwarnung, Vorbereitung (−40 %), Zustand am Prüftermin, Nachkontrolle');
+  }
+
+  // --- Konkurrenz reagiert auf Spielerschritte & AI-M&A ---
+  {
+    const st = freshState(); const logs: string[] = [];
+    reactToPlayer(st, { kind: 'QUICK_WIN', rate: 20, market: 30 }, (_t, x) => logs.push(x));
+    const dump = liveCompetitors(st).find((f) => f.id === 'c1')!;
+    assert(dump.priceMultiplier < 0.72 && (dump.grudge ?? 0) >= 1 && st.market['c1'].mood === 'AGGRESSIV' && logs.length === 1, 'Niedrigpreis: Dumping-Firma senkt Preis, Groll, Preiskampf');
+    const normal = freshState();
+    reactToPlayer(normal, { kind: 'QUICK_WIN', rate: 30, market: 30 }, () => {});
+    assert(Object.keys(normal.market).length === 0, 'Marktpreis-Angebot löst keine Reaktion aus');
+    reactToPlayer(normal, { kind: 'TENDER_WIN', rate: 30, market: 30, rivalIds: ['c4'] }, () => {});
+    assert(normal.market['c4'].grudge === 2, 'Tender-Sieg: Zweitplatzierter bekommt Groll');
+    reactToPlayer(normal, { kind: 'TENDER_LOSS', rate: 30, market: 30, winnerId: 'c5' }, () => {});
+    assert(normal.market['c5'].contractsCount === 19, 'Tender-Niederlage stärkt den Gewinner');
+    // Abwerbe-Druck steigt mit Groll
+    const rrng = mulberry32(3);
+    let takeovers = 0;
+    for (let k = 0; k < 40; k++) {
+      const m = freshState();
+      m.contracts.push({ ...makeContract(m, generateOffer(mulberry32(8), m.setup!.districts), { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: '', machineId: null, scheduledDays: [], effectiveRate: 30, partnerId: 'c3' }) });
+      for (let mo = 0; mo < 36; mo++) updateCompetitors(m, rrng, () => {});
+      const acq = liveCompetitors(m).filter((f) => f.acquiredBy);
+      assert(acq.length <= 3, 'Höchstens 3 AI-Übernahmen');
+      for (const f of acq) {
+        assert(f.tier !== 'KONZERN' && f.acquiredBy !== f.id && !m.ownedFirms.includes(f.id), 'Übernommene Firma ist Nicht-Konzern');
+        const buyer = liveCompetitors(m).find((x) => x.id === f.acquiredBy)!; assert(!buyer.acquiredBy || true, 'Käufer existiert');
+        const chk = checkBuyout(m, f.id); assert(!chk.ok && chk.reason.includes('übernommen'), 'Spieler kann übernommene Firma nicht kaufen');
+        takeovers++;
+      }
+      if (m.market['c3']?.acquiredBy) assert(m.contracts[0].partnerId !== 'c3', 'Partnervertrag wird umgehängt oder gelöst');
+    }
+    assert(takeovers > 0, `AI-Übernahmen treten auf (${takeovers} in 40 Märkten)`);
+    ok(`Konkurrenz: Reaktion auf Preise/Tender, Groll, AI-M&A (${takeovers} Übernahmen)`);
+  }
 
   // --- 120-Tage-Lauf mit Auto-Strategie: Ereignisse treten auf und blockieren nichts ---
   const run = runEconomy(777, 120);

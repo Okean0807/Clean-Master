@@ -58,7 +58,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
       <div className="mt-2 grid gap-2 sm:grid-cols-4">
         <select className="rounded border border-slate-700 bg-slate-900 p-1" value={partnerId} onChange={(e) => setPartner(e.target.value)}>
           <option value="">Eigener Mitarbeiter</option>
-          {liveCompetitors(s).filter((f) => f.canActAsSubcontractor).map((f) => <option key={f.id} value={f.id}>Subunternehmer: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
+          {liveCompetitors(s).filter((f) => f.canActAsSubcontractor && !f.acquiredBy).map((f) => <option key={f.id} value={f.id}>Subunternehmer: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
         </select>
         <select disabled={!!partnerId} className="rounded border border-slate-700 bg-slate-900 p-1 disabled:opacity-40" value={empId} onChange={(e) => setEmp(e.target.value)}>
           <option value="">Mitarbeiter…</option>

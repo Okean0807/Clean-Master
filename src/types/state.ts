@@ -4,8 +4,9 @@ import type {
   PoachingAlert, ShiftType, WeatherType, ZusatzauftragOffer,
 } from './game';
 
+import type { ShiftResult } from '../engine/roomModel';
 import type { MarketState } from '../engine/competitors';
-import type { EventHistoryEntry, PendingEvent } from '../engine/events';
+import type { EventHistoryEntry, PendingEvent, ScheduledInspection } from '../engine/events';
 
 export interface MonthReport {
   month: number;
@@ -47,7 +48,9 @@ export interface GameData {
   market: MarketState; // Konkurrenz-Dynamik: Abweichungen vom Katalog (Preis, Ruf, Aufträge, Stimmung)
   events: PendingEvent[]; // offene Entscheidungen (Beschwerden, Kontrollen, Gespräche)
   eventHistory: EventHistoryEntry[];
+  inspections: ScheduledInspection[]; // angekündigte Prüftermine und Nachkontrollen
   teamClimate: number; // 0–100, Betriebsklima
+  shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht
   log: DailyLogEntry[];
   lastReport: MonthReport | null;
   gameOver: string | null;
