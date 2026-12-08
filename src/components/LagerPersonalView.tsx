@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { NEGATIVE_TRAITS, TRAIT_LABEL } from '../engine/applicantGenerator';
 import { Bar, Badge, Btn, Card, Term, eur } from './ui';
-import type { EmployeeStats } from '../types/game';
+import type { EmployeeStats, EmploymentType } from '../types/game';
+import { ECON } from '../engine/simulation';
 
 const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfalt: 'Sorgfalt', belastbarkeit: 'Belastbarkeit', zuverlaessigkeit: 'Zuverlässigkeit', chemieKompetenz: 'Chemie', kundenumgang: 'Kundenumgang', technikAffinitaet: 'Technik', stressresistenz: 'Stressresistenz' };
 
 export default function LagerPersonalView() {
   const s = useGameStore();
+  const [types, setTypes] = useState<Record<string, Exclude<EmploymentType, 'INHABER' | 'VORARBEITER'>>>({});
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card title={`Bewerbungen (${s.applicants.length}) – nur Lebenslauf, kein Gespräch`}>
@@ -18,7 +21,7 @@ export default function LagerPersonalView() {
               <div className="text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary} Deutsch: {a.languageLevel}. {a.hasDrivingLicense ? 'Führerschein' : 'kein Führerschein'}.</div>
               <div className="text-xs text-slate-400">👪 {a.familyNote} · ✉ {a.coverLetterHint}</div>
               <div className="mt-1 flex flex-wrap gap-1">{a.certificates.map((c) => <Badge key={c} tone="sky">{c}</Badge>)}{a.visibleTraits.map((t) => <Badge key={t} tone={NEGATIVE_TRAITS.has(t) ? 'red' : 'green'}>{TRAIT_LABEL[t]}</Badge>)}</div>
-              <div className="mt-2 flex gap-2"><Btn onClick={() => { const r = s.hireApplicant(a.id); if (!r.ok) alert(r.message); }}>Einstellen</Btn><Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn></div>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><select className="rounded border border-slate-700 bg-slate-900 p-1 text-xs" value={types[a.id] ?? (a.desiredType === 'VORARBEITER' ? 'VOLLZEIT' : a.desiredType)} onChange={(e) => setTypes({ ...types, [a.id]: e.target.value as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' })}><option value="MINIJOB">Minijob (keine Garantie)</option><option value="TEILZEIT">Teilzeit ({ECON.guaranteedHours.TEILZEIT} h garantiert)</option><option value="VOLLZEIT">Vollzeit ({ECON.guaranteedHours.VOLLZEIT} h garantiert)</option></select><Btn onClick={() => { const r = s.hireApplicant(a.id, types[a.id]); if (!r.ok) alert(r.message); }}>Einstellen</Btn><Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn></div>
             </div>
           ))}
           {s.applicants.length === 0 && <p className="text-sm text-slate-500">Neue Bewerbungen kommen jede Woche.</p>}

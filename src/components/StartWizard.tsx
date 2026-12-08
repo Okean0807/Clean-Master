@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { FounderSetup, HqPremiseType, ScenarioId } from '../types/game';
-import { CAPITAL_TIERS, HQ_PREMISES, SCENARIOS } from '../data/catalog';
+import type { FounderSetup, HqPremiseType, HqUpgradeId, ScenarioId } from '../types/game';
+import { CAPITAL_TIERS, HQ_PREMISES, HQ_UPGRADES, SCENARIOS } from '../data/catalog';
+import { startingCash, TRANSPORT_OPTIONS } from '../engine/scenarios';
 import { generateCity, DISTRICT_LABEL } from '../engine/cityGenerator';
 import { useGameStore } from '../store/useGameStore';
 import { Btn, Card, Term, eur } from './ui';
@@ -34,14 +35,18 @@ export default function StartWizard() {
   const [taxStatus, setTax] = useState<FounderSetup['taxStatus']>('KLEINUNTERNEHMER');
   const [hqDistrictId, setHqD] = useState('');
   const [hqPremiseType, setPrem] = useState<HqPremiseType>('GEWERBE_BOX');
+  const [transport, setTransport] = useState<NonNullable<FounderSetup['transport']>>('PRIVAT_KOMBI');
+  const [mods, setMods] = useState<HqUpgradeId[]>([]);
 
   const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : city.districts[0].id;
-  const valid = companyName.trim().length > 2 && founderName.trim().length > 1;
+  const cashLeft = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods });
+  const valid = companyName.trim().length > 2 && founderName.trim().length > 1 && cashLeft >= 0;
+  const toggleMod = (m: HqUpgradeId) => setMods((x) => (x.includes(m) ? x.filter((y) => y !== m) : [...x, m]));
 
   const submit = () =>
     startGame({
       scenarioId, companyName: companyName.trim(), founderName: founderName.trim(), hasAusbildung, hasExperience,
-      capitalTier, germanLevel, taxStatus, hqDistrictId: districtId, hqPremiseType,
+      capitalTier, germanLevel, taxStatus, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
     });
 
@@ -84,9 +89,20 @@ export default function StartWizard() {
         </div>
         <p className="mt-1 text-xs text-slate-500"><Term k="Wegezeit" /> in Minuten zwischen den Bezirken. Dein Standort bestimmt die Anfahrt zu jedem Auftrag.</p>
       </Card>
-      <Card title="4 · Firmensitz">
+      <Card title="4 · Firmensitz & Fuhrpark">
         <Choice value={hqPremiseType} onChange={setPrem} options={(Object.keys(HQ_PREMISES) as HqPremiseType[]).map((k) => ({ v: k, label: HQ_PREMISES[k].label, hint: `${HQ_PREMISES[k].baseRent ? `${eur(HQ_PREMISES[k].baseRent)}/Monat` : 'keine Miete'} · max. ${HQ_PREMISES[k].maxContracts} Verträge` }))} />
-        <p className="mt-2 text-xs text-slate-500">Module (Regale, Dosieranlage, Büro-PC …) rüstest du später im Spiel unter „Standort“ nach.</p>
+        <div className="mt-3"><Choice value={transport} onChange={setTransport} options={(Object.keys(TRANSPORT_OPTIONS) as (keyof typeof TRANSPORT_OPTIONS)[]).map((k) => ({ v: k, label: TRANSPORT_OPTIONS[k].label, hint: TRANSPORT_OPTIONS[k].hint }))} /></div>
+      </Card>
+      <Card title="5 · Module für die Basis (optional)">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(Object.keys(HQ_UPGRADES) as HqUpgradeId[]).map((m) => (
+            <label key={m} className={`flex cursor-pointer gap-2 rounded border p-2 text-sm ${mods.includes(m) ? 'border-emerald-500 bg-emerald-950' : 'border-slate-700 bg-slate-900'}`}>
+              <input type="checkbox" checked={mods.includes(m)} onChange={() => toggleMod(m)} />
+              <span><b>{HQ_UPGRADES[m].label}</b> · {eur(HQ_UPGRADES[m].cost)}<div className="text-xs text-slate-400">{HQ_UPGRADES[m].description}</div></span>
+            </label>
+          ))}
+        </div>
+        <p className={`mt-3 text-sm ${cashLeft < 0 ? 'text-rose-400' : 'text-slate-300'}`}>Startkasse nach Kaution, Fahrzeug und Modulen: <b>{eur(cashLeft)}</b>{cashLeft < 0 && ' – zu teuer, wähle weniger aus.'}</p>
       </Card>
       <Btn onClick={submit} disabled={!valid} className="w-full py-3 text-base">Firma gründen</Btn>
     </div>

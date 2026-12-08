@@ -44,4 +44,5 @@ export interface GameData {
   log: DailyLogEntry[];
   lastReport: MonthReport | null;
   gameOver: string | null;
+  victory?: string | null; // Szenario-Ziel erreicht (Spiel läuft weiter)
 }

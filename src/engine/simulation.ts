@@ -4,6 +4,7 @@ import type {
 import type { GameData, MonthReport } from '../types/state';
 import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
 import { generateApplicant } from './applicantGenerator';
+import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
 
@@ -401,6 +402,10 @@ export function advanceShift(data: GameData, r: Rng = Math.random): GameData {
   executeShift(s, r);
   const i = SHIFTS.indexOf(s.shift);
   if (i === SHIFTS.length - 1) { s.shift = 'FRUEH'; nextDay(s, r); } else s.shift = SHIFTS[i + 1];
+  if (!s.victory) {
+    const g = scenarioGoal(s);
+    if (g?.done) { s.victory = `Ziel erreicht: ${g.title}!`; addLog(s, 'SUCCESS', `🏆 ${s.victory} Du kannst weiterspielen.`); }
+  }
   if (s.cash < -10000) s.gameOver = 'Insolvenz: Dein Konto ist mehr als 10.000 € im Minus.';
   else if (s.founder.stressLevel >= 100) s.gameOver = 'Burnout: Du kannst nicht mehr.';
   return s;

@@ -31,7 +31,10 @@ Erwartung: `tsc` 0 Fehler, `vite build` ohne Warnungen (JS ≈ 245 kB / 80 kB gz
 - [ ] Direktaufruf einer Fantasie-URL (`/foo`) liefert die App (Rewrite).
 - [ ] Spielstand zurücksetzen: Button „Neu“.
 
-## 5. Bekannte Hinweise
+## 5. Fehlerbild `vite: command not found` (`BUILD_UTILS_SPAWN_127`)
+Ursache war **nicht** die Build-Konfiguration, sondern dass Vercel den Branch `main` baute, der nur den „Initial commit" (README) enthält: keine `package.json` → kein Install-Schritt → der Vite-Preset startet `vite build` ohne installierte Abhängigkeiten. Lösung: einen Stand **mit der App** bauen (Branch `ccr-d192f9ef-7daf0k` bzw. nach `main` mergen). Das Vercel-Projekt `clean_master` ist auf Preset *Vite*, Node 22.x gesetzt; `vercel.json` legt `npm ci`, `npm run build`, `dist` fest.
+
+## 6. Bekannte Hinweise
 - Spielstände liegen nur im Browser (`localStorage`, Key `clean-master-save-v0.9`); Domain-/Browserwechsel = neuer Spielstand.
 - Nach Balance-Änderungen sind alte Spielstände weiter ladbar, spiegeln aber ältere Zahlen wider → bei Tests „Neu“ drücken.
 - Rollback: Vercel → Deployments → älteres Deployment → *Promote to Production*.

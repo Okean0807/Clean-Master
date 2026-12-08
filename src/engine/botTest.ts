@@ -1,3 +1,4 @@
+import './nodeShim';
 /* Headless-Bot-Test: `npm run test:bot`. Wirft bei Fehlern (Exit-Code ≠ 0). Nicht Teil des App-Bundles. */
 import type { ChemicalBrandId, PhGroup } from '../types/game';
 import type { GameData } from '../types/state';
@@ -9,6 +10,9 @@ import { advanceShift, chemLitersNeeded, estimateHours } from './simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, DUMPING_FLOOR, isPublicTender, makeContract, startTender } from './tenderEngine';
 import { mulberry32 } from './rng';
 import { runEconomy, summarize } from './economyBot';
+import { useGameStore } from '../store/useGameStore';
+import { scenarioGoal, startingCash } from './scenarios';
+import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -147,6 +151,67 @@ console.log('3b) Regression: Store-Zustand mit Funktionen');
   const bought = applyBuyout({ ...freshState(), noop: () => undefined } as unknown as GameData, 'c2');
   assert(bought.ownedFirms.includes('c2'), 'applyBuyout akzeptiert Zustand mit Funktionen');
   ok('structuredClone-Regression behoben');
+}
+
+console.log('3c) Store-Integration (wie die UI) & Szenarien');
+{
+  const hasBadNumber = (v: unknown, path = ''): string | null => {
+    if (typeof v === 'number') return Number.isFinite(v) ? null : `${path}=${v}`;
+    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>)) { const r2 = hasBadNumber(x, `${path}.${k}`); if (r2) return r2; }
+    return null;
+  };
+  const st = () => useGameStore.getState();
+  const setup = { scenarioId: 'CASHFLOW_KRISE' as const, companyName: 'Test GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'SPARER' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: 'd0', hqPremiseType: 'GEWERBE_BOX' as const, transport: 'GEBRAUCHT_KOMBI' as const, hqUpgrades: ['BESPRECHUNG_PC' as const, 'SCHWERLASTREGALE' as const], ...generateCity(mulberry32(5)) };
+  st().startGame(setup);
+  assert(st().cash === startingCash(setup), 'Startkasse = startingCash (Wizard und Store gleich)');
+  assert(st().fleet.length === 1 && st().fleet[0].id === 'gebraucht', 'Transport: Gebraucht-Kombi');
+  assert(st().hq!.installedUpgrades.includes('BESPRECHUNG_PC'), 'Start-Module installiert');
+  assert(st().invoices.length === 2, 'Cashflow-Krise: zwei Altforderungen');
+  assert(scenarioGoal(st())?.title === 'Überlebe 90 Tage', 'Szenario-Ziel vorhanden');
+  ok('startGame: Transport, Module, Szenario');
+
+  // Büro-PC freigeschaltet → Marketing, Büropersonal
+  useGameStore.setState({ cash: 25000 }); // Wizard würde die teure Kombination blocken (Startkasse < 0); hier nur Integrationstest
+  assert(st().toggleMarketing('mkt_newspaper').ok, 'Marketing buchbar mit Büro-PC');
+  assert(st().hireOffice('off_dispo_1').ok, 'Büropersonal einstellbar');
+  // Minijob-Grenze
+  const app = st().applicants[0];
+  assert(st().hireApplicant(app.id, 'MINIJOB').ok, 'Minijobber einstellbar');
+  const mini = st().employees.find((e) => e.employmentType === 'MINIJOB')!;
+  const big = { ...generateOffer(r, st().setup!.districts), serviceType: 'UNTERHALT' as const, areaM2: 1500, frequencyPerWeek: 5, isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, segment: 'KLEINGEWERBE' as const, maxNoiseDb: undefined };
+  const lim = validateAssignment(st(), big, { employeeId: mini.id, machineId: null, brandId: 'KIEFER', pricingPackage: 'BASIS', scheduledDays: defaultScheduleDays(5) });
+  assert(lim && lim.includes('Minijob'), `Minijob-Grenze (${MINIJOB_LIMIT} €) greift: ${lim}`);
+  ok('Marketing, Büropersonal, Minijob-Grenze');
+
+  // Komplette Spielschleife über Store-Aktionen
+  let accepted = 0, tenderDone = 0;
+  for (let week = 0; week < 26; week++) {
+    for (const o of [...st().offers]) {
+      const emp = st().employees.find((e) => e.id === 'founder')!;
+      if (isPublicTender(o)) {
+        if (!st().tender && st().startTender({ offerId: o.id, employeeId: emp.id, pricingPackage: 'BASIS', hourlyRateNet: marketRate(o, st().setup!.districts.find((d) => d.id === o.districtId)) * 0.95, brandId: o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER' }).ok) {
+          st().advanceTender({}); const res = st().advanceTender({ hourlyRateNet: marketRate(o, st().setup!.districts.find((d) => d.id === o.districtId)) * 0.93 }); void res; tenderDone++;
+          assert(st().tender === null, 'Tender nach Runde 3 beendet');
+        }
+        continue;
+      }
+      if (o.isUrgentNotdienst) continue;
+      if (st().submitBid({ offerId: o.id, employeeId: emp.id, pricingPackage: 'BASIS', hourlyRateNet: marketRate(o, st().setup!.districts.find((d) => d.id === o.districtId)) * 0.95, brandId: 'KIEFER' }).ok) accepted++;
+    }
+    st().buyChemicals('KIEFER', 'NEUTRAL', 2);
+    if (week === 4) assert(st().buyMachine('m_vermop').ok, 'Gerät kaufbar');
+    st().advanceShifts(21);
+    const bad = hasBadNumber({ ...st(), setup: null });
+    assert(!bad, `Keine NaN/Infinity im Zustand (${bad})`);
+    if (st().gameOver) break;
+  }
+  console.log(`  Tag ${st().day}, Kasse ${Math.round(st().cash)} €, Verträge ${st().contracts.length}, angenommen ${accepted}, Tender ${tenderDone}, Sieg: ${st().victory ?? '–'}`);
+  assert(st().day > 30 && !!st().lastReport, 'Store-Spiel lief über Monatsabschluss');
+  assert(!st().buyFirm('c7').ok, 'Konzern nicht kaufbar (Store)');
+  const saved = JSON.parse((globalThis as unknown as { localStorage: Storage }).localStorage.getItem('clean-master-save-v0.9') ?? '{}');
+  assert(saved.state && typeof saved.state.day === 'number' && !('advanceShifts' in saved.state), 'Persistenz speichert nur Daten');
+  ok('Store-Schleife über ~6 Monate ohne Fehler, Persistenz sauber');
+  st().resetGame();
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

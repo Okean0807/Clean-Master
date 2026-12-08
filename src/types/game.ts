@@ -420,6 +420,10 @@ export interface FounderSetup {
   taxStatus: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG';
   hqDistrictId: string;
   hqPremiseType: HqPremiseType;
+  /** Fahrzeug zum Start: ÖPNV (kein Auto), Privat-Kombi oder Gebraucht-Kombi (3.200 €). */
+  transport?: 'OEPNV' | 'PRIVAT_KOMBI' | 'GEBRAUCHT_KOMBI';
+  /** Beim Start gekaufte Standort-Module. */
+  hqUpgrades?: HqUpgradeId[];
   cityName: string;
   districts: District[];
   travelMatrix: Record<string, Record<string, number>>;

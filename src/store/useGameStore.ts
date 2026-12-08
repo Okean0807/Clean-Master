@@ -4,10 +4,11 @@ import type {
   DealerOffer, FounderSetup, HqUpgradeId, PricingPackageId, ChemicalBrandId, EmploymentType, PhGroup,
 } from '../types/game';
 import type { GameData } from '../types/state';
-import { CAPITAL_TIERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
+import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { advanceShift, firmSubCut, SHIFTS } from '../engine/simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
+import { startingCash } from '../engine/scenarios';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
 import { chance, clamp, uid } from '../engine/rng';
 
@@ -77,16 +78,27 @@ export const useGameStore = create<GameStore>()(
         const sc = SCENARIOS[setup.scenarioId];
         const base = initialData();
         const founder = founderAsEmployee(setup.founderName, setup.hasAusbildung, setup.hasExperience, setup.germanLevel === 'B2_C1');
-        const day0 = { ...base, setup, hq: { hqDistrictId: setup.hqDistrictId, premiseType: setup.hqPremiseType, installedUpgrades: [] as HqUpgradeId[] } };
-        const premiseCost = HQ_PREMISES[setup.hqPremiseType].baseRent * 2; // Kaution
+        const upgrades = (setup.hqUpgrades ?? []) as HqUpgradeId[];
+        const transport = setup.transport ?? 'PRIVAT_KOMBI';
+        const used = CAR_DEALER_OFFERS[0];
+        const fleet =
+          transport === 'OEPNV' ? []
+          : transport === 'GEBRAUCHT_KOMBI' ? [{ id: 'gebraucht', dealerName: used.dealerName, modelName: used.modelName, vehicleClass: used.vehicleClass, canCarryHeavyMachines: false, acquisitionType: 'BUY' as const, buyPrice: used.buyPrice, monthlyLease: 0, dailyFuel: used.dailyFuel, condition: used.initialCondition }]
+          : [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI' as const, canCarryHeavyMachines: false, acquisitionType: 'BUY' as const, buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }];
+        // Cashflow-Krise: zwei offene Altforderungen, die erst später eingehen
+        const invoices = setup.scenarioId === 'CASHFLOW_KRISE'
+          ? [{ id: 'alt1', clientName: 'Altkunde Hausverwaltung Klar', amountNet: 1900, vatAmount: setup.taxStatus === 'REGELBESTEUERUNG' ? 361 : 0, dueDay: 14, segment: 'HAUSVERWALTUNG' as const }, { id: 'alt2', clientName: 'Altkunde Café Lindenhof', amountNet: 1200, vatAmount: setup.taxStatus === 'REGELBESTEUERUNG' ? 228 : 0, dueDay: 28, segment: 'KLEINGEWERBE' as const }]
+          : [];
         set({
-          ...day0,
-          cash: (sc.cashOverride ?? tier.cash) - premiseCost,
+          ...base,
+          setup,
+          hq: { hqDistrictId: setup.hqDistrictId, premiseType: setup.hqPremiseType, installedUpgrades: upgrades },
+          cash: startingCash({ ...setup, transport, hqUpgrades: upgrades }),
           debt: sc.cashOverride ? 0 : tier.debt,
           reputation: sc.reputation,
           employees: [founder],
           chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((ph) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: ph, litersRemaining: CHEM_STARTER_LITERS })),
-          fleet: [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }],
+          fleet, invoices,
           applicants: Array.from({ length: 5 }, () => generateApplicant(Math.random, 0)),
           offers: Array.from({ length: 6 }, () => generateOffer(Math.random, setup.districts)),
           log: [{ day: 0, type: 'INFO', text: `${setup.companyName} startet in ${setup.cityName}. Viel Erfolg, ${setup.founderName}!` }],
@@ -96,7 +108,12 @@ export const useGameStore = create<GameStore>()(
 
       advanceShifts: (n) => {
         let s = get() as GameData;
-        for (let i = 0; i < n && !s.gameOver; i++) s = advanceShift(s);
+        for (let i = 0; i < n && !s.gameOver; i++) {
+          const before = { poach: s.poaching.length, zus: s.zusatz.length, log: s.log.length ? s.log[0] : null, won: !!s.victory };
+          s = advanceShift(s);
+          // Automatisch anhalten, wenn der Spieler reagieren muss (nur bei Mehrfach-Vorlauf)
+          if (n > 1 && (s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || (s.log[0] !== before.log && s.log[0]?.type === 'DANGER'))) break;
+        }
         set(s);
       },
 

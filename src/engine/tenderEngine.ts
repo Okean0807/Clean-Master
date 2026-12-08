@@ -11,7 +11,7 @@ import { cloneData, estimateHours, firmSubCut } from './simulation';
 import { clamp, shuffle, uid, type Rng } from './rng';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
-export const PARTNER_PREFIX = 'PARTNER:';
+export const MINIJOB_LIMIT = 603; // Verdienstgrenze Minijob (Annahme, an einer Stelle anpassbar)
 
 export interface TenderInput {
   pricingPackage: PricingPackageId;
@@ -59,6 +59,12 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
   if (offer.requiresHeightCert && !emp.certificates.includes('HOEHENARBEIT')) return `${emp.name} hat keinen Höhenschein.`;
   const clash = s.contracts.some((c) => c.assignedEmployeeId === emp.id && c.offer.requiredShift === offer.requiredShift && c.scheduledDays.some((d) => a.scheduledDays.includes(d)));
   if (clash) return `${emp.name} ist in dieser Schicht bereits verplant.`;
+  if (emp.employmentType === 'MINIJOB') {
+    const visitsPerMonth = (o: JobOffer) => (o.frequencyPerWeek === 0 ? 0.3 : o.frequencyPerWeek * 4.3);
+    const load = (o: JobOffer) => estimateHours(o, emp) * visitsPerMonth(o) * emp.hourlyGross;
+    const projected = s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + load(c.offer), 0) + load(offer);
+    if (projected > MINIJOB_LIMIT) return `${emp.name} ist Minijobber (Grenze ${MINIJOB_LIMIT} €/Monat) – geplant wären ca. ${Math.round(projected)} €.`;
+  }
   if (a.machineId) {
     const m = s.machines.find((x) => x.id === a.machineId);
     if (!m) return 'Gerät nicht vorhanden.';

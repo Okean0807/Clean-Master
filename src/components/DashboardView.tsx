@@ -1,6 +1,7 @@
 import { useGameStore } from '../store/useGameStore';
 import { SHIFT_LABEL, DAYS_PER_MONTH, weekday } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
+import { scenarioGoal } from '../engine/scenarios';
 import { Bar, Btn, Card, Term, eur } from './ui';
 
 const WEATHER = { SONNE: '☀️ Sonne', REGEN: '🌧 Regen', SCHNEE_FROST: '❄️ Schnee/Frost', STURM_GLAETTE: '🌪 Sturm/Glätte' } as const;
@@ -11,6 +12,7 @@ export default function DashboardView() {
   const monthDay = s.day % DAYS_PER_MONTH;
   const pending = s.invoices.reduce((a, i) => a + i.amountNet + i.vatAmount, 0);
   const customers = Object.values(s.customers);
+  const goal = scenarioGoal(s);
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -30,6 +32,14 @@ export default function DashboardView() {
             <Kpi label="Reputation" value={`${Math.round(s.reputation)} %`} />
           </div>
         </Card>
+
+        {goal && (
+          <Card title={`🎯 Szenario-Ziel: ${goal.title}`} right={goal.done ? <span className="text-sm text-emerald-400">erreicht ✔</span> : undefined}>
+            <p className="mb-2 text-sm text-slate-300">{goal.description}</p>
+            <Bar value={goal.progress * 100} tone={goal.done ? 'emerald' : 'sky'} />
+            {s.victory && <p className="mt-2 text-sm text-emerald-400">🏆 {s.victory} Du kannst weiterspielen.</p>}
+          </Card>
+        )}
 
         <Card title="Gründer-Privatleben">
           <div className="grid gap-4 sm:grid-cols-3">
