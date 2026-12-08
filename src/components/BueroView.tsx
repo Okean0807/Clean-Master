@@ -1,4 +1,4 @@
-import { CAR_DEALER_OFFERS, CHEMICAL_CATALOG, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, OFFICE_STAFF_CANDIDATES } from '../data/catalog';
+import { CAR_DEALER_OFFERS, HQ_PREMISES, HQ_UPGRADES, OFFICE_STAFF_CANDIDATES } from '../data/catalog';
 import type { HqUpgradeId } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
 import { Badge, Btn, Card, eur } from './ui';
@@ -56,16 +56,6 @@ export default function BueroView() {
         ))}
       </Card>
 
-      <Card title="Katalog: Chemie (Info)">
-        <table className="w-full text-xs"><thead><tr className="text-left text-slate-400"><th>Marke</th><th>€/10 L</th><th>Verd.</th><th>pH (S/N/A)</th><th>Schaum</th><th>Flags</th></tr></thead><tbody>
-          {CHEMICAL_CATALOG.map((c) => <tr key={c.id} className="border-t border-slate-800"><td>{c.name}</td><td>{c.pricePer10L}</td><td>1:{c.dilutionRatio}</td><td>{c.phTypical.SAUER}/{c.phTypical.NEUTRAL}/{c.phTypical.ALKALISCH}</td><td>{c.foamLevel}</td><td>{c.ecoCertified && '🌿'}{c.disinfectionRki && '✚'}{c.damageRiskModifier > 1.2 && '⚠'}</td></tr>)}
-        </tbody></table>
-      </Card>
-      <Card title="Katalog: Maschinen (Info)">
-        <table className="w-full text-xs"><thead><tr className="text-left text-slate-400"><th>Modell</th><th>Preis</th><th>Tempo</th><th>dB</th><th>Wartung/M</th></tr></thead><tbody>
-          {MACHINE_CATALOG.map((m) => <tr key={m.id} className="border-t border-slate-800"><td>{m.name}{m.requiresTransporter && ' 🚚'}</td><td>{eur(m.price)}</td><td>×{m.speedFactor}</td><td>{m.noiseDb || '–'}</td><td>{eur(m.maintenanceCostMonthly)}</td></tr>)}
-        </tbody></table>
-      </Card>
     </div>
   );
 }

@@ -323,6 +323,8 @@ export interface ActiveContract {
   scheduledDays: number[];
   subcontractedToPartner: boolean;
   partnerCutPercent: number;
+  /** Konkurrent, an den der Auftrag weitergegeben wird (Subunternehmer). */
+  partnerId?: string;
   satisfaction: number;
   clientLoyalty: number;
   customerStatus: CustomerStatus;
@@ -462,6 +464,7 @@ export interface ActiveTenderSession {
   scheduledDays: number[];
   asSubcontractor: boolean;
   partnerCutPercent: number;
+  partnerId?: string;
   bids: TenderBid[];
 }
 

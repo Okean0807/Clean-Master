@@ -5,13 +5,17 @@ import DashboardView from './components/DashboardView';
 import AuftraegeView from './components/AuftraegeView';
 import LagerPersonalView from './components/LagerPersonalView';
 import BueroView from './components/BueroView';
+import LagerView from './components/LagerView';
+import MarktView from './components/MarktView';
 import { Btn } from './components/ui';
 
 const TABS = [
   { id: 'dash', label: '📊 Übersicht' },
   { id: 'jobs', label: '📋 Aufträge' },
   { id: 'staff', label: '👷 Personal' },
+  { id: 'store', label: '📦 Lager & Geräte' },
   { id: 'office', label: '🏢 Standort & Büro' },
+  { id: 'market', label: '🏆 Markt (M&A)' },
 ] as const;
 
 export default function App() {
@@ -31,7 +35,9 @@ export default function App() {
       {tab === 'dash' && <DashboardView />}
       {tab === 'jobs' && <AuftraegeView />}
       {tab === 'staff' && <LagerPersonalView />}
+      {tab === 'store' && <LagerView />}
       {tab === 'office' && <BueroView />}
+      {tab === 'market' && <MarktView />}
     </div>
   );
 }

@@ -19,9 +19,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - UI: `StartWizard`, `DashboardView`, `AuftraegeView`, `LagerPersonalView`, `BueroView`.
 - Angebotsannahme ist ein Wahrscheinlichkeitswurf (Preis vs. Marktpreis, Reputation, Vertrieb) — Platzhalter für `tenderEngine.ts`.
 
+## v0.10 — Tender, Lager, Geräte, M&A, Vercel
+- `engine/tenderEngine.ts`: 3-Runden-Ausschreibung (`startTender` → `advanceTender`), Gewichtung Preis/Qualität/Eco, Dumping-Ausschluss (< 78 % Marktpreis), RKI-/Eco-Anforderungen, Subunternehmer (Weitergabe an `COMPETITORS` mit `canActAsSubcontractor`; Konzern-Sub-Aufträge als Festpreis), M&A (`checkBuyout`/`applyBuyout`). Rein, ohne Mutation.
+- `engine/simulation.ts`: Chemie-Verbrauch aus `GameData.chemicals`, pH-Verträglichkeit (`PH_COMPAT`), Geräte (`machines`, `assignedMachineId`): Tempo, Verschleiß, Ausfall, Schadensrisiko, Lärmgrenze; Partner-Einsätze; Beteiligungsgewinne im `Monatsabschluss`. `cloneData()` ersetzt rohes `structuredClone` (Store-Funktionen!).
+- UI: Tabs „Lager & Geräte“ und „Markt (M&A)“, Tender-Panel in „Aufträge“.
+- Tests: `npm run test:bot` (Szenario-Asserts + 180-Tage-Lauf). Deployment: `vercel.json` (Vite, SPA-Rewrite, Asset-Caching), `engines.node >= 18.18`.
+
 ## Roadmap (offen)
-1. `tenderEngine.ts`: 3-Runden-Ausschreibung gegen `COMPETITORS` (Typen `ActiveTenderSession`/`TenderBid` existieren), Subunternehmer, M&A-Kauf.
-2. `shiftVisualizer.ts`: Raum-Fortschritt, 4-Farben-System, pH-Kompatibilität, Oberflächenschäden (`LiveShiftPreview`/`ObjectRoom`).
-3. Maschinen-Einkauf & Zuweisung (`MACHINE_CATALOG` ist vorhanden, `assignedMachineId` wird noch nicht genutzt), Chemie-Lagerbestand (`ChemicalStock`).
-4. Behörden-Kontrollen (`AuthorityInspection`), Dialog-Events (`DialogueEvent`), Beschwerden (`Complaint`) als sichtbare Objekte.
-5. Balancing (Umsatz/Monat im Bot-Test aktuell eher großzügig), Kleinunternehmer-Umsatzgrenze.
+1. `shiftVisualizer.ts` (Raum-Fortschritt, 4-Farben-System) – `PH_COMPAT` und Geräte-Risiken sind bereits vorbereitet.
+2. Behörden-Kontrollen (`AuthorityInspection`), Dialog-Events (`DialogueEvent`), Beschwerden (`Complaint`) als sichtbare Objekte.
+3. Balancing (Umsatz stark seed-abhängig, tendenziell großzügig), Kleinunternehmer-Umsatzgrenze.
+4. Konkurrenz-Dynamik (Firmen wachsen/kaufen sich gegenseitig), Verkauf der eigenen Firma, Chemie-Rabatte bei Großabnahme.

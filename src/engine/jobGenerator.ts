@@ -16,12 +16,13 @@ export function generateOffer(r: Rng, districts: District[], opts: { segments?: 
     if (district.incomeClass === 'BRENNPUNKT' && rich.length) district = pick(r, rich);
   }
   const areaM2 = Math.round(randInt(r, def.areaRange[0], def.areaRange[1]) / 5) * 5;
-  const clientName = pick(r, CLIENT_NAMES[segment]);
+  const subFromCorp = !def.urgent && !def.oneTime && chance(r, 0.07);
+  const clientName = subFromCorp ? 'EuroFacility Group (Sub)' : pick(r, CLIENT_NAMES[segment]);
   const eco = chance(r, segment === 'GROSSKONZERN' ? 0.5 : 0.12);
   return {
     id: uid('job', r),
     title: `${def.label} – ${clientName}`,
-    clientName, segment, serviceType, districtId: district.id, areaM2,
+    clientName, segment: subFromCorp ? 'GROSSKONZERN' : segment, serviceType, districtId: district.id, areaM2,
     surface: pick(r, def.surfaces),
     pollution: def.urgent ? 'STARK' : pick(r, ['LEICHT', 'MITTEL', 'MITTEL', 'STARK'] as const),
     requiredShift: pick(r, def.shifts),
@@ -30,6 +31,8 @@ export function generateOffer(r: Rng, districts: District[], opts: { segments?: 
     requiresEco: eco,
     requiresRki: !!def.rki,
     requiresHeightCert: serviceType === 'FASSADE_SOLAR',
+    maxNoiseDb: serviceType === 'PRAXIS_RKI' ? 65 : segment === 'GROSSKONZERN' && def.shifts.includes('FRUEH') ? 70 : undefined,
+    isSubcontractFromCorp: subFromCorp || undefined,
     paymentTermDays: segment === 'GROSSKONZERN' ? 45 : segment === 'PRIVAT' ? 7 : 30,
     expiresInDays: def.urgent ? 2 : randInt(r, 6, 14),
   };

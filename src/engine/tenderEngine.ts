@@ -1,0 +1,257 @@
+/**
+ * Tender-Engine: 3-Runden-Ausschreibung gegen den Konkurrenz-Pool, Subunternehmer-Logik und M&A.
+ * Alle Funktionen sind rein (Eingabe-Zustand wird nie mutiert).
+ */
+import type {
+  ActiveContract, ActiveTenderSession, ChemicalBrandId, CompetitorFirm, JobOffer, PhGroup, PricingPackageId, TenderBid,
+} from '../types/game';
+import type { GameData } from '../types/state';
+import { CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
+import { cloneData, estimateHours, firmSubCut } from './simulation';
+import { clamp, shuffle, uid, type Rng } from './rng';
+
+export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
+export const PARTNER_PREFIX = 'PARTNER:';
+
+export interface TenderInput {
+  pricingPackage: PricingPackageId;
+  hourlyRateNet: number;
+  brandId: ChemicalBrandId;
+  phGroup: PhGroup;
+  employeeId: string; // leer bei Subunternehmer-Vergabe
+  machineId: string | null;
+  scheduledDays: number[];
+  qualityBonus: boolean; // Qualitätsgarantie: +Qualität, −3 % Preis
+  freeDeepClean: boolean; // Gratis-Grundreinigung zum Start: +Qualität, kostet einmalig Geld
+  partnerId?: string; // Weitergabe an Subunternehmer
+}
+
+// ---------- Regeln ----------
+
+export function isPublicTender(o: JobOffer): boolean {
+  if (o.isSubcontractFromCorp || o.isUrgentNotdienst) return false;
+  return o.segment === 'GROSSKONZERN' || ((o.segment === 'MITTELSTAND' || o.segment === 'HAUSVERWALTUNG') && o.areaM2 >= 300);
+}
+
+export function tenderWeights(o: JobOffer): ActiveTenderSession['weighting'] {
+  if (o.requiresEco) return { priceWeight: 0.4, qualityWeight: 0.3, ecoWeight: 0.3 };
+  if (o.segment === 'GROSSKONZERN') return { priceWeight: 0.4, qualityWeight: 0.35, ecoWeight: 0.25 };
+  return { priceWeight: 0.5, qualityWeight: 0.35, ecoWeight: 0.15 };
+}
+
+/** Gemeinsame Prüfung für Schnell-Angebot und Ausschreibung. Gibt Fehlertext oder null zurück. */
+export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId: string; machineId: string | null; partnerId?: string; brandId: ChemicalBrandId; pricingPackage: PricingPackageId; scheduledDays: number[] }): string | null {
+  if (!s.hq || !s.setup) return 'Kein Spiel aktiv.';
+  const pkg = PRICING_PACKAGES[a.pricingPackage];
+  if (pkg.urgentOnly && !offer.isUrgentNotdienst) return 'Express-Tarif nur für Notdienste.';
+  if (offer.isUrgentNotdienst && a.pricingPackage !== 'NOTDIENST_EXPRESS') return 'Notdienste müssen zum Express-Tarif angeboten werden.';
+  if (offer.segment === 'GROSSKONZERN' && !offer.isSubcontractFromCorp && s.hq.premiseType === 'HOMEOFFICE_GARAGE') return 'Konzerne arbeiten nicht mit Garagen-Firmen – such dir ein Gewerbeobjekt.';
+  if (s.contracts.length >= HQ_PREMISES[s.hq.premiseType].maxContracts) return 'Kapazität deines Standorts erreicht.';
+  if (a.partnerId) {
+    const f = COMPETITORS.find((x) => x.id === a.partnerId);
+    if (!f || !f.canActAsSubcontractor) return 'Dieser Betrieb arbeitet nicht als Subunternehmer.';
+    if (offer.requiresRki && !(f.specialty.includes('RKI') || f.tier === 'KONZERN')) return `${f.name} hat keine RKI-Zulassung.`;
+    return null;
+  }
+  const emp = s.employees.find((e) => e.id === a.employeeId);
+  if (!emp) return 'Wähle einen Mitarbeiter.';
+  if (offer.requiresRki && !emp.certificates.includes('RKI')) return `${emp.name} hat kein RKI-Zertifikat.`;
+  if (offer.requiresHeightCert && !emp.certificates.includes('HOEHENARBEIT')) return `${emp.name} hat keinen Höhenschein.`;
+  const clash = s.contracts.some((c) => c.assignedEmployeeId === emp.id && c.offer.requiredShift === offer.requiredShift && c.scheduledDays.some((d) => a.scheduledDays.includes(d)));
+  if (clash) return `${emp.name} ist in dieser Schicht bereits verplant.`;
+  if (a.machineId) {
+    const m = s.machines.find((x) => x.id === a.machineId);
+    if (!m) return 'Gerät nicht vorhanden.';
+    if (m.brokenDown) return `${m.name} ist defekt.`;
+    if (m.requiresTransporter && !s.fleet.some((v) => v.canCarryHeavyMachines)) return `${m.name} braucht einen Transporter mit Rampe.`;
+    if (offer.maxNoiseDb !== undefined && m.noiseDb > offer.maxNoiseDb) return `${m.name} ist zu laut (${m.noiseDb} dB > ${offer.maxNoiseDb} dB).`;
+  }
+  return null;
+}
+
+// ---------- Gebote ----------
+
+const tierEco = (f: CompetitorFirm, offer: JobOffer): number => {
+  const base = f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 70 : f.tier === 'FAMILIENBETRIEB' ? 45 : 30;
+  return offer.requiresEco && base < 60 ? Math.max(15, base - 15) : base;
+};
+const firmHasRki = (f: CompetitorFirm) => f.specialty.includes('RKI') || f.tier === 'KONZERN';
+
+function competitorBid(f: CompetitorFirm, offer: JobOffer, market: number, hours: number, r: Rng, prev?: TenderBid): TenderBid {
+  const floor = market * f.priceMultiplier * (f.tier === 'DUMPING' ? 0.8 : 0.88);
+  const rate = prev
+    ? Math.max(floor, prev.hourlyRateNet * (1 - (0.02 + r() * 0.04)))
+    : market * f.priceMultiplier * (0.97 + r() * 0.08);
+  const hourly = Math.round(rate * 100) / 100;
+  const quality = prev?.qualityScore ?? Math.round(clamp(f.reputation * 0.85 + 8 + (r() - 0.5) * 10, 5, 100));
+  const eco = prev?.ecoScore ?? tierEco(f, offer);
+  let note = prev ? 'senkt den Preis' : '';
+  let dq = false;
+  if (offer.requiresRki && !firmHasRki(f)) { dq = true; note = 'Keine RKI-Zulassung'; }
+  else if (hourly < market * DUMPING_FLOOR) { dq = true; note = 'Unterbietung (Dumping) – ausgeschlossen'; }
+  return { competitorId: f.id, firmName: f.name, tier: f.tier, hourlyRateNet: hourly, visitTotalNet: Math.round(hourly * hours), qualityScore: quality, ecoScore: eco, totalScore: 0, disqualifiedDumping: dq, note };
+}
+
+function playerBid(s: GameData, session: ActiveTenderSession, market: number): TenderBid {
+  const o = session.offer;
+  const pkg = PRICING_PACKAGES[session.pricingPackage];
+  const partner = session.asSubcontractor ? COMPETITORS.find((f) => f.id === session.partnerId) : undefined;
+  const emp = s.employees.find((e) => e.id === session.employeeId);
+  const machine = session.machineId ? s.machines.find((m) => m.id === session.machineId) : undefined;
+  const brand = CHEMICAL_BY_ID[session.brandId];
+  const hourly = Math.round(session.playerHourlyRateNet * pkg.rateMult * (session.playerQualityBonusAdded ? 0.97 : 1) * 100) / 100;
+  const hours = estimateHours(o, emp, machine);
+
+  let quality: number;
+  let eco: number;
+  let note = '';
+  let dq = false;
+  if (partner) {
+    quality = partner.reputation * 0.8 + 10;
+    eco = tierEco(partner, o);
+    if (o.requiresRki && !firmHasRki(partner)) { dq = true; note = `${partner.name} ohne RKI-Zulassung`; }
+  } else {
+    quality = 0.45 * s.reputation + 0.3 * (emp?.stats.sorgfalt ?? 40) + 0.1 * (emp?.stats.chemieKompetenz ?? 40) + 0.1 * (emp?.stats.kundenumgang ?? 40) + 5;
+    if (machine && machine.suitableServices.includes(o.serviceType)) quality += 4;
+    if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) quality += 3;
+    eco = brand?.ecoCertified ? 90 : brand?.allergenFree ? 55 : 30;
+    if (o.requiresRki && !brand?.disinfectionRki) { dq = true; note = 'Kein RKI-zugelassenes Mittel gewählt'; }
+  }
+  if (session.playerQualityBonusAdded) quality += 7;
+  if (session.playerFreeDeepCleanAdded) quality += 6;
+  if (o.segment === 'MITTELSTAND' || o.segment === 'HAUSVERWALTUNG') quality += s.officeStaff.filter((x) => x.role === 'VERTRIEB').reduce((a, x) => a + x.efficiencyBonus * 30, 0);
+  if (!dq && session.isPublicTender && hourly < market * DUMPING_FLOOR) { dq = true; note = 'Unterbietung (Dumping) – ausgeschlossen'; }
+  return { competitorId: 'PLAYER', firmName: 'Du', tier: 'PLAYER', hourlyRateNet: hourly, visitTotalNet: Math.round(hourly * hours), qualityScore: Math.round(clamp(quality, 5, 100)), ecoScore: eco, totalScore: 0, disqualifiedDumping: dq, note };
+}
+
+export function scoreBids(bids: TenderBid[], w: ActiveTenderSession['weighting']): TenderBid[] {
+  const valid = bids.filter((b) => !b.disqualifiedDumping);
+  const lowest = valid.length ? Math.min(...valid.map((b) => b.hourlyRateNet)) : 1;
+  return bids.map((b) => {
+    if (b.disqualifiedDumping) return { ...b, totalScore: 0 };
+    const price = clamp((lowest / b.hourlyRateNet) * 100, 0, 100);
+    return { ...b, totalScore: Math.round((w.priceWeight * price + w.qualityWeight * b.qualityScore + w.ecoWeight * b.ecoScore) * 10) / 10 };
+  });
+}
+
+const withInput = (session: ActiveTenderSession, i: Partial<TenderInput>): ActiveTenderSession => ({
+  ...session,
+  pricingPackage: i.pricingPackage ?? session.pricingPackage,
+  playerHourlyRateNet: i.hourlyRateNet ?? session.playerHourlyRateNet,
+  playerQualityBonusAdded: i.qualityBonus ?? session.playerQualityBonusAdded,
+  playerFreeDeepCleanAdded: i.freeDeepClean ?? session.playerFreeDeepCleanAdded,
+  brandId: i.brandId ?? session.brandId,
+  phGroup: i.phGroup ?? session.phGroup,
+  machineId: i.machineId === undefined ? session.machineId : i.machineId,
+});
+
+export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r: Rng): { session: ActiveTenderSession } | { error: string } {
+  const err = validateAssignment(s, offer, input);
+  if (err) return { error: err };
+  if (!isPublicTender(offer)) return { error: 'Für diese Anfrage gibt es keine Ausschreibung.' };
+  const district = s.setup!.districts.find((d) => d.id === offer.districtId);
+  const market = marketRate(offer, district);
+  const partner = input.partnerId ? COMPETITORS.find((f) => f.id === input.partnerId) : undefined;
+  const big = offer.segment === 'GROSSKONZERN' || offer.areaM2 >= 800;
+  const pool = COMPETITORS.filter((f) => !s.ownedFirms.includes(f.id) && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
+  const rivals = shuffle(r, pool).slice(0, 4);
+  const base: ActiveTenderSession = {
+    offer, round: 1, isPublicTender: true, weighting: tenderWeights(offer), pricingPackage: input.pricingPackage,
+    playerHourlyRateNet: input.hourlyRateNet, playerQualityBonusAdded: input.qualityBonus, playerFreeDeepCleanAdded: input.freeDeepClean,
+    brandId: input.brandId, phGroup: input.phGroup, machineId: input.machineId, employeeId: input.employeeId, scheduledDays: input.scheduledDays,
+    asSubcontractor: !!partner, partnerCutPercent: partner ? firmSubCut(s, partner.id) : 0, partnerId: partner?.id, bids: [],
+  };
+  const emp = s.employees.find((e) => e.id === input.employeeId);
+  const hours = estimateHours(offer, emp);
+  const bids = [playerBid(s, base, market), ...rivals.map((f) => competitorBid(f, offer, market, hours, r))];
+  return { session: { ...base, bids: scoreBids(bids, base.weighting) } };
+}
+
+export interface TenderResult { won: boolean; winner: TenderBid; message: string }
+
+/** Nächste Runde: Spieler passt Gebot an, Konkurrenz reagiert, schwächster Bieter scheidet aus. Runde 3 entscheidet. */
+export function advanceTender(s: GameData, session: ActiveTenderSession, update: Partial<TenderInput>, r: Rng): { session: ActiveTenderSession; result: TenderResult | null } {
+  const district = s.setup!.districts.find((d) => d.id === session.offer.districtId);
+  const market = marketRate(session.offer, district);
+  const next = withInput({ ...session, round: Math.min(3, session.round + 1) as 1 | 2 | 3 }, update);
+  const emp = s.employees.find((e) => e.id === next.employeeId);
+  const machine = next.machineId ? s.machines.find((m) => m.id === next.machineId) : undefined;
+  const hours = estimateHours(next.offer, emp, machine);
+  const rivals = session.bids.filter((b) => b.competitorId !== 'PLAYER').map((b) => competitorBid(COMPETITORS.find((f) => f.id === b.competitorId)!, next.offer, market, hours, r, b));
+  let bids = scoreBids([playerBid(s, next, market), ...rivals], next.weighting);
+  if (next.round < 3) {
+    const rivalsLeft = bids.filter((b) => b.competitorId !== 'PLAYER');
+    if (rivalsLeft.length > 2) {
+      const weakest = [...rivalsLeft].sort((a, b) => a.totalScore - b.totalScore)[0];
+      bids = bids.filter((b) => b.competitorId !== weakest.competitorId);
+    }
+  }
+  const out = { ...next, bids };
+  if (next.round < 3) return { session: out, result: null };
+  const ranking = [...bids].sort((a, b) => b.totalScore - a.totalScore);
+  const winner = ranking[0];
+  const me = bids.find((b) => b.competitorId === 'PLAYER')!;
+  const won = winner.competitorId === 'PLAYER' && !me.disqualifiedDumping;
+  return { session: out, result: { won, winner, message: won ? `Zuschlag! Punkte ${winner.totalScore}.` : me.disqualifiedDumping ? `Ausgeschlossen: ${me.note}.` : `${winner.firmName} gewinnt (${winner.totalScore} Pkt. vs. deine ${me.totalScore}).` } };
+}
+
+// ---------- Vertrag ----------
+
+export function makeContract(s: GameData, offer: JobOffer, i: Pick<TenderInput, 'pricingPackage' | 'brandId' | 'phGroup' | 'employeeId' | 'machineId' | 'scheduledDays' | 'partnerId'> & { effectiveRate: number; loyaltyBonus?: number }): ActiveContract {
+  const emp = s.employees.find((e) => e.id === i.employeeId);
+  const machine = i.machineId ? s.machines.find((m) => m.id === i.machineId) : undefined;
+  return {
+    id: uid('con'), offer, pricingPackage: i.pricingPackage, agreedHourlyRateNet: i.effectiveRate,
+    estimatedHoursPerVisit: estimateHours(offer, emp, machine), selectedBrand: i.brandId, selectedPh: i.phGroup,
+    assignedMachineId: i.partnerId ? null : i.machineId, assignedEmployeeId: i.partnerId ? '' : i.employeeId, scheduledDays: i.scheduledDays,
+    subcontractedToPartner: !!i.partnerId, partnerCutPercent: i.partnerId ? firmSubCut(s, i.partnerId) : 0, partnerId: i.partnerId,
+    satisfaction: 70, clientLoyalty: 40 + (s.customers[offer.clientName] ? 20 : 0) + (i.loyaltyBonus ?? 0),
+    customerStatus: s.customers[offer.clientName]?.status ?? 'NEUKUNDE', weeksActive: 0, cleanVisitsStreak: 0,
+    hasKey: !!s.hq?.installedUpgrades.includes('SCHLUESSELTRESOR'),
+  };
+}
+
+export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, result: TenderResult): GameData {
+  const n = cloneData(s);
+  const o = session.offer;
+  n.tender = null;
+  n.offers = n.offers.filter((x) => x.id !== o.id);
+  const log = (type: 'SUCCESS' | 'WARNING', text: string) => { n.log = [{ day: n.day, type, text }, ...n.log].slice(0, 120); };
+  if (!result.won) { log('WARNING', `Ausschreibung ${o.title} verloren: ${result.message}`); return n; }
+  const me = session.bids.find((b) => b.competitorId === 'PLAYER')!;
+  const emp = n.employees.find((e) => e.id === session.employeeId);
+  if (session.playerFreeDeepCleanAdded) {
+    const cost = Math.round(estimateHours(o, emp) * ((emp?.hourlyGross || 15) * 1.21 + 4));
+    n.cash -= cost; n.monthSupplies += cost;
+    log('WARNING', `Gratis-Grundreinigung kostet ${cost} €.`);
+  }
+  const c = makeContract(n, o, { pricingPackage: session.pricingPackage, brandId: session.brandId, phGroup: session.phGroup, employeeId: session.employeeId, machineId: session.machineId, scheduledDays: session.scheduledDays, partnerId: session.partnerId, effectiveRate: me.hourlyRateNet, loyaltyBonus: 10 });
+  n.contracts.push(c);
+  n.reputation = clamp(n.reputation + (o.segment === 'GROSSKONZERN' ? 2 : 1), 0, 100);
+  log('SUCCESS', `Ausschreibung gewonnen: ${o.title} zu ${me.hourlyRateNet.toFixed(2)} €/h.`);
+  return n;
+}
+
+// ---------- M&A ----------
+
+export function checkBuyout(s: GameData, firmId: string): { ok: boolean; price: number; reason: string } {
+  const f = COMPETITORS.find((x) => x.id === firmId);
+  if (!f) return { ok: false, price: 0, reason: 'Unbekannte Firma.' };
+  if (s.ownedFirms.includes(firmId)) return { ok: false, price: 0, reason: 'Bereits übernommen.' };
+  if (f.tier === 'KONZERN') return { ok: false, price: f.buyoutPrice, reason: 'Konzerne stehen nicht zum Verkauf.' };
+  if (s.reputation < 30) return { ok: false, price: f.buyoutPrice, reason: 'Reputation ≥ 30 nötig (Bank-Finanzierung).' };
+  if (s.cash < f.buyoutPrice) return { ok: false, price: f.buyoutPrice, reason: 'Nicht genug Geld.' };
+  return { ok: true, price: f.buyoutPrice, reason: '' };
+}
+
+export function applyBuyout(s: GameData, firmId: string): GameData {
+  const chk = checkBuyout(s, firmId);
+  if (!chk.ok) return s;
+  const f = COMPETITORS.find((x) => x.id === firmId)!;
+  const n = cloneData(s);
+  n.cash -= chk.price;
+  n.ownedFirms.push(firmId);
+  n.reputation = clamp(n.reputation + (f.tier === 'DUMPING' ? -3 : f.reputation > 70 ? 3 : 1), 0, 100);
+  n.log = [{ day: n.day, type: 'SUCCESS' as const, text: `${f.name} übernommen (${chk.price.toLocaleString('de-DE')} €). Gewinnanteil ca. ${Math.round(f.monthlyProfit * 0.5)} €/Monat; als Subunternehmer nur 10 % Abzug.` }, ...n.log].slice(0, 120);
+  return n;
+}

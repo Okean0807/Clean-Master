@@ -1,20 +1,21 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
-  ActiveContract, DealerOffer, FounderSetup, HqUpgradeId, PricingPackageId, ChemicalBrandId, EmploymentType,
+  DealerOffer, FounderSetup, HqUpgradeId, PricingPackageId, ChemicalBrandId, EmploymentType, PhGroup,
 } from '../types/game';
 import type { GameData } from '../types/state';
-import { CAPITAL_TIERS, CAR_DEALER_OFFERS, HQ_PREMISES, HQ_UPGRADES, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate } from '../data/catalog';
-import { advanceShift, estimateHours, SHIFTS } from '../engine/simulation';
+import { CAPITAL_TIERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
+import { advanceShift, firmSubCut, SHIFTS } from '../engine/simulation';
+import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
 import { chance, clamp, uid } from '../engine/rng';
 
 const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
-  vatLiability: 0, monthRevenue: 0, monthMarketing: 0,
+  vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
-  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
+  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [],
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
 });
 
@@ -24,6 +25,11 @@ export interface BidInput {
   pricingPackage: PricingPackageId;
   hourlyRateNet: number;
   brandId: ChemicalBrandId;
+  phGroup?: PhGroup;
+  machineId?: string | null;
+  partnerId?: string; // Weitergabe an Subunternehmer
+  qualityBonus?: boolean;
+  freeDeepClean?: boolean;
 }
 export type ActionResult = { ok: boolean; message: string };
 const ok = (message: string): ActionResult => ({ ok: true, message });
@@ -38,6 +44,14 @@ interface GameActions {
   fireEmployee: (id: string) => void;
   promoteEmployee: (id: string) => ActionResult;
   submitBid: (b: BidInput) => ActionResult;
+  startTender: (b: BidInput) => ActionResult;
+  advanceTender: (update: Partial<TenderInput>) => ActionResult;
+  abortTender: () => void;
+  buyChemicals: (brandId: ChemicalBrandId, phGroup: PhGroup, packs10L: number) => ActionResult;
+  buyMachine: (catalogId: string) => ActionResult;
+  repairMachine: (id: string) => ActionResult;
+  sellMachine: (id: string) => ActionResult;
+  buyFirm: (id: string) => ActionResult;
   cancelContract: (id: string) => void;
   acceptZusatz: (id: string) => ActionResult;
   respondPoaching: (id: string, counter: boolean) => void;
@@ -71,6 +85,7 @@ export const useGameStore = create<GameStore>()(
           debt: sc.cashOverride ? 0 : tier.debt,
           reputation: sc.reputation,
           employees: [founder],
+          chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((ph) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: ph, litersRemaining: CHEM_STARTER_LITERS })),
           fleet: [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }],
           applicants: Array.from({ length: 5 }, () => generateApplicant(Math.random, 0)),
           offers: Array.from({ length: 6 }, () => generateOffer(Math.random, setup.districts)),
@@ -109,43 +124,104 @@ export const useGameStore = create<GameStore>()(
         const s = get();
         if (!s.setup || !s.hq) return fail('Kein Spiel aktiv.');
         const offer = s.offers.find((o) => o.id === b.offerId);
-        const emp = s.employees.find((e) => e.id === b.employeeId);
         if (!offer) return fail('Angebot abgelaufen.');
-        if (!emp) return fail('Wähle einen Mitarbeiter.');
+        if (isPublicTender(offer)) return fail('Öffentliche Ausschreibung: bitte „Ausschreibung starten“ (3 Runden) nutzen.');
         const pkg = PRICING_PACKAGES[b.pricingPackage];
-        if (pkg.urgentOnly && !offer.isUrgentNotdienst) return fail('Express-Tarif nur für Notdienste.');
-        if (offer.isUrgentNotdienst && b.pricingPackage !== 'NOTDIENST_EXPRESS') return fail('Notdienste müssen zum Express-Tarif angeboten werden.');
-        if (offer.requiresRki && !emp.certificates.includes('RKI')) return fail(`${emp.name} hat kein RKI-Zertifikat.`);
-        if (offer.requiresHeightCert && !emp.certificates.includes('HOEHENARBEIT')) return fail(`${emp.name} hat keinen Höhenschein.`);
-        if (offer.segment === 'GROSSKONZERN' && s.hq.premiseType === 'HOMEOFFICE_GARAGE') return fail('Konzerne arbeiten nicht mit Garagen-Firmen – such dir ein Gewerbeobjekt.');
-        if (s.contracts.length >= HQ_PREMISES[s.hq.premiseType].maxContracts) return fail('Kapazität deines Standorts erreicht.');
-
         const days = offer.frequencyPerWeek === 0 ? [] : defaultScheduleDays(offer.frequencyPerWeek);
-        // Konflikte: gleicher Mitarbeiter, gleiche Schicht, gleicher Tag
-        const clash = s.contracts.some((c) => c.assignedEmployeeId === emp.id && c.offer.requiredShift === offer.requiredShift && c.scheduledDays.some((d) => days.includes(d)));
-        if (clash) return fail(`${emp.name} ist in dieser Schicht bereits verplant.`);
+        const ph = b.phGroup ?? recommendedPh(offer.surface);
+        const err = validateAssignment(s, offer, { employeeId: b.employeeId, machineId: b.machineId ?? null, partnerId: b.partnerId, brandId: b.brandId, pricingPackage: b.pricingPackage, scheduledDays: days });
+        if (err) return fail(err);
 
-        const market = marketRate(offer, s.setup.districts.find((d) => d.id === offer.districtId));
-        const rate = Math.round(b.hourlyRateNet * pkg.rateMult * 100) / 100;
+        const district = s.setup.districts.find((d) => d.id === offer.districtId);
+        const market = marketRate(offer, district);
+        // Subunternehmer-Auftrag eines Konzerns: Festpreis mit Konzern-Abzug, keine Konkurrenz
+        const corpCut = COMPETITORS.find((f) => f.tier === 'KONZERN')?.subcontractorCutPercent ?? 35;
+        const rate = offer.isSubcontractFromCorp ? Math.round(market * (1 - corpCut / 100) * 100) / 100 : Math.round(b.hourlyRateNet * pkg.rateMult * 100) / 100;
         const ratio = rate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
         const repBonus = (s.reputation - 40) / 200;
         const salesBonus = ['HAUSVERWALTUNG', 'MITTELSTAND'].includes(offer.segment) ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
-        const p = clamp(1.15 - (ratio - 1) * 3 + repBonus + salesBonus, 0.05, 0.97);
+        const partner = b.partnerId ? COMPETITORS.find((f) => f.id === b.partnerId) : undefined;
+        const partnerNet = partner ? 1 - firmSubCut(s, partner.id) / 100 : 1;
+        if (partner && rate * partnerNet < market * 0.4) return fail('Nach Partner-Abzug bleibt kaum Marge.');
+        const p = offer.isSubcontractFromCorp ? 0.95 : clamp(1.15 - (ratio - 1) * 3 + repBonus + salesBonus + (partner ? (partner.reputation - s.reputation) / 300 : 0), 0.05, 0.97);
         const remaining = s.offers.filter((o) => o.id !== offer.id);
         if (!chance(Math.random, p)) {
           set({ offers: remaining, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
           return fail(`Absage: ${offer.clientName} hat ein günstigeres/besseres Angebot erhalten.`);
         }
-        const contract: ActiveContract = {
-          id: uid('con'), offer, pricingPackage: b.pricingPackage, agreedHourlyRateNet: rate,
-          estimatedHoursPerVisit: estimateHours(offer, emp), selectedBrand: b.brandId, selectedPh: 'NEUTRAL',
-          assignedMachineId: null, assignedEmployeeId: emp.id, scheduledDays: days, subcontractedToPartner: false, partnerCutPercent: 0,
-          satisfaction: 70, clientLoyalty: 40 + (s.customers[offer.clientName] ? 20 : 0), customerStatus: s.customers[offer.clientName]?.status ?? 'NEUKUNDE',
-          weeksActive: 0, cleanVisitsStreak: 0, hasKey: s.hq.installedUpgrades.includes('SCHLUESSELTRESOR'),
-        };
-        set({ contracts: [...s.contracts, contract], offers: remaining, log: [{ day: s.day, type: 'SUCCESS' as const, text: `Zuschlag: ${offer.title} zu ${rate.toFixed(2)} €/h.` }, ...s.log].slice(0, 120) });
+        const contract = makeContract(s, offer, { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, effectiveRate: rate });
+        set({ contracts: [...s.contracts, contract], offers: remaining, log: [{ day: s.day, type: 'SUCCESS' as const, text: `Zuschlag: ${offer.title} zu ${rate.toFixed(2)} €/h${partner ? ` (Partner ${partner.name})` : ''}.` }, ...s.log].slice(0, 120) });
         return ok(`Zuschlag! ${offer.title}`);
       },
+
+      startTender: (b) => {
+        const s = get();
+        const offer = s.offers.find((o) => o.id === b.offerId);
+        if (!offer) return fail('Angebot abgelaufen.');
+        if (s.tender) return fail('Es läuft bereits eine Ausschreibung.');
+        const days = offer.frequencyPerWeek === 0 ? [] : defaultScheduleDays(offer.frequencyPerWeek);
+        const res = startTender(s, offer, { pricingPackage: b.pricingPackage, hourlyRateNet: b.hourlyRateNet, brandId: b.brandId, phGroup: b.phGroup ?? recommendedPh(offer.surface), employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, qualityBonus: !!b.qualityBonus, freeDeepClean: !!b.freeDeepClean, partnerId: b.partnerId }, Math.random);
+        if ('error' in res) return fail(res.error);
+        set({ tender: res.session });
+        return ok('Ausschreibung eröffnet – Runde 1.');
+      },
+      advanceTender: (update) => {
+        const s = get();
+        if (!s.tender) return fail('Keine Ausschreibung aktiv.');
+        const step = advanceTender(s, s.tender, update, Math.random);
+        if (!step.result) { set({ tender: step.session }); return ok(`Runde ${step.session.round}.`); }
+        set(applyTenderOutcome(s, step.session, step.result));
+        return step.result.won ? ok(step.result.message) : fail(step.result.message);
+      },
+      abortTender: () => set((s) => ({ tender: null, log: s.tender ? [{ day: s.day, type: 'WARNING' as const, text: `Ausschreibung ${s.tender.offer.title} zurückgezogen.` }, ...s.log].slice(0, 120) : s.log })),
+
+      buyChemicals: (brandId, phGroup, packs) => {
+        const s = get();
+        const brand = CHEMICAL_BY_ID[brandId];
+        const n = Math.max(1, Math.floor(packs));
+        const cost = brand.pricePer10L * n;
+        if (s.cash < cost) return fail('Nicht genug Geld.');
+        const liters = n * 10;
+        const has = s.chemicals.some((c) => c.brandId === brandId && c.phGroup === phGroup);
+        set({
+          cash: s.cash - cost, monthSupplies: s.monthSupplies + cost,
+          chemicals: has ? s.chemicals.map((c) => (c.brandId === brandId && c.phGroup === phGroup ? { ...c, litersRemaining: Math.round((c.litersRemaining + liters) * 100) / 100 } : c)) : [...s.chemicals, { brandId, phGroup, litersRemaining: liters }],
+        });
+        return ok(`${liters} L ${brand.name} (${phGroup}) für ${cost} € gekauft.`);
+      },
+      buyMachine: (catalogId) => {
+        const s = get();
+        const m = MACHINE_CATALOG.find((x) => x.id === catalogId);
+        if (!m) return fail('Unbekanntes Gerät.');
+        if (s.cash < m.price) return fail('Nicht genug Geld.');
+        set({ cash: s.cash - m.price, machines: [...s.machines, { ...m, id: uid('mach'), condition: 100, brokenDown: false }] });
+        return ok(`${m.name} gekauft.`);
+      },
+      repairMachine: (id) => {
+        const s = get();
+        const m = s.machines.find((x) => x.id === id);
+        if (!m) return fail('Gerät nicht gefunden.');
+        const cost = Math.round(m.price * (m.brokenDown ? 0.18 : 0.08));
+        if (s.cash < cost) return fail(`Reparatur kostet ${cost} € – nicht genug Geld.`);
+        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, machines: s.machines.map((x) => (x.id === id ? { ...x, brokenDown: false, condition: Math.max(x.condition, 85) } : x)) });
+        return ok(`${m.name} repariert (${cost} €).`);
+      },
+      sellMachine: (id) => {
+        const s = get();
+        const m = s.machines.find((x) => x.id === id);
+        if (!m) return fail('Gerät nicht gefunden.');
+        const value = Math.round(m.price * 0.5 * (m.condition / 100));
+        set({ cash: s.cash + value, machines: s.machines.filter((x) => x.id !== id), contracts: s.contracts.map((c) => (c.assignedMachineId === id ? { ...c, assignedMachineId: null } : c)) });
+        return ok(`${m.name} für ${value} € verkauft.`);
+      },
+      buyFirm: (id) => {
+        const s = get();
+        const chk = checkBuyout(s, id);
+        if (!chk.ok) return fail(chk.reason);
+        set(applyBuyout(s, id));
+        return ok('Übernahme abgeschlossen.');
+      },
+
       cancelContract: (id) => set((s) => ({ contracts: s.contracts.filter((c) => c.id !== id), reputation: clamp(s.reputation - 0.5, 0, 100) })),
 
       acceptZusatz: (id) => {
@@ -225,7 +301,9 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'clean-master-save-v0.9',
-      version: 1,
+      version: 2,
+      // Alte Spielstände (v0.9) erhalten Standardwerte für neue Felder (Chemie, Geräte, Tender, M&A).
+      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<GameStore>) }),
       partialize: (s) => {
         const data: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(s)) if (typeof v !== 'function') data[k] = v;

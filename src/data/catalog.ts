@@ -1,5 +1,5 @@
 import type {
-  ChemicalBrand, CompetitorFirm, CustomerSegment, District, HqPremiseType, HqUpgradeId, JobOffer, MachineItem,
+  ChemicalBrand, CompetitorFirm, PhGroup, CustomerSegment, District, HqPremiseType, HqUpgradeId, JobOffer, MachineItem,
   PricingPackageId, ScenarioId, ServiceType, ShiftType, SurfaceType,
 } from '../types/game';
 
@@ -255,3 +255,21 @@ export const MACHINE_CATALOG: MachineItem[] = [
 ];
 
 export const CHEMICAL_BY_ID = Object.fromEntries(CHEMICAL_CATALOG.map((c) => [c.id, c])) as Record<ChemicalBrand['id'], ChemicalBrand>;
+
+// ================= pH-Verträglichkeit je Oberfläche =================
+export type PhCompat = 'BEST' | 'OK' | 'RISK' | 'DAMAGE';
+export const PH_COMPAT: Record<SurfaceType, Record<PhGroup, PhCompat>> = {
+  STANDARD_PVC: { SAUER: 'OK', NEUTRAL: 'BEST', ALKALISCH: 'OK' },
+  MARMOR_NATURSTEIN: { SAUER: 'DAMAGE', NEUTRAL: 'BEST', ALKALISCH: 'RISK' },
+  PARKETT: { SAUER: 'RISK', NEUTRAL: 'BEST', ALKALISCH: 'DAMAGE' },
+  GLAS_METALL: { SAUER: 'BEST', NEUTRAL: 'OK', ALKALISCH: 'RISK' },
+  SANITAER_FLIESEN: { SAUER: 'BEST', NEUTRAL: 'OK', ALKALISCH: 'OK' },
+  TEXTIL_POLSTER: { SAUER: 'RISK', NEUTRAL: 'BEST', ALKALISCH: 'OK' },
+  INDUSTRIEBETON: { SAUER: 'OK', NEUTRAL: 'OK', ALKALISCH: 'BEST' },
+};
+export const recommendedPh = (surface: SurfaceType): PhGroup =>
+  (Object.keys(PH_COMPAT[surface]) as PhGroup[]).find((p) => PH_COMPAT[surface][p] === 'BEST') ?? 'NEUTRAL';
+
+/** Konzentrat-Verbrauch in Litern pro m² und Einsatz (vor Verdünnungsfaktor). */
+export const CHEM_LITERS_PER_M2 = 0.01;
+export const CHEM_STARTER_LITERS = 30;

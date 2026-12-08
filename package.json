@@ -1,12 +1,13 @@
 {
   "name": "reinigungsunternehmen-mvp",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:bot": "esbuild src/engine/botTest.ts --bundle --platform=node --format=esm --outfile=.bot/bot.mjs --log-level=error && node .bot/bot.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -23,5 +24,8 @@
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
     "vite": "^6.0.1"
+  },
+  "engines": {
+    "node": ">=18.18"
   }
 }

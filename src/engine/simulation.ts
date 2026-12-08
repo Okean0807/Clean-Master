@@ -1,8 +1,8 @@
 import type {
-  ActiveContract, CustomerStatus, DailyLogEntry, Employee, JobOffer, ShiftType, WeatherType,
+  ActiveContract, CustomerStatus, DailyLogEntry, Employee, JobOffer, MachineItem, ShiftType, WeatherType,
 } from '../types/game';
 import type { GameData, MonthReport } from '../types/state';
-import { CAPITAL_TIERS, CHEMICAL_BY_ID, HQ_PREMISES, PRICING_PACKAGES, SERVICES, COMPETITORS } from '../data/catalog';
+import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, COMPETITORS, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
 import { generateApplicant } from './applicantGenerator';
 import { generateOffer } from './jobGenerator';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
@@ -14,6 +14,13 @@ export const weekday = (day: number) => day % 7;
 
 const POLLUTION_MULT = { LEICHT: 0.8, MITTEL: 1, STARK: 1.4 } as const;
 const STATUS_ORDER: CustomerStatus[] = ['NEUKUNDE', 'STAMMKUNDE', 'VIP_PARTNER'];
+
+/** Tiefe Kopie nur der Spieldaten – ignoriert Funktionen (z. B. Store-Aktionen), die structuredClone sprengen würden. */
+export function cloneData(d: GameData): GameData {
+  const plain: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(d)) if (typeof v !== 'function') plain[k] = v;
+  return structuredClone(plain) as unknown as GameData;
+}
 
 function addLog(s: GameData, type: DailyLogEntry['type'], text: string) {
   s.log = [{ day: s.day, type, text }, ...s.log].slice(0, 120);
@@ -37,11 +44,34 @@ export function travelMinutes(s: GameData, districtId: string): number {
   return Math.round(base * car * weather * (1 - clamp(officeBonus(s, 'DISPOSITION'), 0, 0.4)));
 }
 
-export function estimateHours(offer: JobOffer, emp: Employee | undefined): number {
+/** Gerät beschleunigt nur passende Leistungen voll; unpassende Geräte bringen kaum Vorteil. */
+export function machineSpeed(m: MachineItem | undefined, offer: JobOffer): number {
+  if (!m || m.brokenDown) return 1;
+  const fit = m.suitableServices.includes(offer.serviceType);
+  const wear = 0.75 + 0.25 * (m.condition / 100);
+  return fit ? Math.max(1, m.speedFactor * wear) : 1.05;
+}
+
+export function estimateHours(offer: JobOffer, emp: Employee | undefined, machine?: MachineItem): number {
   const def = SERVICES[offer.serviceType];
   const speed = emp ? 0.6 + (emp.stats.tempo / 100) * 0.8 : 1;
-  return Math.round(((offer.areaM2 / def.m2PerHour) * POLLUTION_MULT[offer.pollution] / speed) * 10) / 10;
+  const raw = ((offer.areaM2 / def.m2PerHour) * POLLUTION_MULT[offer.pollution]) / speed / machineSpeed(machine, offer);
+  return Math.round(raw * 10) / 10;
 }
+
+/** Konzentrat-Bedarf (Liter) für einen Einsatz. */
+export function chemLitersNeeded(s: Pick<GameData, 'hq'>, offer: JobOffer, brandId: ActiveContract['selectedBrand']): number {
+  const brand = CHEMICAL_BY_ID[brandId];
+  const dosing = s.hq?.installedUpgrades.includes('GEFAHRSTOFF_DOSIER') ? 0.8 : 1;
+  const l = offer.areaM2 * CHEM_LITERS_PER_M2 * POLLUTION_MULT[offer.pollution] * (100 / (brand?.dilutionRatio ?? 100)) * dosing;
+  return Math.max(0.1, Math.round(l * 100) / 100);
+}
+
+export const firmSubCut = (s: Pick<GameData, 'ownedFirms'>, firmId: string): number => {
+  const f = COMPETITORS.find((c) => c.id === firmId);
+  if (!f) return 0;
+  return s.ownedFirms.includes(firmId) ? 10 : f.subcontractorCutPercent;
+};
 
 function traitMod(emp: Employee, shift: ShiftType) {
   let q = 0;
@@ -72,34 +102,119 @@ function upsertCustomer(s: GameData, c: ActiveContract, quality: number) {
   return rec;
 }
 
-function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng) {
+interface VisitCtx {
+  busyMachines: Set<string>;
+}
+
+function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng) {
+  const o = c.offer;
+  const deduction = quality < 45 ? (quality < 30 ? 0.5 : 0.25) : 0;
+  const amount = Math.round(amountGross * (1 - deduction) * 100) / 100;
+  const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
+  let term = PRICING_PACKAGES[c.pricingPackage].termDays;
+  if (o.segment !== 'PRIVAT') term -= Math.round(officeBonus(s, 'BUCHHALTUNG') * 20);
+  s.invoices.push({ id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + Math.max(3, term), segment: o.segment });
+  return { amount, deduction };
+}
+
+function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng) {
+  const o = c.offer;
+  const pkg = PRICING_PACKAGES[c.pricingPackage];
+  c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3, 0, 100));
+  c.clientLoyalty = clamp(c.clientLoyalty + (quality >= 70 ? 2 + pkg.loyaltyBonus : quality < 45 ? -10 : 0), 0, 100);
+  c.cleanVisitsStreak = quality >= 60 ? c.cleanVisitsStreak + 1 : 0;
+  s.reputation = clamp(s.reputation + (quality >= 85 ? 0.4 : quality >= 70 ? 0.15 : quality < 45 ? -0.8 : 0), 0, 100);
+  const rec = upsertCustomer(s, c, quality);
+  if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
+    const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
+    const area = randInt(r, 4, 20) * 5;
+    const hrs = Math.round((area / SERVICES[st].m2PerHour) * 10) / 10;
+    s.zusatz.push({ id: uid('zus', r), contractId: c.id, clientName: o.clientName, customerStatus: rec.status, title: `${SERVICES[st].label} (Zusatz)`, serviceType: st, areaM2: area, payoutNet: Math.round(hrs * SERVICES[st].baseRate * (rec.status === 'VIP_PARTNER' ? 1.15 : 1.05)), hoursNeeded: hrs, createdDay: s.day });
+    addLog(s, 'SUCCESS', `${o.clientName} fragt einen Zusatzauftrag an.`);
+  }
+}
+
+/** Einsatz durch einen Subunternehmer (Konkurrent als Partner): kein Lohn, keine Chemie, Qualität = Ruf des Partners. */
+function runPartnerVisit(s: GameData, c: ActiveContract, r: Rng) {
+  const o = c.offer;
+  const partner = COMPETITORS.find((f) => f.id === c.partnerId);
+  if (!partner) { c.satisfaction -= 10; addLog(s, 'WARNING', `${o.title}: Partner nicht verfügbar.`); return; }
+  const quality = Math.round(clamp(partner.reputation * 0.8 + 10 + (r() - 0.5) * 20, 5, 100));
+  const hours = estimateHours(o, undefined);
+  const gross = (PRICING_PACKAGES[c.pricingPackage].fixedPrice ? c.estimatedHoursPerVisit : hours) * c.agreedHourlyRateNet * (1 - c.partnerCutPercent / 100);
+  const { amount, deduction } = bookInvoice(s, c, gross, quality, r);
+  addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title} (Partner ${partner.name}): Qualität ${quality}%, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
+  afterVisit(s, c, quality, r);
+}
+
+function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: VisitCtx) {
   const o = c.offer;
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const pkg = PRICING_PACKAGES[c.pricingPackage];
   const { q: qMod, t: tMod } = traitMod(emp, o.requiredShift);
 
-  const hours = Math.round(estimateHours(o, emp) * tMod * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
+  // ---- Gerät ----
+  let machine = c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId) : undefined;
+  let machineNote = '';
+  if (machine) {
+    if (ctx.busyMachines.has(machine.id)) { machineNote = `${machine.name} ist anderweitig im Einsatz`; machine = undefined; }
+    else if (machine.brokenDown) { machineNote = `${machine.name} ist defekt`; machine = undefined; }
+    else ctx.busyMachines.add(machine.id);
+  } else if (c.assignedMachineId) machineNote = 'zugewiesenes Gerät nicht mehr vorhanden';
+  if (machineNote) addLog(s, 'WARNING', `${o.title}: ${machineNote} – Einsatz von Hand.`);
+
+  let hours = Math.round(estimateHours(o, emp, machine) * tMod * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
+  if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
+  if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
   const travelH = travelMinutes(s, o.districtId) / 60;
 
   let quality = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod + (r() - 0.5) * 16 - emp.exhaustion * 0.15;
   if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) quality += 4;
   if (o.requiresEco && !brand?.ecoCertified) quality -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) quality -= 30;
-  if ((o.surface === 'MARMOR_NATURSTEIN' || o.surface === 'PARKETT') && brand && brand.damageRiskModifier > 1.2) {
-    if (chance(r, 0.35)) { quality -= 35; addLog(s, 'DANGER', `Oberflächenschaden bei ${o.clientName}: ${brand.name} auf ${o.surface === 'PARKETT' ? 'Parkett' : 'Marmor'}!`); }
+  if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) quality -= 10;
+
+  // ---- Chemie-Lager ----
+  const need = chemLitersNeeded(s, o, c.selectedBrand);
+  const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh);
+  const have = stock?.litersRemaining ?? 0;
+  if (have >= need) {
+    stock!.litersRemaining = Math.round((have - need) * 100) / 100;
+    if (stock!.litersRemaining < need * 3) addLog(s, 'WARNING', `Lager knapp: ${brand?.name} (${c.selectedPh}) nur noch ${stock!.litersRemaining.toFixed(1)} L.`);
+  } else {
+    // Teilmenge / Leerstand: Qualität und Tempo leiden
+    const share = need > 0 ? have / need : 0;
+    if (stock) stock.litersRemaining = 0;
+    quality -= 30 * (1 - share);
+    hours = Math.round(hours * (1 + 0.3 * (1 - share)) * 10) / 10;
+    addLog(s, 'DANGER', `${o.title}: Chemie leer (${brand?.name}, ${c.selectedPh})! Nachbestellen im Lager-Tab.`);
+  }
+
+  // ---- pH-Verträglichkeit & Oberflächenrisiko ----
+  const compat = PH_COMPAT[o.surface][c.selectedPh];
+  const dmgMod = brand?.damageRiskModifier ?? 1;
+  let damageChance = compat === 'DAMAGE' ? 0.45 * dmgMod : compat === 'RISK' ? 0.1 * dmgMod : (o.surface === 'MARMOR_NATURSTEIN' || o.surface === 'PARKETT') ? 0.03 * dmgMod : 0;
+  if (compat === 'BEST') quality += 4;
+  if (compat === 'RISK') quality -= 8;
+
+  // ---- Geräte-Verschleiß & Risiken ----
+  if (machine) {
+    const aggressive = machine.category === 'SCRUBBER' || machine.category === 'PRESSURE_WASHER';
+    if (aggressive && (o.surface === 'PARKETT' || o.surface === 'MARMOR_NATURSTEIN')) damageChance += 0.1 + (100 - machine.condition) / 500;
+    const careful = emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1;
+    machine.condition = clamp(Math.round((machine.condition - (1.5 + r() * 1.5) * careful) * 10) / 10, 0, 100);
+    const breakChance = machine.condition < 40 ? (40 - machine.condition) / 150 : 0;
+    if (chance(r, breakChance)) { machine.brokenDown = true; quality -= 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
+    else if (machine.condition < 25) addLog(s, 'WARNING', `${machine.name}: Zustand nur noch ${machine.condition}% – bald Ausfall.`);
+  }
+  if (damageChance > 0 && chance(r, damageChance)) {
+    quality -= 35;
+    addLog(s, 'DANGER', `Oberflächenschaden bei ${o.clientName}: ${o.surface} (pH ${c.selectedPh}${machine ? `, ${machine.name}` : ''})!`);
   }
   quality = Math.round(clamp(quality, 5, 100));
 
   const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : hours;
-  let amount = billedHours * c.agreedHourlyRateNet;
-  if (c.subcontractedToPartner) amount *= 1 - c.partnerCutPercent / 100;
-  let deduction = 0;
-  if (quality < 45) deduction = quality < 30 ? 0.5 : 0.25;
-  amount = Math.round(amount * (1 - deduction) * 100) / 100;
-  const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
-  let term = pkg.termDays;
-  if (o.segment !== 'PRIVAT') term -= Math.round(officeBonus(s, 'BUCHHALTUNG') * 20);
-  s.invoices.push({ id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + Math.max(3, term), segment: o.segment });
+  const { amount, deduction } = bookInvoice(s, c, billedHours * c.agreedHourlyRateNet, quality, r);
 
   const paidHours = hours + travelH;
   const wage = emp.employmentType === 'INHABER' ? 0 : paidHours * emp.hourlyGross;
@@ -111,40 +226,31 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng) {
     const hidden = emp.traits.filter((t) => !emp.revealedTraits.includes(t));
     if (hidden.length) { emp.revealedTraits.push(hidden[0]); addLog(s, 'INFO', `${emp.name} zeigt eine neue Eigenschaft.`); }
   }
-
-  c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3, 0, 100));
-  c.clientLoyalty = clamp(c.clientLoyalty + (quality >= 70 ? 2 + pkg.loyaltyBonus : quality < 45 ? -10 : 0), 0, 100);
-  c.cleanVisitsStreak = quality >= 60 ? c.cleanVisitsStreak + 1 : 0;
-  s.reputation = clamp(s.reputation + (quality >= 85 ? 0.4 : quality < 45 ? -1.2 : 0.05), 0, 100);
-
-  const rec = upsertCustomer(s, c, quality);
-  addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${hours.toFixed(1)} h, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
-
-  // Zusatzaufträge von Stammkunden
-  if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
-    const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
-    const area = randInt(r, 4, 20) * 5;
-    const hrs = Math.round((area / SERVICES[st].m2PerHour) * 10) / 10;
-    s.zusatz.push({ id: uid('zus', r), contractId: c.id, clientName: o.clientName, customerStatus: rec.status, title: `${SERVICES[st].label} (Zusatz)`, serviceType: st, areaM2: area, payoutNet: Math.round(hrs * SERVICES[st].baseRate * (rec.status === 'VIP_PARTNER' ? 1.15 : 1.05)), hoursNeeded: hrs, createdDay: s.day });
-    addLog(s, 'SUCCESS', `${o.clientName} fragt einen Zusatzauftrag an.`);
-  }
+  addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${hours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
+  afterVisit(s, c, quality, r);
 }
 
 function executeShift(s: GameData, r: Rng) {
   const busy = new Set<string>();
+  const ctx: VisitCtx = { busyMachines: new Set() };
   const done: string[] = [];
   for (const c of s.contracts) {
     const o = c.offer;
     if (o.requiredShift !== s.shift) continue;
     const oneTime = o.frequencyPerWeek === 0;
     if (!oneTime && !c.scheduledDays.includes(weekday(s.day))) continue;
+    if (c.subcontractedToPartner) {
+      runPartnerVisit(s, c, r);
+      if (oneTime) done.push(c.id);
+      continue;
+    }
     const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
     if (!emp) { c.satisfaction -= 15; addLog(s, 'WARNING', `${o.title}: kein Mitarbeiter zugewiesen – Einsatz ausgefallen.`); continue; }
     if (busy.has(emp.id)) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist doppelt verplant (${o.title} ausgefallen).`); continue; }
     if (emp.exhaustion >= 95) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist erschöpft und meldet sich krank.`); continue; }
     if (emp.childrenCount > 0 && chance(r, 0.03 * emp.childrenCount)) { c.satisfaction -= 6; emp.morale = clamp(emp.morale - 3, 0, 100); addLog(s, 'WARNING', `${emp.name}: Familien-Notfall (Kind krank) – ${o.title} ausgefallen.`); continue; }
     busy.add(emp.id);
-    runVisit(s, c, emp, r);
+    runVisit(s, c, emp, r, ctx);
     if (oneTime) done.push(c.id);
   }
   s.contracts = s.contracts.filter((c) => !done.includes(c.id));
@@ -226,6 +332,8 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
   const maint = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
   const fuel = s.fleet.reduce((a, v) => a + v.dailyFuel * 20, 0);
+  const machineMaint = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
+  const holdings = s.ownedFirms.reduce((a, id) => a + (COMPETITORS.find((f) => f.id === id)?.monthlyProfit ?? 0) * 0.5, 0);
   const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;
   const repay = Math.min(s.debt, tier.monthlyDebtService);
   const interest = s.debt * 0.004;
@@ -233,8 +341,9 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Löhne (brutto)', -wages); add('Sozialabgaben', -social); add('Büropersonal', -office);
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);
   add('Werbung', -s.monthMarketing); add('Kreditzinsen', -interest);
+  add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
 
-  const profitBeforeTax = s.monthRevenue - wages - social - office - premise - lease - maint - fuel - s.monthMarketing - interest;
+  const profitBeforeTax = s.monthRevenue + holdings - wages - social - office - premise - lease - maint - fuel - machineMaint - s.monthSupplies - s.monthMarketing - interest;
   const incomeTax = Math.max(0, (profitBeforeTax - s.founder.monthlyPersonalDraw) * 0.2);
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
   const vatPay = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? s.vatLiability : 0;
@@ -243,7 +352,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Privatentnahme', -s.founder.monthlyPersonalDraw);
 
   // Umsatz/Marketing wurden bereits (bzw. wöchentlich) verbucht; echte Barabflüsse hier:
-  const outflow = wages + social + office + premise + lease + maint + fuel + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
+  const outflow = wages + social + office + premise + lease + maint + fuel + machineMaint - holdings + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
   s.cash -= outflow;
   s.debt = Math.max(0, s.debt - repay);
 
@@ -261,14 +370,14 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const report: MonthReport = { month, lines, profit, cashAfter: Math.round(s.cash) };
   s.lastReport = report;
   addLog(s, profit >= 0 ? 'SUCCESS' : 'DANGER', `Monatsabschluss ${month}: Ergebnis ${profit} €, Kasse ${Math.round(s.cash)} €.`);
-  s.monthRevenue = 0; s.monthMarketing = 0; s.vatLiability = 0;
+  s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.vatLiability = 0;
   return report;
 }
 
 /** Schiebt die Simulation um genau eine Schicht weiter. Gibt neuen Zustand zurück (Eingabe bleibt unverändert). */
 export function advanceShift(data: GameData, r: Rng = Math.random): GameData {
   if (data.gameOver || !data.setup) return data;
-  const s = structuredClone(data) as GameData;
+  const s = cloneData(data);
   executeShift(s, r);
   const i = SHIFTS.indexOf(s.shift);
   if (i === SHIFTS.length - 1) { s.shift = 'FRUEH'; nextDay(s, r); } else s.shift = SHIFTS[i + 1];

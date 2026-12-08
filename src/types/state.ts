@@ -1,5 +1,5 @@
 import type {
-  ActiveContract, Applicant, CustomerRecord, DailyLogEntry, Employee, FleetVehicle, FounderLifeState,
+  ActiveContract, ActiveTenderSession, ChemicalStock, MachineItem, Applicant, CustomerRecord, DailyLogEntry, Employee, FleetVehicle, FounderLifeState,
   FounderSetup, HeadquartersState, JobOffer, MarketingCampaign, OfficeEmployee, PendingInvoice,
   PoachingAlert, ShiftType, WeatherType, ZusatzauftragOffer,
 } from './game';
@@ -24,6 +24,7 @@ export interface GameData {
   vatLiability: number;
   monthRevenue: number;
   monthMarketing: number;
+  monthSupplies: number; // Chemie-Einkäufe & Reparaturen im laufenden Monat
   founder: FounderLifeState;
   employees: Employee[];
   applicants: Applicant[];
@@ -36,6 +37,10 @@ export interface GameData {
   marketing: MarketingCampaign[];
   officeStaff: OfficeEmployee[];
   fleet: FleetVehicle[];
+  chemicals: ChemicalStock[];
+  machines: MachineItem[]; // Eigene Geräte (Instanz-IDs)
+  tender: ActiveTenderSession | null;
+  ownedFirms: string[]; // M&A: übernommene Konkurrenten
   log: DailyLogEntry[];
   lastReport: MonthReport | null;
   gameOver: string | null;
