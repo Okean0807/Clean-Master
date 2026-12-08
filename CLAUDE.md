@@ -30,6 +30,11 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `engine/economyBot.ts`: Wirtschafts-Bot (Seeds), `npm run test:bot` gibt Seed-Tabelle, Kostenstruktur und SUMMARY aus und erzwingt Balance-Leitplanken (`BALANCE` in botTest.ts). `BOT_SEEDS=n` (Standard 24), `BOT_NO_GUARD=1` nur messen.
 - `npm run verify` = tsc + build + Bot-Test. Deployment: siehe `docs/DEPLOY_VERCEL.md`.
 
+## v1.0 — Release (Vercel-Fix, Szenarien, Stabilisierung)
+- Vercel-Fehler `vite: command not found`: Ursache war der Build von `main` (nur README, keine package.json). Projekt auf Vite/Node 22.x/`npm ci`/`npm run build`/`dist` gesetzt, Branch `ccr-d192f9ef-7daf0k` deployt.
+- `engine/scenarios.ts`: `startingCash`, `scenarioGoal` (Sieg-Log, Spiel läuft weiter); Wizard: Transport + HQ-Module; Minijob-Grenze 603 €; Auto-Stopp beim Zeitvorlauf.
+- Tests: `npm run verify` (tsc + build + Bot inkl. Store-Integration, `nodeShim.ts`). Doku: `README.md`, `docs/DEPLOY_VERCEL.md`.
+
 ## Roadmap (offen)
 1. `shiftVisualizer.ts` (Raum-Fortschritt, 4-Farben-System) – `PH_COMPAT` und Geräte-Risiken sind bereits vorbereitet.
 2. Behörden-Kontrollen (`AuthorityInspection`), Dialog-Events (`DialogueEvent`), Beschwerden (`Complaint`) als sichtbare Objekte.
