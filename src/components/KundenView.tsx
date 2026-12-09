@@ -37,8 +37,8 @@ export default function KundenView() {
     <div>
       <PageHeader title="🤝 Kunden" hint="Alle Auftraggeber mit Ansprechpartner, Vertragsdaten und Verlauf.">{names.length} Kunden · {s.contracts.length} aktive Verträge</PageHeader>
       {!names.length ? <Empty icon="🤝">Noch keine Kunden – nimm einen Auftrag an.</Empty> : (
-        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-          <div className="space-y-2"><SearchBar value={kq} onChange={setKq} placeholder="Kunden suchen" testid="client-search" count={names.length} total={allNames.length} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-2"><SearchBar value={kq} onChange={setKq} placeholder="Kunden suchen" testid="client-search" count={names.length} total={allNames.length} />
           <div className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" role="list" aria-label="Kundenliste">
             {names.map((n) => { const r = s.customers[n]; const active = s.contracts.some((c) => c.offer.clientName === n); const c = contactOf(n, s.contracts.find((x) => x.offer.clientName === n)?.offer.segment ?? r?.segment ?? 'GEWERBE'); return (
               <button key={n} role="listitem" onClick={() => setSel(n)} className={`subcard flex min-w-[12rem] items-center gap-2 p-2 text-left lg:min-w-0 ${n === cur ? 'ring-2 ring-accent-500' : ''}`}>
@@ -47,7 +47,7 @@ export default function KundenView() {
               </button>); })}
           </div></div>
           {cur && contact && (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <Card title={cur} right={rec ? <StatusBadge status={rec.status} /> : undefined}>
                 <div className="flex items-start gap-3">
                   <Avatar name={contact.name} face={contact.face} age={contact.age} neutral size={64} />
