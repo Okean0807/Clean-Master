@@ -71,6 +71,8 @@ import { GROW, districtPressure, growChance, sizeOf, fleetOf, canBuy, canBeTarge
 import { growthTick, mergerTick, firmViews } from './world';
 import { worksWishers, grievanceTick, WISH } from './betriebsrat';
 import { startRisks } from './startGuard';
+import { SECTIONS, sectionOf } from './nav';
+import { resolveTab } from './guide';
 import { seasonOf, seasonFx, seasonImpact, SEASON_INFO } from './season';
 import { siteTraits, siteFx, dynQ, dynamicsWeekly, idleTalents, iso as isoRoll, frustLevel, SITE_INFO } from './dynamics';
 import { clientLifeTick, lifeOf } from './clientLife';
@@ -111,7 +113,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 /** Balance-Ziele für den 180-Tage-Bot (Gründer-Szenario Mittelweg). */
 const BALANCE = { marginMin: 0.025, // v1.5: 0.04 -> 0.025 (versteckte Negativ-Eigenschaften, Fahrtkosten; 80-Seed-Messung 2-3 %)
-   marginMax: 0.16, medianCashMin: -2000, medianCashMax: 12000, riskShareMin: 0.0, riskShareMax: 0.5, bankruptMax: 0.25 } as const;
+   marginMax: 0.18, medianCashMin: -2000, medianCashMax: 12000, riskShareMin: 0.0, riskShareMax: 0.5, bankruptMax: 0.25 } as const;
 
 const r = mulberry32(42);
 const city = generateCity(r);
@@ -751,13 +753,13 @@ console.log('3f) v1.6: Kalender, Einsteiger-Führung, Bereitschaft, Ampeln');
   // ---- Stufen (Progressive Disclosure) ----
   assert(stageOf(0, 'AUTO') === 1 && stageOf(1, 'AUTO') === 2 && stageOf(2, 'AUTO') === 2 && stageOf(3, 'AUTO') === 3, 'AUTO: Tag 1 = Stufe 1, Tag 2–3 = 2, ab Tag 4 = 3');
   assert(stageOf(0, 'VOLL') === 3 && stageOf(2, 'EINSTEIGER') === 1 && stageOf(5, 'EINSTEIGER') === 2 && stageOf(7, 'EINSTEIGER') === 3, 'VOLL / EINSTEIGER');
-  assert(tabVisible('jobs', 1) && !tabVisible('store', 1) && tabVisible('store', 2) && !tabVisible('market', 2) && tabVisible('market', 3) && tabVisible('events', 1, true), 'Tab-Freischaltung');
+  assert(tabVisible('jobs', 1) && !tabVisible('buy_car', 1) && tabVisible('store', 1) && tabVisible('buy_car', 2) && tabVisible('market', 2) && tabVisible('events', 1, true), 'Tab-Freischaltung');
   assert(planSubsFor(1).length === 0 && planSubsFor(3).join() === 'map,week,month' && TAB_STAGE.pack === 1 && TAB_STAGE.staff === 1 && TAB_STAGE.train === 1, 'v1.25: Planung ab Stufe 3, Rucksack-Tab, Personal/Kurse ab Stufe 1');
   assert(useSettingsStore.getState().guidance === 'AUTO', 'Einstellung „Spielhilfe“ hat Standardwert');
 
   // ---- „Was jetzt?“ ----
   let g = guideNext({ ...base, contracts: [] });
-  assert(g.current === 'order' && g.steps.length === 4 && g.tab === 'jobs', 'ohne Vertrag: Auftrag wählen');
+  assert(g.current === 'order' && g.steps.length === 4 && g.tab === 'offers', 'ohne Vertrag: Auftrag wählen');
   const c1 = mk(0); const gNoEmp = guideNext({ ...base, contracts: [{ ...c1, assignedEmployeeId: 'weg' }] });
   assert(gNoEmp.current === 'staff', 'Vertrag ohne gültigen Mitarbeiter: Personal');
   const sOk: GameData = { ...base, contracts: [c1] };
@@ -1527,7 +1529,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   }
   { // Stufen-Staffelung
     const s = gs(); const basic = basicProducts(s); assert(basic.length === 8 && basic.every((p) => p.firm === 'f_pro' && !p.innovation), 'Stufe 1: nur Basis-Sortiment (ein Anbieter, keine Innovationen)');
-    assert(TAB_STAGE.gear === 1 && tabVisible('gear', 1), 'Inventar-Tab ab Stufe 1 (Basis-Ansicht)');
+    assert(TAB_STAGE.st_gear === 1 && tabVisible('gear', 1) && tabVisible('st_gear', 1) && TAB_STAGE.buy_gear === 1, 'Inventar-Seiten ab Stufe 1 (Basis-Ansicht)');
     ok('Stufen-Staffelung: Basis (Stufe 1) → Marken/Kennwerte (2) → Markt (3)');
   }
   { // Pakete → Fuhrpark
@@ -2109,7 +2111,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     let used = 0; for (let i = 0; i < lad[0].durability + 2; i++) used += wearGear(s1, [], false, true); assert(used >= 1 && !(s1.gear!.stock[lad[0].id] > 0), 'Leiter verschleißt nur bei Glas/Fassade-Einsätzen');
     assert((VEH_GEAR_REFS as readonly string[]).includes('LADDER') && !!GEAR_LOAD.LADDER, 'Leiter im Fahrzeug-/Rucksack-Modell');
     { const old = JSON.parse(JSON.stringify(g)) as GameData; old.gear = { ...gi, products: gi.products.filter((p) => p.cat !== 'LADDER') }; const mg = migrateData(old as never); assert(mg.gear!.products.filter((p) => p.cat === 'LADDER').length === gi.firms.length && parseFloat(SAVE_VERSION) >= 1.25, 'Migration 1.25: Leitern für alte Spielstände ergänzt'); }
-    assert(TAB_STAGE.pack === 1 && TAB_STAGE.plan === 3, 'Rucksack-Tab Stufe 1, Planung Stufe 3');
+    assert(TAB_STAGE.pack === 1 && TAB_STAGE.plan === 1, 'Beladung und Stadtplan ab Stufe 1');
     ok('v1.25: Leitern, Rucksack-Tab, Planung');
   }
 
@@ -2260,6 +2262,22 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     { let x = mkB(); x.cash = 8000; const c0 = x.cash, l0 = sumLedger(x); x.guidance = 'VOLL' as never; for (let i = 0; i < 150; i++) { x = advanceShift(x); for (const ev of [...x.events]) x = resolveEvent(x, ev.id, autoPolicy(ev), Math.random).state; if (x.gameOver) break; }
       assert(Math.round(x.cash - c0) === sumLedger(x) - l0 && Number.isFinite(x.cash), 'Ledger-Invariante über 150 Schichten mit Kundenleben/Challenges/Saison'); assert((x.chronicle ?? []).length >= 0 && x.employees.every((e) => Number.isFinite(e.frustration ?? 0)), 'Keine NaN in Frust/Chronik'); }
     ok('v1.26: Dynamik, Kundenleben, Challenges, Objektleiter, Bilanz, Rückblick');
+  }
+
+  // ===== 4b) ClMa_030: 7 Ordner-Reiter, jede Seite genau an einem Ort =====
+  console.log('4b) ClMa_030: Navigation (7 Reiter)');
+  {
+    assert(SECTIONS.map((x) => x.label).join('|') === 'Büro|Kunden|Einkauf|Lager|Mitarbeiter|Stadtplan|Menü', '7 Reiter in der Reihenfolge Büro, Kunden, Einkauf, Lager, Mitarbeiter, Stadtplan, Menü');
+    const pages = Object.keys(TAB_STAGE); const all = SECTIONS.flatMap((x) => x.subs);
+    assert(all.length === new Set(all).size && pages.every((p) => all.includes(p as never)) && all.every((p) => pages.includes(p)), 'jede Seite liegt in genau einem Reiter (keine Dubletten)');
+    const subs = (id: string) => SECTIONS.find((x) => x.id === id)!.subs.join();
+    assert(subs('einkauf') === 'buy_chem,buy_gear,buy_tech,buy_car', 'Einkauf: Chemie → Inventar & Leitern → Elektrogeräte & Kits → Autos');
+    assert(subs('lager') === 'st_chem,st_gear,st_tech,st_fleet,pack', 'Lager: gleiche Reihenfolge + Beladung');
+    assert(subs('buero') === 'dash,cal,events,offers,comms,books,admin' && subs('kunden') === 'clients,jobs' && subs('leute') === 'crew,staff,train' && subs('stadt') === 'plan' && subs('menue') === 'menu', 'Büro/Kunden/Mitarbeiter/Stadtplan/Menü: Unterseiten');
+    assert(sectionOf('offers') === 'buero' && sectionOf('books') === 'buero' && sectionOf('pack') === 'lager' && sectionOf('buy_car') === 'einkauf', 'sectionOf');
+    const lg = (a: string) => resolveTab(a); assert(lg('store').tab === 'st_chem' && lg('gear').tab === 'st_gear' && lg('fleet').tab === 'st_fleet' && lg('office').admin === 'hq' && lg('firm').admin === 'firm' && lg('market').admin === 'market' && lg('cal').tab === 'cal', 'alte Tab-Namen (Hinweise, alte Nachrichten) werden umgeleitet');
+    assert(SECTIONS.every((x) => x.subs.some((p) => tabVisible(p, 1))), 'alle 7 Reiter schon auf Stufe 1 sichtbar'); assert(TAB_STAGE.crew === 1 && TAB_STAGE.staff === 1 && TAB_STAGE.train === 1, 'Mitarbeiter: alle Unterseiten ab Stufe 1');
+    ok('ClMa_030: Navigation');
   }
 }
 

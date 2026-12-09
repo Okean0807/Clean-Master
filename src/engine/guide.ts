@@ -1,7 +1,10 @@
 /** v1.6 Einsteiger-Führung: Stufen (Progressive Disclosure), Bereitschaft, Ampeln, „Was jetzt?“. Rein, ohne Mutation. */
 import type { ActiveContract, Employee } from '../types/game';
 import type { GameData } from '../types/state';
-import type { TabId, PlanSub } from '../store/useUiStore';
+import type { TabId, PageId, AdminSub, PlanSub } from '../store/useUiStore';
+const LEGACY: Record<string, { tab: PageId; admin?: AdminSub }> = { store: { tab: 'st_chem' }, gear: { tab: 'st_gear' }, fleet: { tab: 'st_fleet' }, office: { tab: 'admin', admin: 'hq' }, firm: { tab: 'admin', admin: 'firm' }, market: { tab: 'admin', admin: 'market' } };
+export const resolveTab = (t: string): { tab: PageId; admin?: AdminSub } => LEGACY[t] ?? { tab: (t as PageId) };
+
 import { buildNeeds } from './simulation';
 import { vehBaseCar, hasVehGear } from './vehGear';
 import { groupTours } from './routing';
@@ -11,9 +14,9 @@ import { nextActions, runway, type NextAction } from './insights';
 
 export { stageOf, type Stage } from './stage';
 import { stageOf, type Stage } from './stage';
-export const TAB_STAGE: Record<TabId, Stage> = { dash: 1, jobs: 1, events: 1, cal: 1, plan: 3, staff: 1, store: 2, office: 2, books: 2, market: 3, comms: 2, train: 1, firm: 2, fleet: 2, clients: 2, gear: 1, crew: 1, pack: 1 };
+export const TAB_STAGE: Record<PageId, Stage> = { dash: 1, cal: 1, events: 1, offers: 1, comms: 2, books: 2, admin: 2, clients: 2, jobs: 1, buy_chem: 1, buy_gear: 1, buy_tech: 2, buy_car: 2, st_chem: 1, st_gear: 1, st_tech: 2, st_fleet: 2, pack: 1, crew: 1, staff: 1, train: 1, plan: 1, menu: 1 };
 export const STAGE_TEXT: Record<Stage, string> = { 1: 'Basis: Auftrag annehmen, Schicht starten.', 2: 'Team, Lager und Büro sind freigeschaltet.', 3: 'Alles freigeschaltet: Logistik, Tender, Analyse.' };
-export const tabVisible = (t: TabId, stage: Stage, hasEvents = false, extra: TabId[] = []) => TAB_STAGE[t] <= stage || (t === 'events' && hasEvents) || extra.includes(t);
+export const tabVisible = (t0: TabId, stage: Stage, hasEvents = false, extra: TabId[] = []) => { const t = resolveTab(t0).tab; return TAB_STAGE[t] <= stage || (t === 'events' && hasEvents) || extra.includes(t); };
 export const planSubsFor = (stage: Stage): PlanSub[] => (stage >= 3 ? ['map', 'week', 'month'] : []);
 
 export interface StopGear { contract: ActiveContract; emp: Employee | undefined; needs: VisitNeeds | null; check: GearCheck | null; missing: LoadItem[]; body: Loadout; car: Loadout; vehicleId: string | null }
@@ -98,7 +101,7 @@ export function guideNext(s: GameData): GuideNext {
   const urgent = nextActions(s).find((a) => a.tone === 'red' && a.id !== 'first' && a.id !== 'noemp');
   const cur = steps.find((x) => !x.done)!.id;
   const base = { steps, current: cur, urgent };
-  if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne „Aufträge“, nimm eine Anfrage in deiner Nähe, weise dich selbst zu und gib ein Angebot ab.', cta: 'Zu den Anfragen', tab: 'jobs' };
+  if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne „Aufträge“, nimm eine Anfrage in deiner Nähe, weise dich selbst zu und gib ein Angebot ab.', cta: 'Zu den Anfragen', tab: 'offers' };
   if (cur === 'staff') return { ...base, title: 'Weise einen Mitarbeiter zu', text: 'Ohne Mitarbeiter fällt der Einsatz aus. Stelle jemanden ein – oder übernimm ihn selbst.', cta: 'Zum Personal', tab: 'staff' };
   if (cur === 'ready') return { ...base, title: 'Prüfe die Bereitschaft', text: rd.issues[0]?.text ? `${rd.issues[0].text} – kläre das vor dem Start.` : 'Prüfe Rucksack, Chemie und Fahrzeug für die nächste Schicht.', cta: 'Bereitschaft öffnen', tab: 'plan', sub: 'pack' };
   return { ...base, title: 'Starte die Schicht', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : 'Heute steht in dieser Schicht nichts an – lass die Zeit weiterlaufen.', cta: '▶ Schicht starten', start: true };

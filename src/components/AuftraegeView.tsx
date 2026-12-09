@@ -247,7 +247,7 @@ function TenderPanel() {
   );
 }
 
-export default function AuftraegeView() {
+export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }) {
   const s = useGameStore();
   const [counterRes, setCounterRes] = useState<{ ok: boolean; message: string } | null>(null);
   const [cq, setCq] = useState(''); const [cf, setCf] = useState<'ALL' | 'RISK' | 'OPEN' | 'VIP'>('ALL');
@@ -256,20 +256,20 @@ export default function AuftraegeView() {
     && (cf === 'ALL' || (cf === 'RISK' && (c.satisfaction < 60 || c.clientLoyalty < 40)) || (cf === 'OPEN' && !c.subcontractedToPartner && !s.employees.some((e) => e.id === c.assignedEmployeeId)) || (cf === 'VIP' && c.customerStatus !== 'NEUKUNDE')));
   return (
     <div className="space-y-4">
-      <PageHeader title="📋 Aufträge" hint="Hier nimmst du Kundenanfragen an. Wähle eine Anfrage, weise jemanden zu und gib ein Angebot ab.">So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
-      {!s.gameOver && <ShiftLiveCard />}
-      <TenderPanel />
-      {counterRes && (
+      <PageHeader title={part === 'offers' ? '📣 Angebote & Ausschreibungen' : '📋 Verträge & Schicht'} hint={part === 'offers' ? 'Hier nimmst du Kundenanfragen an. Wähle eine Anfrage, weise jemanden zu und gib ein Angebot ab.' : 'Laufende Verträge, Schicht-Steuerung, Raum-Reihenfolge und Live-Umplanung.'}>So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
+      {part === 'contracts' && !s.gameOver && <ShiftLiveCard />}
+      {part === 'offers' && <TenderPanel />}
+      {part === 'offers' && counterRes && (
         <div role="status" className={`flex items-start justify-between gap-2 rounded-lg border p-2.5 text-sm ${counterRes.ok ? 'border-emerald-800 bg-emerald-950/40 text-emerald-200' : 'border-rose-800 bg-rose-950/40 text-rose-200'}`}>
           <span>{counterRes.ok ? '✅' : '❌'} {counterRes.message}</span><button className="text-xs text-slate-400 underline" onClick={() => setCounterRes(null)}>schließen</button>
         </div>
       )}
-      {(s.counters ?? []).length > 0 && (
+      {part === 'offers' && (s.counters ?? []).length > 0 && (
         <Card tone="violet" title={`🤝 Gegenangebote (${s.counters.length})`} subtitle="Der Kunde verhandelt nach. Ohne Antwort springt er nach 3 Tagen ab.">
           <div className="space-y-2.5">{s.counters.map((co) => <CounterCard key={co.id} co={co} onResult={setCounterRes} />)}</div>
         </Card>
       )}
-      {s.poaching.length > 0 && (
+      {part === 'offers' && s.poaching.length > 0 && (
         <Card tone="red" title="🎯 Abwerbeversuche" subtitle="Reagiere schnell – sonst wechselt der Kunde und dein Ruf sinkt.">
           {s.poaching.map((p) => (
             <div key={p.id} className="subcard mb-2 flex flex-col gap-2 p-2.5 text-sm last:mb-0 sm:flex-row sm:items-center sm:justify-between">
@@ -279,7 +279,7 @@ export default function AuftraegeView() {
           ))}
         </Card>
       )}
-      {s.zusatz.length > 0 && (
+      {part === 'offers' && s.zusatz.length > 0 && (
         <Card tone="green" title="💡 Zusatzaufträge von Stammkunden" subtitle="Zusatzgeschäft ohne Konkurrenz – nimmt aber Mitarbeiterzeit.">
           {s.zusatz.map((z) => (
             <div key={z.id} className="subcard mb-2 flex flex-col gap-2 p-2.5 text-sm last:mb-0 sm:flex-row sm:items-center sm:justify-between">
@@ -289,8 +289,8 @@ export default function AuftraegeView() {
           ))}
         </Card>
       )}
-      <Card title={`Laufende Verträge (${s.contracts.length})`}>
-        {s.contracts.length === 0 && <Empty icon="📋">Noch keine Verträge – nimm unten deine erste Anfrage an.</Empty>}
+      {part === 'contracts' && <Card title={`Laufende Verträge (${s.contracts.length})`}>
+        {s.contracts.length === 0 && <Empty icon="📋">Noch keine Verträge – nimm im Büro unter „Angebote“ deine erste Anfrage an.</Empty>}
         {s.contracts.length > 3 && <div className="mb-2 space-y-1.5"><SearchBar value={cq} onChange={setCq} placeholder="Objekte suchen (Kunde, Leistung)" testid="contract-search" count={shownContracts.length} total={s.contracts.length} /><div className="flex flex-wrap gap-1.5" role="group" aria-label="Objektfilter">{([['ALL', 'Alle'], ['RISK', 'Risiko'], ['OPEN', 'Unbesetzt'], ['VIP', 'VIP/Stamm']] as const).map(([id, l]) => <button key={id} type="button" aria-pressed={cf === id} data-testid={`contract-filter-${id}`} onClick={() => setCf(id)} className={`rounded-full px-3 py-1 text-xs ring-1 ${cf === id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{l}</button>)}</div></div>}
         <div className="grid gap-2 lg:grid-cols-2">
           {shownContracts.map((c) => {
@@ -310,10 +310,10 @@ export default function AuftraegeView() {
             );
           })}
         </div>
-      </Card>
-      <Card title={`Offene Anfragen (${s.offers.length})`} right={<span className="text-xs text-slate-400"><Term k="Notdienst" /> = Express-Tarif nötig</span>}>
-        <div data-tour="offers" className="space-y-2.5">{s.offers.map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Tab „Büro“).</Empty>}</div>
-      </Card>
+      </Card>}
+      {part === 'offers' && <Card title={`Offene Anfragen (${s.offers.length})`} right={<span className="text-xs text-slate-400"><Term k="Notdienst" /> = Express-Tarif nötig</span>}>
+        <div data-tour="offers" className="space-y-2.5">{s.offers.map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Büro → Verwaltung).</Empty>}</div>
+      </Card>}
     </div>
   );
 }

@@ -47,13 +47,13 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
   for (const c of s.contracts) if (c.endDay !== undefined && inR(c.endDay) && !(s.renewals ?? []).some((x) => x.contractId === c.id)) out.push({ id: `ce_${c.id}`, day: c.endDay, kind: 'URGENT', icon: c.ending ? '📄' : '🗓', label: c.ending ? `Vertrag ${c.offer.clientName} läuft aus` : `Vertragsende ${c.offer.clientName}`, tone: c.ending ? 'slate' : 'sky', tab: 'clients' });
   if (s.works?.status === 'WAHL' && s.works.electionDay !== null && s.works.electionDay !== undefined && inR(s.works.electionDay)) out.push({ id: 'br_wahl', day: s.works.electionDay, kind: 'UNION', icon: '🗳', label: 'Betriebsratswahl', tone: 'sky', tab: 'firm' });
   for (const ag of s.works?.agreements ?? []) if (inR(ag.until)) out.push({ id: `br_ag_${ag.id}`, day: ag.until, kind: 'UNION', icon: '📝', label: `Betriebsvereinbarung endet: ${ag.text}`, tone: 'slate', tab: 'firm' });
-  for (const c of s.counters ?? []) if (inR(c.expiresDay)) out.push({ id: `ct_${c.id}`, day: c.expiresDay, kind: 'URGENT', icon: '🤝', label: `Gegenangebot ${c.clientName} verfällt`, tone: 'amber', tab: 'jobs' });
+  for (const c of s.counters ?? []) if (inR(c.expiresDay)) out.push({ id: `ct_${c.id}`, day: c.expiresDay, kind: 'URGENT', icon: '🤝', label: `Gegenangebot ${c.clientName} verfällt`, tone: 'amber', tab: 'offers' });
   for (const o of s.offers) {
     const d = s.day + o.expiresInDays;
     if (!inR(d)) continue;
-    if (o.isUrgentNotdienst) out.push({ id: `nd_${o.id}`, day: d, kind: 'URGENT', icon: '🚨', label: `Notdienst-Anfrage läuft ab: ${o.clientName}`, tone: 'red', tab: 'jobs' });
-    else if (isPublicTender(o)) out.push({ id: `td_${o.id}`, day: d, kind: 'TENDER', icon: '🏛', label: `Ausschreibung endet: ${o.clientName}`, tone: 'violet', tab: 'jobs' });
-    else if (o.hotFrom) out.push({ id: `hot_${o.id}`, day: d, kind: 'MARKET', icon: '🔥', label: `Heißer Auftrag verfällt: ${o.clientName} (frei von ${o.hotFrom})`, tone: 'amber', tab: 'jobs' });
+    if (o.isUrgentNotdienst) out.push({ id: `nd_${o.id}`, day: d, kind: 'URGENT', icon: '🚨', label: `Notdienst-Anfrage läuft ab: ${o.clientName}`, tone: 'red', tab: 'offers' });
+    else if (isPublicTender(o)) out.push({ id: `td_${o.id}`, day: d, kind: 'TENDER', icon: '🏛', label: `Ausschreibung endet: ${o.clientName}`, tone: 'violet', tab: 'offers' });
+    else if (o.hotFrom) out.push({ id: `hot_${o.id}`, day: d, kind: 'MARKET', icon: '🔥', label: `Heißer Auftrag verfällt: ${o.clientName} (frei von ${o.hotFrom})`, tone: 'amber', tab: 'offers' });
   }
   // v1.7 Markt: freie Fachkräfte, Kurse, Nachrichten mit Frist, Streik, Schichttausch
   for (const a of s.applicants) if (a.fromFirm && inR(a.createdDay + 21)) out.push({ id: `sp_${a.id}`, day: a.createdDay + 21, kind: 'MARKET', icon: '🧑‍🔧', label: `Fachkraft aus ${a.fromFirm} nur noch kurz verfügbar: ${first(a.name)}`, tone: 'sky', tab: 'staff' });
@@ -64,7 +64,7 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
   for (const m of s.comms?.inbox ?? []) if (m.actions.length && m.expiresDay !== undefined && inR(m.expiresDay)) out.push({ id: `msg_${m.id}`, day: m.expiresDay, kind: m.channel === 'UNION' ? 'UNION' : 'COMMS', icon: m.icon, label: `Frist: ${m.title}`, tone: m.expiresDay - s.day <= 1 ? 'red' : m.channel === 'UNION' ? 'amber' : 'sky', tab: 'comms' });
   if (s.union?.strikeDay != null && inR(s.union.strikeDay)) out.push({ id: 'strike', day: s.union.strikeDay, kind: 'UNION', icon: '🚩', label: 'Warnstreik: das Team bleibt zu Hause', tone: 'red', tab: 'comms' });
   for (const w of s.crew?.swaps ?? []) if (inR(w.day)) { const c = s.contracts.find((x) => x.id === w.contractId); out.push({ id: `swp_${w.id}`, day: w.day, kind: 'STAFF', icon: '🔁', label: `Schichttausch: ${first(s.employees.find((e) => e.id === w.empId)?.name ?? '–')} → ${first(s.employees.find((e) => e.id === w.subId)?.name ?? '–')}${c ? ` (${c.offer.clientName})` : ''}`, tone: 'sky', tab: 'cal' }); }
-  if (s.tender && inR(s.day)) out.push({ id: 'tender_now', day: s.day, kind: 'TENDER', icon: '🏛', label: `Ausschreibung läuft (Runde ${s.tender.round}/3)`, tone: 'violet', tab: 'jobs' });
+  if (s.tender && inR(s.day)) out.push({ id: 'tender_now', day: s.day, kind: 'TENDER', icon: '🏛', label: `Ausschreibung läuft (Runde ${s.tender.round}/3)`, tone: 'violet', tab: 'offers' });
   for (const i of s.inspections) if (inR(i.dueDay)) out.push({ id: `in_${i.id}`, day: i.dueDay, kind: 'INSPECTION', icon: '🔍', label: `${i.followUp ? 'Nachkontrolle' : 'Kontrolle'}: ${AUTHORITY_LABEL[i.authority]}${i.prepared ? ' (vorbereitet)' : ''}`, tone: i.prepared ? 'sky' : 'amber', tab: 'events' });
   // Einsätze und Personal-Hinweise (reine Lebensumstände, keine Wertung)
   for (let d = from; d <= to; d++) {
@@ -108,17 +108,17 @@ export function dayCard(s: GameData, day: number): DayCard {
   for (const c of vs) {
     const t = c.offer.title; const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
     const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0; const need = chemLitersNeeded(s, c.offer, c.selectedBrand);
-    if (stock < need) risks.push({ level: 'HOCH', text: `${t}: Chemie reicht nicht (${stock.toFixed(0)} von ${need.toFixed(0)} L)`, tab: 'store' });
-    else if (stock < need * 2) risks.push({ level: 'WARN', text: `${t}: Chemie nur noch für 1–2 Einsätze`, tab: 'store' });
+    if (stock < need) risks.push({ level: 'HOCH', text: `${t}: Chemie reicht nicht (${stock.toFixed(0)} von ${need.toFixed(0)} L)`, tab: 'buy_chem' });
+    else if (stock < need * 2) risks.push({ level: 'WARN', text: `${t}: Chemie nur noch für 1–2 Einsätze`, tab: 'buy_chem' });
     if (!emp) risks.push({ level: 'HOCH', text: `${t}: kein Mitarbeiter zugewiesen`, tab: 'staff' });
     if (needsKey(c) && s.packMode === 'MANUAL' && emp && !(s.loadouts[holderKey('emp', emp.id)] ?? []).some((x) => x.kind === 'KEY' && x.ref === c.id)) risks.push({ level: 'HOCH', text: `${t}: Schlüssel nicht eingepackt`, tab: 'pack' });
     if (emp?.revealedTraits.includes('SCHLUESSEL_SCHUSSEL') && needsKey(c)) risks.push({ level: 'WARN', text: `${t}: ${first(emp.name)} vergisst manchmal den Schlüssel`, tab: 'pack' });
     const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
-    if (m && s.fleet.length === 0 && m.weightKg > COMPACT_KG) risks.push({ level: 'HOCH', text: `${t}: ${m.name} lässt sich ohne Fahrzeug nicht transportieren`, tab: 'office' });
-    if (m?.brokenDown) risks.push({ level: 'WARN', text: `${t}: ${m.name} ist defekt`, tab: 'store' });
+    if (m && s.fleet.length === 0 && m.weightKg > COMPACT_KG) risks.push({ level: 'HOCH', text: `${t}: ${m.name} lässt sich ohne Fahrzeug nicht transportieren`, tab: 'buy_car' });
+    if (m?.brokenDown) risks.push({ level: 'WARN', text: `${t}: ${m.name} ist defekt`, tab: 'st_tech' });
     if (emp && emp.exhaustion >= 85) risks.push({ level: 'WARN', text: `${first(emp.name)} ist sehr erschöpft`, tab: 'staff' });
   }
-  if (vs.length && s.fleet.length === 0) risks.push({ level: 'INFO', text: 'Kein Fahrzeug: Wegezeiten sind ×1,7 länger', tab: 'office' });
+  if (vs.length && s.fleet.length === 0) risks.push({ level: 'INFO', text: 'Kein Fahrzeug: Wegezeiten sind ×1,7 länger', tab: 'buy_car' });
   if (vs.length && s.fleet.some((v) => v.condition < 25)) risks.push({ level: 'WARN', text: 'Fahrzeug stark verschlissen – Pannenrisiko', tab: 'pack' });
   for (const sh of ['FRUEH', 'TAG', 'SPAET'] as const) { const bad = conflicts(vs.filter((c) => c.offer.requiredShift === sh)); bad.forEach((id) => risks.push({ level: 'HOCH', text: `${first(s.employees.find((e) => e.id === id)?.name ?? '–')} ist in der ${SHIFT_LABEL[sh]} doppelt verplant`, tab: 'crew' })); }
   // v1.7: Streik, Kurse, Paare im Team

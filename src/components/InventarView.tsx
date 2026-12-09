@@ -1,3 +1,4 @@
+import VehGearPanel from './VehGearPanel';
 import { useMemo, useState } from 'react';
 import type { ClothColor } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
@@ -111,7 +112,7 @@ function Supplies({ detail }: { detail: boolean }) {
 }
 
 /** Inventar-Markt: Basis-Ansicht (Stufe 1) → Marken/Kennwerte (Stufe 2) → Markt, Firmen, Innovationen (Stufe 3). */
-export default function InventarView() {
+export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
   const s = useGameStore(); const guidance = useSettingsStore((x) => x.guidance); const stage = stageOf(s.day, guidance);
   const [cat, setCat] = useState<GearCat | 'ALL'>('ALL');
   const g = gearOf(s); const prof = gearProfile(s); const used = gearUsed(s); const cap = gearStorageCap(s);
@@ -119,9 +120,9 @@ export default function InventarView() {
   const buy = useGameStore((x) => x.buyGear);
   return (
     <div>
-      <PageHeader title="🧽 Inventar & Verbrauchsmaterial" hint="Tücher, Mopps, Eimer, Wagen, Besen, Abzieher und PSA. Gutes Material macht schneller, schont die Kräfte und senkt das Kreuzkontaminations-Risiko.">Ohne eigenes Inventar arbeitet das Team mit einfacher Basis-Ausstattung. Gekaufte Ausrüstung nutzt sich pro Einsatz ab und wirkt automatisch.</PageHeader>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="🗄 Lager & Wirkung" className="lg:col-span-1">
+      <PageHeader title={part === 'buy' ? '🛒 Einkauf: Besen, Wischgestell, Inventar & Leitern' : '🗄 Lager: Besen, Wischgestell, Inventar & Leitern'} hint="Tücher, Mopps, Eimer, Wagen, Besen, Abzieher und PSA. Gutes Material macht schneller, schont die Kräfte und senkt das Kreuzkontaminations-Risiko.">Ohne eigenes Inventar arbeitet das Team mit einfacher Basis-Ausstattung. Gekaufte Ausrüstung nutzt sich pro Einsatz ab und wirkt automatisch.</PageHeader>
+      {part === 'stock' && <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="🗄 Lager & Wirkung">
           <Bar value={Math.min(100, (used / cap) * 100)} tone={used / cap > 0.9 ? 'rose' : 'emerald'} label={`Lagerplatz ${used} / ${cap}`} />
           <div className="mt-3 flex flex-wrap gap-1.5" data-testid="gear-effects">
             {prof.active.length === 0 ? <span className="text-xs text-slate-400">Noch nichts im Lager – Basis-Ausstattung.</span> : <>
@@ -135,7 +136,10 @@ export default function InventarView() {
           {stage >= 2 && prof.active.some((a) => GEAR_LOAD[a.cat]) && <p className="mt-2 text-[0.6875rem] text-slate-500">Mopp, Eimer, Besen, Abzieher und Wagen müssen im Rucksack bzw. Fahrzeug liegen (Planung → Rucksack). Was fehlt, wirkt auf der Schicht nicht.</p>}
           {stage === 1 && <p className="mt-3 text-xs text-slate-400">Tipp: Ein Tücher-Set in allen 4 Farben ist der einfachste Anfang.</p>}
         </Card>
-        <div className="space-y-3 lg:col-span-2">
+        <VehGearPanel />
+      </div>}
+      {part === 'buy' && <div className="grid gap-4">
+        <div className="space-y-3">
           {stage === 1 && (
             <Card title="Basis-Inventar" subtitle="Einfache Standard-Qualität – Marken und Kennwerte schaltet das Spiel später frei.">
               <div className="mb-2"><Btn size="sm" onClick={() => { const p = basicProducts(s).find((x) => x.cat === 'CLOTH'); if (p) CLOTH_COLORS.forEach((c) => say(buy(p.id, 1, c))); }} data-testid="buy-cloth-set">🧽 Tücher-Set (alle 4 Farben) kaufen</Btn></div>
@@ -151,10 +155,10 @@ export default function InventarView() {
             </>
           )}
         </div>
-      </div>
-      {stage >= 2 && <Recalls />}
-      {stage >= 2 && <Supplies detail={stage >= 3} />}
-      {stage >= 3 && (
+      </div>}
+      {part === 'buy' && stage >= 2 && <Recalls />}
+      {part === 'buy' && stage >= 2 && <Supplies detail={stage >= 3} />}
+      {part === 'buy' && stage >= 3 && (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Card title="🏭 Hersteller" subtitle="Preisindex, Aktionen, Neueröffnungen.">
             <div className="space-y-1.5" data-testid="gear-firms">{g.firms.map((f) => <div key={f.id} className="flex flex-wrap items-center justify-between gap-1 text-sm"><span><b>{f.name}</b> <span className="text-xs text-slate-400">{PROFILE_LABEL[f.profile]}</span></span><span className="text-xs">Index {f.priceIdx.toFixed(2)} {f.promoPct > 0 && <Badge tone="amber">−{Math.round(f.promoPct * 100)} %</Badge>} {f.opened > 0 && s.day - f.opened < 30 && <Badge tone="sky">neu</Badge>}</span></div>)}</div>

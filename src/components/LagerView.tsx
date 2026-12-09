@@ -4,6 +4,7 @@ import { CHEMICAL_CATALOG } from '../data/catalog';
 import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots } from '../engine/suppliers';
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useGameStore } from '../store/useGameStore';
+import { KitsCard } from './FuhrparkView';
 import { ChemPassportView, MachinePassportView } from './Passport';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
 
@@ -11,7 +12,15 @@ const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.messag
 const PH: PhGroup[] = ['SAUER', 'NEUTRAL', 'ALKALISCH'];
 const PH_TONE: Record<PhGroup, Tone> = { SAUER: 'red', NEUTRAL: 'green', ALKALISCH: 'sky' };
 
-export default function LagerView() {
+const TITLES: Record<LagerPart, [string, string, string]> = {
+  'chem-stock': ['🧴 Lager: Reinigungsmittel', 'Bestand und Verbrauch deiner Chemie. Ist sie leer, leidet die Qualität.', 'Leeres Chemie-Lager kostet Qualität (−30 %) und Tempo. Nachbestellen im Einkauf.'],
+  'chem-buy': ['🛒 Einkauf: Reinigungsmittel', 'Chemie nach pH-Bereich und Menge kaufen; Mengenrabatt und Herstellermarkt.', 'Zuerst den pH-Bereich wählen – er muss zur Oberfläche passen.'],
+  'tech-stock': ['⚙️ Lager: Elektrogeräte & Kits', 'Deine Geräte mit Zustand, Wartung und Passport; Kits werden im Lager den Fahrzeugen zugeordnet.', 'Geräte beschleunigen passende Leistungen, verschleißen aber und können ausfallen.'],
+  'tech-buy': ['🛒 Einkauf: Elektrogeräte & Kits', 'Gerätehandel mit Mengenrabatt und Geräte-Pakete für Crews.', 'Scheuersauger/Hochdruck erhöhen auf empfindlichen Böden das Schadensrisiko.'],
+};
+export type LagerPart = 'chem-stock' | 'chem-buy' | 'tech-stock' | 'tech-buy';
+export default function LagerView({ part }: { part: LagerPart }) {
+  const show = (x: LagerPart) => x === part;
   const s = useGameStore();
   const [ph, setPh] = useState<PhGroup>('NEUTRAL');
   const [packs, setPacks] = useState(1);
@@ -20,8 +29,9 @@ export default function LagerView() {
   const hasTransporter = s.fleet.some((v) => v.canCarryHeavyMachines);
   return (
     <div>
-      <PageHeader title="📦 Lager & Geräte" hint="Chemie und Maschinen. Ist die Chemie leer, leidet die Qualität.">Leeres Chemie-Lager kostet Qualität (−30 %) und Tempo. Geräte beschleunigen passende Leistungen, verschleißen aber und können ausfallen.</PageHeader>
+      <PageHeader title={TITLES[part][0]} hint={TITLES[part][1]}>{TITLES[part][2]}</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
+        {show('chem-stock') && (
         <Card title="🧴 Chemie-Lager" subtitle="Verbrauch je Einsatz = m² × Verschmutzung ÷ Verdünnung.">
           {s.chemicals.length === 0 && <Empty icon="🪣">Lager leer – kaufe unten Chemie ein.</Empty>}
           <div className="space-y-2">
@@ -36,8 +46,9 @@ export default function LagerView() {
               );
             })}
           </div>
-        </Card>
+        </Card>)}
 
+        {show('chem-buy') && (
         <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<select aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</select>}>
           <div className="mb-2 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
             <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <select aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
@@ -63,8 +74,9 @@ export default function LagerView() {
               </li>
             ); })}
           </ul>
-        </Card>
+        </Card>)}
 
+        {show('tech-stock') && (
         <Card title={`⚙️ Eigene Geräte (${s.machines.length})`}>
           {s.machines.length === 0 && <Empty icon="🧽">Noch keine Geräte – Aufträge laufen von Hand.</Empty>}
           <div className="space-y-2">
@@ -77,16 +89,19 @@ export default function LagerView() {
               </div>
             ))}
           </div>
-        </Card>
+        </Card>)}
+        {show('tech-stock') && <div className="lg:col-span-2"><KitsCard /></div>}
 
+        {show('chem-buy') && (
         <Card title="🏭 Herstellermarkt" subtitle="Preise schwanken wöchentlich; neue Rezepturen und Geräte erscheinen mit der Zeit." className="lg:col-span-2">
           {(() => { const sp = suppliersOf(s); return (<div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-1.5">{sp.firms.map((f) => (<div key={f.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm"><span className="min-w-0"><b>{f.kind === 'CHEM' ? '🧴' : '⚙️'} {f.name}</b><span className="block truncate text-xs text-slate-400">{f.brands.join(', ')}</span></span><span className="flex shrink-0 gap-1"><Badge tone="sky" title="Innovationskraft">💡 {Math.round(f.innovation)}</Badge><Badge tone={f.health < 35 ? 'red' : 'green'}>❤ {Math.round(f.health)}</Badge></span></div>))}</div>
             <div>{sp.exclusive && <div className="mb-2 rounded-lg bg-violet-950/50 p-2 text-sm text-violet-200">🤝 Exklusivvertrag mit {sp.firms.find((f) => f.id === sp.exclusive!.firmId)?.name} bis Tag {sp.exclusive.until} (−{Math.round(sp.exclusive.discount * 100)} % eigene Marken)</div>}
               <ul className="space-y-1 text-xs text-slate-300">{sp.news.slice(0, 6).map((n, i) => <li key={i}>{n.icon} <span className="text-slate-500">Tag {n.day}</span> {n.text}</li>)}{!sp.news.length && <li className="text-slate-500">Noch keine Neuigkeiten.</li>}</ul></div>
           </div>); })()}
-        </Card>
+        </Card>)}
 
+        {show('tech-buy') && (
         <Card title="🎁 Geräte-Pakete für Crews" subtitle="Geräte + Chemie zum Paketpreis – günstiger als einzeln (nicht mit den Mengenrabatten kombinierbar)." className="lg:col-span-2" right={<Badge tone="slate">Stellplätze {s.machines.length}/{machineSlots(s)}</Badge>}>
           <div className="grid gap-2 md:grid-cols-2" data-testid="bundles">
             {BUNDLES.map((b) => { const o = bundleOrder(s, b); return (
@@ -99,8 +114,9 @@ export default function LagerView() {
                 <div className="mt-1.5"><Btn size="sm" disabled={!o.ok} onClick={() => say(s.buyBundle(b.id))}>Paket kaufen ({eur(o.total)})</Btn></div>
               </div>); })}
           </div>
-        </Card>
+        </Card>)}
 
+        {show('tech-buy') && (
         <Card title="🏪 Gerätehandel" right={!hasTransporter && <Badge tone="amber">🚚 Kein Transporter mit Rampe</Badge>}>
           <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="machine-bulk-info">
             <label className="text-slate-300">Stückzahl: <select aria-label="Stückzahl Geräte" className="field !w-auto" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n}×{n > 1 ? ` (−${Math.round((MACHINE_TIERS.filter((t) => n >= t.qty).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
@@ -128,7 +144,7 @@ export default function LagerView() {
             ); })}
           </ul>
           <p className="mt-2 text-xs text-slate-500">Scheuersauger/Hochdruck auf Parkett & Marmor erhöhen das Schadensrisiko. Laute Geräte (&gt; 78 dB) außerhalb der Tagschicht können Ärger mit dem Ordnungsamt bringen.</p>
-        </Card>
+        </Card>)}
       </div>
     </div>
   );

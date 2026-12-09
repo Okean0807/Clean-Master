@@ -1,19 +1,18 @@
 import { HQ_PREMISES, HQ_UPGRADES, OFFICE_STAFF_CANDIDATES } from '../data/catalog';
 import type { HqUpgradeId } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
-import { useUiStore } from '../store/useUiStore';
 import { Badge, Btn, Card, PageHeader, eur } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
 
-export default function BueroView() {
+export default function BueroView({ part }: { part: 'hq' | 'admin' }) {
   const s = useGameStore();
-  const setTab = useUiStore((u) => u.setTab);
   const pc = !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC');
   return (
     <div>
-      <PageHeader title="🏢 Standort & Büro" hint="Hier kaufst du Fahrzeuge, Module, Werbung und Büropersonal. Das kostet jetzt Geld und zahlt sich später aus.">Investitionen kosten sofort Geld, zahlen sich aber über Qualität, Wegezeit oder neue Anfragen aus.</PageHeader>
+      <PageHeader title={part === 'hq' ? '🏠 Dein Standort' : '🖥 Marketing & Büropersonal'} hint="Investitionen kosten sofort Geld und zahlen sich später aus.">{part === 'hq' ? 'Einmalige Module für deinen Firmensitz.' : 'Werbung bringt Anfragen, Büropersonal spart Wegezeit und Zeit bei Rechnungen.'}</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
+        {part === 'hq' && (
         <Card title={`Standort: ${s.hq ? HQ_PREMISES[s.hq.premiseType].label : ''}`} subtitle="Einmalige Module für deinen Firmensitz.">
           <ul className="space-y-1.5">
             {(Object.keys(HQ_UPGRADES) as HqUpgradeId[]).map((k) => {
@@ -27,7 +26,8 @@ export default function BueroView() {
             })}
           </ul>
         </Card>
-
+        )}
+        {part === 'admin' && (
         <Card title="🖥 Büro-PC: Werbung" subtitle="Wöchentliche Kosten – mehr Anfragen, aber nur nützlich, wenn du Kapazität hast." right={!pc && <Badge tone="amber">Besprechungsraum & PC nötig</Badge>}>
           <ul className="space-y-1.5">
             {s.marketing.map((m) => (
@@ -39,7 +39,8 @@ export default function BueroView() {
             ))}
           </ul>
         </Card>
-
+        )}
+        {part === 'admin' && (
         <Card title="🗂 Büropersonal" subtitle="Senkt Wegezeit, verkürzt Zahlungsziele oder erhöht Angebotschancen.">
           <ul className="space-y-1.5">
             {OFFICE_STAFF_CANDIDATES.map((o) => {
@@ -53,11 +54,7 @@ export default function BueroView() {
             })}
           </ul>
         </Card>
-
-        <Card title="🚗 Fuhrpark" subtitle={s.fleet.length ? `Aktuell: ${s.fleet.map((v) => v.modelName).join(' · ')}` : 'Noch kein Firmenfahrzeug – Anfahrt per ÖPNV dauert 1,7× länger.'}>
-          <p className="text-xs text-slate-400">Kauf, Leasing, Werkstatt, Crews und Inventar findest du gesammelt im Fuhrpark.</p>
-          <Btn size="sm" className="mt-2" onClick={() => setTab('fleet')} data-testid="to-fleet">🚐 Zum Fuhrpark</Btn>
-        </Card>
+        )}
       </div>
     </div>
   );

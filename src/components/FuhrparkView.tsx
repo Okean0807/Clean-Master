@@ -6,12 +6,40 @@ import { groupTours } from '../engine/routing';
 import { buildNeeds } from '../engine/simulation';
 import { KIT, canAssignKit, kitsOf, vehicleKits } from '../engine/kits';
 import { Avatar, VehicleSvg } from './Visuals';
-import VehGearPanel from './VehGearPanel';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
 
-export default function FuhrparkView() {
+export function KitsCard() {
+  const s = useGameStore(); const assignKit = useGameStore((x) => x.assignKit); const crews = crewList(s);
+  return (
+    <Card title={`🎁 Geräte-Pakete (${kitsOf(s).length})`} subtitle={`Pakete aus dem Lager einem Fahrzeug (max. ${KIT.perVehicle} je Fahrzeug) und der Crew zuordnen. Passt das Einsatzgerät zum Fahrzeug der Tour, ist die Crew eingespielt (−5 % Ermüdung).`} className="lg:col-span-2">
+      {!kitsOf(s).length ? <Empty icon="🎁">Noch kein Paket – kaufe eins im Einkauf unter „Elektrogeräte & Kits“.</Empty> : (
+        <div className="grid gap-2 md:grid-cols-2" data-testid="kits">
+          {kitsOf(s).map((k) => {
+            const veh = k.vehicleId ? s.fleet.find((v) => v.id === k.vehicleId) : null; const heavy = k.machineIds.some((id) => !!s.machines.find((m) => m.id === id)?.requiresTransporter);
+            return (
+              <div key={k.id} className="subcard p-3" data-testid={`kit-${k.id}`}>
+                <div className="flex items-start justify-between gap-2"><div><div className="font-medium">{k.icon} {k.label}</div><div className="text-xs text-slate-400">{k.machineIds.map((id) => s.machines.find((m) => m.id === id)?.name).filter(Boolean).join(', ') || 'Geräte verkauft'}</div></div>{heavy && <Badge tone="amber">🚐 schwer</Badge>}</div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <select className="field" aria-label="Fahrzeug" value={k.vehicleId ?? ''} onChange={(e) => say(assignKit(k.id, e.target.value || null, null))}>
+                    <option value="">Im Lager</option>
+                    {s.fleet.map((v) => { const c = canAssignKit(s, k.id, v.id, null); return <option key={v.id} value={v.id} disabled={!c.ok && v.id !== k.vehicleId}>{v.modelName} ({vehicleKits(s, v.id).length}/{KIT.perVehicle}){c.ok || v.id === k.vehicleId ? '' : ' ✗'}</option>; })}
+                  </select>
+                  {veh && <select className="field" aria-label="Crew" value={k.crewId ?? ''} onChange={(e) => say(assignKit(k.id, k.vehicleId, e.target.value || null))}><option value="">Crew automatisch</option>{crews.filter((c) => !c.vehicleId || c.vehicleId === k.vehicleId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+                  {veh ? <Badge tone="green">auf {veh.modelName}</Badge> : <Badge>im Lager</Badge>}
+                </div>
+                {heavy && !s.fleet.some((v) => v.canCarryHeavyMachines) && <div className="mt-1 text-xs text-amber-300">Schwere Geräte brauchen einen Transporter.</div>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
   const s = useGameStore(); const assignKit = useGameStore((x) => x.assignKit);
   const [name, setName] = useState('');
   const stock = dealerStock(s.day); const crews = crewList(s);
@@ -20,8 +48,9 @@ export default function FuhrparkView() {
   const free = (id: string) => !crews.some((c) => c.memberIds.includes(id));
   return (
     <div>
-      <PageHeader title="🚐 Fuhrpark & Autohaus" hint="Kaufen, leasen, ausbauen – und feste Crews je Fahrzeug festlegen. Eine Crew teilt sich Fahrzeug, Tour und Beladung.">Jedes Fahrzeug hat Slots (Laderaum) und Nutzlast (kg). Crews fahren immer mit „ihrem“ Fahrzeug – ohne Crew wird reihum zugeteilt.</PageHeader>
+      <PageHeader title={part === 'buy' ? '🛒 Einkauf: Autos' : '🚐 Lager: Fuhrpark, Crews & Werkstatt'} hint="Kaufen, leasen, ausbauen – und feste Crews je Fahrzeug festlegen. Eine Crew teilt sich Fahrzeug, Tour und Beladung.">Jedes Fahrzeug hat Slots (Laderaum) und Nutzlast (kg). Crews fahren immer mit „ihrem“ Fahrzeug – ohne Crew wird reihum zugeteilt.</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
+        {part === 'buy' && (
         <Card title="🏪 Autohaus" subtitle={`Angebote der Woche ${weekOf(s.day) + 1} – der Bestand wechselt jeden Montag.`}>
           <ul className="space-y-2">
             {stock.map((o) => (
@@ -39,7 +68,8 @@ export default function FuhrparkView() {
             ))}
           </ul>
         </Card>
-
+        )}
+        {part === 'stock' && (
         <div className="space-y-4">
           <Card title={`🚗 Mein Fuhrpark (${s.fleet.length})`}>
             {!s.fleet.length && <Empty icon="🚶">Noch kein Fahrzeug – Anfahrt per ÖPNV dauert ×1,7 länger.</Empty>}
@@ -70,7 +100,8 @@ export default function FuhrparkView() {
             </div>
           </Card>
         </div>
-
+        )}
+        {part === 'stock' && (
         <Card title={`👥 Crews (${crews.length}/6)`} subtitle="Eine Crew gehört zu einem Fahrzeug; wer fährt, braucht einen Führerschein." className="lg:col-span-2">
           <div className="mb-3 flex gap-2"><input className="field max-w-xs" placeholder="Name der Crew (z. B. Nord)" value={name} onChange={(e) => setName(e.target.value)} /><Btn size="sm" onClick={() => { say(s.createCrew(name)); setName(''); }}>+ Crew anlegen</Btn></div>
           {!crews.length && <Empty icon="👥">Noch keine Crew – Einsätze werden reihum auf die Fahrzeuge verteilt.</Empty>}
@@ -89,33 +120,8 @@ export default function FuhrparkView() {
             ))}
           </div>
         </Card>
-
-        <Card title={`🎁 Geräte-Pakete (${kitsOf(s).length})`} subtitle={`Pakete aus dem Lager einem Fahrzeug (max. ${KIT.perVehicle} je Fahrzeug) und der Crew zuordnen. Passt das Einsatzgerät zum Fahrzeug der Tour, ist die Crew eingespielt (−5 % Ermüdung).`} className="lg:col-span-2">
-          {!kitsOf(s).length ? <Empty icon="🎁">Noch kein Paket – kaufe eins im Tab „Lager & Geräte“ (Geräte-Pakete).</Empty> : (
-            <div className="grid gap-2 md:grid-cols-2" data-testid="kits">
-              {kitsOf(s).map((k) => {
-                const veh = k.vehicleId ? s.fleet.find((v) => v.id === k.vehicleId) : null; const heavy = k.machineIds.some((id) => !!s.machines.find((m) => m.id === id)?.requiresTransporter);
-                return (
-                  <div key={k.id} className="subcard p-3" data-testid={`kit-${k.id}`}>
-                    <div className="flex items-start justify-between gap-2"><div><div className="font-medium">{k.icon} {k.label}</div><div className="text-xs text-slate-400">{k.machineIds.map((id) => s.machines.find((m) => m.id === id)?.name).filter(Boolean).join(', ') || 'Geräte verkauft'}</div></div>{heavy && <Badge tone="amber">🚐 schwer</Badge>}</div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <select className="field" aria-label="Fahrzeug" value={k.vehicleId ?? ''} onChange={(e) => say(assignKit(k.id, e.target.value || null, null))}>
-                        <option value="">Im Lager</option>
-                        {s.fleet.map((v) => { const c = canAssignKit(s, k.id, v.id, null); return <option key={v.id} value={v.id} disabled={!c.ok && v.id !== k.vehicleId}>{v.modelName} ({vehicleKits(s, v.id).length}/{KIT.perVehicle}){c.ok || v.id === k.vehicleId ? '' : ' ✗'}</option>; })}
-                      </select>
-                      {veh && <select className="field" aria-label="Crew" value={k.crewId ?? ''} onChange={(e) => say(assignKit(k.id, k.vehicleId, e.target.value || null))}><option value="">Crew automatisch</option>{crews.filter((c) => !c.vehicleId || c.vehicleId === k.vehicleId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
-                      {veh ? <Badge tone="green">auf {veh.modelName}</Badge> : <Badge>im Lager</Badge>}
-                    </div>
-                    {heavy && !s.fleet.some((v) => v.canCarryHeavyMachines) && <div className="mt-1 text-xs text-amber-300">Schwere Geräte brauchen einen Transporter.</div>}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-
-        <div className="lg:col-span-2"><VehGearPanel /></div>
-
+        )}
+        {part === 'stock' && (
         <Card title="🧭 Touren & Beladung der nächsten Schicht" className="lg:col-span-2">
           {!groups.length ? <Empty icon="🗺">Keine Einsätze in der nächsten Schicht.</Empty> : (
             <div className="grid gap-2 md:grid-cols-2">
@@ -129,6 +135,7 @@ export default function FuhrparkView() {
             </div>
           )}
         </Card>
+        )}
       </div>
     </div>
   );

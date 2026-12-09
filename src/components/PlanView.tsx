@@ -11,6 +11,7 @@ import Hint from './Hint';
 import { useUiStore } from '../store/useUiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { planSubsFor, stageOf } from '../engine/guide';
+import BueroView from './BueroView';
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const SHIFT_ICON: Record<ShiftType, string> = { FRUEH: '🌅', TAG: '☀️', SPAET: '🌆' };
@@ -34,6 +35,7 @@ function MapPanel() {
   const cmp = tourCompare(s, wd, shift);
   const tour = s.routeMode === 'MANUAL' ? cmp.manual : cmp.auto;
   const pos = (id: string) => layout.find((l) => l.id === id) ?? { x: 50, y: 50 };
+  const offersIn = (id: string) => s.offers.filter((o) => o.districtId === id).length;
   const byDistrict = (id: string) => s.contracts.filter((c) => c.offer.districtId === id);
   const emp = (id: string) => s.employees.find((e) => e.id === id);
   const selD = sel ? layout.find((l) => l.id === sel) : null;
@@ -59,6 +61,7 @@ function MapPanel() {
               <g key={l.id} onClick={() => setSel(l.id === sel ? null : l.id)} className="cursor-pointer" role="button" aria-label={`${l.name}: ${cs.length} Objekte`} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSel(l.id)}>
                 <circle cx={l.x} cy={l.y} r={l.isHq ? 6 : 5} fill={l.id === sel ? '#1e293b' : '#0f172a'} stroke={l.isHq ? '#fbbf24' : l.id === sel ? '#38bdf8' : '#475569'} strokeWidth="0.7" />
                 <text x={l.x} y={l.y + (l.isHq ? 0.9 : 0.9)} textAnchor="middle" fontSize="2.6" fill="#cbd5e1">{l.isHq ? '🏢' : cs.length || ''}</text>
+                {offersIn(l.id) > 0 && <g><rect x={l.x - 8.6} y={l.y - 7.2} width="4.6" height="3.4" rx="0.8" fill="#f59e0b" stroke="#020617" strokeWidth="0.3"><title>{offersIn(l.id)} offene Anfrage(n)</title></rect><text x={l.x - 6.3} y={l.y - 4.8} textAnchor="middle" fontSize="2.4" fill="#020617" fontWeight="bold">{offersIn(l.id)}</text></g>}
                 <text x={l.x} y={l.y + 9.2} textAnchor="middle" fontSize="2.6" fill="#94a3b8">{l.name.length > 14 ? l.name.slice(0, 13) + '…' : l.name}</text>
                 {cs.slice(0, 12).map((c, i) => { const a = (i / Math.max(1, Math.min(12, cs.length))) * Math.PI * 2 - 1.2; const st = statusOf(c, !!emp(c.assignedEmployeeId)); return <circle key={c.id} cx={l.x + Math.cos(a) * 7.4} cy={l.y + Math.sin(a) * 7.4} r="1.5" fill={st.fill} stroke="#020617" strokeWidth="0.3"><title>{c.offer.title} – {st.label}</title></circle>; })}
               </g>
@@ -66,7 +69,7 @@ function MapPanel() {
           })}
           {tour.order.map((c, i) => { const p = pos(c.offer.districtId); return <g key={c.id}><circle cx={p.x + 4.6 + i * 0.01} cy={p.y - 4.6} r="2" fill="#0ea5e9" /><text x={p.x + 4.6} y={p.y - 3.8} textAnchor="middle" fontSize="2.4" fill="#fff" fontWeight="bold">{i + 1}</text></g>; })}
         </svg>
-        <div className="mt-2 flex flex-wrap gap-1.5 text-[0.6875rem]"><Badge tone="green">● läuft</Badge><Badge tone="amber">● unzufrieden</Badge><Badge tone="red">● Notdienst</Badge><Badge tone="violet">● Partner</Badge><Badge>● ohne Personal</Badge><Badge tone="sky">- - Tour</Badge></div>
+        <div className="mt-2 flex flex-wrap gap-1.5 text-[0.6875rem]"><Badge tone="green">● läuft</Badge><Badge tone="amber">● unzufrieden</Badge><Badge tone="red">● Notdienst</Badge><Badge tone="violet">● Partner</Badge><Badge>● ohne Personal</Badge><Badge tone="sky">- - Tour</Badge><Badge tone="amber">▮ offene Anfragen</Badge></div>
       </Card>
 
       <Card title={`🚐 Tour ${WD[wd]} · ${SHIFT_LABEL[shift]}`} tone={manual ? 'amber' : 'sky'} subtitle={manual ? 'Manuell: du bestimmst die Reihenfolge – gute Ketten in einem Stadtteil sparen Fahrzeit.' : 'Automatisch: nächster Nachbar vom Firmensitz aus.'}>
@@ -118,7 +121,7 @@ function WeekPanel() {
   return (
     <div className="space-y-3">
       <Card title="📅 Wochenplan" subtitle="7 Tage × 3 Schichten. Rot = Mitarbeiter doppelt verplant (Einsatz fällt aus).">
-        {s.contracts.length === 0 ? <Empty icon="🗓">Noch keine Aufträge – nimm im Tab „Aufträge“ Angebote an.</Empty> : (
+        {s.contracts.length === 0 ? <Empty icon="🗓">Noch keine Aufträge – nimm im Büro unter „Angebote“ Anfragen an.</Empty> : (
           <div className="grid gap-2 sm:grid-cols-7">
             {WD.map((d, i) => (
               <div key={d} className={`rounded-lg border p-1.5 ${i === s.day % 7 ? 'border-sky-600 bg-sky-950/20' : 'border-slate-800 bg-slate-950/40'}`}>
@@ -186,9 +189,10 @@ export default function PlanView() {
   const tabs: { id: Sub; label: string }[] = ([{ id: 'map', label: '🗺 Stadtplan & Tour' }, { id: 'week', label: '📅 Woche' }, { id: 'month', label: '🗓 Monat' }] as { id: Sub; label: string }[]).filter((t) => allowed.includes(t.id));
   return (
     <div>
-      <PageHeader title="Planung" hint="Karte, Wochen- und Monatsplan. Das Gepäck prüfst du im Lager-Bereich unter „Rucksack“.">Wo arbeitet wer wann – Routen sowie Wochen- und Monatsplan.</PageHeader>
+      <PageHeader title="🗺 Stadtplan" hint="Deine Basis, Objekte, Stadtteile, Anfragen und Routen. Das Gepäck prüfst du im Lager unter „Beladung“.">Basis ausbauen, Objekte und Routen sehen; Wochen- und Monatsplan ab Stufe 3.</PageHeader>
       <div role="tablist" className="mb-3 flex flex-wrap gap-1.5">{tabs.map((t) => <button key={t.id} role="tab" aria-selected={sub === t.id} onClick={() => setSub(t.id)} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${sub === t.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{t.label}</button>)}</div>
       {sub === 'map' && <MapPanel />}{sub === 'week' && <WeekPanel />}{sub === 'month' && <MonthPanel />}
+      {sub === 'map' && <div className="mt-4"><BueroView part="hq" /></div>}
     </div>
   );
 }

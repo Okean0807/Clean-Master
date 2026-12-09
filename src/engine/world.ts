@@ -100,13 +100,13 @@ export function worldTick(s: GameData, r: Rng, log: Log) {
     f.reputation = Math.round(clamp(f.reputation + (PROFILE[f.profile].rep - f.reputation) * 0.02 + (r() - 0.5), 5, 95));
     if (f.status === 'AKTIV' && f.health < 35) {
       f.status = 'KRISE'; const hot = releaseWork(s, r, f.name, randInt(r, 1, 2), chance(r, 0.4) ? 1 : 0);
-      news(s, r, '⚠️', `Krise bei ${f.name}`, `${f.name} kommt ins Straucheln.${hot ? ` ${hot} Objekt(e) werden abgegeben – schnelle Anfragen im Aufträge-Tab (🔥).` : ''}`, 'jobs', f.id);
+      news(s, r, '⚠️', `Krise bei ${f.name}`, `${f.name} kommt ins Straucheln.${hot ? ` ${hot} Objekt(e) werden abgegeben – schnelle Anfragen im Aufträge-Tab (🔥).` : ''}`, 'offers', f.id);
       log('WARNING', `⚠️ ${f.name} ist in der Krise${hot ? ` – ${hot} heiße Anfrage(n)!` : '.'}`);
     } else if (f.status === 'KRISE' && f.health >= 55) { f.status = 'AKTIV'; news(s, r, '📈', `${f.name} erholt sich`, `${f.name} hat sich stabilisiert und ist wieder im Rennen.`, 'market', f.id); }
     if (f.health < 8) {
       f.status = 'INSOLVENT'; f.endDay = s.day;
       const hot = releaseWork(s, r, f.name, randInt(r, 2, 3), randInt(r, 1, 2));
-      news(s, r, '🏚', `${f.name} ist insolvent`, `Der Betrieb schließt. ${hot} heiße Anfrage(n) und freie Fachkräfte warten auf Aufträge/Personal.`, 'jobs', f.id);
+      news(s, r, '🏚', `${f.name} ist insolvent`, `Der Betrieb schließt. ${hot} heiße Anfrage(n) und freie Fachkräfte warten auf Aufträge/Personal.`, 'offers', f.id);
       log('WARNING', `🏚 ${f.name} ist insolvent – Aufträge und Fachkräfte werden frei.`);
       cityMessage(s, r, f.name);
     }
@@ -118,7 +118,7 @@ export function worldTick(s: GameData, r: Rng, log: Log) {
     if (pool.length) {
       const f = pick(r, pool); const hot = releaseWork(s, r, f.name, 1, chance(r, 0.3) ? 1 : 0);
       s.market[f.id] = { ...(s.market[f.id] ?? { priceMultiplier: f.priceMultiplier, reputation: f.reputation, contractsCount: f.contractsCount, monthlyProfit: f.monthlyProfit, buyoutPrice: f.buyoutPrice, employeesCount: f.employeesCount, mood: 'NORMAL', grudge: 0 }), reputation: Math.max(5, f.reputation - 4) };
-      news(s, r, '⚠️', `Probleme bei ${f.name}`, `${f.name} hat einen Großkunden verloren${hot ? ' – ein Objekt wird neu ausgeschrieben (🔥).' : '.'}`, 'jobs', f.id);
+      news(s, r, '⚠️', `Probleme bei ${f.name}`, `${f.name} hat einen Großkunden verloren${hot ? ' – ein Objekt wird neu ausgeschrieben (🔥).' : '.'}`, 'offers', f.id);
     }
   }
 }

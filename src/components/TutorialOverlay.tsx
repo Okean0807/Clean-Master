@@ -9,7 +9,7 @@ export interface TutorialStep { id: string; tab: TabId; sub?: 'pack'; target: st
 export const TUTORIAL_STEPS: TutorialStep[] = [
   { id: 'now', tab: 'dash', target: 'section[aria-label="Was jetzt?"]', title: '1 · „Was jetzt?“', text: 'Hier sagt dir das Spiel immer den nächsten sinnvollen Schritt. Folge einfach dem Knopf.' },
   { id: 'lights', tab: 'dash', target: '[data-tour="lights"]', title: '2 · Drei Ampeln', text: 'Geld, Kunden, Bereit: Grün heißt alles gut, Gelb Vorsicht, Rot muss sofort gelöst werden.' },
-  { id: 'offers', tab: 'jobs', target: '[data-tour="offers"]', title: '3 · Dein erster Auftrag', text: 'Hier liegen Anfragen. Wähle eine passende, schlage Preis & Mitarbeiter vor und gib das Angebot ab.' },
+  { id: 'offers', tab: 'offers', target: '[data-tour="offers"]', title: '3 · Dein erster Auftrag', text: 'Hier liegen Anfragen. Wähle eine passende, schlage Preis & Mitarbeiter vor und gib das Angebot ab.' },
   { id: 'pack', tab: 'plan', sub: 'pack', target: '[data-tour="pack"]', title: '4 · Rucksack prüfen', text: 'Schlüssel, Chemie, Tücher: Ist alles dabei? Ein Klick auf „Alles ergänzen“ packt für dich.' },
   { id: 'start', tab: 'dash', target: '[data-tour="start"]', title: '5 · Schicht starten', text: '„Nächste Schicht“ lässt die Zeit laufen. Vor riskanten Starts warnt dich das Spiel.' },
   { id: 'goals', tab: 'dash', target: '[data-tour="goals"]', title: '6 · Ziele & Kalender', text: 'Kleine Ziele bringen Belohnungen. Im Kalender siehst du Fristen, Zahlungen und Termine auf einen Blick.' },
