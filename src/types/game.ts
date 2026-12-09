@@ -581,6 +581,9 @@ export interface LiveShiftPreview {
   budgetHours?: number;
   missedMinutes?: number;
   complaintRiskPct?: number;
+  /** v1.27: Kit-Bonus auf dem Tourfahrzeug (Ermüdung/Geräteverschleiß, 1 = kein Bonus). */
+  kitFatigueMult?: number;
+  kitWearMult?: number;
   rooms: ObjectRoom[];
 }
 

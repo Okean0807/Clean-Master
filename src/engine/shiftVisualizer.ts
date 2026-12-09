@@ -10,6 +10,8 @@ import { CHEMICAL_BY_ID } from '../data/catalog';
 import { baseQuality, chemLitersNeeded, traitMod, travelMinutes, visitBudgetHours, visitHours, weekday } from './simulation';
 import { seasonFx } from './season';
 import { skillFx } from './skills';
+import { kitFatigue, kitWear } from './kits';
+import { groupTours } from './routing';
 import { TIME, effOrder, liveHours, evaluateRooms, overallQuality, planRoomTimes } from './roomModel';
 
 export const CLOTH: Record<ClothColor, { label: string; area: string; css: string }> = {
@@ -55,7 +57,12 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
     };
   });
   const forecast = overallQuality(evals.map((re, i) => ({ share: re.share, quality: rooms[i].quality })));
+  // v1.27: Paket-Bonus (Kits) auf dem Tourfahrzeug – gleiche Quelle wie runVisit
+  const tourVeh = groupTours(s).find((g) => g.tour.order.some((x) => x.id === c.id))?.vehicle ?? null;
+  const kitF = partner ? 1 : kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
+  const kitW = partner ? 1 : kitWear(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
   return {
+    kitFatigueMult: kitF, kitWearMult: kitW,
     contractId: c.id, contractTitle: o.title, clientName: o.clientName, districtName: district, employeeName: c.subcontractedToPartner ? 'Subunternehmer' : emp?.name ?? 'kein Mitarbeiter',
     hasChemieSkeptiker: !!emp?.traits.includes('CHEMIESKEPTIKER'), brandName: brand?.name ?? c.selectedBrand, phGroup: c.selectedPh, totalMinutesBudget: total, forecastQuality: forecast, rooms,
     neededHours: hours, budgetHours, missedMinutes: plan.missedMinutes, complaintRiskPct: Math.round(plan.complaintRisk * 100),
