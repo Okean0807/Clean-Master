@@ -1,6 +1,6 @@
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
-import { MODE_INFO, evaluateMode, bossLimit, bossLeft } from '../engine/hardcore';
+import { MODE_INFO, LEVELS, bossLevel, evaluateMode, bossLimit, bossLeft } from '../engine/hardcore';
 import type { GameData } from '../types/state';
 import { Badge, Bar, Btn, Card, eur } from './ui';
 
@@ -40,7 +40,7 @@ export function ModeEndDialog() {
         <p className="mt-2 text-sm">{won ? info.goal : m.reason}</p>
         <p className="mt-1 text-xs text-slate-300">Tag {m.endDay ?? s.day} · Ruf {Math.round(s.reputation)} % · Kasse {eur(s.cash)}{boss ? ` · Vertrauen ${Math.round(boss.trust)} % · Prämien ${eur(boss.bonus)}` : ''}</p>
         <div className="mt-4 flex flex-col gap-2">
-          {won && boss && <Btn size="lg" onClick={() => go('PROMOTION')}>📈 Beförderung zum Bereichsleiter annehmen</Btn>}
+          {won && boss && bossLevel(s) < 3 && <Btn size="lg" onClick={() => go('PROMOTION')} data-testid="promote">📈 Beförderung zum {LEVELS[(bossLevel(s) + 1) as 2 | 3].title} annehmen</Btn>}
           {won && boss && <Btn size="lg" tone="ghost" onClick={() => go('OWN')}>🚀 Eigene Firma eröffnen ({eur(boss.bonus)} Prämien als Startkapital)</Btn>}
           <Btn size="lg" tone={won && boss ? 'ghost' : 'primary'} onClick={() => go('FREE')}>▶ In freier Spielweise weiterspielen</Btn>
           <Btn size="lg" tone="ghost" onClick={() => { if (confirm('Neu beginnen? Der aktuelle Stand geht verloren (Spielstand vorher speichern).')) s.resetGame(); }}>↺ Neu beginnen</Btn>
@@ -60,7 +60,7 @@ export function BossPanel() {
   const tone = b.trust >= 65 ? 'emerald' : b.trust >= 35 ? 'amber' : 'rose';
   return (
     <div className="space-y-4" data-testid="boss-panel">
-      <Card title={`🧑‍💼 Objektleiter · ${b.company}`} subtitle={`Dein Chef: ${b.bossName}${b.promoted ? ' · Bereichsleiter' : ''}`} tone="sky">
+      <Card title={`${LEVELS[bossLevel(s)].icon} ${LEVELS[bossLevel(s)].title} · ${b.company}`} subtitle={`Dein Chef: ${b.bossName} · Stufe ${bossLevel(s)}/3 ${LEVELS[bossLevel(s)].title}`} tone="sky">
         <Bar value={Math.round(b.trust)} tone={tone} label="Vertrauen des Chefs" right={`${Math.round(b.trust)} %`} />
         <p className="mt-2 text-sm text-slate-300">{b.note}</p>
         {b.kpi.length > 0 && <ul className="mt-2 space-y-0.5 text-xs" aria-label="KPI der letzten Wochenprüfung">{b.kpi.map((k) => <li key={k.label} className={k.delta >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{k.delta >= 0 ? '▲' : '▼'} {k.label} ({k.delta >= 0 ? '+' : ''}{k.delta})</li>)}</ul>}

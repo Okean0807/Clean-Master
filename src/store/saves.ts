@@ -4,11 +4,13 @@
  */
 import { legacyGoals } from '../engine/goals';
 import { initialTax, legacyTax } from '../engine/tax';
+import { initialGear } from '../engine/gear';
 import { initialSuppliers } from '../engine/suppliers';
 import { initialWorks } from '../engine/betriebsrat';
 import { plateOf } from '../engine/fleetOps';
 import type { GameData } from '../types/state';
 import { initialData, useGameStore } from './useGameStore';
+import { useUiStore } from './useUiStore';
 import { initialWorld } from '../engine/worldTypes';
 import { initialComms } from '../engine/commsCore';
 import { initialUnion } from '../engine/union';
@@ -17,7 +19,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.14';
+export const SAVE_VERSION = '1.15';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -69,6 +71,11 @@ export function migrateData(raw: Partial<GameData>): GameData {
   else d.tax = { ...initialTax(), ...raw.tax };
   if (!raw.goals || typeof raw.goals !== 'object') d.goals = legacyGoals(d.day); // (Basis enthält schon {} → auf raw prüfen) // v1.10 (laufende Spiele ohne Nachzahlung)
   for (const v of d.fleet) { if (!Array.isArray(v.upgrades)) v.upgrades = []; if (!v.plate) v.plate = plateOf(v.id); if (typeof v.boughtDay !== 'number') v.boughtDay = d.day; }
+  // v1.15: Inventar-Markt, Pakete (Kits)
+  d.gear = { ...initialGear(d.day), ...(raw.gear ?? {}) }; if (!Array.isArray(d.gear.firms) || !d.gear.firms.length) d.gear.firms = initialGear(d.day).firms; if (!Array.isArray(d.gear.products) || !d.gear.products.length) d.gear.products = initialGear(d.day).products;
+  for (const k of ['stock', 'wear'] as const) if (!d.gear[k] || typeof d.gear[k] !== 'object') d.gear[k] = {};
+  for (const k of ['innovations', 'news'] as const) if (!Array.isArray(d.gear[k])) (d.gear as unknown as Record<string, unknown>)[k] = [];
+  if (!Array.isArray(d.kits)) d.kits = []; d.kits = d.kits.filter((k) => k && Array.isArray(k.machineIds)).map((k) => ({ ...k, vehicleId: k.vehicleId && d.fleet.some((v) => v.id === k.vehicleId) ? k.vehicleId : null, crewId: k.crewId && (d.crews ?? []).some((c) => c.id === k.crewId) ? k.crewId : null }));
   return d;
 }
 
@@ -106,6 +113,7 @@ export function loadSlot(id: SlotId): { ok: boolean; error?: string } {
 export function loadData(raw: Partial<GameData>): { ok: boolean; error?: string } {
   if (!raw || typeof raw !== 'object' || !raw.setup) return { ok: false, error: 'Kein gültiger Spielstand (Firmen-Setup fehlt).' };
   useGameStore.setState(migrateData(raw));
+  useUiStore.getState().setScreen('game');
   return { ok: true };
 }
 

@@ -16,12 +16,14 @@ import CalendarView from './components/CalendarView';
 import CommsView from './components/CommsView';
 import FirmaView from './components/FirmaView';
 import FuhrparkView from './components/FuhrparkView';
+import InventarView from './components/InventarView';
 import KundenView from './components/KundenView';
 import WeiterbildungView from './components/WeiterbildungView';
 import { stageOf, tabVisible } from './engine/guide';
 import { useSettingsStore } from './store/useSettingsStore';
 import SettingsDialog from './components/SettingsDialog';
 import SavesDialog from './components/SavesDialog';
+import TitleScreen, { HelpDialog } from './components/TitleScreen';
 import StartGuardDialog from './components/StartGuard';
 import Toaster from './components/Toaster';
 import TutorialOverlay from './components/TutorialOverlay';
@@ -39,6 +41,7 @@ const TABS: { id: TabId; icon: string; label: string; short: string }[] = [
   { id: 'clients', icon: '🤝', label: 'Kunden', short: 'Kunden' },
   { id: 'staff', icon: '👷', label: 'Personal', short: 'Team' },
   { id: 'store', icon: '📦', label: 'Lager & Geräte', short: 'Lager' },
+  { id: 'gear', icon: '🧽', label: 'Inventar', short: 'Inventar' },
   { id: 'fleet', icon: '🚐', label: 'Fuhrpark', short: 'Fuhrpark' },
   { id: 'office', icon: '🏢', label: 'Standort & Büro', short: 'Büro' },
   { id: 'plan', icon: '🗺', label: 'Planung & Karte', short: 'Plan' },
@@ -64,6 +67,9 @@ export default function App() {
   const setTab = useUiStore((s) => s.setTab);
   const dialog = useUiStore((s) => s.dialog);
   const setDialog = useUiStore((s) => s.setDialog);
+  const screen = useUiStore((s) => s.screen);
+  const setScreen = useUiStore((s) => s.setScreen);
+  const toMenu = () => { if (confirm('Zum Hauptmenü? Nicht gespeicherter Fortschritt (seit dem letzten Autosave) kann verloren gehen – das Spiel bleibt zum Weiterspielen erhalten.')) setScreen('title'); };
   const [more, setMore] = useState(false);
   const guidance = useSettingsStore((x) => x.guidance);
   const stage = stageOf(day, guidance);
@@ -71,8 +77,9 @@ export default function App() {
   const visible = (id: TabId) => tabVisible(id, stage, pendingEvents > 0, extra);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}<StartGuardDialog /><TutorialOverlay /><ModeEndDialog /><Toaster /></>;
-  if (!setup) return <><StartWizard />{dialogs}</>;
+  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<StartGuardDialog /><TutorialOverlay /><ModeEndDialog /><Toaster /></>;
+  if (screen === 'title') return <><TitleScreen />{dialogs}</>;
+  if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← Hauptmenü</Btn></div><StartWizard />{dialogs}</>;
   const badge = (id: TabId) => id === 'jobs' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
   return (
     <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4">
@@ -84,6 +91,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2">
             <div className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title="Kasse">{eur(cash)}</div>
+            <Btn tone="ghost" size="sm" onClick={toMenu} aria-label="Hauptmenü" title="Hauptmenü" data-testid="to-menu">🏠</Btn>
             <Btn tone="ghost" size="sm" onClick={() => setDialog('saves')} aria-label="Spielstände" title="Spielstände">💾</Btn>
             <Btn tone="ghost" size="sm" onClick={() => setDialog('settings')} aria-label="Einstellungen" title="Einstellungen">⚙️</Btn>
             <Btn tone="ghost" size="sm" onClick={() => confirm('Spielstand löschen und neu beginnen?') && resetGame()}>Neu</Btn>
@@ -109,6 +117,7 @@ export default function App() {
         {tab === 'firm' && <FirmaView />}
         {tab === 'fleet' && <FuhrparkView />}
         {tab === 'clients' && <KundenView />}
+        {tab === 'gear' && <InventarView />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Hauptnavigation mobil">
         <div className="mx-auto grid max-w-lg grid-cols-5">
@@ -124,6 +133,7 @@ export default function App() {
         {more && (
           <div className="grid grid-cols-3 gap-2 border-t border-slate-800 p-3">
             {TABS.filter((t) => !PRIMARY.includes(t.id) && visible(t.id)).map((t) => <button key={t.id} onClick={() => { setTab(t.id); setMore(false); }} className={`min-h-[44px] rounded-lg px-2 text-xs ${tab === t.id ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-200'}`}>{t.icon} {t.label}{badge(t.id)}</button>)}
+            <button onClick={() => { setMore(false); toMenu(); }} className="min-h-[44px] rounded-lg bg-slate-900 px-2 text-xs text-slate-200" data-testid="to-menu-mobile">🏠 Hauptmenü</button>
             <button onClick={() => { setMore(false); setDialog('saves'); }} className="min-h-[44px] rounded-lg bg-slate-900 px-2 text-xs text-slate-200">💾 Spielstände</button>
             <button onClick={() => { setMore(false); setDialog('settings'); }} className="min-h-[44px] rounded-lg bg-slate-900 px-2 text-xs text-slate-200">⚙️ Einstellungen</button>
           </div>

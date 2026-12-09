@@ -24,6 +24,8 @@ import type { WorksState } from '../engine/betriebsrat';
 import type { HistoryEntry, SaleState } from '../engine/valuation';
 import type { FaceSpec } from '../engine/people';
 import type { ModeState, BossState } from '../engine/hardcore';
+import type { GearState } from '../engine/gear';
+import type { OwnedKit } from '../engine/kits';
 import type { GuidanceId } from '../store/useSettingsStore';
 
 export interface MonthReport {
@@ -98,5 +100,7 @@ export interface GameData {
   gameOver: string | null;
   mode?: ModeState; // v1.14: Hardcore-Szenario / Objektleiter
   boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
+  gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
+  kits?: OwnedKit[]; // v1.15: gekaufte Geräte-Pakete, Fahrzeug/Crew zugeordnet
   victory?: string | null; // Szenario-Ziel erreicht (Spiel läuft weiter)
 }

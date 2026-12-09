@@ -40,7 +40,7 @@ export interface RoomEval {
 }
 
 import { PROTOCOLS, protocolOf, sensitivity } from './protocol';
-export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: ChemicalBrand; machine?: MachineItem; emp?: Employee }): RoomEval[] {
+export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: ChemicalBrand; machine?: MachineItem; emp?: Employee; crossMult?: number }): RoomEval[] {
   const tpl = roomTemplates(p.offer);
   const total = tpl.reduce((a, t) => a + t.share, 0);
   const mainShare = tpl.filter((t) => !t.surface).reduce((a, t) => a + t.share, 0) / total || 1;
@@ -53,6 +53,7 @@ export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: Ch
   const phSafe = emp?.certificates.includes('CHEMIE') ? 0.6 : 1; // v1.7 Weiterbildung Chemie & pH
   const machineSafe = !!emp?.certificates.includes('MASCHINEN');
   const hasRed = tpl.some((t) => t.color === 'ROT');
+  cross = clampN(cross * (p.crossMult ?? 1), 0, 0.35); // v1.15: Mikrofaser/Doppeleimer senken das Kreuzkontaminations-Risiko
   const prot = protocolOf(p.offer); const sens = sensitivity(p.offer); // v1.9: Reinigungsprotokoll
   cross = prot === 'STRIKT' ? 0 : prot === 'SCHNELL' ? clampN(cross * PROTOCOLS.SCHNELL.crossMult + 0.03 * sens, 0, 0.5) : cross;
   return tpl.map((t) => {

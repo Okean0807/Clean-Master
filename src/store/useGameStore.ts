@@ -1,4 +1,7 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
+import { initialGear, buyGear as buyGearEngine, gearOrder, type GearState } from '../engine/gear';
+import { assignKit as assignKitEngine, newKit } from '../engine/kits';
+import type { ClothColor } from '../types/game';
 import { acquireWorldFirm } from '../engine/acquire';
 import { initMode, finishMode as finishModeEngine, bossAllows, type ModeId, type FinishChoice } from '../engine/hardcore';
 import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
@@ -50,7 +53,7 @@ export const initialData = (): GameData => ({
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
   employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], tax: initialTax(), goals: {}, guidance: 'AUTO',
-  marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null, mode: undefined, boss: undefined,
+  marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null, mode: undefined, boss: undefined, gear: initialGear(0), kits: [],
 });
 
 export interface BidInput {
@@ -118,6 +121,8 @@ interface GameActions {
   topUpLoad: () => ActionResult;
   upgradeVehicle: (id: string, up: UpgradeId) => ActionResult;
   sellVehicle: (id: string) => ActionResult;
+  buyGear: (productId: string, packs: number, color?: ClothColor) => ActionResult;
+  assignKit: (kitId: string, vehicleId: string | null, crewId?: string | null) => ActionResult;
   createCrew: (name: string) => ActionResult;
   deleteCrew: (id: string) => void;
   setCrewMember: (crewId: string, empId: string, on: boolean) => ActionResult;
@@ -180,7 +185,9 @@ export const useGameStore = create<GameStore>()(
         const d = cloneData(s); const label = `Paket ${b.label} (−${Math.round(b.discount * 100)} %)`;
         d.cash -= od.total; d.monthSupplies += od.chemCost + (d.boss ? od.machinesCost : 0);
         d.ledger = pushLedger(d.ledger, d.day, d.shift, 'MACHINES', -od.machinesCost, `${label}: Geräte`); d.ledger = pushLedger(d.ledger, d.day, d.shift, 'CHEMICALS', -od.chemCost, `${label}: Chemie`);
-        for (const id2 of b.machines) { const m = machineById(d, id2); if (m) d.machines.push({ ...m, id: uid('mach'), condition: 100, brokenDown: false }); }
+        const kitMachines: string[] = [];
+        for (const id2 of b.machines) { const m = machineById(d, id2); if (m) { const nid = uid('mach'); kitMachines.push(nid); d.machines.push({ ...m, id: nid, condition: 100, brokenDown: false }); } }
+        d.kits = [...(d.kits ?? []), newKit(uid('kit'), b.id, d.day, kitMachines)]; // v1.15: Paket → Fuhrpark zuordnen
         for (const c of b.chems) { const ex = d.chemicals.find((x) => x.brandId === c.brandId && x.phGroup === c.phGroup); if (ex) ex.litersRemaining = Math.round((ex.litersRemaining + c.packs * 10) * 100) / 100; else d.chemicals.push({ brandId: c.brandId, phGroup: c.phGroup, litersRemaining: c.packs * 10 }); }
         set(d); return ok(`${b.label}: ${b.machines.length} Geräte + ${od.liters} L Chemie für ${od.total} € – du sparst ${od.saved} €.`);
       },
@@ -489,16 +496,23 @@ export const useGameStore = create<GameStore>()(
         set({ cash: s.cash - def.cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -def.cost, `${def.label} (${v.modelName})`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, upgrades: [...(x.upgrades ?? []), up] } : x)) });
         return ok(`${def.icon} ${def.label} in ${v.modelName} eingebaut: ${def.desc}.`);
       },
+      buyGear: (productId, packs, color) => {
+        const s = get() as GameData; const od = gearOrder(s, productId, packs); const g = bossAllows(s, od.total); if (od.ok && !g.ok) return fail(g.message);
+        const d = cloneData(s); const res = buyGearEngine(d, productId, packs, color, (cat, amount, label) => { d.ledger = pushLedger(d.ledger, d.day, d.shift, cat, amount, label); });
+        if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message);
+      },
+      assignKit: (kitId, vehicleId, crewId = null) => { const d = cloneData(get() as GameData); const res = assignKitEngine(d, kitId, vehicleId, crewId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       sellVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const crews = crewList(s).map((c) => (c.vehicleId === id ? { ...c, vehicleId: null } : c));
+        const kits = (s.kits ?? []).map((k) => (k.vehicleId === id ? { ...k, vehicleId: null, crewId: null } : k));
         if (v.acquisitionType === 'LEASE') {
           const fee = leaseExitFee(v); if (s.cash < fee) return fail(`Vorzeitige Rückgabe kostet ${fee} € (2 Leasingraten).`);
-          set({ cash: s.cash - fee, ledger: pushLedger(s.ledger, s.day, s.shift, 'LEASING', -fee, `Leasing-Rückgabe ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews });
+          set({ cash: s.cash - fee, ledger: pushLedger(s.ledger, s.day, s.shift, 'LEASING', -fee, `Leasing-Rückgabe ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits });
           return ok(`${v.modelName} zurückgegeben (Gebühr ${fee} €).`);
         }
         const val = resaleValue(v, s.day);
-        set({ cash: s.cash + val, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', val, `Fahrzeugverkauf ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews });
+        set({ cash: s.cash + val, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', val, `Fahrzeugverkauf ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits });
         return ok(`${v.modelName} für ${val} € verkauft.`);
       },
       createCrew: (name) => {

@@ -37,11 +37,11 @@ export function Card({ title, children, right, subtitle, tone, className = '' }:
   );
 }
 
-export function Btn({ children, onClick, disabled, tone = 'primary', className = '', size = 'md', title, 'aria-label': ariaLabel }: { 'aria-label'?: string; children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'ghost' | 'danger' | 'warn'; className?: string; size?: 'sm' | 'md' | 'lg'; title?: string }) {
+export function Btn({ children, onClick, disabled, tone = 'primary', className = '', size = 'md', title, 'aria-label': ariaLabel, 'data-testid': testId }: { 'data-testid'?: string; 'aria-label'?: string; children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'ghost' | 'danger' | 'warn'; className?: string; size?: 'sm' | 'md' | 'lg'; title?: string }) {
   const tones = { primary: 'bg-accent-600 hover:bg-accent-500 text-white shadow-sm shadow-accent-950', ghost: 'bg-slate-800 hover:bg-slate-700 text-slate-200 ring-1 ring-slate-700', danger: 'bg-rose-700 hover:bg-rose-600 text-white', warn: 'bg-amber-600 hover:bg-amber-500 text-white' };
   const sizes = { sm: 'min-h-[34px] px-2.5 text-xs', md: 'min-h-[40px] px-3.5 text-sm', lg: 'min-h-[48px] px-5 text-base' };
   return (
-    <button type="button" aria-label={ariaLabel} title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${sizes[size]} ${className}`}>
+    <button type="button" data-testid={testId} aria-label={ariaLabel} title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${sizes[size]} ${className}`}>
       {children}
     </button>
   );

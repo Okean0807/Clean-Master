@@ -28,6 +28,8 @@ import { hasCert, trainingOf } from './training';
 import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
 import { modeMods, modeTick } from './hardcore';
+import { gearProfile, hoursFactor, wearGear, gearTick } from './gear';
+import { kitFatigue } from './kits';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
 
@@ -103,10 +105,11 @@ export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: s
 };
 
 /** Deterministischer Teil der Einsatzqualität (ohne Zufall) – Grundlage für Simulation und Visualizer-Prognose. */
-export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate'>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
+export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear'>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
   let q = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod - emp.exhaustion * 0.15;
   if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) q += 4;
   q += (s.teamClimate - 50) * 0.08;
+  q += gearProfile(s).qBonus; // v1.15: Mikrofaser-Dichte/PSA
   if (o.requiresEco && !brand?.ecoCertified) q -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) q -= 30;
   if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) q -= 10;
@@ -115,17 +118,18 @@ export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate'>, o: JobOffer
 }
 
 /** Tatsächliche Einsatzdauer (h) ohne Chemie-Engpass: Tempo, Erschöpfung, Eigenschaften, Marke, Gerät. Gemeinsam für Simulation und Visualizer. */
-export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
+export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
   let hours = Math.round(estimateHours(o, emp, machine) * traitMod(emp, o.requiredShift).t * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
   if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
   if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
   if (machine && hasCert(emp, 'MASCHINEN')) hours = Math.round(hours * 0.95 * 10) / 10;
+  hours = Math.round(hours * hoursFactor(s, o.serviceType) * 10) / 10; // v1.15: Inventar (Mopp/Eimer/Wagen/Abzieher)
   hours = Math.round(hours * crewTempo(s, emp.id) * 10) / 10; // v1.7: eingespielte Paare schneller, Konflikt-Paare langsamer
   if (o.protocol && o.protocol !== 'STANDARD') hours = protocolHours(hours, o, new Set(roomTemplates(o).map((x) => x.color)).size); // v1.9: Reinigungsprotokoll
   return hours;
 }
 /** Normaldauer: normal müder Mitarbeiter (Erschöpfung 40), intaktes Gerät, volle Chemie – Grundlage des Zeitbudgets (nur vorübergehende Störungen führen zu Zeitmangel). */
-export function normalVisitHours(s: Pick<GameData, 'hq' | 'machines' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, c: ActiveContract, emp: Employee): number {
+export function normalVisitHours(s: Pick<GameData, 'hq' | 'machines' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'>, c: ActiveContract, emp: Employee): number {
   const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
   return visitHours(s, c.offer, { ...emp, exhaustion: TIME.baselineExhaustion }, m ? { ...m, brokenDown: false } : undefined, CHEMICAL_BY_ID[c.selectedBrand]);
 }
@@ -331,7 +335,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
 
   // ---- Räume: pH-Verträglichkeit & Oberflächenrisiko je Raum (gemeinsames Modell mit dem Visualizer) ----
-  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp });
+  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult });
   for (const re of roomEvals) {
     if (gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; }
     if (gearDamage > 0 && re.damageChance >= 0) re.damageChance += gearDamage;
@@ -381,7 +385,8 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
   emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * gearProfile(s).fatigueMult * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR'); // v1.15: Inventar-Verschleiß
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
     // Verbrauch aus dem gepackten Gepäck (Rucksack zuerst, dann Fahrzeug) – nachpacken nötig!
@@ -487,6 +492,7 @@ function nextDay(s: GameData, r: Rng) {
 
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
+  gearTick(s, (t, x) => addLog(s, t, x)); // v1.15: Inventar-Markt (wöchentlich)
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter
 }
 
