@@ -94,7 +94,7 @@ export default function BuchhaltungView() {
 
 /** v1.17: Betrugsversuche – Hinweise sind nur Indizien; ehrliche Folgen je Antwort. */
 export function FraudCard() {
-  const s = useGameStore() as unknown as GameData & { answerFraud: (id: string, c: FraudChoice) => { message: string }; trainFraud: () => { message: string } };
+  const s = useGameStore() as unknown as GameData & { answerFraud: (id: string, c: FraudChoice) => { message: string }; trainFraud: () => { message: string }; buyFraudInsurance: () => { message: string }; cancelFraudInsurance: () => { message: string } };
   const [msg, setMsg] = useState('');
   const f = fraudOf(s); const open = openFraud(s); const done = f.cases.filter((c) => c.status === 'DONE').slice(-4).reverse();
   if (!open.length && !done.length && !f.trained && s.day < FRAUD.fromDay) return null;
@@ -114,6 +114,13 @@ export function FraudCard() {
         {!open.length && <p className="text-xs text-slate-400">Aktuell keine verdächtige Forderung. Bei Rechnungen mit neuer IBAN, Druck oder Drohung: erst prüfen.</p>}
         {done.length > 0 && <ul className="space-y-0.5 text-xs text-slate-400">{done.map((c) => <li key={c.id}>Tag {c.day + 1}: {c.result}</li>)}</ul>}
         {!f.trained && s.day >= FRAUD.fromDay && <Btn size="sm" tone="ghost" onClick={() => say(s.trainFraud())} data-testid="fraud-train">🎓 Betrugs-Schulung ({FRAUD.trainCost} €): Prüfungen kostenlos, bessere Trefferquote</Btn>}
+        {s.day >= FRAUD.fromDay && (
+          <div className="subcard p-3 text-xs" data-testid="fraud-insurance">
+            <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-100">🛡️ Betrugsversicherung</b><Badge tone={f.insured ? 'green' : 'slate'}>{f.insured ? `aktiv · nächster Beitrag Tag ${(f.nextPremium ?? 0) + 1}` : 'nicht versichert'}</Badge></div>
+            <p className="mt-1 text-slate-400">{FRAUD.premium} € alle {FRAUD.premiumEvery} Tage. Erstattet {Math.round(FRAUD.cover * 100)} % des Schadens über {FRAUD.deductible} € Selbstbeteiligung – nur bei vorher geprüften Fällen und nicht bei Mitarbeiter-Betrug. Bisher erstattet: {eur(f.refunded ?? 0)}.</p>
+            <div className="mt-2">{f.insured ? <Btn size="sm" tone="ghost" onClick={() => say(s.cancelFraudInsurance())} data-testid="fraud-ins-cancel">Kündigen</Btn> : <Btn size="sm" tone="ghost" onClick={() => say(s.buyFraudInsurance())} data-testid="fraud-ins-buy">Abschließen ({FRAUD.premium} €)</Btn>}</div>
+          </div>
+        )}
         {msg && <p className="text-xs text-emerald-300" role="status">{msg}</p>}
       </div>
     </Card>

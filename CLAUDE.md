@@ -169,7 +169,15 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Hall of Fame teilen (`store/hall.ts`):** `exportHallCode`/`importHallCode` (Präfix `CMHOF1.`, Base64-JSON, validiert: Länge/Note/Punkte/Typ geklemmt, HTML-Zeichen entfernt, Duplikate ignoriert, max. 10). UI in `HallOfFame` (📋 Teilen / 📥 Importieren, auf dem Titelbildschirm immer sichtbar).
 - `SAVE_VERSION 1.18` (`migrateData` entfernt ungültige `roomOrder`). Test-Sektion 3s in botTest.ts. Verify n=24 unverändert (Marge 11,0 %). Hinweis: der Store-Integrationstest (Math.random) kann sehr selten flackern („Gerät kaufbar“) – bestehend, unabhängig von v1.18.
 
+## v1.19 — Betrug durch Mitarbeiter & Kunden, Betrugsversicherung
+- **Neue Arten (`engine/fraud.ts`):** `TIMESHEET` (Mitarbeiter meldet 6–14 Mehrstunden × `hourlyGross`, nur mit Angestellten, ≈ 55 % Betrug) und `DEADBEAT` (Kunde bittet um Stundung einer echten offenen Rechnung `invoiceId`, ≥ 100 €, Fälligkeit ≥ 2 Tage). `FraudCase.employeeId/invoiceId/clientName/hours/refund`. Optionen je Art mit ehrlichen Folgen (`fraudOptions`).
+  - TIMESHEET: PAY (Betrug: Geld weg, `victims`+1; echt: Moral +3) · REPORT/Abmahnung (Betrug: gespart, Moral −6/Treue −4; echt: trotzdem bezahlt, Moral −12/Treue −8) · IGNORE (Betrug: Moral −3; echt: +15 %, Moral −10/Treue −6).
+  - DEADBEAT: PAY = Stundung 14 Tage (Betrug: Rechnung verloren; echt: `dueDay` +14) · REPORT = Inkasso (Betrug: 40 % zurück über `REV_INVOICE`, 12 % Gebühr `FRAUD`; echt: Ruf −1, Zufriedenheit −10) · IGNORE (Betrug: Rechnung verloren; echt: zahlt normal). Rechnung inzwischen beglichen ⇒ Fall schließt.
+- **Betrugsversicherung:** `buyInsurance`/`cancelInsurance`, `FraudState.insured/nextPremium/refunded/premiums`; 18 € je 30 Tage (`fraudTick` bucht `FRAUD`, ohne Kasse erlischt sie). Erstattung 70 % über 50 € Selbstbeteiligung, **nur geprüfte Fälle** (`checked`), nicht für TIMESHEET (`KIND_INFO.insurable`); Journal-Kategorie `FRAUD_REFUND` (Einnahme; Journal = Kasse getestet, 90 Tage). Store `buyFraudInsurance`/`cancelFraudInsurance`; UI-Box in `FraudCard`.
+- `SAVE_VERSION 1.19` (`migrateData` ergänzt Versicherungsfelder). Test-Sektion 3t in botTest.ts. Verify n=24: Marge 11,4 %, Risiko 8 %, keine Pleiten.
+
 ## Roadmap (offen)
 1. Inventar je Fahrzeug/Crew (statt je Person) und Kits als eigene Rucksack-Slots.
-2. Betrug durch Mitarbeiter (Stundenbetrug) und Kunden (Nichtzahler), Versicherung gegen Betrugsschäden.
-3. Raum-Reihenfolge für Visualizer-Live-Eingriff während der Schicht; Tarif-Szenario mit echten Spielern testen; Konzernübernahme/Vorstand als Karrierestufe 5; Hall of Fame online.
+2. Live-Eingriff in die Raum-Reihenfolge während der Schicht; Tarif-Szenario mit echten Spielern testen.
+3. Konzernübernahme/Vorstand als Karrierestufe 5; Hall of Fame online.
+4. Weitere Betrugsarten (Diebstahl durch Mitarbeiter, Versicherungs-Staffelung nach Opferzahl).
