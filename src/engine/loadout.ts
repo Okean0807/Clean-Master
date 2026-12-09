@@ -1,7 +1,12 @@
 import type { ActiveContract, ClothColor, Employee, FleetVehicle, MachineItem } from '../types/game';
 
 /** v1.5 Rucksack & Fahrzeug-Beladung (RPG-Slots). Rein: Kapazitäten, Auto-Packen, Prüfung pro Einsatz. */
-export type LoadKind = 'CHEM' | 'CLOTH' | 'PSA' | 'KEY' | 'TOOL' | 'MACHINE' | 'CART';
+export type LoadKind = 'CHEM' | 'CLOTH' | 'PSA' | 'KEY' | 'TOOL' | 'MACHINE' | 'CART' | 'GEAR';
+/** v1.16: Inventar (Mopp, Eimer, Besen, Abzieher, Wagen) im Rucksack-Modell: Slots/Gewicht je Kategorie; sperriges kommt ins Fahrzeug. */
+export const GEAR_LOAD: Record<string, { label: string; icon: string; slots: number; kg: number; where: 'BODY' | 'CAR' }> = {
+  MOP: { label: 'Mopp-System', icon: '🧹', slots: 1, kg: 1.2, where: 'BODY' }, BUCKET: { label: 'Doppeleimer', icon: '🪣', slots: 2, kg: 3, where: 'BODY' },
+  BROOM: { label: 'Besen-Set', icon: '🪥', slots: 1, kg: 1.5, where: 'BODY' }, SQUEEGEE: { label: 'Abzieher', icon: '🪟', slots: 1, kg: 0.8, where: 'BODY' }, CART: { label: 'Reinigungswagen', icon: '🛒', slots: 6, kg: 15, where: 'CAR' },
+};
 export interface LoadItem { kind: LoadKind; ref: string; qty: number }
 export type Loadout = LoadItem[];
 export type PackMode = 'AUTO' | 'MANUAL';
@@ -9,7 +14,7 @@ export interface Capacity { slots: number; kg: number }
 
 export const KIND_LABEL: Record<LoadKind, { label: string; icon: string }> = {
   CHEM: { label: 'Chemie-Kanister', icon: '🧴' }, CLOTH: { label: 'Tücher', icon: '🧽' }, PSA: { label: 'PSA-Set', icon: '🦺' },
-  KEY: { label: 'Schlüssel', icon: '🔑' }, TOOL: { label: 'Kleinwerkzeug', icon: '🧰' }, MACHINE: { label: 'Gerät', icon: '⚙️' }, CART: { label: 'Reinigungswagen', icon: '🛒' },
+  KEY: { label: 'Schlüssel', icon: '🔑' }, TOOL: { label: 'Kleinwerkzeug', icon: '🧰' }, MACHINE: { label: 'Gerät', icon: '⚙️' }, CART: { label: 'Reinigungswagen', icon: '🛒' }, GEAR: { label: 'Inventar', icon: '🧹' },
 };
 export const CLOTH_ICON: Record<ClothColor, string> = { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' };
 export const CLASS_LABEL: Record<FleetVehicle['vehicleClass'], string> = { KOMBI: 'Kombi', KASTENWAGEN: 'Kastenwagen (Caddy)', TRANSPORTER_RAMPE: 'Transporter mit Rampe' };
@@ -27,6 +32,7 @@ export const slotsOf = (it: LoadItem, ms: MachineItem[]): number => {
     case 'KEY': return Math.ceil(it.qty / 4);
     case 'MACHINE': return Math.max(2, Math.ceil((machineOf(ms, it.ref)?.weightKg ?? 10) / 6));
     case 'CART': return 6;
+    case 'GEAR': return GEAR_LOAD[it.ref]?.slots ?? 1;
     default: return 1;
   }
 };
@@ -37,6 +43,7 @@ export const kgOf = (it: LoadItem, ms: MachineItem[]): number => {
     case 'PSA': return 1.2;
     case 'KEY': return 0.1 * it.qty;
     case 'TOOL': return 3;
+    case 'GEAR': return GEAR_LOAD[it.ref]?.kg ?? 1;
     case 'MACHINE': return (machineOf(ms, it.ref)?.weightKg ?? 10) + (machineOf(ms, it.ref)?.tankLiters ?? 0);
     default: return 12;
   }
@@ -48,7 +55,7 @@ export const chemRef = (brand: string, ph: string) => `${brand}|${ph}`;
 export const needsKey = (c: ActiveContract) => c.offer.segment !== 'PRIVAT' || c.offer.requiredShift !== 'TAG';
 export const needsPsa = (c: ActiveContract) => c.offer.requiresRki || c.offer.serviceType === 'NOTDIENST_BIO' || c.offer.requiresHeightCert === true;
 
-export interface VisitNeeds { contractId: string; chemRef: string; chemLiters: number; colors: ClothColor[]; key: boolean; psa: boolean; machineId: string | null; /** v1.9: Tücher je Farbe (Strikt = 2). */ clothQty?: number }
+export interface VisitNeeds { contractId: string; chemRef: string; chemLiters: number; colors: ClothColor[]; key: boolean; psa: boolean; machineId: string | null; /** v1.9: Tücher je Farbe (Strikt = 2). */ clothQty?: number; /** v1.16: Inventar-Kategorien, die für diesen Einsatz im Lager vorhanden sind. */ gear?: string[] }
 
 function add(l: Loadout, it: LoadItem) { const ex = l.find((x) => x.kind === it.kind && x.ref === it.ref); if (ex) ex.qty += it.qty; else l.push({ ...it }); }
 
@@ -61,6 +68,7 @@ export function itemsFor(n: VisitNeeds, ms: MachineItem[]): { item: LoadItem; wh
   for (const c of n.colors) out.push({ item: { kind: 'CLOTH', ref: c, qty: 2 }, where: 'BODY' });
   if (n.machineId) { const m = machineOf(ms, n.machineId); out.push({ item: { kind: 'MACHINE', ref: n.machineId, qty: 1 }, where: m && m.weightKg <= COMPACT_KG && !m.requiresTransporter ? 'BODY' : 'CAR' }); }
   out.push({ item: { kind: 'TOOL', ref: 'kit', qty: 1 }, where: 'BODY' });
+  for (const cat of n.gear ?? []) out.push({ item: { kind: 'GEAR', ref: cat, qty: 1 }, where: GEAR_LOAD[cat]?.where ?? 'BODY' });
   return out;
 }
 
@@ -84,20 +92,22 @@ export function autoPack(needs: VisitNeeds[], bodyCap: Capacity, carCap: Capacit
 
 export interface GearCheck {
   keyMissing: boolean; psaMissing: boolean; toolMissing: boolean; machineMissing: boolean;
-  clothsMissing: ClothColor[]; chemShare: number; // 0–1 verfügbarer Anteil der nötigen Chemie
+  clothsMissing: ClothColor[]; gearMissing: string[]; chemShare: number; // 0–1 verfügbarer Anteil der nötigen Chemie
   issues: string[];
 }
 export const carried = (kind: LoadKind, ref: string, ...ls: Loadout[]) => ls.reduce((a, l) => a + l.filter((x) => x.kind === kind && x.ref === ref).reduce((b, x) => b + x.qty, 0), 0);
 
 /** Prüft, ob alles für diesen Einsatz in Rucksack und Fahrzeug liegt. */
 export function checkGear(n: VisitNeeds, body: Loadout, car: Loadout): GearCheck {
-  const g: GearCheck = { keyMissing: false, psaMissing: false, toolMissing: false, machineMissing: false, clothsMissing: [], chemShare: 1, issues: [] };
+  const g: GearCheck = { keyMissing: false, psaMissing: false, toolMissing: false, machineMissing: false, clothsMissing: [], gearMissing: [], chemShare: 1, issues: [] };
   if (n.key && carried('KEY', n.contractId, body) < 1) { g.keyMissing = true; g.issues.push('Schlüssel vergessen'); }
   if (n.psa && carried('PSA', 'set', body, car) < 1) { g.psaMissing = true; g.issues.push('PSA fehlt'); }
   if (carried('TOOL', 'kit', body, car) < 1) { g.toolMissing = true; g.issues.push('Kleinwerkzeug fehlt'); }
   if (n.machineId && carried('MACHINE', n.machineId, body, car) < 1) { g.machineMissing = true; g.issues.push('Gerät nicht eingeladen'); }
   for (const c of n.colors) if (carried('CLOTH', c, body, car) < (n.clothQty ?? 1)) g.clothsMissing.push(c);
   if (g.clothsMissing.length) g.issues.push(`Tücher fehlen (${g.clothsMissing.join(', ')})`);
+  for (const cat of n.gear ?? []) if (carried('GEAR', cat, body, car) < 1) g.gearMissing.push(cat);
+  if (g.gearMissing.length) g.issues.push(`Inventar nicht eingeladen (${g.gearMissing.map((c) => GEAR_LOAD[c]?.label ?? c).join(', ')})`);
   if (n.chemLiters > 0) { g.chemShare = Math.min(1, carried('CHEM', n.chemRef, body, car) / n.chemLiters); if (g.chemShare < 1) g.issues.push(g.chemShare <= 0 ? 'Chemie nicht eingeladen' : `Chemie reicht nur zu ${Math.round(g.chemShare * 100)} %`); }
   return g;
 }

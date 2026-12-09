@@ -1,6 +1,7 @@
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
-import { MODE_INFO, LEVELS, bossLevel, evaluateMode, bossLimit, bossLeft } from '../engine/hardcore';
+import { MODE_INFO, LEVELS, OWN_START, bossLevel, evaluateMode, bossLimit, bossLeft, careerScore, careerGrade, type FinishChoice } from '../engine/hardcore';
+import { readHall } from '../store/hall';
 import type { GameData } from '../types/state';
 import { Badge, Bar, Btn, Card, eur } from './ui';
 
@@ -31,7 +32,7 @@ export function ModeEndDialog() {
   const s = useGameStore() as unknown as GameData & ReturnType<typeof useGameStore.getState>;
   const m = s.mode; if (!m || (m.status !== 'WON' && m.status !== 'LOST') || m.acknowledged) return null;
   const info = MODE_INFO[m.id]; const won = m.status === 'WON'; const boss = s.boss;
-  const go = (c: 'FREE' | 'PROMOTION' | 'OWN') => { const r = s.finishMode(c); useUiStore.getState().flash?.(r.message); };
+  const go = (c: FinishChoice) => { const r = s.finishMode(c); useUiStore.getState().flash?.(r.message); };
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={won ? 'Szenario gewonnen' : 'Szenario verloren'} data-testid="mode-end">
       <div className={`max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 ${won ? 'border-emerald-600 bg-emerald-950' : 'border-rose-700 bg-rose-950'}`}>
@@ -40,14 +41,39 @@ export function ModeEndDialog() {
         <p className="mt-2 text-sm">{won ? info.goal : m.reason}</p>
         <p className="mt-1 text-xs text-slate-300">Tag {m.endDay ?? s.day} · Ruf {Math.round(s.reputation)} % · Kasse {eur(s.cash)}{boss ? ` · Vertrauen ${Math.round(boss.trust)} % · Prämien ${eur(boss.bonus)}` : ''}</p>
         <div className="mt-4 flex flex-col gap-2">
-          {won && boss && bossLevel(s) < 3 && <Btn size="lg" onClick={() => go('PROMOTION')} data-testid="promote">📈 Beförderung zum {LEVELS[(bossLevel(s) + 1) as 2 | 3].title} annehmen</Btn>}
-          {won && boss && <Btn size="lg" tone="ghost" onClick={() => go('OWN')}>🚀 Eigene Firma eröffnen ({eur(boss.bonus)} Prämien als Startkapital)</Btn>}
+          {won && boss && <CareerSummary s={s} />}
+          {won && boss && bossLevel(s) < 4 && <Btn size="lg" onClick={() => go('PROMOTION')} data-testid="promote">📈 Beförderung zum {LEVELS[(bossLevel(s) + 1) as 2 | 3 | 4].title} annehmen</Btn>}
+          {won && boss && bossLevel(s) >= 4 && <Btn size="lg" onClick={() => go('REGION')} data-testid="end-region">👑 Region dauerhaft leiten (Prämien laufen weiter)</Btn>}
+          {won && boss && <Btn size="lg" tone="ghost" onClick={() => go('OWN')} data-testid="end-own">🚀 Eigene Firma eröffnen ({eur(boss.bonus + OWN_START[bossLevel(s)])} Startkapital{OWN_START[bossLevel(s)] ? `, davon ${eur(OWN_START[bossLevel(s)])} Startpaket` : ''})</Btn>}
+          {won && boss && bossLevel(s) >= 4 && <Btn size="lg" tone="ghost" onClick={() => go('HALL')} data-testid="end-hall">🏛 Hall of Fame: Karriere abschließen (Prämien auszahlen)</Btn>}
           <Btn size="lg" tone={won && boss ? 'ghost' : 'primary'} onClick={() => go('FREE')}>▶ In freier Spielweise weiterspielen</Btn>
           <Btn size="lg" tone="ghost" onClick={() => { if (confirm('Neu beginnen? Der aktuelle Stand geht verloren (Spielstand vorher speichern).')) s.resetGame(); }}>↺ Neu beginnen</Btn>
         </div>
       </div>
     </div>
   );
+}
+
+/** v1.16: Karriere-Bilanz (Stufen, Zahlen, Note) – im Abschlussdialog und in der Firma-Seite. */
+export function CareerSummary({ s }: { s: GameData }) {
+  const b = s.boss; const entries = s.career?.entries ?? []; if (!b && !entries.length) return null;
+  const lv = b ? bossLevel(s) : 1; const live = [...entries, ...(b && !entries.some((x) => x.level === lv && x.won) ? [{ level: lv, title: LEVELS[lv].title, day: s.day, trust: Math.round(b.trust), rep: Math.round(s.reputation), contracts: s.contracts.length, crew: s.employees.filter((e) => e.employmentType !== 'INHABER').length, bonus: Math.round(b.bonus), won: false }] : [])];
+  const score = careerScore(entries, b?.bonus ?? 0, b?.trust ?? 0, s.reputation); const grade = careerGrade(score); const fin = s.career?.final;
+  return (
+    <div className="subcard p-3 text-xs" data-testid="career-summary">
+      <div className="flex items-center justify-between gap-2"><b className="text-sm">🎓 Karriere-Bilanz</b><span className="rounded bg-slate-800 px-2 py-0.5 font-bold" data-testid="career-grade">Note {fin?.grade ?? grade} · {fin?.score ?? score} Pkt.</span></div>
+      <ul className="mt-2 space-y-1">
+        {live.map((e, i) => <li key={i} className="flex flex-wrap justify-between gap-x-2"><span>{e.won ? '✅' : '▶'} {LEVELS[e.level].icon} {e.title}</span><span className="text-slate-400">Tag {e.day + 1} · Vertrauen {e.trust} % · Ruf {e.rep} % · {e.contracts} Objekte · Team {e.crew} · Prämien {eur(e.bonus)}</span></li>)}
+      </ul>
+      {fin && <p className="mt-2 text-emerald-300">Abschluss: {fin.choice === 'REGION' ? 'Region dauerhaft geleitet' : fin.choice === 'HALL' ? 'Hall of Fame' : 'Eigene Firma'} an Tag {fin.day + 1}.</p>}
+    </div>
+  );
+}
+
+/** v1.16: lokale Bestenliste der Karriere-Abschlüsse. */
+export function HallOfFame() {
+  const list = readHall(); if (!list.length) return null;
+  return <div className="subcard p-3 text-xs" data-testid="hall-of-fame"><b className="text-sm">🏛 Hall of Fame</b><ul className="mt-1 space-y-0.5">{list.slice(0, 5).map((h, i) => <li key={i} className="flex justify-between gap-2"><span>{i + 1}. {h.company} · Note {h.grade}</span><span className="text-slate-400">{h.score} Pkt. · Tag {h.day + 1}</span></li>)}</ul></div>;
 }
 
 /** Objektleiter: Profil der Zentrale, Chef, KPI, Vertrauen, Budget und Prämien (Firma-Seite). */
@@ -60,7 +86,7 @@ export function BossPanel() {
   const tone = b.trust >= 65 ? 'emerald' : b.trust >= 35 ? 'amber' : 'rose';
   return (
     <div className="space-y-4" data-testid="boss-panel">
-      <Card title={`${LEVELS[bossLevel(s)].icon} ${LEVELS[bossLevel(s)].title} · ${b.company}`} subtitle={`Dein Chef: ${b.bossName} · Stufe ${bossLevel(s)}/3 ${LEVELS[bossLevel(s)].title}`} tone="sky">
+      <Card title={`${LEVELS[bossLevel(s)].icon} ${LEVELS[bossLevel(s)].title} · ${b.company}`} subtitle={`Dein Chef: ${b.bossName} · Stufe ${bossLevel(s)}/4 ${LEVELS[bossLevel(s)].title}`} tone="sky">
         <Bar value={Math.round(b.trust)} tone={tone} label="Vertrauen des Chefs" right={`${Math.round(b.trust)} %`} />
         <p className="mt-2 text-sm text-slate-300">{b.note}</p>
         {b.kpi.length > 0 && <ul className="mt-2 space-y-0.5 text-xs" aria-label="KPI der letzten Wochenprüfung">{b.kpi.map((k) => <li key={k.label} className={k.delta >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{k.delta >= 0 ? '▲' : '▼'} {k.label} ({k.delta >= 0 ? '+' : ''}{k.delta})</li>)}</ul>}
@@ -69,6 +95,9 @@ export function BossPanel() {
           <div className="subcard p-2"><div className="text-xs text-slate-400">Vorgemerkte Prämien</div><b>{eur(b.bonus)}</b><div className="text-xs text-slate-500">{b.reviews} Wochenprüfungen</div></div>
         </div>
         <p className="mt-2 text-xs text-slate-400">Keine Firmenkasse, kein Verkauf, keine Kredite, keine Steuerwahl – Fixkosten, Miete und Gehalt trägt die Zentrale. Überschreitest du das Budget oder reißt du Normen, sinkt das Vertrauen.</p>
+        {bossLevel(s) >= 4 && b.focus && <div className="subcard mt-3 p-2 text-xs" data-testid="focus-districts"><b>🗺 Fokus-Stadtteile (Endspiel)</b><ul className="mt-1 flex flex-wrap gap-1.5">{b.focus.map((d) => { const has = s.contracts.some((c) => c.offer.districtId === d); return <li key={d} className={`rounded px-2 py-0.5 ${has ? 'bg-emerald-900 text-emerald-200' : 'bg-rose-950 text-rose-200'}`}>{has ? '✅' : '⬜'} {s.setup?.districts.find((x) => x.id === d)?.name ?? d}</li>; })}</ul><p className="mt-1 text-slate-400">Aufträge von oben kommen bevorzugt in noch nicht abgedeckten Fokus-Stadtteilen.</p></div>}
+        {b.region && <p className="mt-2 text-xs text-emerald-300">👑 Du leitest die Region dauerhaft – Wochenprüfung und Prämien laufen weiter.</p>}
+        {(s.career?.entries.length ?? 0) > 0 && <div className="mt-3"><CareerSummary s={s} /></div>}
         {canOwn && <div className="mt-3"><Btn onClick={() => { const r = (useGameStore.getState() as unknown as { finishMode: (c: 'OWN') => { message: string } }).finishMode('OWN'); useUiStore.getState().flash?.(r.message); }}>🚀 Eigenes Geschäft eröffnen</Btn></div>}
         {!canOwn && <p className="mt-2 text-xs text-slate-500">Eigenes Geschäft öffnet sich, sobald die Siegbedingung erfüllt ist (60 Tage, Vertrauen ≥ 65 %, Ruf ≥ 60).</p>}
       </Card>

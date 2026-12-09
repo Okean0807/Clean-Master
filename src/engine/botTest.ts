@@ -46,8 +46,8 @@ import { quickBidWinProbability, QUICK_BID } from './tenderEngine';
 import { bulkPct, chemOrder, chemStorageCap, machineOrder, machineBulkPct, machineSlots, machinePrice } from './suppliers';
 import { BUNDLES, bundleOrder } from './bundles';
 import { acquirable, acquireInfo, acquireWorldFirm } from './acquire';
-import { initMode, modeMods, evaluateMode, modeTick, finishMode, bossLimit, bossAllows, bossLevel, LEVELS, type ModeId } from './hardcore';
-import { initialGear, gearOrder, gearProfile, gearPackPrice, gearTick, wearGear, basicProducts, MAX_FIRMS, CLOTH_COLORS } from './gear';
+import { initMode, modeMods, evaluateMode, modeTick, finishMode, bossLimit, bossAllows, bossLevel, LEVELS, pickFocus, OWN_START, careerScore, careerGrade, type ModeId } from './hardcore';
+import { initialGear, gearOrder, gearProfile, gearPackPrice, gearTick, wearGear, basicProducts, MAX_FIRMS, CLOTH_COLORS, SUPPLY, supplyQuote, addSupply, updateSupply, cancelSupply, supplyTick, resolveRecall, recallOptions, recallTick, needsGear, stockOfProduct, RECALL_BAN_DAYS } from './gear';
 import { canAssignKit, newKit, kitFatigue, KIT } from './kits';
 import { useUiStore } from '../store/useUiStore';
 import { TAB_STAGE } from './guide';
@@ -61,7 +61,7 @@ import { planRoomTimes, timeBudgetHours, TIME } from './roomModel';
 import { NEGATIVE_TRAITS } from './applicantGenerator';
 import { revealTraits } from './simulation';
 import { planTour, tourCompare, dueContracts, districtLayout, weekGrid, conflicts } from './routing';
-import { autoPack, backpackCap, checkGear, usage, VEHICLE_CAP, fits, needsKey, type VisitNeeds } from './loadout';
+import { autoPack, backpackCap, checkGear, usage, VEHICLE_CAP, fits, needsKey, itemsFor, GEAR_LOAD, type VisitNeeds } from './loadout';
 import { migrateData, exportJson, parseImport, saveToSlot, readSlots, deleteSlot, loadSlot, dataOf } from '../store/saves';
 import { stageOf, tabVisible, planSubsFor, guideNext, readiness, trafficLights, shiftGear, moodOf } from './guide';
 import { calendarEvents, dayCard, worstRisk } from './calendar';
@@ -1099,7 +1099,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   // --- Migration ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
   for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
-  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.15', 'SAVE_VERSION 1.10');
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.16', 'SAVE_VERSION 1.10');
   ok('Migration → 1.8');
 
   // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
@@ -1173,7 +1173,7 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
 
   // --- Migration & 300 Tage ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.renewals; const mg = migrateData(old as never);
-  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.15', 'Migration ergänzt renewals'); ok('Migration → 1.9');
+  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.16', 'Migration ergänzt renewals'); ok('Migration → 1.9');
   let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.guidance = 'VOLL'; g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
   g.contracts = Array.from({ length: 3 }, (_, i) => { const o = { ...g.offers[i], isUrgentNotdienst: false, isSubcontractFromCorp: false, protocol: (['STRIKT', 'SCHNELL', undefined] as const)[i] } as JobOffer; return makeContract(g, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: recommendedPh(o.surface), employeeId: g.employees[1 + i].id, machineId: null, scheduledDays: defaultScheduleDays(3), effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }); });
   const rr = mulberry32(77); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let renewed = 0;
@@ -1316,7 +1316,7 @@ console.log('3l) v1.12: Bot-Einstellung, Chemie-Mengenrabatt, Firmenwachstum');
   assert(calendarEvents(wg, 300, wg.day).some((e) => e.id.startsWith('fg_')), 'Kalender zeigt Wachstum (Stufe 3)'); assert(!calendarEvents({ ...wg, guidance: 'AUTO', day: 1 } as GameData, 0, 400).some((e) => e.id.startsWith('fg_')), 'Stufe 1: kein Marktrauschen');
   assert(wg.comms.inbox.some((m: Message) => /wächst|expandiert|jetzt/.test(m.title)), 'Marktmeldung zum Stufenwechsel');
   ok(`Firmenwachstum: Personal/Fuhrpark/Stufen, Krisen, Druck, Chance, Kalender, Staffelung (${fa.employees} MA)`);
-  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.15' && migrateData(old as never).world.firms.every((f) => fleetOf(f) >= 1), 'SAVE_VERSION 1.14, alte Firmen ohne Wachstumsfelder'); ok('Migration → 1.12');
+  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.16' && migrateData(old as never).world.firms.every((f) => fleetOf(f) >= 1), 'SAVE_VERSION 1.14, alte Firmen ohne Wachstumsfelder'); ok('Migration → 1.12');
 }
 
 console.log('3m) v1.13: Geräte-Mengenrabatt, Übernahmen zwischen Welt-Firmen');
@@ -1355,7 +1355,7 @@ console.log('3m) v1.13: Geräte-Mengenrabatt, Übernahmen zwischen Welt-Firmen')
   wm.world.firms.push(mk('w_x', 'DUMPING', 4, 10, 'KRISE')); const lm = wm.world.lastMerger; for (let i = 0; i < 6; i++) mergerTick(wm, mr, () => undefined); assert(wm.world.lastMerger === lm, 'Abklingzeit zwischen Übernahmen');
   const young = { ...wm, day: 10, world: { ...wm.world, lastMerger: undefined, mergers: 0, firms: [mk('a', 'GROSSOBJEKTE', 14, 85), mk('b', 'DUMPING', 4, 10, 'KRISE')] } } as GameData; for (let i = 0; i < 30; i++) mergerTick(young, mr, () => undefined); assert(young.world.mergers === 0, 'Keine Übernahmen in den ersten Tagen');
   ok('Welt-Firmen-Übernahmen: Regeln, Vollzug, Meldung, Kalender, Abklingzeit');
-  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.15' && migrateData(oldm as never).world.firms.every((f) => !f.acquiredBy), 'SAVE_VERSION 1.14, alte Firmen ohne Übernahmefelder'); ok('Migration → 1.13');
+  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.16' && migrateData(oldm as never).world.firms.every((f) => !f.acquiredBy), 'SAVE_VERSION 1.14, alte Firmen ohne Übernahmefelder'); ok('Migration → 1.13');
 }
 
 console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien, Objektleiter');
@@ -1392,7 +1392,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
 
   // --- Hardcore-Modi ---
   const mkMode = (id: ModeId) => { const g = freshState(); g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix, hqDistrictId: city.districts[0].id } as never; g.world = initialWorld(); g.cash = 5000; g.reputation = 50; initMode(g, id, mulberry32(21)); return g; };
-  const kz = mkMode('KALTSTART'); assert(kz.cash <= 1500 && kz.mode!.status === 'RUN' && kz.inspections.length === 1 && modeMods(kz).fuel > 1 && modeMods(kz).wear > 1, 'Kaltstart: Startkasse, frühe Kontrolle, Mods');
+  const kz = mkMode('KALTSTART'); assert(kz.cash <= 1700 && kz.mode!.status === 'RUN' && kz.inspections.length === 1 && modeMods(kz).fuel > 1 && modeMods(kz).wear > 1, 'Kaltstart: Startkasse, frühe Kontrolle, Mods');
   assert(modeMods({ mode: { ...kz.mode!, status: 'FREE' } }).fuel === 1, 'Modifikatoren enden in freier Spielweise');
   const hf = mkMode('HAIFISCH'); assert(hf.world.firms.length === 3 && hf.world.firms.every((f) => f.employees >= 12) && modeMods(hf).poach > 1.5, 'Haifisch: Großfirmen, Abwerbung');
   const tf = mkMode('TARIF'); assert(tf.union.pressure >= 55 && tf.employees.length >= 3 && modeMods(tf).strike > 1 && modeMods(tf).grievance > 1, 'Tarif: Druck, Team, Streikfaktor');
@@ -1438,9 +1438,9 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   gs2.setState({ ...freshState() }); gs2.getState().resetGame();
   const wiz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Hard GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
   gs2.getState().startGame(wiz as never, 'OBJEKTLEITER'); assert(!!gs2.getState().boss && gs2.getState().mode.id === 'OBJEKTLEITER' && gs2.getState().contracts.length >= 4, 'startGame(…, OBJEKTLEITER)');
-  gs2.getState().resetGame(); gs2.getState().startGame(wiz as never, 'KALTSTART'); assert(gs2.getState().cash <= 1500 && gs2.getState().mode.status === 'RUN', 'startGame(…, KALTSTART)'); gs2.getState().resetGame(); gs2.getState().startGame(wiz as never); assert(!gs2.getState().mode && !gs2.getState().boss, 'Freie Wahl: kein Modus');
+  gs2.getState().resetGame(); gs2.getState().startGame(wiz as never, 'KALTSTART'); assert(gs2.getState().cash <= 1700 && gs2.getState().mode.status === 'RUN', 'startGame(…, KALTSTART)'); gs2.getState().resetGame(); gs2.getState().startGame(wiz as never); assert(!gs2.getState().mode && !gs2.getState().boss, 'Freie Wahl: kein Modus');
   gs2.getState().resetGame();
-  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const mg = migrateData(oldm as never); assert(SAVE_VERSION === '1.15' && mg.mode === undefined && mg.boss === undefined && Array.isArray(mg.contracts), 'SAVE_VERSION 1.15, alte Stände ohne Modus'); const rt = migrateData(JSON.parse(JSON.stringify(ob)) as never); assert(rt.boss?.company === ob.boss!.company && rt.mode?.id === 'OBJEKTLEITER', 'Modus/Objektleiter überleben Speichern & Laden');
+  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const mg = migrateData(oldm as never); assert(SAVE_VERSION === '1.16' && mg.mode === undefined && mg.boss === undefined && Array.isArray(mg.contracts), 'SAVE_VERSION 1.16, alte Stände ohne Modus'); const rt = migrateData(JSON.parse(JSON.stringify(ob)) as never); assert(rt.boss?.company === ob.boss!.company && rt.mode?.id === 'OBJEKTLEITER', 'Modus/Objektleiter überleben Speichern & Laden');
   ok('Store: Modus-Start, freie Wahl, Migration → 1.14');
 
   // ===== 3p) v1.15: Titelbildschirm, Inventar-Markt, Kits, Objektleiter-Karriere, Modus-Balance =====
@@ -1525,7 +1525,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     assert(finishMode(w, 'PROMOTION', mulberry32(5)).ok && bossLevel(w) === 3 && LEVELS[3].budgetK > LEVELS[2].budgetK, 'Beförderung → Regionalleiter');
     const ev3 = evaluateMode(w)!; assert(ev3.rows.length === 7 && ev3.rows.some((r) => /Stadtteile/.test(r.label)) && ev3.rows.every((r) => Number.isFinite(r.ratio)), 'Stufe 3: Stadtteile, Beschwerden');
     w.day += 61; w.boss!.trust = 95; w.boss!.lastReview = w.day; w.reputation = 95; while (w.contracts.length < 9) w.contracts.push({ ...w.contracts[0], id: `y${w.contracts.length}` }); while (new Set(w.contracts.map((c) => c.offer.districtId)).size < 3) { const i = w.contracts.length - 1; w.contracts[i] = { ...w.contracts[i], offer: { ...w.contracts[i].offer, districtId: `dx${i}` } }; if (new Set(w.contracts.map((c) => c.offer.districtId)).size >= 3) break; } while (w.employees.length - 1 < 7) w.employees.push({ ...w.employees[1], id: `f${w.employees.length}` }); w.events = []; w.contracts.forEach((c) => (c.satisfaction = 90));
-    modeTick(w, mulberry32(3), () => undefined); assert(w.mode!.status === 'WON', 'Stufe 3 gewonnen'); assert(!finishMode(JSON.parse(JSON.stringify(w)), 'PROMOTION').ok && finishMode(JSON.parse(JSON.stringify(w)), 'OWN').ok, 'Höchste Stufe: keine weitere Beförderung, eigene Firma möglich');
+    modeTick(w, mulberry32(3), () => undefined); assert(w.mode!.status === 'WON', 'Stufe 3 gewonnen'); assert(finishMode(JSON.parse(JSON.stringify(w)), 'OWN').ok && !finishMode(JSON.parse(JSON.stringify(w)), 'REGION').ok, 'Stufe 3: Region leiten erst im Endspiel; eigene Firma möglich (Endspiel: 3q)');
     const l = mk(); modeTick(l, mulberry32(3), () => undefined); finishMode(l, 'PROMOTION', mulberry32(4)); l.boss!.trust = 0; modeTick(l, mulberry32(3), () => undefined); assert(l.mode!.status === 'LOST', 'Niederlage gilt auch nach der Beförderung');
     // Ledger-Invariante über die Karriere (30 Tage nach Beförderung)
     const m2 = mk(); modeTick(m2, mulberry32(3), () => undefined); finishMode(m2, 'PROMOTION', mulberry32(4)); m2.cash = 5000; const cc = m2.cash, ll = m2.ledger.reduce((a, e) => a + e.amount, 0); let x = m2; const rr = mulberry32(8); for (let i = 0; i < 90 && !x.gameOver; i++) { x = advanceShift(x, rr); for (const e of [...x.events]) if (e.kind === 'BOSS') x = resolveEvent(x, e.id, e.options[0].id, rr).state; }
@@ -1540,9 +1540,9 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     const y = mkMode('HYGIENE'); const ye = evaluateMode(y)!; assert(ye.rows.some((r) => /75/.test(r.label)) && ye.rows.some((r) => /250/.test(r.label)) && ye.rows.find((r) => r.label === 'Tage')!.target === '40' && modeMods(y).fine === 2.2 && modeMods(y).complaint === 1.6, 'Hygiene: strenger (3 Spezialverträge ≥ 75 %, Bußgeld ≥ 250 €, Ruf 60, 40 Tage)');
     ok('Modus-Balance: Tarif milder, Haifisch mit zweitem Siegpfad, Hygiene strenger');
   }
-  { // Migration 1.15
+  { // Migration 1.15/1.16
     const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.gear; delete old.kits; old.goals = { G1: 3 }; old.day = 40; const m = migrateData(old as never);
-    assert(SAVE_VERSION === '1.15' && !!m.gear && m.gear.firms.length >= 5 && m.gear.products.length >= 35 && Array.isArray(m.kits) && m.kits.length === 0 && JSON.stringify(m.goals) === JSON.stringify({ G1: 3 }), 'Migration 1.15: Inventar/Kits ergänzt, keine nachträglichen Ziele');
+    assert(SAVE_VERSION === '1.16' && !!m.gear && m.gear.firms.length >= 5 && m.gear.products.length >= 35 && Array.isArray(m.kits) && m.kits.length === 0 && JSON.stringify(m.goals) === JSON.stringify({ G1: 3 }), 'Migration 1.15/1.16: Inventar/Kits ergänzt, keine nachträglichen Ziele');
     const withKit = { ...freshState(), kits: [{ id: 'k', bundleId: 'BUERO', label: 'x', icon: '🏢', day: 1, machineIds: [], vehicleId: 'gone', crewId: 'gone' }], gear: { ...initialGear(0), stock: { 'f_pro:mop': 3 } } }; const m2 = migrateData(JSON.parse(JSON.stringify(withKit)));
     assert(m2.kits![0].vehicleId === null && m2.kits![0].crewId === null && m2.gear!.stock['f_pro:mop'] === 3, 'Migration: verwaiste Zuordnungen gelöst, Bestand bleibt');
     const jt = migrateData({ ...(JSON.parse(JSON.stringify(freshState()))), gear: { firms: [], products: [] } } as never); assert(jt.gear!.firms.length >= 5 && jt.gear!.products.length >= 35 && !!jt.gear!.stock, 'Migration: beschädigter Inventar-Zustand wird repariert');
@@ -1554,6 +1554,90 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     for (let i = 0; i < 3 * 60 && !x.gameOver; i++) x = advanceShift(x, rr);
     assert(Math.round(x.ledger.reduce((a, e) => a + e.amount, 0) - l0) === Math.round(x.cash - c0), 'Journal = Kassenänderung mit Inventar (60 Tage)'); assert(Object.values(x.gear!.stock).reduce((a, n) => a + n, 0) <= st0 && x.gear!.lastTick > 0, 'Bestand nutzt sich ab, Markt-Tick läuft');
     ok('Inventar in der Simulation: Ledger-Invariante, Verschleiß, Markt-Tick (60 Tage)');
+  }
+  // ===== 3q) v1.16: Rahmenverträge, Rückrufe, Inventar im Rucksack, Regionalleiter-Endspiel, Szenario-Balance =====
+  console.log('3q) v1.16: Rahmenverträge, Rückrufe, Inventar im Rucksack, Endspiel, Szenario-Balance');
+  const noop = () => undefined; const openRecallsCount = (g: GameData) => (g.gear?.recalls ?? []).filter((r) => r.status === 'OPEN').length;
+  { // Rahmenverträge
+    const x = freshState(); x.cash = 6000; x.gear = initialGear(0); x.day = 3;
+    const base = gearOrder({ ...x, gear: { ...x.gear!, stock: {} } } as GameData, 'f_pro:mop', 2);
+    const q = supplyQuote(x, 'f_pro:mop', 2, 7); assert(q.ok && Math.abs(q.perDelivery - Math.round(base.total * (1 - SUPPLY.discount) * 100) / 100) < 0.02 && q.perDelivery < base.total, 'Rahmenvertrag: −6 % auf den Staffelpreis');
+    assert(!supplyQuote(x, 'f_pro:mop', 2, 3).ok && !supplyQuote(x, 'f_pro:mop', 0, 14).ok && !supplyQuote(x, 'f_pro:mop', 99, 14).ok, 'Rahmenvertrag: Intervall/Menge begrenzt');
+    assert(addSupply(x, 'f_pro:mop', 2, 7).ok && !addSupply(x, 'f_pro:mop', 1, 7).ok && !addSupply(x, 'f_pro:mf', 1, 7).ok, 'Rahmenvertrag: einmal je Produkt, Tuch braucht Farbe');
+    assert(addSupply(x, 'f_pro:mf', 1, 14, 'ROT').ok && addSupply(x, 'f_pro:eim', 1, 21).ok && addSupply(x, 'f_pro:bes', 1, 21).ok && !addSupply(x, 'f_pro:abz', 1, 21).ok, 'Rahmenverträge: höchstens 4');
+    const c0 = x.cash, l0 = x.ledger.reduce((a, e) => a + e.amount, 0), st0 = stockOfProduct(x, 'f_pro:mop');
+    x.day = 3 + 6; supplyTick(x, () => true, noop); assert(stockOfProduct(x, 'f_pro:mop') === st0, 'Vor Fälligkeit keine Lieferung');
+    x.day = 3 + 7; supplyTick(x, () => true, noop); assert(stockOfProduct(x, 'f_pro:mop') > st0 && x.cash < c0 && x.gear!.contracts![0].delivered === 1 && x.gear!.contracts![0].nextDay === x.day + 7, 'Lieferung: Bestand, Kasse, nächster Termin');
+    assert(Math.round(x.ledger.reduce((a, e) => a + e.amount, 0) - l0) === Math.round(x.cash - c0), 'Rahmenvertrag: Journal = Kassenänderung');
+    const id = x.gear!.contracts![0].id; assert(updateSupply(x, id, { paused: true }).ok, 'pausieren'); const cp = stockOfProduct(x, 'f_pro:mop'); x.day += 7; supplyTick(x, () => true, noop); assert(stockOfProduct(x, 'f_pro:mop') === cp, 'Pausiert: keine Lieferung');
+    assert(updateSupply(x, id, { paused: false, packs: 3 }).ok && x.gear!.contracts![0].packs === 3, 'fortsetzen & Menge ändern');
+    { const z = freshState(); z.cash = 2; z.gear = initialGear(0); z.day = 1; addSupply(z, 'f_pro:mop', 2, 7); z.day = 8; const cz = z.cash, lz = z.ledger.length; for (let i = 0; i < SUPPLY.maxFails + 1; i++) { supplyTick(z, () => true, noop); z.day += 1; } assert(z.gear!.contracts![0].paused && z.gear!.contracts![0].fails >= SUPPLY.maxFails && z.cash === cz && z.ledger.length === lz, 'Kasse reicht nicht: nach 3 Fehlversuchen pausiert, ohne Buchung'); }
+    const y = freshState(); y.cash = 6000; y.gear = initialGear(0); y.day = 1; addSupply(y, 'f_pro:mop', 2, 7); y.day = 8; const cy = y.cash; supplyTick(y, () => false, noop); assert(y.cash === cy && y.gear!.contracts![0].fails === 1, 'Bereichsbudget (Objektleiter) blockiert die Lieferung');
+    assert(cancelSupply(y, y.gear!.contracts![0].id).ok && y.gear!.contracts!.length === 0 && !cancelSupply(y, 'nix').ok, 'Kündigen jederzeit');
+    ok('Rahmenverträge: Preis, Grenzen, Lieferung, Pause, Kasse/Budget, Kündigung, Journal');
+  }
+  { // Rückrufe
+    const mkR = (reason: 'DEFEKT' | 'NORM' = 'DEFEKT') => { const x = freshState(); x.cash = 4000; x.gear = initialGear(0); x.day = 30; x.gear.stock['f_pro:mop'] = 4; x.gear.recalls = [{ id: 'rc1', day: 30, productId: 'f_pro:mop', firmId: 'f_pro', batch: 'C-1', reason, expiresDay: 36, units: 4, value: 100, status: 'OPEN' }]; return x; };
+    const o = mkR(); const opts = recallOptions(o, o.gear!.recalls![0]); assert(opts.length === 5 && ['REPLACE', 'RETURN', 'WRITEOFF', 'BAN', 'USE'].every((k) => opts.some((p) => p.id === k)), 'Rückruf: 5 Optionen');
+    { const x = mkR(); const c0 = x.cash, l0 = x.ledger.reduce((a, e) => a + e.amount, 0); const r = resolveRecall(x, 'rc1', 'RETURN', noop); assert(r.ok && stockOfProduct(x, 'f_pro:mop') === 0 && x.cash === c0 + 100 && x.gear!.recalls![0].status === 'DONE', 'Rückgabe: Erstattung, Bestand weg'); assert(Math.round(x.ledger.reduce((a, e) => a + e.amount, 0) - l0) === Math.round(x.cash - c0) && x.ledger.some((e) => e.cat === 'GEAR_REFUND'), 'Rückruf-Erstattung im Journal (GEAR_REFUND)'); assert(!resolveRecall(x, 'rc1', 'RETURN', noop).ok, 'Zweite Antwort abgelehnt'); }
+    { const x = mkR(); const c0 = x.cash, l0 = x.ledger.reduce((a, e) => a + e.amount, 0); assert(resolveRecall(x, 'rc1', 'REPLACE', noop).ok && stockOfProduct(x, 'f_pro:mop') === 4 && x.cash <= c0 && Math.round(x.ledger.reduce((a, e) => a + e.amount, 0) - l0) === Math.round(x.cash - c0), 'Ersatz: Bestand bleibt, Gebühr gebucht'); }
+    { const x = mkR(); const rep = x.reputation; assert(resolveRecall(x, 'rc1', 'WRITEOFF', noop).ok && stockOfProduct(x, 'f_pro:mop') === 0 && x.reputation === rep, 'Abschreiben: Bestand weg, kein Ruf-Effekt'); }
+    { const x = mkR(); const q0 = gearProfile(x).qBonus; assert(resolveRecall(x, 'rc1', 'USE', noop).ok && x.gear!.flagged!.includes('f_pro:mop') && gearProfile(x).qBonus < q0 + 1e-9 && x.reputation < 50 + 1e-9 + 100, 'Weiter nutzen: markiert, Qualität sinkt'); const rep = x.reputation; recallTick(x, noop, 3); assert(x.reputation <= rep, 'Mangelhafte Charge: Ruf bröckelt'); }
+    { const x = mkR('NORM'); assert(resolveRecall(x, 'rc1', 'BAN', noop).ok && !!x.gear!.banned!['f_pro:mop'] && !gearProfile(x).active.some((a) => a.id === 'f_pro:mop'), 'Sperre: Produkt wird nicht genutzt'); x.day += RECALL_BAN_DAYS; recallTick(x, noop, 3); assert(!x.gear!.banned!['f_pro:mop'] && x.gear!.recalls![0].status === 'DONE' && stockOfProduct(x, 'f_pro:mop') === 4, 'Norm-Rückruf: Sperre endet, Charge freigegeben'); }
+    { const x = mkR(); x.day = 37; const rep = x.reputation; recallTick(x, noop, 3); assert(x.gear!.recalls![0].status === 'DONE' && stockOfProduct(x, 'f_pro:mop') === 0 && x.reputation === rep - 1, 'Unbeantwortet: Zwangsabschreibung + Ruf −1'); }
+    { const a = mkR(), b = mkR(); a.gear!.recalls = []; b.gear!.recalls = []; a.day = b.day = 60; recallTick(a, noop, 3); recallTick(b, noop, 3); assert(JSON.stringify(a.gear!.recalls) === JSON.stringify(b.gear!.recalls), 'Rückruf-Zufall deterministisch (eigener Strom)'); }
+    { let n = 0; for (let d = 0; d < 200; d++) { const x = freshState(); x.gear = initialGear(0); x.day = 30 + d * 7; x.gear.stock['f_pro:mop'] = 4; recallTick(x, noop, 3); n += x.gear.recalls!.length; } assert(n >= 1 && n <= 60, `Rückrufe selten, aber vorhanden (${n} in 200 Wochen)`); }
+    { let seen = 0; for (let d = 0; d < 400 && !seen; d++) { const x = freshState(); x.gear = initialGear(0); x.day = 30 + d * 7; x.cash = 3000; x.gear.stock['f_pro:mop'] = 4; const b = JSON.stringify(x.gear.stock), c = x.cash; recallTick(x, noop, 1); const rc = x.gear.recalls![0]; if (rc) { seen++; assert(rc.status === 'DONE' && rc.choice === 'REPLACE' && JSON.stringify(x.gear.stock) === b && x.cash === c && openRecallsCount(x) === 0, 'Stufe 1: Rückruf wird kostenlos ersetzt (kein Entscheidungsdruck)'); } } assert(seen === 1, 'Stufe 1: Rückruf tritt auf'); }
+    ok('Rückrufe: Optionen, Erstattung/Ersatz/Abschreiben/Nutzen/Sperre, Frist, Journal, Stufe 1');
+  }
+  { // Inventar im Rucksack
+    assert(GEAR_LOAD.CART.where === 'CAR' && GEAR_LOAD.BUCKET.where === 'BODY' && GEAR_LOAD.MOP.slots >= 1, 'Rucksack: Inventar-Slots (Wagen nur im Fahrzeug)');
+    const x = freshState(); x.gear = initialGear(0); assert(needsGear(x, 'BUERO').length === 0, 'Ohne Inventar keine Zusatzlast (altes Verhalten)');
+    x.gear.stock['f_pro:mop'] = 2; x.gear.stock['f_pro:eim'] = 2; x.gear.stock['f_pro:abz'] = 2; x.gear.stock['f_pro:wag'] = 1;
+    const ng = needsGear(x, 'GLAS'); assert(ng.includes('MOP') && ng.includes('BUCKET') && ng.includes('SQUEEGEE'), `Inventar-Bedarf Glas (${ng.join(',')})`); assert(!needsGear(x, 'BUERO').includes('SQUEEGEE'), 'Abzieher nur bei Glas/Fassade');
+    const need: VisitNeeds = { contractId: 'c1', chemRef: 'KIEFER|NEUTRAL', chemLiters: 2, colors: ['BLAU'], key: false, psa: false, machineId: null, gear: ['MOP', 'BUCKET', 'CART'] };
+    const items = itemsFor(need, []).filter((i) => i.item.kind === 'GEAR'); assert(items.length === 3 && items.find((i) => i.item.ref === 'CART')!.where === 'CAR', 'itemsFor: Inventar am Körper/im Fahrzeug');
+    const withCar = autoPack([need], backpackCap({ employmentType: 'VOLLZEIT' }), VEHICLE_CAP.KOMBI, []), noCar = autoPack([need], backpackCap({ employmentType: 'VOLLZEIT' }), null, []);
+    assert(checkGear(need, withCar.body, withCar.car).gearMissing.length === 0, 'Gepackt: nichts fehlt'); const miss = checkGear(need, noCar.body, noCar.car); assert(miss.gearMissing.includes('CART') && miss.issues.some((i) => /Inventar/.test(i)), 'Wagen ohne Fahrzeug fehlt → Hinweis');
+    assert(checkGear(need, [], []).gearMissing.length === 3 && usage(withCar.body, []).slots <= 12, 'Alles vergessen = 3 fehlend; Rucksack bleibt in der Kapazität');
+    // Wirkung: fehlt das Inventar im Rucksack, entfällt der Zeit-Bonus nur dieses Einsatzes (Simulation bleibt endlich)
+    let y = freshState(); y.cash = 5000; y.gear = initialGear(0); y.gear.stock['f_pro:mop'] = 6; const rr = mulberry32(5); for (let i = 0; i < 30 && !y.gameOver; i++) y = advanceShift(y, rr); assert(Number.isFinite(y.cash) && Object.values(y.gear!.stock).every((n) => n >= 0), 'Simulation mit Inventar im Rucksack: endlich, Bestand ≥ 0');
+    ok('Inventar im Rucksack: Slots, Bedarf je Leistung, Fahrzeug-Pflicht, Prüfung, Simulation');
+  }
+  { // Regionalleiter-Endspiel
+    const mk4 = (): GameData => { const w = JSON.parse(JSON.stringify(ob)) as GameData; const b = w.boss!; b.level = 4; b.promoted = true; b.focus = pickFocus(w); w.day = w.mode!.startDay + 200; b.levelStart = w.day - 46; b.trust = 92; b.lastReview = w.day; b.lastOrder = w.day; b.lastEvent = w.day; b.bonus = 900; w.reputation = 92; w.cash = 5000; w.events = []; w.mode!.status = 'RUN'; w.mode!.acknowledged = false;
+      const ds = w.setup!.districts.map((d) => d.id); while (w.contracts.length < 11) w.contracts.push({ ...w.contracts[0], id: `z${w.contracts.length}`, offer: { ...w.contracts[0].offer } }); w.contracts.forEach((c, i) => { c.offer.districtId = ds[i % ds.length]; c.satisfaction = 90; }); while (w.employees.filter((e) => e.employmentType !== 'INHABER').length < 8) w.employees.push({ ...w.employees[1], id: `ee${w.employees.length}` }); return w; };
+    assert(LEVELS[4].budgetK > LEVELS[3].budgetK && LEVELS[4].contracts > LEVELS[3].contracts && LEVELS[4].districts >= 4 && LEVELS[4].orderEvery < LEVELS[3].orderEvery, 'Endspiel: größeres Budget/Ziel, schnellere Aufträge');
+    const w = mk4(); assert(pickFocus(w).length === 3 && new Set(pickFocus(w)).size === 3, 'Fokus: 3 verschiedene Stadtteile');
+    const ev = evaluateMode(w)!; assert(ev.rows.length === 9 && ev.rows.some((r) => /Fokus/.test(r.label)) && ev.rows.every((r) => Number.isFinite(r.ratio)), 'Endspiel: 9 Ziele inkl. Fokus-Stadtteile'); modeTick(w, mulberry32(3), noop); assert(w.mode!.status === 'WON', `Endspiel gewonnen (${ev.rows.filter((r) => !r.done).map((r) => r.label).join(', ')})`);
+    const part = mk4(); const gap = part.boss!.focus![0]; part.contracts.forEach((c) => { if (c.offer.districtId === gap) c.offer.districtId = part.boss!.focus![1]; }); modeTick(part, mulberry32(3), noop); assert(part.mode!.status === 'RUN' && !evaluateMode(part)!.rows.find((r) => /Fokus/.test(r.label))!.done, 'Ohne alle Fokus-Stadtteile kein Sieg');
+    { const o = JSON.parse(JSON.stringify(part)) as GameData; o.boss!.lastOrder = o.day - 7; o.offers = []; modeTick(o, mulberry32(9), noop); const hot = o.offers.filter((q) => q.hotFrom); assert(hot.length >= 1 && hot.some((q) => q.districtId === gap), 'Aufträge von oben gehen in den fehlenden Fokus-Stadtteil'); }
+    const p3 = mk4(); p3.boss!.level = 3; p3.boss!.focus = undefined; p3.mode!.status = 'WON'; const pr = finishMode(p3, 'PROMOTION', mulberry32(4)); assert(pr.ok && bossLevel(p3) === 4 && p3.boss!.focus!.length === 3 && (p3.mode!.status as string) === 'RUN', 'Beförderung Stufe 3 → Endspiel mit Fokus');
+    assert(!finishMode(JSON.parse(JSON.stringify(w)), 'PROMOTION').ok, 'Endspiel: keine weitere Beförderung');
+    { const x = JSON.parse(JSON.stringify(w)) as GameData; const r = finishMode(x, 'REGION', mulberry32(1)); assert(r.ok && x.boss!.region && x.mode!.status === 'FREE' && x.career!.final!.choice === 'REGION' && /^[SABC]$/.test(x.career!.final!.grade) && !!x.boss, 'REGION: Region dauerhaft, Karriere-Note'); x.boss!.lastReview = x.day - 8; const rv = x.boss!.reviews; modeTick(x, mulberry32(2), noop); assert(x.boss!.reviews === rv + 1, 'REGION: Wochenprüfung läuft weiter'); }
+    { const x = JSON.parse(JSON.stringify(w)) as GameData; const c0 = x.cash, l0 = x.ledger.reduce((a, e) => a + e.amount, 0); const r = finishMode(x, 'OWN', mulberry32(1)); assert(r.ok && !x.boss && x.cash === c0 + 900 + OWN_START[4] && x.career!.final!.choice === 'OWN', 'OWN: Prämien + Startpaket Stufe 4'); assert(Math.round(x.ledger.reduce((a, e) => a + e.amount, 0) - l0) === Math.round(x.cash - c0), 'OWN: Journal = Kassenänderung'); assert(OWN_START[4] > OWN_START[3] && OWN_START[3] > OWN_START[2] && OWN_START[1] === 0, 'Startpaket wächst mit der Karrierestufe'); }
+    { const x = JSON.parse(JSON.stringify(w)) as GameData; const c0 = x.cash; const r = finishMode(x, 'HALL', mulberry32(1)); assert(r.ok && !x.boss && x.cash === c0 + 900 && /Hall of Fame/.test(x.victory ?? '') && x.career!.final!.choice === 'HALL' && x.mode!.status === 'FREE', 'HALL: Prämien ausgezahlt, Szenario beendet'); }
+    { const x = mk4(); x.boss!.level = 3; assert(!finishMode(JSON.parse(JSON.stringify(Object.assign(x, { mode: { ...x.mode!, status: 'WON' } }))), 'HALL').ok, 'HALL erst nach Endspiel'); }
+    { const x = JSON.parse(JSON.stringify(w)) as GameData; finishMode(x, 'FREE'); assert(x.career!.entries.length >= 1 && x.career!.entries.every((e) => e.won), 'Karriere-Eintrag je Sieg'); const sc = careerScore(x.career!.entries, 900, 92, 92); assert(careerGrade(sc) !== 'C' && careerGrade(100) === 'C' && careerGrade(950) === 'S', 'Note: S/A/B/C'); }
+    { let x = mk4(); x.mode!.status = 'RUN'; const c0 = x.cash, l0 = x.ledger.reduce((a, e) => a + e.amount, 0); const rr = mulberry32(8); for (let i = 0; i < 3 * 30 && !x.gameOver; i++) x = advanceShift(x, rr); assert(Math.round(x.ledger.reduce((a, e) => a + e.amount, 0) - l0) === Math.round(x.cash - c0), 'Journal = Kassenänderung (Endspiel, 30 Tage)'); }
+    ok('Regionalleiter-Endspiel: Ziele, Fokus, Aufträge, Beförderung, Region/Eigene Firma/Hall of Fame, Karriere-Note, Ledger');
+  }
+  { // Szenario-Balance
+    assert(modeMods(mkMode('KALTSTART')).fuel === 1.3 && modeMods(mkMode('KALTSTART')).wear === 1.4 && mkMode('KALTSTART').cash <= 1700, 'Kaltstart: 1.700 €, Kraftstoff ×1,3, Verschleiß ×1,4');
+    const t = mkMode('TARIF'); t.employees.push(...Array.from({ length: 4 }, (_, i) => applicantToEmployee(generateApplicant(mulberry32(i + 90), 0)))); const row = (g: GameData) => evaluateMode(g)!.rows.find((r) => /Mitbestimmung/.test(r.label))!;
+    assert(!row(t).done, 'Tarif: ohne Regelung offen'); t.union = { ...t.union, tariffSteps: 1 } as never; assert(row(t).done, 'Tarif: Tarifstufe regelt Mitbestimmung'); const t2 = mkMode('TARIF'); t2.works = { ...t2.works, agreements: [{ id: 'OVERTIME', day: 1, until: 99, text: 'x' }] } as never; assert(row(t2).done, 'Tarif: Betriebsvereinbarung zählt'); const t3 = mkMode('TARIF'); t3.works = { ...t3.works, status: 'AKTIV' } as never; assert(row(t3).done, 'Tarif: Betriebsrat zählt');
+    const kw = Array.from({ length: 10 }, (_, i) => runEconomy(2000 + i * 31, 120, 'KALTSTART')), tw = Array.from({ length: 10 }, (_, i) => runEconomy(2000 + i * 31, 120, 'TARIF'));
+    const kWon = kw.filter((x) => x.modeStatus === 'WON').length, kLost = kw.filter((x) => x.modeStatus === 'LOST').length, tLost = tw.filter((x) => x.modeStatus === 'LOST').length;
+    assert(kWon >= 2 && kWon <= 9 && kLost >= 1, `Kaltstart gespannt, aber machbar (Sieg ${kWon}/10, Niederlage ${kLost}/10)`); assert(tLost <= 5 && tw.every((x) => Number.isFinite(x.finalCash)), `Tarif: Niederlagen ≤ 50 % (${tLost}/10)`);
+    ok(`Szenario-Balance: Kaltstart ${kWon}W/${kLost}L, Tarif ${tw.filter((x) => x.modeStatus === 'WON').length}W/${tLost}L (je 10 Seeds, 120 Tage)`);
+  }
+  { // Migration 1.16
+    const old = JSON.parse(JSON.stringify(ob)) as Record<string, unknown>; (old.gear as Record<string, unknown> | undefined) && delete (old.gear as Record<string, unknown>).contracts; delete old.career; (old.boss as { level?: number }).level = 3; old.goals = { G1: 5 }; old.day = 90;
+    const m = migrateData(old as never); assert(SAVE_VERSION === '1.16' && Array.isArray(m.gear!.contracts) && Array.isArray(m.gear!.recalls) && typeof m.gear!.banned === 'object' && Array.isArray(m.gear!.flagged), 'Migration 1.16: Rahmenverträge/Rückrufe ergänzt');
+    assert(m.boss!.level === 3 && !m.career && JSON.stringify(m.goals) === JSON.stringify({ G1: 5 }), 'Migration: Karrierestufe bleibt, keine Ziel-Nachzahlung');
+    const dirty = { ...JSON.parse(JSON.stringify(freshState())), gear: { ...initialGear(0), contracts: [{ id: 'a', productId: 'f_pro:mop', packs: 999, every: 1, nextDay: NaN, startDay: 0, paused: false, fails: 0, delivered: 0, spent: 0 }, { id: 'b', productId: 'gibt-es-nicht', packs: 1, every: 7, nextDay: 5, startDay: 0, paused: false, fails: 0, delivered: 0, spent: 0 }], banned: { 'gibt-es-nicht': 5 }, recalls: [{ id: 'r', productId: 'gibt-es-nicht' }], flagged: ['gibt-es-nicht', 'f_pro:mop'] } };
+    const d = migrateData(dirty as never); assert(d.gear!.contracts!.length === 1 && d.gear!.contracts![0].packs <= 20 && d.gear!.contracts![0].every >= 7 && Number.isFinite(d.gear!.contracts![0].nextDay) && d.gear!.recalls!.length === 0 && Object.keys(d.gear!.banned!).length === 0 && d.gear!.flagged!.length === 1, 'Migration: ungültige Verträge/Rückrufe bereinigt');
+    ok('Migration → 1.16 (Karriere, Rahmenverträge, Rückrufe, Bereinigung)');
   }
 }
 

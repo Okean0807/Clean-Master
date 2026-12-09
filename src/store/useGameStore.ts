@@ -1,8 +1,9 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
-import { initialGear, buyGear as buyGearEngine, gearOrder, type GearState } from '../engine/gear';
+import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupply, cancelSupply, resolveRecall as resolveRecallEngine, type RecallChoice } from '../engine/gear';
 import { assignKit as assignKitEngine, newKit } from '../engine/kits';
 import type { ClothColor } from '../types/game';
 import { acquireWorldFirm } from '../engine/acquire';
+import { pushHall } from './hall';
 import { initMode, finishMode as finishModeEngine, bossAllows, type ModeId, type FinishChoice } from '../engine/hardcore';
 import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
@@ -123,6 +124,10 @@ interface GameActions {
   sellVehicle: (id: string) => ActionResult;
   buyGear: (productId: string, packs: number, color?: ClothColor) => ActionResult;
   assignKit: (kitId: string, vehicleId: string | null, crewId?: string | null) => ActionResult;
+  subscribeGear: (productId: string, packs: number, every: number, color?: ClothColor) => ActionResult;
+  updateSupply: (id: string, patch: { packs?: number; every?: number; paused?: boolean }) => ActionResult;
+  cancelSupply: (id: string) => ActionResult;
+  resolveRecall: (id: string, choice: RecallChoice) => ActionResult;
   createCrew: (name: string) => ActionResult;
   deleteCrew: (id: string) => void;
   setCrewMember: (crewId: string, empId: string, on: boolean) => ActionResult;
@@ -177,7 +182,7 @@ export const useGameStore = create<GameStore>()(
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
       },
-      finishMode: (choice) => { const d = cloneData(get() as GameData); const res = finishModeEngine(d, choice); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      finishMode: (choice) => { const d = cloneData(get() as GameData); const res = finishModeEngine(d, choice); if (res.ok) { set(d); const f = d.career?.final; if (f && f.choice !== 'FREE') pushHall({ company: f.company, grade: f.grade, score: f.score, day: f.day, choice: f.choice }); } return res.ok ? ok(res.message) : fail(res.message); },
       buyBundle: (id) => {
         const s = get() as GameData; const b = BUNDLES.find((x) => x.id === id); if (!b) return fail('Unbekanntes Paket.');
         const od = bundleOrder(s, b); if (!od.ok) return fail(od.reason ?? 'Paket nicht bestellbar.');
@@ -501,6 +506,10 @@ export const useGameStore = create<GameStore>()(
         const d = cloneData(s); const res = buyGearEngine(d, productId, packs, color, (cat, amount, label) => { d.ledger = pushLedger(d.ledger, d.day, d.shift, cat, amount, label); });
         if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message);
       },
+      subscribeGear: (productId, packs, every, color) => { const d = cloneData(get() as GameData); const res = addSupply(d, productId, packs, every, color, uid('sup')); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      updateSupply: (id, patch) => { const d = cloneData(get() as GameData); const res = updateSupply(d, id, patch); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      cancelSupply: (id) => { const d = cloneData(get() as GameData); const res = cancelSupply(d, id); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      resolveRecall: (id, choice) => { const d = cloneData(get() as GameData); const res = resolveRecallEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       assignKit: (kitId, vehicleId, crewId = null) => { const d = cloneData(get() as GameData); const res = assignKitEngine(d, kitId, vehicleId, crewId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       sellVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');

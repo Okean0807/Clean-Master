@@ -3,7 +3,8 @@ import type { ClothColor } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { stageOf } from '../engine/guide';
-import { CLOTH_COLORS, CLOTH_LABEL, GEAR_CATS, PROFILE_LABEL, basicProducts, countOf, gearDiscount, gearOf, gearOrder, gearPackPrice, gearProfile, gearStorageCap, gearUsed, nextGearTier, type GearCat, type GearProduct } from '../engine/gear';
+import { GEAR_LOAD } from '../engine/loadout';
+import { SUPPLY, openRecalls, recallOptions, supplyOf, supplyQuote, stockOfProduct, CLOTH_COLORS, CLOTH_LABEL, GEAR_CATS, PROFILE_LABEL, basicProducts, countOf, gearDiscount, gearOf, gearOrder, gearPackPrice, gearProfile, gearStorageCap, gearUsed, nextGearTier, type GearCat, type GearProduct } from '../engine/gear';
 import { Badge, Bar, Btn, Card, PageHeader, eur } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
@@ -29,7 +30,7 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
     <div className="subcard p-3" data-testid={`gear-${p.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-medium">{p.name} {p.innovation && <Badge tone="violet">💡 Neu</Badge>}</div>
+          <div className="font-medium">{p.name} {p.innovation && <Badge tone="violet">💡 Neu</Badge>} {gearOf(s).banned?.[p.id] && <Badge tone="red">🚫 gesperrt</Badge>}</div>
           {brand && firm && <div className="text-xs text-slate-400">{firm.name} · {PROFILE_LABEL[firm.profile]} · Güte {'★'.repeat(p.tier)}</div>}
           <div className="text-xs text-slate-400">{p.pack} Stück/Pack · {eur(unit)} {firm && firm.promoPct > 0 && <Badge tone="amber">Aktion −{Math.round(firm.promoPct * 100)} %</Badge>}</div>
         </div>
@@ -46,6 +47,65 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
       {!od.ok && od.reason && <div className="mt-1 text-xs text-rose-300">{od.reason}</div>}
       {detail && od.ok && s.setup?.taxStatus === 'REGELBESTEUERUNG' && <div className="mt-1 text-[0.6875rem] text-slate-500">Netto nach Vorsteuer ≈ {eur(od.net)}</div>}
     </div>
+  );
+}
+
+
+function Recalls() {
+  const s = useGameStore(); const resolve = useGameStore((x) => x.resolveRecall); const open = openRecalls(s); const done = (s.gear?.recalls ?? []).filter((r) => r.status === 'DONE').slice(-3).reverse();
+  if (!open.length && !done.length) return null;
+  return (
+    <Card title={`📢 Rückrufe${open.length ? ` (${open.length} offen)` : ''}`} subtitle="Einzelne Chargen können mangelhaft sein oder wegen neuer Normen zurückgerufen werden. Unbeantwortet wird die Charge nach Fristende eingezogen (Ruf −1)." tone={open.length ? 'red' : undefined} className="mt-4">
+      <div className="space-y-3" data-testid="recalls">
+        {open.map((r) => { const p = s.gear?.products.find((x) => x.id === r.productId); const banned = r.choice === 'BAN';
+          return (
+            <div key={r.id} className="subcard p-3" data-testid={`recall-${r.id}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="font-medium">{p?.name ?? 'Produkt'} · {r.batch}</div><div className="text-xs text-slate-400">{r.reason === 'DEFEKT' ? 'Fertigungsfehler in der Charge' : 'Sicherheitsnorm geändert'} · {stockOfProduct(s, r.productId)} Stück im Lager · Wert {eur(r.value)}</div></div><Badge tone={r.expiresDay - s.day <= 2 ? 'red' : 'amber'}>{banned ? `Prüfung bis Tag ${r.expiresDay + 1}` : `Frist: Tag ${r.expiresDay + 1}`}</Badge></div>
+              {!banned && <div className="mt-2 grid gap-1.5 sm:grid-cols-2">{recallOptions(s, r).map((o) => <button key={o.id} onClick={() => say(resolve(r.id, o.id))} className="rounded-lg bg-slate-800 p-2 text-left text-xs hover:bg-slate-700" data-testid={`recall-${o.id}`}><b className="text-slate-100">{o.label}</b><div className="text-slate-400">{o.hint}</div></button>)}</div>}
+              {banned && <div className="mt-2 text-xs text-amber-300">🚫 {r.result}</div>}
+            </div>
+          ); })}
+        {done.length > 0 && <ul className="space-y-0.5 text-xs text-slate-400">{done.map((r) => <li key={r.id}>Tag {r.day + 1}: {r.result}</li>)}</ul>}
+      </div>
+    </Card>
+  );
+}
+
+function Supplies({ detail }: { detail: boolean }) {
+  const s = useGameStore(); const sub = useGameStore((x) => x.subscribeGear); const upd = useGameStore((x) => x.updateSupply); const cancel = useGameStore((x) => x.cancelSupply);
+  const g = gearOf(s); const [pid, setPid] = useState('f_pro:mf'); const [color, setColor] = useState<ClothColor>('ROT'); const [packs, setPacks] = useState(2); const [every, setEvery] = useState(14);
+  const prod = g.products.find((p) => p.id === pid); const q = supplyQuote(s, pid, packs, every); const list = supplyOf(s);
+  return (
+    <Card title={`📦 Rahmenverträge (${list.length}/${SUPPLY.maxContracts})`} subtitle={`Regelmäßige Lieferung mit −${Math.round(SUPPLY.discount * 100)} % Rabatt zusätzlich zur Mengenstaffel. Jederzeit pausierbar/kündbar. Fehlt Kasse oder Platz, wird die Lieferung ausgesetzt (nach ${SUPPLY.maxFails} Versuchen pausiert).`} className="mt-4">
+      <div className="space-y-2" data-testid="supplies">
+        {list.length === 0 && <p className="text-xs text-slate-400">Noch kein Rahmenvertrag – Nachschub kommt dann automatisch.</p>}
+        {list.map((c) => { const p = g.products.find((x) => x.id === c.productId);
+          return (
+            <div key={c.id} className="subcard p-3 text-sm" data-testid={`supply-${c.id}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p?.name ?? 'Produkt'}{c.color ? ` ${CLOTH_LABEL[c.color]}` : ''} <span className="text-xs text-slate-400">· {c.packs} Packs alle {c.every} Tage</span></div>{c.paused ? <Badge tone="amber">⏸ pausiert</Badge> : <Badge tone="green">Nächste Lieferung Tag {c.nextDay + 1}</Badge>}</div>
+              {detail && <div className="mt-1 text-xs text-slate-400">{c.delivered} Lieferungen · {eur(c.spent)} gesamt{c.note ? ` · ⚠ ${c.note}` : ''}</div>}
+              {!detail && c.note && <div className="mt-1 text-xs text-amber-300">⚠ {c.note}</div>}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <Btn size="sm" tone="ghost" onClick={() => say(upd(c.id, { paused: !c.paused }))}>{c.paused ? '▶ Fortsetzen' : '⏸ Pausieren'}</Btn>
+                <Btn size="sm" tone="ghost" onClick={() => say(upd(c.id, { packs: Math.max(1, c.packs - 1) }))}>− Menge</Btn>
+                <Btn size="sm" tone="ghost" onClick={() => say(upd(c.id, { packs: Math.min(SUPPLY.maxPacks, c.packs + 1) }))}>+ Menge</Btn>
+                <Btn size="sm" tone="danger" onClick={() => say(cancel(c.id))}>Kündigen</Btn>
+              </div>
+            </div>
+          ); })}
+        <div className="subcard p-3">
+          <div className="mb-2 text-xs font-medium text-slate-300">Neuer Rahmenvertrag</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select className="field !w-auto max-w-[14rem]" aria-label="Produkt" value={pid} onChange={(e) => setPid(e.target.value)} data-testid="supply-product">{g.products.filter((p) => !p.innovation || true).map((p) => <option key={p.id} value={p.id}>{p.name}{detail ? ` – ${g.firms.find((f) => f.id === p.firm)?.name ?? ''}` : ''}</option>)}</select>
+            {prod?.cat === 'CLOTH' && <select className="field !w-auto" aria-label="Farbe" value={color} onChange={(e) => setColor(e.target.value as ClothColor)}>{CLOTH_COLORS.map((c) => <option key={c} value={c}>{CLOTH_LABEL[c]}</option>)}</select>}
+            <label className="text-xs text-slate-400">Packs <input type="number" min={1} max={SUPPLY.maxPacks} value={packs} onChange={(e) => setPacks(Math.max(1, Number(e.target.value) || 1))} className="field ml-1 w-16" aria-label="Packs je Lieferung" /></label>
+            <label className="text-xs text-slate-400">alle <input type="number" min={SUPPLY.minEvery} max={SUPPLY.maxEvery} value={every} onChange={(e) => setEvery(Number(e.target.value) || SUPPLY.minEvery)} className="field ml-1 w-16" aria-label="Intervall in Tagen" /> Tage</label>
+            <Btn size="sm" disabled={!q.ok} onClick={() => say(sub(pid, packs, every, prod?.cat === 'CLOTH' ? color : undefined))} data-testid="supply-add">Abschließen</Btn>
+          </div>
+          <div className="mt-1 text-xs text-slate-400" data-testid="supply-quote">{q.ok ? `${eur(q.perDelivery)} je Lieferung · ≈ ${eur(q.perMonth)}/Monat · spart ${eur(q.saved)} je Lieferung (−${Math.round(q.pct * 100)} %)` : q.reason}</div>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -70,7 +130,8 @@ export default function InventarView() {
               {prof.qBonus > 0 && <Badge tone="green">⭐ Qualität +{prof.qBonus}</Badge>}
             </>}
           </div>
-          {stage >= 2 && prof.active.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-slate-400">{prof.active.map((a) => <li key={a.id}>{GEAR_CATS[a.cat].icon} {a.name}</li>)}</ul>}
+          {stage >= 2 && prof.active.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-slate-400">{prof.active.map((a) => <li key={a.id}>{GEAR_CATS[a.cat].icon} {a.name}{GEAR_LOAD[a.cat] ? ` · 🎒 ${GEAR_LOAD[a.cat].slots} Slot${GEAR_LOAD[a.cat].slots > 1 ? 's' : ''}, ${GEAR_LOAD[a.cat].kg} kg` : ''}</li>)}</ul>}
+          {stage >= 2 && prof.active.some((a) => GEAR_LOAD[a.cat]) && <p className="mt-2 text-[0.6875rem] text-slate-500">Mopp, Eimer, Besen, Abzieher und Wagen müssen im Rucksack bzw. Fahrzeug liegen (Planung → Rucksack). Was fehlt, wirkt auf der Schicht nicht.</p>}
           {stage === 1 && <p className="mt-3 text-xs text-slate-400">Tipp: Ein Tücher-Set in allen 4 Farben ist der einfachste Anfang.</p>}
         </Card>
         <div className="space-y-3 lg:col-span-2">
@@ -90,6 +151,8 @@ export default function InventarView() {
           )}
         </div>
       </div>
+      {stage >= 2 && <Recalls />}
+      {stage >= 2 && <Supplies detail={stage >= 3} />}
       {stage >= 3 && (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Card title="🏭 Hersteller" subtitle="Preisindex, Aktionen, Neueröffnungen.">

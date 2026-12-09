@@ -27,8 +27,9 @@ import { activeSwap, crewTempo, updateBonds } from './crew';
 import { hasCert, trainingOf } from './training';
 import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
-import { modeMods, modeTick } from './hardcore';
-import { gearProfile, hoursFactor, wearGear, gearTick } from './gear';
+import { modeMods, modeTick, bossAllows } from './hardcore';
+import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear } from './gear';
+import { stageOf } from './stage';
 import { kitFatigue } from './kits';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
@@ -251,7 +252,7 @@ export function revealTraits(s: Pick<GameData, 'teamClimate' | 'employees' | 'lo
 export function buildNeeds(s: GameData, c: ActiveContract, emp: Employee, machineId: string | null): VisitNeeds {
   const o = c.offer; const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const colors = [...new Set(evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, emp }).map((x) => x.color))];
-  return { contractId: c.id, chemRef: chemRef(c.selectedBrand, c.selectedPh), chemLiters: chemLitersNeeded(s, o, c.selectedBrand), colors, key: needsKey(c), psa: needsPsa(c), machineId, clothQty: PROTOCOLS[protocolOf(o)].clothQty };
+  return { contractId: c.id, chemRef: chemRef(c.selectedBrand, c.selectedPh), chemLiters: chemLitersNeeded(s, o, c.selectedBrand), colors, key: needsKey(c), psa: needsPsa(c), machineId, clothQty: PROTOCOLS[protocolOf(o)].clothQty, gear: needsGear(s, o.serviceType) };
 }
 
 function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: VisitCtx) {
@@ -313,7 +314,9 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (gear.toolMissing) { gearHours += 0.3; gearDamage += 0.05; addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`); }
   if (gear.machineMissing && machine) { addLog(s, 'WARNING', `🎒 ${o.title}: ${machine.name} nicht eingeladen – Einsatz von Hand.`); ctx.busyMachines.delete(machine.id); machine = undefined; }
 
-  let hours = Math.round((visitHours(s, o, emp, machine, brand) + gearHours) * 10) / 10;
+  const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0; // v1.16: nicht eingeladenes Inventar wirkt nicht
+  if (gear.gearMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Inventar nicht eingeladen (${gear.gearMissing.join(', ')}) – Zeit- und Ermüdungsvorteile entfallen.`);
+  let hours = Math.round((visitHours(s, o, emp, machine, brand) * (1 + (1 - hoursFactor(s, o.serviceType)) * gearShare) + gearHours) * 10) / 10;
   const travelH = travelH0;
 
   const baseQ = baseQuality(s, o, emp, brand, qMod) + (r() - 0.5) * 16;
@@ -385,8 +388,8 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
   emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * gearProfile(s).fatigueMult * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
-  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR'); // v1.15: Inventar-Verschleiß
+  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', gear.gearMissing); // v1.15: Inventar-Verschleiß
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
     // Verbrauch aus dem gepackten Gepäck (Rucksack zuerst, dann Fahrzeug) – nachpacken nötig!
@@ -492,7 +495,8 @@ function nextDay(s: GameData, r: Rng) {
 
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
-  gearTick(s, (t, x) => addLog(s, t, x)); // v1.15: Inventar-Markt (wöchentlich)
+  supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)
+  gearTick(s, (t, x) => addLog(s, t, x), stageOf(s.day, s.guidance)); // v1.15: Inventar-Markt (wöchentlich) + v1.16 Rückrufe
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter
 }
 

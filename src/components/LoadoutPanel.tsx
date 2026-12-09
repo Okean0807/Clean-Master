@@ -7,6 +7,8 @@ import { CHEMICAL_BY_ID } from '../data/catalog';
 import { CLASS_LABEL, CLOTH_ICON, COMPACT_KG, KIND_LABEL, VEHICLE_CAP, backpackCap, holderKey, needsKey, slotsOf, usage, itemsFor, type Capacity, type LoadItem, type Loadout } from '../engine/loadout';
 import type { ClothColor, FleetVehicle } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty } from './ui';
+import { GEAR_LOAD } from '../engine/loadout';
+import { bestIn, gearOf, type GearCat } from '../engine/gear';
 import { Avatar, BackpackSvg, RoomScene, VehicleSvg } from './Visuals';
 import Hint from './Hint';
 import ProtocolPanel from './ProtocolPanel';
@@ -15,6 +17,7 @@ const requiredFor = (g: StopGear, ms: Parameters<typeof itemsFor>[1]) => (g.need
 const itemLabel = (it: LoadItem, machines: { id: string; name: string }[]) => {
   if (it.kind === 'CHEM') { const [b, ph] = it.ref.split('|'); return `${CHEMICAL_BY_ID[b as keyof typeof CHEMICAL_BY_ID]?.name ?? b} (${ph}) ${it.qty} L`; }
   if (it.kind === 'CLOTH') return `${CLOTH_ICON[it.ref as ClothColor] ?? ''} Tücher ${it.ref} ×${it.qty}`;
+  if (it.kind === 'GEAR') return `${GEAR_LOAD[it.ref]?.icon ?? ''} ${GEAR_LOAD[it.ref]?.label ?? 'Inventar'}`;
   if (it.kind === 'MACHINE') return machines.find((m) => m.id === it.ref)?.name ?? 'Gerät';
   return KIND_LABEL[it.kind].label + (it.kind === 'KEY' ? ` ×${it.qty}` : '');
 };
@@ -23,7 +26,7 @@ const itemLabel = (it: LoadItem, machines: { id: string; name: string }[]) => {
 function SlotGrid({ load, cap, machines, onRemove }: { load: Loadout; cap: Capacity; machines: { id: string; name: string; weightKg: number; tankLiters: number }[]; onRemove?: (i: number) => void }) {
   const ms = machines as never;
   const cells: { icon: string; label: string; idx: number }[] = [];
-  load.forEach((it, idx) => { const n = slotsOf(it, ms); for (let k = 0; k < n; k++) cells.push({ icon: it.kind === 'CLOTH' ? CLOTH_ICON[it.ref as ClothColor] : KIND_LABEL[it.kind].icon, label: itemLabel(it, machines), idx }); });
+  load.forEach((it, idx) => { const n = slotsOf(it, ms); for (let k = 0; k < n; k++) cells.push({ icon: it.kind === 'CLOTH' ? CLOTH_ICON[it.ref as ClothColor] : it.kind === 'GEAR' ? GEAR_LOAD[it.ref]?.icon ?? '🧹' : KIND_LABEL[it.kind].icon, label: itemLabel(it, machines), idx }); });
   const total = Math.max(cap.slots, cells.length);
   return (
     <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(30px,1fr))' }} role="list" aria-label="Slots">
@@ -55,6 +58,7 @@ function Holder({ id, title, sub, cap, kind, vehicle, missing = 0 }: { id: strin
             <Btn size="sm" tone="ghost" onClick={() => add({ kind: 'PSA', ref: 'set', qty: 1 })}>🦺 PSA</Btn>
             <Btn size="sm" tone="ghost" onClick={() => add({ kind: 'TOOL', ref: 'kit', qty: 1 })}>🧰 Werkzeug</Btn>
             {kind === 'veh' && <Btn size="sm" tone="ghost" onClick={() => add({ kind: 'CART', ref: 'cart', qty: 1 })}>🛒 Wagen</Btn>}
+            {Object.keys(GEAR_LOAD).filter((c) => !!bestIn(gearOf(s), c as GearCat)).map((c) => <Btn key={c} size="sm" tone="ghost" onClick={() => add({ kind: 'GEAR', ref: c, qty: 1 })}>{GEAR_LOAD[c].icon} {GEAR_LOAD[c].label}</Btn>)}
           </div>
           <div className="flex flex-wrap gap-1">
             <select aria-label="Chemie wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={chem} onChange={(e) => setChem(e.target.value)}><option value="">🧴 Chemie…</option>{s.chemicals.map((c) => <option key={`${c.brandId}|${c.phGroup}`} value={`${c.brandId}|${c.phGroup}`}>{CHEMICAL_BY_ID[c.brandId]?.name} ({c.phGroup}) – Lager {c.litersRemaining.toFixed(0)} L</option>)}</select>
@@ -106,7 +110,7 @@ function ShiftCheck() {
               <div className="mt-1.5 flex flex-wrap gap-1.5" role="list" aria-label="Benötigte Teile">
                 {requiredFor(g, s.machines).map((it) => { const miss = g.missing.some((m) => m.kind === it.kind && m.ref === it.ref); return (
                   <span key={`${it.kind}${it.ref}`} role="listitem" title={itemLabel(it, s.machines) + (miss ? ' – FEHLT' : '')} className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs ring-1 ${miss ? 'border border-dashed border-rose-500 bg-rose-950/40 text-rose-200 ring-rose-700' : 'bg-slate-800 text-slate-200 ring-slate-700'}`}>
-                    <span aria-hidden>{it.kind === 'CLOTH' ? CLOTH_ICON[it.ref as ClothColor] : KIND_LABEL[it.kind].icon}</span>{miss ? 'fehlt' : '✓'}
+                    <span aria-hidden>{it.kind === 'CLOTH' ? CLOTH_ICON[it.ref as ClothColor] : it.kind === 'GEAR' ? GEAR_LOAD[it.ref]?.icon : KIND_LABEL[it.kind].icon}</span>{miss ? 'fehlt' : '✓'}
                     {miss && manual && g.emp && <button type="button" className="ml-1 rounded bg-rose-700 px-1.5 py-0.5 text-[0.625rem] font-bold text-white" onClick={() => addMissing(g, it)}>Doch einpacken</button>}
                   </span>
                 ); })}

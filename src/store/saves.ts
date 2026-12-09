@@ -19,7 +19,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.15';
+export const SAVE_VERSION = '1.16';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -75,6 +75,11 @@ export function migrateData(raw: Partial<GameData>): GameData {
   d.gear = { ...initialGear(d.day), ...(raw.gear ?? {}) }; if (!Array.isArray(d.gear.firms) || !d.gear.firms.length) d.gear.firms = initialGear(d.day).firms; if (!Array.isArray(d.gear.products) || !d.gear.products.length) d.gear.products = initialGear(d.day).products;
   for (const k of ['stock', 'wear'] as const) if (!d.gear[k] || typeof d.gear[k] !== 'object') d.gear[k] = {};
   for (const k of ['innovations', 'news'] as const) if (!Array.isArray(d.gear[k])) (d.gear as unknown as Record<string, unknown>)[k] = [];
+  // v1.16: Rahmenverträge, Rückrufe, gesperrte/mangelhafte Produkte
+  const g16 = d.gear!; if (!Array.isArray(g16.contracts)) g16.contracts = []; g16.contracts = g16.contracts.filter((c) => c && typeof c.productId === 'string' && g16.products.some((p) => p.id === c.productId)).map((c) => ({ ...c, packs: Math.max(1, Math.min(20, Number(c.packs) || 1)), every: Math.max(7, Math.min(56, Number(c.every) || 14)), nextDay: Number.isFinite(c.nextDay) ? c.nextDay : d.day + 7, fails: c.fails ?? 0, delivered: c.delivered ?? 0, spent: c.spent ?? 0, paused: !!c.paused })).slice(0, 4);
+  if (!Array.isArray(g16.recalls)) g16.recalls = []; g16.recalls = g16.recalls.filter((r) => r && g16.products.some((p) => p.id === r.productId));
+  if (!g16.banned || typeof g16.banned !== 'object') g16.banned = {}; for (const k of Object.keys(g16.banned)) if (!g16.products.some((p) => p.id === k)) delete g16.banned[k];
+  g16.flagged = Array.isArray(g16.flagged) ? g16.flagged.filter((id) => g16.products.some((p) => p.id === id)) : [];
   if (!Array.isArray(d.kits)) d.kits = []; d.kits = d.kits.filter((k) => k && Array.isArray(k.machineIds)).map((k) => ({ ...k, vehicleId: k.vehicleId && d.fleet.some((v) => v.id === k.vehicleId) ? k.vehicleId : null, crewId: k.crewId && (d.crews ?? []).some((c) => c.id === k.crewId) ? k.crewId : null }));
   return d;
 }

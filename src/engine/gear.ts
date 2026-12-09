@@ -8,6 +8,7 @@
 import type { ClothColor } from '../types/game';
 import type { GameData } from '../types/state';
 import { mulberry32, clamp } from './rng';
+import { book } from './ledger';
 
 export type GearCat = 'CLOTH' | 'MOP' | 'BUCKET' | 'CART' | 'BROOM' | 'SQUEEGEE' | 'PSA';
 export type FirmProfile = 'BUDGET' | 'ERGO' | 'ECO' | 'GLAS' | 'PRO';
@@ -39,7 +40,14 @@ export interface GearNews { day: number; text: string }
 export interface GearState {
   firms: GearFirm[]; products: GearProduct[]; stock: Record<string, number>; wear: Record<string, number>;
   innovations: string[]; news: GearNews[]; lastTick: number; spent: number;
+  /** v1.16: Rahmenverträge (Abos), Chargen-Rückrufe, gesperrte/weiter genutzte Produkte. */
+  contracts?: SupplyContract[]; recalls?: Recall[]; banned?: Record<string, number>; flagged?: string[]; lastRecall?: number;
 }
+export interface SupplyContract { id: string; productId: string; color?: ClothColor; packs: number; every: number; nextDay: number; startDay: number; paused: boolean; fails: number; delivered: number; spent: number; note?: string }
+export const SUPPLY = { discount: 0.06, minEvery: 7, maxEvery: 56, maxContracts: 4, maxFails: 3, maxPacks: 20 };
+export type RecallReason = 'DEFEKT' | 'NORM';
+export type RecallChoice = 'REPLACE' | 'RETURN' | 'WRITEOFF' | 'BAN' | 'USE';
+export interface Recall { id: string; day: number; productId: string; firmId: string; batch: string; reason: RecallReason; expiresDay: number; units: number; value: number; status: 'OPEN' | 'DONE'; choice?: RecallChoice; result?: string; banUntil?: number }
 
 /* ───────────── Kataloggrundlage ───────────── */
 interface Tpl { cat: GearCat; key: string; name: string; pack: number; price: number; durability: number; slots: number; heavy?: boolean; base: Partial<GearProduct>; sector: string; text: string }
@@ -108,7 +116,7 @@ const NEW_FIRM_NAMES: { name: string; profile: FirmProfile; text: string }[] = [
 export const MAX_FIRMS = 8;
 
 /** Wöchentlicher Markt-Tick (aus `nextDay`): Preisbewegung, Aktionen, neue Hersteller, Innovationen. Eigener Zufallsstrom → Spiel-RNG unverändert. */
-export function gearTick(s: GameData, log: (t: 'INFO' | 'SUCCESS' | 'WARNING', x: string) => void): void {
+export function gearTick(s: GameData, log: (t: 'INFO' | 'SUCCESS' | 'WARNING', x: string) => void, stage = 3): void {
   const g = (s.gear ??= initialGear(s.day));
   if (s.day < g.lastTick + 7) return;
   g.lastTick = s.day; const r = mulberry32(7919 * (s.day + 3));
@@ -134,6 +142,7 @@ export function gearTick(s: GameData, log: (t: 'INFO' | 'SUCCESS' | 'WARNING', x
     g.innovations.push(inn.id); const t = `💡 Innovation bei ${f.name}: ${inn.label} – ${inn.text}`; g.news.unshift({ day: s.day, text: t }); log('SUCCESS', t);
   }
   g.news = g.news.slice(0, 12);
+  recallTick(s, log, stage); // v1.16: eigener Zufallsstrom
 }
 
 /* ───────────── Preise, Bestellung ───────────── */
@@ -189,7 +198,7 @@ const NEUTRAL: GearProfile = { hoursMult: 1, fatigueMult: 1, crossMult: 1, qBonu
 const score = (p: GearProduct) => (1 - (p.hoursMult ?? 1)) * 3 + (1 - (p.fatigueMult ?? 1)) * 2 + (1 - (p.crossMult ?? 1)) * 2 + (p.qBonus ?? 0) * 0.1 + (1 - (p.glassMult ?? 1)) * 2 + p.durability / 5000;
 /** Bestes Produkt je Kategorie im Lager (Tücher: je Farbe separat bestes Produkt). */
 export function bestIn(g: GearState, cat: GearCat, color?: ClothColor): GearProduct | undefined {
-  return g.products.filter((p) => p.cat === cat && (g.stock[stockKey(p.id, cat === 'CLOTH' ? color : undefined)] ?? 0) >= 1).sort((a, b) => score(b) - score(a))[0];
+  return g.products.filter((p) => p.cat === cat && !g.banned?.[p.id] && (g.stock[stockKey(p.id, cat === 'CLOTH' ? color : undefined)] ?? 0) >= 1).sort((a, b) => score(b) - score(a))[0];
 }
 export function gearProfile(s: Pick<GameData, 'gear'>): GearProfile {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return NEUTRAL;
@@ -200,6 +209,7 @@ export function gearProfile(s: Pick<GameData, 'gear'>): GearProfile {
   let cross = 0; let q = 0;
   for (const c of CLOTH_COLORS) { const p = bestIn(g, 'CLOTH', c); cross += p?.crossMult ?? 1; q += p?.qBonus ?? 0; if (p && !out.active.some((a) => a.id === p.id)) out.active.push({ id: p.id, name: p.name, cat: 'CLOTH' }); }
   out.crossMult = Math.round(cross / 4 * 1000) / 1000; out.qBonus = Math.round(Math.min(3, out.qBonus + q / 4) * 100) / 100;
+  const bad = out.active.filter((a) => g.flagged?.includes(a.id)).length; if (bad) out.qBonus = Math.round((out.qBonus - 2 * bad) * 100) / 100; // v1.16: mangelhafte Charge weiter genutzt
   out.hoursMult = Math.round(Math.max(0.85, out.hoursMult) * 1000) / 1000; out.fatigueMult = Math.round(Math.max(0.8, out.fatigueMult) * 1000) / 1000; out.glassMult = Math.round(Math.max(0.75, out.glassMult) * 1000) / 1000;
   return out;
 }
@@ -207,15 +217,15 @@ export function gearProfile(s: Pick<GameData, 'gear'>): GearProfile {
 export const hoursFactor = (s: Pick<GameData, 'gear'>, serviceType: string): number => { const p = gearProfile(s); return p.hoursMult * (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR' ? p.glassMult : 1); };
 
 /** Verschleiß nach einem Einsatz: je aktive Kategorie 1/Haltbarkeit eines Stücks; ist es verbraucht, sinkt der Bestand. Tücher je genutzter Farbe. */
-export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, glass: boolean): number {
+export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, glass: boolean, skip: string[] = []): number {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return 0; let used = 0;
   const wearOne = (p: GearProduct, color?: ClothColor, k = 1) => {
     const key = stockKey(p.id, color); g.wear[key] = (g.wear[key] ?? 0) + k / Math.max(1, p.durability);
     while (g.wear[key] >= 1 && (g.stock[key] ?? 0) > 0) { g.wear[key] -= 1; g.stock[key] -= 1; used++; }
     if ((g.stock[key] ?? 0) <= 0) { delete g.stock[key]; delete g.wear[key]; }
   };
-  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM'] as GearCat[]) { const p = bestIn(g, cat); if (p) wearOne(p); }
-  if (glass) { const p = bestIn(g, 'SQUEEGEE'); if (p) wearOne(p); }
+  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM'] as GearCat[]) { const p = skip.includes(cat) ? undefined : bestIn(g, cat); if (p) wearOne(p); }
+  if (glass && !skip.includes('SQUEEGEE')) { const p = bestIn(g, 'SQUEEGEE'); if (p) wearOne(p); }
   if (usesPsa) { const p = bestIn(g, 'PSA'); if (p) wearOne(p); }
   for (const c of colors) { const p = bestIn(g, 'CLOTH', c); if (p) wearOne(p, c); }
   return used;
@@ -227,3 +237,122 @@ export const lowStock = (s: GameData): { name: string; left: number }[] => {
 };
 /** Stage 1: Basis-Ansicht – nur die Produkte des Allrounders, ohne Markennamen/Kennwerte. */
 export const basicProducts = (s: GameData) => gearOf(s).products.filter((p) => p.firm === 'f_pro' && !p.innovation);
+
+/* ───────────── v1.16: Inventar im Rucksack-Modell ───────────── */
+/** Inventar-Kategorien, die für einen Einsatz mitzunehmen sind (nur, was im Lager vorhanden und nicht gesperrt ist). */
+export function needsGear(s: Pick<GameData, 'gear'>, serviceType: string): string[] {
+  const g = s.gear; if (!g || !Object.keys(g.stock).length) return [];
+  const cats: GearCat[] = ['MOP', 'BUCKET', 'BROOM', 'CART']; if (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR') cats.push('SQUEEGEE');
+  return cats.filter((c) => !!bestIn(g, c));
+}
+
+/* ───────────── v1.16: Rahmenverträge / Abos ───────────── */
+export const supplyOf = (s: Pick<GameData, 'gear'>): SupplyContract[] => s.gear?.contracts ?? [];
+export interface SupplyQuote { ok: boolean; reason?: string; unit: number; perDelivery: number; perMonth: number; saved: number; pct: number; pieces: number }
+/** Preis je Lieferung inkl. Mengenstaffel und Rahmenvertrags-Rabatt (−6 %). */
+export function supplyQuote(s: GameData, productId: string, packs: number, every: number): SupplyQuote {
+  const o = gearOrder({ ...s, cash: 1e12, gear: { ...gearOf(s), stock: {} } } as GameData, productId, packs); const fails = (r: string): SupplyQuote => ({ ok: false, reason: r, unit: o.unit, perDelivery: 0, perMonth: 0, saved: 0, pct: 0, pieces: o.pieces });
+  if (!productOf(s, productId)) return fails('Unbekanntes Produkt.');
+  if (packs < 1 || packs > SUPPLY.maxPacks) return fails(`Menge 1–${SUPPLY.maxPacks} Packs.`);
+  if (every < SUPPLY.minEvery || every > SUPPLY.maxEvery) return fails(`Intervall ${SUPPLY.minEvery}–${SUPPLY.maxEvery} Tage.`);
+  const per = Math.round(o.total * (1 - SUPPLY.discount) * 100) / 100; const pct = 1 - (1 - o.pct) * (1 - SUPPLY.discount);
+  return { ok: true, unit: o.unit, perDelivery: per, perMonth: Math.round(per * 30 / every * 100) / 100, saved: Math.round((o.unit * packs - per) * 100) / 100, pct, pieces: o.pieces };
+}
+export function addSupply(s: GameData, productId: string, packs: number, every: number, color?: ClothColor, id = `sup_${s.day}_${(s.gear?.contracts?.length ?? 0) + 1}`): { ok: boolean; message: string } {
+  const p = productOf(s, productId); const g = (s.gear ??= initialGear(s.day)); g.contracts ??= [];
+  if (!p) return { ok: false, message: 'Unbekanntes Produkt.' };
+  if (p.cat === 'CLOTH' && !color) return { ok: false, message: 'Farbe wählen.' };
+  if (g.contracts.length >= SUPPLY.maxContracts) return { ok: false, message: `Höchstens ${SUPPLY.maxContracts} Rahmenverträge.` };
+  if (g.contracts.some((c) => c.productId === productId && c.color === color)) return { ok: false, message: 'Für dieses Produkt gibt es schon einen Rahmenvertrag.' };
+  const q = supplyQuote(s, productId, packs, every); if (!q.ok) return { ok: false, message: q.reason ?? 'Ungültig.' };
+  g.contracts.push({ id, productId, color: p.cat === 'CLOTH' ? color : undefined, packs, every, nextDay: s.day + every, startDay: s.day, paused: false, fails: 0, delivered: 0, spent: 0 });
+  return { ok: true, message: `Rahmenvertrag: ${packs}× ${p.name} alle ${every} Tage (${Math.round(q.perDelivery)} € je Lieferung, −${Math.round(q.pct * 100)} %).` };
+}
+export function updateSupply(s: GameData, id: string, patch: { packs?: number; every?: number; paused?: boolean }): { ok: boolean; message: string } {
+  const c = s.gear?.contracts?.find((x) => x.id === id); if (!c) return { ok: false, message: 'Rahmenvertrag nicht gefunden.' };
+  const packs = patch.packs ?? c.packs, every = patch.every ?? c.every; const q = supplyQuote(s, c.productId, packs, every); if (!q.ok) return { ok: false, message: q.reason ?? 'Ungültig.' };
+  c.packs = packs; if (every !== c.every) { c.every = every; c.nextDay = Math.max(s.day + 1, Math.min(c.nextDay, s.day + every)); }
+  if (patch.paused !== undefined) { c.paused = patch.paused; if (!c.paused) { c.fails = 0; c.note = undefined; c.nextDay = Math.max(c.nextDay, s.day + 1); } }
+  return { ok: true, message: c.paused ? 'Rahmenvertrag pausiert.' : 'Rahmenvertrag aktiv.' };
+}
+export function cancelSupply(s: GameData, id: string): { ok: boolean; message: string } {
+  const g = s.gear; const n = g?.contracts?.length ?? 0; if (!g?.contracts) return { ok: false, message: 'Rahmenvertrag nicht gefunden.' };
+  g.contracts = g.contracts.filter((c) => c.id !== id); return g.contracts.length < n ? { ok: true, message: 'Rahmenvertrag gekündigt (jederzeit ohne Gebühr).' } : { ok: false, message: 'Rahmenvertrag nicht gefunden.' };
+}
+/** Täglich: fällige Lieferungen. Prüft Lager, Kasse, Bereichsbudget (Objektleiter, über `allow`); nach 3 Fehlversuchen wird pausiert. Kein Zufall. */
+export function supplyTick(s: GameData, allow: (cost: number) => boolean, log: (t: 'INFO' | 'WARNING', x: string) => void): void {
+  const g = s.gear; if (!g?.contracts?.length) return;
+  for (const c of g.contracts) {
+    if (c.paused || c.nextDay > s.day) continue;
+    const p = productOf(s, c.productId); if (!p) { c.paused = true; c.note = 'Produkt nicht mehr im Sortiment'; continue; }
+    const fail = (why: string) => { c.fails++; c.note = why; c.nextDay = s.day + 1; log('WARNING', `📦 Rahmenvertrag ${p.name}: Lieferung nicht möglich – ${why}.`); if (c.fails >= SUPPLY.maxFails) { c.paused = true; log('WARNING', `📦 Rahmenvertrag ${p.name} nach ${SUPPLY.maxFails} Fehlversuchen pausiert.`); } };
+    if (g.banned?.[p.id]) { fail('Charge gesperrt'); continue; }
+    const o = gearOrder(s, c.productId, c.packs); if (!o.ok && !/Kasse/.test(o.reason ?? '')) { fail(o.reason ?? 'nicht bestellbar'); continue; }
+    const total = Math.round(o.total * (1 - SUPPLY.discount) * 100) / 100;
+    if (s.cash < total) { fail(`Kasse reicht nicht (${Math.round(total)} € nötig)`); continue; }
+    if (!allow(total)) { fail('Bereichsbudget erschöpft'); continue; }
+    const k = stockKey(c.productId, p.cat === 'CLOTH' ? c.color : undefined);
+    s.cash -= total; s.monthSupplies += total; g.spent += total; g.stock[k] = (g.stock[k] ?? 0) + o.pieces; c.delivered += 1; c.spent += total; c.fails = 0; c.note = undefined; c.nextDay = s.day + c.every;
+    book(s, 'GEAR', -total, `Rahmenvertrag ${p.name}${c.color ? ` ${c.color}` : ''} ×${c.packs} (−${Math.round((1 - (1 - o.pct) * (1 - SUPPLY.discount)) * 100)} %)`);
+  }
+}
+
+/* ───────────── v1.16: Chargen-Rückrufe ───────────── */
+export const RECALL_DAYS = 6; export const RECALL_BAN_DAYS = 10; export const RECALL = { fromDay: 25, chance: 0.05, maxOpen: 2, cooldown: 21 };
+export const openRecalls = (s: Pick<GameData, 'gear'>): Recall[] => (s.gear?.recalls ?? []).filter((r) => r.status === 'OPEN');
+const removeStock = (g: GearState, productId: string) => { let n = 0; for (const k of Object.keys(g.stock)) if (k === productId || k.startsWith(`${productId}|`)) { n += g.stock[k]; delete g.stock[k]; delete g.wear[k]; } return n; };
+export const stockOfProduct = (s: Pick<GameData, 'gear'>, productId: string): number => Object.entries(gearOf(s).stock).filter(([k]) => k === productId || k.startsWith(`${productId}|`)).reduce((a, [, n]) => a + n, 0);
+export interface RecallOption { id: RecallChoice; label: string; hint: string; cost: number; refund: number }
+/** Handlungsoptionen mit ehrlichen Folgen (Kasse/Ruf/Nutzung). */
+export function recallOptions(s: GameData, r: Recall): RecallOption[] {
+  const fee = r.reason === 'DEFEKT' ? 20 : Math.round(r.value * 0.15);
+  return [
+    { id: 'REPLACE', label: r.reason === 'DEFEKT' ? 'Ersatz liefern lassen' : 'Auf konforme Version umtauschen', hint: `${r.units} Stück neu · Bearbeitungsgebühr ${fee} € · sofort wieder nutzbar`, cost: fee, refund: 0 },
+    { id: 'RETURN', label: 'Zurückgeben & erstatten lassen', hint: `Erstattung ${r.reason === 'DEFEKT' ? 100 : 80} % (${Math.round(r.value * (r.reason === 'DEFEKT' ? 1 : 0.8))} €) · Bestand weg`, cost: 0, refund: Math.round(r.value * (r.reason === 'DEFEKT' ? 1 : 0.8)) },
+    { id: 'WRITEOFF', label: 'Entsorgen / abschreiben', hint: 'Bestand weg · keine Erstattung · kein Reputationsrisiko', cost: 0, refund: 0 },
+    { id: 'BAN', label: `Sperren & prüfen (${RECALL_BAN_DAYS} Tage)`, hint: r.reason === 'NORM' ? 'Nicht nutzen, bis die Prüfung durch ist – meist wird die Charge freigegeben' : 'Nicht nutzen; die Prüfung bestätigt den Mangel meist, Rückgabe mit 70 % Erstattung', cost: 0, refund: 0 },
+    { id: 'USE', label: 'Trotzdem weiter nutzen', hint: r.reason === 'DEFEKT' ? 'Qualität −2, Ruf −1,5 – riskant' : 'Bußgeld 150 € und Ruf −1', cost: 0, refund: 0 },
+  ];
+}
+/** Löst einen Rückruf auf (rein auf `s`, Journal über `book`). `forced` = unbeantwortet (schlechteste Folge: Zwangsabschreibung + Ruf). */
+export function resolveRecall(s: GameData, id: string, choice: RecallChoice, log: (t: 'INFO' | 'SUCCESS' | 'WARNING', x: string) => void, forced = false): { ok: boolean; message: string } {
+  const g = s.gear; const r = g?.recalls?.find((x) => x.id === id); if (!g || !r || r.status !== 'OPEN') return { ok: false, message: 'Rückruf nicht (mehr) offen.' };
+  const p = productOf(s, r.productId); const name = p?.name ?? 'Produkt'; let msg = '';
+  const opt = recallOptions(s, r).find((o) => o.id === choice)!;
+  const done = (text: string) => { r.status = 'DONE'; r.choice = choice; r.result = text; msg = text; };
+  if (forced) { removeStock(g, r.productId); delete g.banned?.[r.productId]; s.reputation = clamp(s.reputation - 1, 0, 100); done(`Frist verstrichen: ${name} (${r.batch}) behördlich eingezogen und entsorgt, Ruf −1.`); log('WARNING', `📢 ${msg}`); return { ok: true, message: msg }; }
+  switch (choice) {
+    case 'REPLACE': if (s.cash < opt.cost) return { ok: false, message: `Kasse reicht nicht für die Gebühr (${opt.cost} €).` }; s.cash -= opt.cost; s.monthSupplies += opt.cost; if (opt.cost) book(s, 'GEAR', -opt.cost, `Rückruf ${name}: Ersatz-Gebühr`); delete g.banned?.[r.productId]; done(`${name}: ${r.units} Stück ersetzt (Gebühr ${opt.cost} €).`); break;
+    case 'RETURN': removeStock(g, r.productId); if (opt.refund) { s.cash += opt.refund; s.monthSupplies = Math.max(0, s.monthSupplies - opt.refund); book(s, 'GEAR_REFUND', opt.refund, `Rückruf ${name}: Erstattung`); } delete g.banned?.[r.productId]; done(`${name}: zurückgegeben, ${opt.refund} € erstattet.`); break;
+    case 'WRITEOFF': removeStock(g, r.productId); delete g.banned?.[r.productId]; done(`${name}: ${r.units} Stück entsorgt (kein Ersatz).`); break;
+    case 'BAN': g.banned ??= {}; r.banUntil = s.day + RECALL_BAN_DAYS; g.banned[r.productId] = r.banUntil; r.expiresDay = r.banUntil; r.choice = 'BAN'; r.result = `Gesperrt bis Tag ${r.banUntil + 1} – Prüfung läuft.`; msg = r.result; log('INFO', `📢 ${name} (${r.batch}) gesperrt – Prüfung läuft ${RECALL_BAN_DAYS} Tage.`); return { ok: true, message: msg };
+    case 'USE': g.flagged ??= []; if (r.reason === 'DEFEKT') { if (!g.flagged.includes(r.productId)) g.flagged.push(r.productId); s.reputation = clamp(s.reputation - 1.5, 0, 100); } else { s.cash -= 150; book(s, 'EVENTS', -150, `Bußgeld: Rückruf-Charge ${name} weiter genutzt`); s.reputation = clamp(s.reputation - 1, 0, 100); } done(r.reason === 'DEFEKT' ? `${name}: mangelhafte Charge bleibt im Einsatz (Qualität −2, Ruf −1,5).` : `${name}: Weiternutzung trotz Normänderung – Bußgeld 150 €, Ruf −1.`); break;
+  }
+  log(choice === 'USE' ? 'WARNING' : 'INFO', `📢 Rückruf ${name}: ${msg}`); return { ok: true, message: msg };
+}
+/** Wöchentlich (aus gearTick): neue Rückrufe, Sperr-Ende, Fristablauf, Dauerwirkung mangelhafter Chargen. Eigener Zufallsstrom. */
+export function recallTick(s: GameData, log: (t: 'INFO' | 'SUCCESS' | 'WARNING', x: string) => void, stage: number): void {
+  const g = s.gear; if (!g) return; g.recalls ??= []; const r = mulberry32(104729 * (s.day + 5));
+  // Sperre abgelaufen → Prüfungsergebnis
+  for (const rc of g.recalls) if (rc.status === 'OPEN' && rc.choice === 'BAN' && rc.banUntil !== undefined && s.day >= rc.banUntil) {
+    const p = productOf(s, rc.productId); const name = p?.name ?? 'Produkt'; delete g.banned?.[rc.productId];
+    if (rc.reason === 'NORM') { rc.status = 'DONE'; rc.result = `${name}: Prüfung bestanden, Charge freigegeben.`; log('SUCCESS', `📢 ${rc.result}`); }
+    else { const refund = Math.round(rc.value * 0.7); removeStock(g, rc.productId); s.cash += refund; s.monthSupplies = Math.max(0, s.monthSupplies - refund); book(s, 'GEAR_REFUND', refund, `Rückruf ${name}: Erstattung nach Prüfung`); rc.status = 'DONE'; rc.result = `${name}: Mangel bestätigt, ${refund} € erstattet (70 %).`; log('WARNING', `📢 ${rc.result}`); }
+  }
+  // Fristablauf (unbeantwortet = schlechteste Folge)
+  for (const rc of g.recalls) if (rc.status === 'OPEN' && rc.choice !== 'BAN' && s.day >= rc.expiresDay) resolveRecall(s, rc.id, 'WRITEOFF', log, true);
+  // Dauerwirkung: mangelhafte Charge im Einsatz
+  for (const id of [...(g.flagged ?? [])]) { if (stockOfProduct(s, id) <= 0) g.flagged = g.flagged!.filter((x) => x !== id); else s.reputation = clamp(s.reputation - 0.3, 0, 100); }
+  g.recalls = g.recalls.filter((x) => x.status === 'OPEN' || s.day - x.day <= 90).slice(-12);
+  // neuer Rückruf
+  if (s.day < RECALL.fromDay || openRecalls(s).length >= RECALL.maxOpen || s.day - (g.lastRecall ?? -99) < RECALL.cooldown || r() >= RECALL.chance) return;
+  const cand = g.products.filter((p) => stockOfProduct(s, p.id) > 0 && !g.banned?.[p.id] && !g.recalls!.some((x) => x.status === 'OPEN' && x.productId === p.id)).sort((a, b) => a.id.localeCompare(b.id)); if (!cand.length) return;
+  const p = cand[Math.floor(r() * cand.length)]; const units = stockOfProduct(s, p.id); const reason: RecallReason = r() < 0.65 ? 'DEFEKT' : 'NORM';
+  const rc: Recall = { id: `rc_${s.day}_${p.id}`, day: s.day, productId: p.id, firmId: p.firm, batch: `Charge ${String.fromCharCode(65 + Math.floor(r() * 26))}${s.day}`, reason, expiresDay: s.day + RECALL_DAYS, units, value: Math.round(units / p.pack * gearPackPrice(s, p.id) * 100) / 100, status: 'OPEN' };
+  g.recalls.push(rc); g.lastRecall = s.day; const f = firmOf(s, p.firm);
+  const why = reason === 'DEFEKT' ? 'wegen Fertigungsfehlern' : 'wegen geänderter Sicherheitsnormen';
+  if (stage <= 1) { // Einsteiger: Hersteller regelt es kostenlos
+    rc.status = 'DONE'; rc.choice = 'REPLACE'; rc.result = `${p.name}: ${f?.name ?? 'Hersteller'} ersetzt die Charge kostenlos.`; log('INFO', `📢 Rückruf ${why}: ${rc.result}`); return;
+  }
+  const t = `📢 Rückruf: ${f?.name ?? 'Hersteller'} ruft ${p.name} (${rc.batch}) ${why} zurück – ${units} Stück bei dir. Entscheide bis Tag ${rc.expiresDay + 1} (Inventar-Tab).`; g.news.unshift({ day: s.day, text: t }); log('WARNING', t);
+}

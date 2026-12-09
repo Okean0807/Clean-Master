@@ -1,3 +1,4 @@
+import { HallOfFame } from './ModeCard';
 import { useMemo } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -88,6 +89,7 @@ export default function TitleScreen() {
           <Btn size="lg" tone="ghost" onClick={() => setDialog('saves')} className="w-full" data-testid="title-saves">💾 Laden / Spielstände</Btn>
           <Btn size="lg" tone="ghost" onClick={() => setDialog('settings')} className="w-full" data-testid="title-settings">⚙️ Einstellungen</Btn>
           <Btn size="lg" tone="ghost" onClick={() => setDialog('help')} className="w-full" data-testid="title-help">❓ Hilfe & Info</Btn>
+          <HallOfFame />
         </nav>
       </main>
     </div>
