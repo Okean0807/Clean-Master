@@ -1,0 +1,117 @@
+/**
+ * v1.8 Fuhrpark: Autohaus (wöchentlich wechselnder Bestand), Ausbaustufen, Verkauf, feste Crews je Fahrzeug,
+ * Fahrzeugzuordnung je Einsatz (Crew → Fahrzeug, sonst Reihum), Beladungsplan (Slots + Nutzlast je Fahrzeug).
+ * Rein; Mutationen nur auf Kopien (Store ruft die Funktionen mit `cloneData`-Zustand auf).
+ */
+import type { ActiveContract, DealerOffer, FleetVehicle } from '../types/game';
+import type { GameData } from '../types/state';
+import { CAR_DEALER_OFFERS } from '../data/catalog';
+import { mulberry32 } from './rng';
+import { vehicleCap, backpackCap, usage, kgOf, type Capacity } from './loadout';
+
+export interface FleetCrew { id: string; name: string; vehicleId: string | null; driverId: string | null; memberIds: string[] }
+export const MAX_CREW_SIZE = 4;
+
+export type UpgradeId = 'REGALE' | 'LADEBODEN' | 'WARTUNG' | 'SPARPAKET';
+export const UPGRADES: Record<UpgradeId, { label: string; icon: string; cost: number; desc: string }> = {
+  REGALE: { label: 'Regalsystem', icon: '🗄', cost: 650, desc: '+8 Slots im Laderaum' },
+  LADEBODEN: { label: 'Verstärkter Ladeboden', icon: '🏋', cost: 900, desc: '+150 kg Nutzlast' },
+  WARTUNG: { label: 'Wartungsvertrag', icon: '🔧', cost: 480, desc: '−30 % Verschleiß je Fahrminute' },
+  SPARPAKET: { label: 'Spritspar-Paket', icon: '⛽', cost: 800, desc: '−12 % Kraftstoff' },
+};
+export const hasUpgrade = (v: Pick<FleetVehicle, 'upgrades'>, u: UpgradeId) => (v.upgrades ?? []).includes(u);
+export const wearFactor = (v: FleetVehicle) => (hasUpgrade(v, 'WARTUNG') ? 0.7 : 1);
+export const fuelFactor = (v: FleetVehicle) => (hasUpgrade(v, 'SPARPAKET') ? 0.88 : 1);
+
+// ---------- Autohaus ----------
+const MODELS: { cls: FleetVehicle['vehicleClass']; names: string[]; price: [number, number]; fuel: number; heavy: boolean; dealer: string; tier: DealerOffer['dealerTier'] }[] = [
+  { cls: 'KOMBI', names: ['Skoda Octavia Combi', 'Opel Astra Caravan', 'Ford Focus Turnier', 'Seat Leon ST'], price: [2400, 6800], fuel: 12, heavy: false, dealer: 'Auto-Basar Südstadt (Gebrauchtwagen)', tier: 'GEBRAUCHT' },
+  { cls: 'KASTENWAGEN', names: ['VW Caddy Maxi', 'Renault Kangoo Rapid', 'Citroën Berlingo Kasten', 'Fiat Doblò Cargo'], price: [7500, 17500], fuel: 10, heavy: false, dealer: 'Nutzfahrzeug-Zentrum Nord', tier: 'NUTZFAHRZEUG' },
+  { cls: 'TRANSPORTER_RAMPE', names: ['Mercedes Sprinter mit Rampe', 'VW Crafter mit Rampe', 'Iveco Daily mit Rampe', 'Ford Transit mit Rampe'], price: [18500, 34500], fuel: 14, heavy: true, dealer: 'FlexLease Gewerbepark & Transporter', tier: 'LEASING_PRO' },
+];
+export const weekOf = (day: number) => Math.floor(day / 7);
+/** Wöchentlich wechselnder Bestand: die drei festen Katalog-Angebote + 5 Inserate (2 Kombi, 2 Kastenwagen, 1 Transporter). Deterministisch je Woche. */
+export function dealerStock(day: number): DealerOffer[] {
+  const wk = weekOf(day); const r = mulberry32(90210 + wk * 7919); const out: DealerOffer[] = [...CAR_DEALER_OFFERS];
+  const slots = [0, 0, 1, 1, 2];
+  slots.forEach((mi, i) => {
+    const m = MODELS[mi]; const name = m.names[Math.floor(r() * m.names.length)];
+    const age = 1 + Math.floor(r() * 9); const km = 20000 + age * 22000 + Math.floor(r() * 30000);
+    const cond = Math.round(Math.max(48, 98 - age * 5.5 + r() * 8));
+    const price = Math.round((m.price[0] + (m.price[1] - m.price[0]) * (cond - 45) / 55 * (0.85 + r() * 0.3)) / 50) * 50;
+    out.push({
+      id: `lst_${wk}_${i}`, dealerName: m.dealer, dealerTier: m.tier, modelName: `${name} (${age} J., ${km.toLocaleString('de-DE')} km)`, vehicleClass: m.cls,
+      canCarryHeavyMachines: m.heavy, buyPrice: Math.max(1500, price), monthlyLease: Math.round(price / 52 + 25), leaseDownPayment: Math.round(price * 0.045),
+      dailyFuel: m.fuel + (age > 6 ? 1 : 0), initialCondition: cond, mileageKm: km, description: `Inserat der Woche ${wk + 1}: ${age} Jahre alt, Zustand ${cond} %.`,
+    });
+  });
+  return out;
+}
+export const findDealerOffer = (day: number, id: string) => dealerStock(day).find((o) => o.id === id);
+
+export const resaleValue = (v: FleetVehicle, day: number): number => {
+  if (v.acquisitionType === 'LEASE') return 0;
+  const age = Math.max(0, day - (v.boughtDay ?? day));
+  const base = v.buyPrice * (0.3 + 0.5 * (v.condition / 100)) * Math.max(0.55, 1 - age / 900);
+  const ups = (v.upgrades ?? []).reduce((a, u) => a + (UPGRADES[u as UpgradeId]?.cost ?? 0) * 0.4, 0);
+  return Math.round(base + ups);
+};
+export const leaseExitFee = (v: FleetVehicle) => Math.round(v.monthlyLease * 2);
+export const plateOf = (id: string) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `XY-${String.fromCharCode(65 + (h % 26))}${String.fromCharCode(65 + ((h >> 5) % 26))} ${100 + (h % 900)}`; };
+
+// ---------- Crews ----------
+export const crewList = (s: Pick<GameData, 'crews'>): FleetCrew[] => (Array.isArray(s.crews) ? s.crews : []);
+export const crewOfEmployee = (s: Pick<GameData, 'crews'>, empId: string) => crewList(s).find((c) => c.memberIds.includes(empId));
+export const crewOfVehicle = (s: Pick<GameData, 'crews'>, vehicleId: string) => crewList(s).find((c) => c.vehicleId === vehicleId);
+const canDrive = (s: Pick<GameData, 'employees'>, c: FleetCrew) => c.memberIds.some((id) => s.employees.find((e) => e.id === id)?.hasDrivingLicense);
+
+/** Prüft Crew-Änderungen (Führerschein, Größe, Doppelzuordnung). Gibt Fehlertext oder null. */
+export function validateCrewMember(s: GameData, crewId: string, empId: string): string | null {
+  const c = crewList(s).find((x) => x.id === crewId); const e = s.employees.find((x) => x.id === empId);
+  if (!c || !e) return 'Crew oder Mitarbeiter nicht gefunden.';
+  if (c.memberIds.includes(empId)) return null;
+  if (c.memberIds.length >= MAX_CREW_SIZE) return `Maximal ${MAX_CREW_SIZE} Personen je Crew.`;
+  const other = crewOfEmployee(s, empId); if (other && other.id !== crewId) return `${e.name} gehört schon zu „${other.name}“.`;
+  return null;
+}
+export function setCrewVehicleError(s: GameData, crewId: string, vehicleId: string | null): string | null {
+  const c = crewList(s).find((x) => x.id === crewId); if (!c) return 'Crew nicht gefunden.';
+  if (vehicleId === null) return null;
+  if (!s.fleet.some((v) => v.id === vehicleId)) return 'Fahrzeug nicht gefunden.';
+  const o = crewOfVehicle(s, vehicleId); if (o && o.id !== crewId) return `Das Fahrzeug gehört schon zur Crew „${o.name}“.`;
+  if (!canDrive(s, c)) return 'Niemand in der Crew hat einen Führerschein.';
+  return null;
+}
+
+/**
+ * Fahrzeug je Einsatz: Crew-Fahrzeug, sonst Reihum über freie (nicht gebundene) Fahrzeuge bzw. alle Fahrzeuge.
+ * Ohne Crews entspricht das dem früheren Verhalten (Reihum).
+ */
+export function assignVehicles(s: Pick<GameData, 'fleet' | 'crews' | 'employees'>, stops: ActiveContract[]): Map<string, FleetVehicle | null> {
+  const out = new Map<string, FleetVehicle | null>(); if (!s.fleet.length) { for (const c of stops) out.set(c.id, null); return out; }
+  const crews = crewList(s); const bound = new Set(crews.filter((c) => c.vehicleId).map((c) => c.vehicleId));
+  const free = s.fleet.filter((v) => !bound.has(v.id)); const pool = free.length ? free : s.fleet; let i = 0;
+  for (const c of stops) {
+    const cr = crews.find((x) => x.memberIds.includes(c.assignedEmployeeId));
+    const v = cr?.vehicleId && canDrive(s, cr) ? s.fleet.find((x) => x.id === cr.vehicleId) : undefined;
+    if (v) out.set(c.id, v); else { out.set(c.id, pool[i % pool.length]); i++; }
+  }
+  return out;
+}
+
+// ---------- Beladungsplan (Slots + kg je Fahrzeug über alle Stopps der Schicht) ----------
+export interface VehicleLoad { vehicle: FleetVehicle; crew: FleetCrew | null; stops: number; usedSlots: number; usedKg: number; cap: Capacity; overloaded: boolean; kgOver: number }
+export interface LoadNeeds { contractId: string; machineId: string | null; chemLiters: number; machineKg: number }
+/** Grobe Gesamtbeladung: einzigartige Geräte + Chemie aller Stopps (gleiche Logik der Einzelprüfung, nur summiert). */
+export function loadPlan(s: Pick<GameData, 'fleet' | 'crews' | 'employees' | 'machines'>, stops: ActiveContract[], needsOf: (c: ActiveContract) => LoadNeeds | null): VehicleLoad[] {
+  const map = assignVehicles(s, stops); const per = new Map<string, { v: FleetVehicle; list: LoadNeeds[] }>();
+  for (const c of stops) { const v = map.get(c.id); if (!v) continue; const n = needsOf(c); if (!n) continue; const e = per.get(v.id) ?? { v, list: [] }; e.list.push(n); per.set(v.id, e); }
+  return [...per.values()].map(({ v, list }) => {
+    const machines = [...new Set(list.map((n) => n.machineId).filter((x): x is string => !!x))];
+    const kg = machines.reduce((a, id) => a + kgOf({ kind: 'MACHINE', ref: id, qty: 1 }, s.machines), 0) + list.reduce((a, n) => a + Math.max(5, n.chemLiters * 1.2) * 1.05, 0) + 5 * list.length;
+    const slotsUsed = usage(machines.map((id) => ({ kind: 'MACHINE' as const, ref: id, qty: 1 })), s.machines).slots + list.reduce((a, n) => a + Math.ceil(Math.max(5, n.chemLiters * 1.2) / 5) + 1, 0);
+    const cap = vehicleCap(v);
+    return { vehicle: v, crew: crewOfVehicle(s, v.id) ?? null, stops: list.length, usedSlots: slotsUsed, usedKg: Math.round(kg), cap, overloaded: kg > cap.kg || slotsUsed > cap.slots, kgOver: Math.max(0, Math.round(kg - cap.kg)) };
+  });
+}
+export const driverBackpack = (s: Pick<GameData, 'employees'>, c: FleetCrew) => { const e = s.employees.find((x) => x.id === (c.driverId ?? c.memberIds[0])); return e ? backpackCap(e) : null; };

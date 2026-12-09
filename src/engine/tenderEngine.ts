@@ -12,6 +12,8 @@ import { book } from './ledger';
 import { liveCompetitor, liveCompetitors, reactToPlayer, worldCompetitors } from './competitors';
 import { certMatch } from './training';
 import { clamp, shuffle, uid, type Rng } from './rng';
+import { makeTenderCounter } from './tenderCounter';
+import { optionLoyalty, optionPriceFactor } from './serviceOptions';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
 export const MINIJOB_LIMIT = 603; // Verdienstgrenze Minijob (Annahme, an einer Stelle anpassbar)
@@ -120,7 +122,7 @@ function playerBid(s: GameData, session: ActiveTenderSession, market: number): T
   const emp = s.employees.find((e) => e.id === session.employeeId);
   const machine = session.machineId ? s.machines.find((m) => m.id === session.machineId) : undefined;
   const brand = CHEMICAL_BY_ID[session.brandId];
-  const hourly = Math.round(session.playerHourlyRateNet * pkg.rateMult * (session.playerQualityBonusAdded ? 0.97 : 1) * 100) / 100;
+  const hourly = Math.round(session.playerHourlyRateNet * pkg.rateMult * optionPriceFactor(o.options) * (session.playerQualityBonusAdded ? 0.97 : 1) * 100) / 100;
   const hours = estimateHours(o, emp, machine);
 
   let quality: number;
@@ -214,6 +216,7 @@ export function advanceTender(s: GameData, session: ActiveTenderSession, update:
   const winner = ranking[0];
   const me = bids.find((b) => b.competitorId === 'PLAYER')!;
   const won = winner.competitorId === 'PLAYER' && !me.disqualifiedDumping;
+  if (!won && !session.counter) { const counter = makeTenderCounter(bids, r); if (counter) return { session: { ...out, counter }, result: null }; } // v1.8: knapp unterlegen → Gegenangebot
   return { session: out, result: { won, winner, message: won ? `Zuschlag! Punkte ${winner.totalScore}.` : me.disqualifiedDumping ? `Ausgeschlossen: ${me.note}.` : `${winner.firmName} gewinnt (${winner.totalScore} Pkt. vs. deine ${me.totalScore}).` } };
 }
 
@@ -227,7 +230,7 @@ export function makeContract(s: GameData, offer: JobOffer, i: Pick<TenderInput, 
     estimatedHoursPerVisit: estimateHours(offer, emp, machine), selectedBrand: i.brandId, selectedPh: i.phGroup,
     assignedMachineId: i.partnerId ? null : i.machineId, assignedEmployeeId: i.partnerId ? '' : i.employeeId, scheduledDays: i.scheduledDays,
     subcontractedToPartner: !!i.partnerId, partnerCutPercent: i.partnerId ? firmSubCut(s, i.partnerId) : 0, partnerId: i.partnerId,
-    satisfaction: 70, clientLoyalty: 40 + (s.customers[offer.clientName] ? 20 : 0) + (i.loyaltyBonus ?? 0),
+    satisfaction: 70, clientLoyalty: 40 + (s.customers[offer.clientName] ? 20 : 0) + (i.loyaltyBonus ?? 0) + optionLoyalty(offer.options),
     customerStatus: s.customers[offer.clientName]?.status ?? 'NEUKUNDE', weeksActive: 0, cleanVisitsStreak: 0,
     hasKey: !!s.hq?.installedUpgrades.includes('SCHLUESSELTRESOR'),
   };

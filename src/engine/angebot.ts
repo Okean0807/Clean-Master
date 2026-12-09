@@ -1,0 +1,89 @@
+/**
+ * v1.8 Angebots-Rechner: Checkliste (Leistungsoptionen) → Stunden, Chemie, Zuschläge → Netto/USt/Brutto, Selbstkosten
+ * (Lohn inkl. Sozialabgaben, Fahrt, Chemie, Kraftstoff), prognostizierte Marge und Zuschlag-Wahrscheinlichkeit.
+ * Grundlage: aktuelle Marktpreise (Katalog × Konkurrenz-/Lieferantenindex). Rein, ohne Mutation.
+ */
+import type { ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
+import type { GameData } from '../types/state';
+import { CHEMICAL_BY_ID, PRICING_PACKAGES, marketRate } from '../data/catalog';
+import { ECON, chemLitersNeeded, estimateHours, firmSubCut, travelMinutes } from './simulation';
+import { SERVICE_OPTIONS, optionPriceFactor, withOptions, type ServiceOptionId } from './serviceOptions';
+import { liveCompetitors } from './competitors';
+import { activeWorldFirms } from './world';
+import { quickBidWinProbability } from './tenderEngine';
+import { chemPrice10L } from './suppliers';
+import { ROUTE } from './routing';
+import { clamp } from './rng';
+
+export const VAT_RATE = 0.19;
+export interface QuoteInput { empId?: string; partnerId?: string; machineId?: string | null; brandId: ChemicalBrandId; ph: PhGroup; rate: number; pkg: PricingPackageId; options: ServiceOptionId[] }
+export interface QuoteLine { label: string; value: number; kind: 'REV' | 'COST' | 'TOTAL' }
+export interface RivalRate { name: string; rate: number }
+export interface Quote {
+  offer: JobOffer; hours: number; market: number; marketScoped: number; effRate: number; revenueNet: number; vat: number; gross: number;
+  labor: number; travel: number; chem: number; fuel: number; partnerCut: number; costTotal: number; margin: number; marginPct: number;
+  winProb: number | null; winParts: { label: string; value: number }[]; rivals: RivalRate[]; lines: QuoteLine[]; warnings: string[]; chemLiters: number;
+}
+
+/** Erwartete Stundensätze der stärksten Konkurrenz (Katalog + Weltfirmen) für den Leistungsumfang. */
+export function rivalRates(s: GameData, offer: JobOffer, scopePct: number): RivalRate[] {
+  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId));
+  const cat = liveCompetitors(s).filter((f) => !f.acquiredBy && !s.ownedFirms.includes(f.id)).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * (f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 1 : f.tier === 'DUMPING' ? 0.4 : 0.7)) }));
+  const wld = activeWorldFirms(s).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * 0.7) }));
+  return [...cat, ...wld].map((x) => ({ ...x, rate: Math.round(x.rate * 100) / 100 })).sort((a, b) => a.rate - b.rate).slice(0, 3);
+}
+
+const SENS: Record<string, number> = { PRIVAT: 0.9, KLEINGEWERBE: 0.6, HAUSVERWALTUNG: 0.5, MITTELSTAND: 0.35, GROSSKONZERN: 0.25 };
+
+export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
+  const offer = withOptions(offer0, i.options);
+  const district = s.setup?.districts.find((d) => d.id === offer.districtId);
+  const market = marketRate(offer, district);
+  const scope = optionPriceFactor(i.options); const pk = PRICING_PACKAGES[i.pkg];
+  const emp = i.partnerId ? undefined : s.employees.find((e) => e.id === i.empId);
+  const machine = i.partnerId ? undefined : s.machines.find((m) => m.id === i.machineId);
+  const hours = estimateHours(offer, emp, machine);
+  const sub = !!offer.isSubcontractFromCorp;
+  const baseRate = sub ? market * (1 - (liveCompetitors(s).find((f) => f.id === 'c7')?.subcontractorCutPercent ?? 35) / 100) : i.rate * pk.rateMult;
+  const effRate = Math.round(baseRate * (sub ? 1 : scope) * 100) / 100;
+  const billedHours = pk.fixedPrice ? estimateHours(offer, undefined) : hours;
+  const revenueNet = billedHours * effRate;
+  const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? revenueNet * VAT_RATE : 0;
+  const partnerCut = i.partnerId ? revenueNet * (firmSubCut(s, i.partnerId) / 100) : 0;
+  const trav = travelMinutes(s, offer.districtId) / 60;
+  const wageF = emp && emp.employmentType !== 'INHABER' ? emp.hourlyGross * (1 + ECON.socialRate + ECON.leaveRate) : 0;
+  const labor = i.partnerId ? 0 : (hours + ECON.setupHoursPerVisit) * wageF;
+  const travel = i.partnerId ? 0 : trav * wageF;
+  const chemLiters = i.partnerId ? 0 : chemLitersNeeded(s, offer, i.brandId);
+  const chem = chemLiters * ((CHEMICAL_BY_ID[i.brandId] ? chemPrice10L(s, i.brandId) : 24) / 10);
+  const fuel = i.partnerId || !s.fleet.length ? 0 : trav * 60 * 2 * ROUTE.fuelPerMin;
+  const costTotal = labor + travel + chem + fuel + partnerCut;
+  const margin = revenueNet - costTotal;
+  const lines: QuoteLine[] = [
+    { label: `Leistung ${billedHours.toFixed(1)} h × ${effRate.toFixed(2)} €/h`, value: revenueNet, kind: 'REV' },
+    { label: `Umsatzsteuer ${s.setup?.taxStatus === 'REGELBESTEUERUNG' ? '19 %' : '(Kleinunternehmer: keine)'}`, value: vat, kind: 'REV' },
+    { label: 'Lohn inkl. Sozialabgaben & Rüstzeit', value: -labor, kind: 'COST' }, { label: 'Fahrtlohn', value: -travel, kind: 'COST' },
+    { label: `Chemie ${chemLiters.toFixed(1)} L`, value: -chem, kind: 'COST' }, { label: 'Kraftstoff', value: -fuel, kind: 'COST' },
+    ...(partnerCut ? [{ label: 'Partner-Abzug', value: -partnerCut, kind: 'COST' as const }] : []),
+    { label: 'Prognostizierte Marge/Einsatz', value: margin, kind: 'TOTAL' },
+  ];
+  const warnings: string[] = [];
+  const brand = CHEMICAL_BY_ID[i.brandId];
+  if (i.options.includes('ECO') && !brand?.ecoCertified) warnings.push('Eco-Option gewählt, aber das Mittel ist nicht eco-zertifiziert.');
+  if (i.options.includes('DESINFEKTION') && !brand?.disinfectionRki) warnings.push('Desinfektion ohne RKI-Mittel: Qualität leidet (−30).');
+  if (machine && offer.maxNoiseDb !== undefined && machine.noiseDb > offer.maxNoiseDb) warnings.push(`${machine.name} ist zu laut (${machine.noiseDb} dB > ${offer.maxNoiseDb} dB).`);
+  if (!pk.fixedPrice && margin < 0) warnings.push('Negative Marge – der Auftrag kostet Geld.');
+  // Zuschlag-Wahrscheinlichkeit
+  const scopePct = scope - 1;
+  const rivals = rivalRates(s, offer, scopePct);
+  let winProb: number | null = null; const winParts: Quote['winParts'] = [];
+  if (!sub && !offer.isSubcontractFromCorp) {
+    const partner = i.partnerId ? liveCompetitors(s).find((f) => f.id === i.partnerId) : undefined;
+    const base = quickBidWinProbability(s, offer, effRate / scope, partner); winParts.push({ label: 'Preis vs. Markt, Ruf, Vertrieb', value: base });
+    const fit = clamp(i.options.reduce((a, id) => a + 0.05 * (SERVICE_OPTIONS[id]?.fit(offer) ?? 0), 0), 0, 0.15); if (fit) winParts.push({ label: 'Leistungsumfang passt zum Kunden', value: fit });
+    const over = -(SENS[offer.segment] ?? 0.5) * Math.max(0, scopePct - 0.2) * 0.8; if (over < -0.001) winParts.push({ label: 'Zu viele Extras für die Zielgruppe', value: Math.round(over * 100) / 100 });
+    const low = rivals[0]?.rate; const rv = low && effRate > low * 1.05 ? -Math.min(0.12, (effRate / low - 1.05) * 0.8) : 0; if (rv) winParts.push({ label: `Konkurrenz günstiger (${rivals[0].name})`, value: Math.round(rv * 100) / 100 });
+    winProb = clamp(base + fit + over + rv, 0.02, 0.95);
+  }
+  return { offer, hours, market, marketScoped: Math.round(market * scope * 100) / 100, effRate, revenueNet: Math.round(revenueNet * 100) / 100, vat: Math.round(vat * 100) / 100, gross: Math.round((revenueNet + vat) * 100) / 100, labor, travel, chem, fuel, partnerCut, costTotal, margin: Math.round(margin * 100) / 100, marginPct: revenueNet > 0 ? Math.round((margin / revenueNet) * 1000) / 10 : 0, winProb, winParts, rivals, lines, warnings, chemLiters };
+}

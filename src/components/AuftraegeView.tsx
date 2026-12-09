@@ -10,6 +10,10 @@ import { ChemPassportView } from './Passport';
 import { ReqIcons, RoomScene } from './Visuals';
 import { CERT_LABEL, hasCert, relevantCerts } from '../engine/training';
 import Hint from './Hint';
+import { quote } from '../engine/angebot';
+import { OPTION_IDS, SERVICE_OPTIONS, type ServiceOptionId } from '../engine/serviceOptions';
+import { stageOf } from '../engine/stage';
+import { counterEffect } from '../engine/tenderCounter';
 import { TIME, timeBudgetHours } from '../engine/roomModel';
 import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counterOffers';
 import { DISTRICT_LABEL } from '../engine/cityGenerator';
@@ -34,6 +38,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
   const [partnerId, setPartner] = useState('');
   const [qBonus, setQB] = useState(false);
   const [deep, setDeep] = useState(false);
+  const [opts, setOpts] = useState<ServiceOptionId[]>([]);
   const [msg, setMsg] = useState('');
   const emp = s.employees.find((e) => e.id === empId);
   const machine = s.machines.find((m) => m.id === machineId);
@@ -43,7 +48,9 @@ function OfferRow({ offer }: { offer: JobOffer }) {
   const stock = s.chemicals.find((c) => c.brandId === brand && c.phGroup === ph)?.litersRemaining ?? 0;
   const need = chemLitersNeeded(s, offer, brand);
   const compat = PH_COMPAT[offer.surface][ph];
-  const input = { offerId: offer.id, employeeId: partnerId ? '' : empId, pricingPackage: pkg, hourlyRateNet: rate, brandId: brand, phGroup: ph, machineId: partnerId ? null : machineId || null, partnerId: partnerId || undefined, qualityBonus: qBonus, freeDeepClean: deep };
+  const input = { offerId: offer.id, employeeId: partnerId ? '' : empId, pricingPackage: pkg, hourlyRateNet: rate, brandId: brand, phGroup: ph, machineId: partnerId ? null : machineId || null, partnerId: partnerId || undefined, qualityBonus: qBonus, freeDeepClean: deep, options: opts };
+  const complex = stageOf(s.day, s.guidance) >= 3 && !offer.isUrgentNotdienst && !sub;
+  const q = complex && (empId || partnerId) ? quote(s as never, offer, { empId, partnerId: partnerId || undefined, machineId: machineId || null, brandId: brand, ph, rate, pkg, options: opts }) : null;
   const pk = PRICING_PACKAGES[pkg];
   const eff = sub ? rate : rate * pk.rateMult;
   const partner = partnerId ? liveCompetitors(s).find((f) => f.id === partnerId) : undefined;
@@ -126,6 +133,28 @@ function OfferRow({ offer }: { offer: JobOffer }) {
           </div>
         )}
 
+        {complex && (
+          <div className="mt-3 rounded-lg bg-slate-900/70 p-2.5">
+            <div className="mb-1 text-xs font-semibold text-slate-300">🧾 Leistungsumfang <span className="font-normal text-slate-500">– mehr Leistung = höherer Preis, mehr Zeit & Chemie, bessere Kundenbindung</span></div>
+            <div className="grid gap-1 sm:grid-cols-2">
+              {OPTION_IDS.map((id) => { const d = SERVICE_OPTIONS[id]; return (
+                <label key={id} className="flex items-start gap-1.5 text-xs text-slate-300" title={d.desc}><input type="checkbox" className="mt-0.5" checked={opts.includes(id)} onChange={(e) => setOpts(e.target.checked ? [...opts, id] : opts.filter((x) => x !== id))} /><span>{d.icon} {d.label} <span className="text-slate-500">{d.pricePct ? `+${Math.round(d.pricePct * 100)} % Preis` : ''}</span></span></label>); })}
+            </div>
+          </div>
+        )}
+        {q && (
+          <div className="mt-2 rounded-lg bg-slate-900/70 p-2.5 text-xs" aria-label="Angebotsrechnung">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-4">
+              <div><span className="text-slate-400">Netto</span> <b>{eur(q.revenueNet)}</b></div><div><span className="text-slate-400">USt</span> {eur(q.vat)}</div><div><span className="text-slate-400">Brutto</span> <b>{eur(q.gross)}</b></div>
+              <div><span className="text-slate-400">Prognose-Marge</span> <b className={q.margin < 0 ? 'text-rose-400' : 'text-emerald-400'}>{eur(q.margin)} ({q.marginPct} %)</b></div>
+            </div>
+            <ul className="mt-1.5 space-y-0.5">{q.lines.map((l, i) => <li key={i} className={`flex justify-between gap-2 ${l.kind === 'TOTAL' ? 'border-t border-slate-700 pt-0.5 font-semibold' : l.kind === 'COST' ? 'text-slate-400' : ''}`}><span>{l.label}</span><span>{eur(l.value)}</span></li>)}</ul>
+            {q.winProb !== null && <div className="mt-1.5">🎯 Zuschlag-Chance <b>{Math.round(q.winProb * 100)} %</b>{q.winParts.length > 0 && <span className="text-slate-500"> ({q.winParts.map((w) => `${w.label} ${w.value > 0 ? '+' : ''}${w.value}`).join(' · ')})</span>}</div>}
+            {q.rivals.length > 0 && <div className="mt-1 text-slate-400">Konkurrenz (€/h): {q.rivals.map((r) => `${r.name} ${r.rate.toFixed(2)}`).join(' · ')}</div>}
+            {q.warnings.map((w, i) => <div key={i} className="mt-0.5 text-amber-400">⚠ {w}</div>)}
+          </div>
+        )}
+
         {/* Wirkung der Wahl */}
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 Marge/Einsatz</div><div className={`text-base font-bold ${!ready ? 'text-slate-500' : margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{ready ? `${margin >= 0 ? '+' : ''}${eur(margin)}` : '–'}</div><div className="text-[0.6875rem] text-slate-500">Erlös {eur(revenue)} − Lohn {eur(wage)}</div></div>
@@ -193,7 +222,15 @@ function TenderPanel() {
           </li>
         ))}
       </ol>
-      {me && (
+      {t.counter && (
+        <div className="mt-3 rounded-lg border border-violet-700 bg-violet-950/40 p-3 text-sm">
+          <b>🤝 Gegenangebot:</b> Du liegst nur {t.counter.gap} Punkte hinter {t.counter.winnerName}. {t.counter.note}
+          <div className="mt-2 grid gap-2 sm:grid-cols-4">
+            {(['PRICE', 'SERVICE', 'BOTH', 'DECLINE'] as const).map((c) => { const e = counterEffect(t.counter!, c); return <Btn key={c} size="sm" tone={c === 'DECLINE' ? 'ghost' : 'primary'} onClick={() => { const r = s.answerTenderCounter(c); alert(r.message); }}>{c === 'PRICE' ? `Preis −${e.price} %` : c === 'SERVICE' ? `Service +${e.quality} Q` : c === 'BOTH' ? `Beides (−${e.price} %, +${e.quality} Q)` : 'Ablehnen'}</Btn>; })}
+          </div>
+        </div>
+      )}
+      {me && !t.counter && (
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <Field label="Neuer Stundensatz"><input type="number" step="0.5" value={cur} onChange={(e) => setRate(+e.target.value)} className="field w-28" /></Field>
           <Btn onClick={() => { const r = s.advanceTender({ hourlyRateNet: cur }); setRate(null); alert(r.message); }}>{t.round === 2 ? 'Finale Runde 3 → Entscheidung' : `Weiter zu Runde ${t.round + 1}`}</Btn>

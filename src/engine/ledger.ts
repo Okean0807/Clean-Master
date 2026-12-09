@@ -7,11 +7,11 @@ import type { GameData } from '../types/state';
 
 export type LedgerCat =
   // Einnahmen
-  | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'REV_B2B' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE'
+  | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'REV_B2B' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE' | 'FIRM_SALE'
   // Ausgaben
   | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
   | 'MARKETING' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
-  | 'TRAINING' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE';
+  | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE';
 
 export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; icon: string }> = {
   REV_INVOICE: { label: 'Bezahlte Rechnungen', income: true, icon: '🧾' },
@@ -21,7 +21,8 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   REV_B2B: { label: 'Firmen-Kooperation (Aushilfe/Vermietung)', income: true, icon: '🤝' },
   VAT_IN: { label: 'Umsatzsteuer vereinnahmt', income: true, icon: '🏛' },
   HOLDINGS: { label: 'Beteiligungsgewinne', income: true, icon: '🤝' },
-  ASSET_SALE: { label: 'Verkauf (Geräte)', income: true, icon: '♻️' },
+  ASSET_SALE: { label: 'Verkauf (Geräte, Fahrzeuge)', income: true, icon: '♻️' },
+  FIRM_SALE: { label: 'Firmenverkauf (Kaufpreis)', income: true, icon: '🏁' },
   WAGES: { label: 'Löhne (Einsatzstunden)', income: false, icon: '👷' },
   SOCIAL: { label: 'Sozialabgaben & Urlaub', income: false, icon: '🩺' },
   IDLE: { label: 'Leerlauf (Garantiestunden)', income: false, icon: '⏳' },
@@ -45,6 +46,7 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   TRAINING: { label: 'Weiterbildung (Kurse)', income: false, icon: '🎓' },
   B2B_COST: { label: 'Firmen-Kooperation (Einkauf/Aushilfe)', income: false, icon: '🤝' },
   UNION: { label: 'Gewerkschaft & Tarif (Zuschläge)', income: false, icon: '✊' },
+  WORKS: { label: 'Betriebsrat (Wahl, Freistellung, Vereinbarungen)', income: false, icon: '🗳' },
   EVENTS: { label: 'Bußgelder & Kulanz', income: false, icon: '⚖️' },
   CONCESSIONS: { label: 'Zugeständnisse an Kunden', income: false, icon: '🎁' },
   ACQUISITIONS: { label: 'Firmenübernahmen', income: false, icon: '🏢' },

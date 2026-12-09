@@ -267,6 +267,11 @@ export interface FleetVehicle {
   monthlyLease: number;
   dailyFuel: number;
   condition: number;
+  /** v1.8: Kennzeichen, Kilometerstand, Ausbaustufen (Regale, Ladeboden …), Kaufdatum (Tag). */
+  plate?: string;
+  mileageKm?: number;
+  upgrades?: string[];
+  boughtDay?: number;
 }
 
 export interface DealerOffer {
@@ -282,6 +287,7 @@ export interface DealerOffer {
   dailyFuel: number;
   initialCondition: number;
   description: string;
+  mileageKm?: number;
 }
 
 export interface FounderLifeState {
@@ -311,6 +317,8 @@ export interface JobOffer {
   isSubcontractFromCorp?: boolean;
   /** v1.7: „heißer“ Auftrag, den eine Firma in Schwierigkeiten abgeben musste (weniger Konkurrenz). */
   hotFrom?: string;
+  /** v1.8: gewählte Leistungsoptionen des Angebots (Checkliste). */
+  options?: string[];
   expiresInDays: number;
 }
 
@@ -432,6 +440,8 @@ export interface FounderSetup {
   hqPremiseType: HqPremiseType;
   /** Fahrzeug zum Start: ÖPNV (kein Auto), Privat-Kombi oder Gebraucht-Kombi (3.200 €). */
   transport?: 'OEPNV' | 'PRIVAT_KOMBI' | 'GEBRAUCHT_KOMBI';
+  /** v1.8: gewähltes Gesicht des Gründers (optional). */
+  face?: import('../engine/people').FaceSpec;
   /** Beim Start gekaufte Standort-Module. */
   hqUpgrades?: HqUpgradeId[];
   cityName: string;
@@ -480,6 +490,9 @@ export interface ActiveTenderSession {
   partnerCutPercent: number;
   partnerId?: string;
   bids: TenderBid[];
+  /** v1.8: Nachverhandlung nach Runde 3 (knapp unterlegen). */
+  counter?: import('../engine/tenderCounter').TenderCounter;
+  options?: string[];
 }
 
 export type ClothColor = 'ROT' | 'GELB' | 'BLAU' | 'GRUEN';

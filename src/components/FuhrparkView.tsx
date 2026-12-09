@@ -1,0 +1,107 @@
+import { useState } from 'react';
+import { useGameStore } from '../store/useGameStore';
+import { CLASS_LABEL, VEHICLE_CAP, vehicleCap } from '../engine/loadout';
+import { UPGRADES, crewList, crewOfVehicle, dealerStock, leaseExitFee, loadPlan, resaleValue, weekOf, type UpgradeId } from '../engine/fleetOps';
+import { groupTours } from '../engine/routing';
+import { buildNeeds } from '../engine/simulation';
+import { Avatar, VehicleSvg } from './Visuals';
+import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
+
+const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
+
+export default function FuhrparkView() {
+  const s = useGameStore();
+  const [name, setName] = useState('');
+  const stock = dealerStock(s.day); const crews = crewList(s);
+  const groups = groupTours(s);
+  const plan = loadPlan(s, groups.flatMap((g) => g.tour.order), (c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e) return null; const n = buildNeeds(s, c, e, c.assignedMachineId); return { contractId: c.id, machineId: n.machineId, chemLiters: n.chemLiters, machineKg: 0 }; });
+  const free = (id: string) => !crews.some((c) => c.memberIds.includes(id));
+  return (
+    <div>
+      <PageHeader title="🚐 Fuhrpark & Autohaus" hint="Kaufen, leasen, ausbauen – und feste Crews je Fahrzeug festlegen. Eine Crew teilt sich Fahrzeug, Tour und Beladung.">Jedes Fahrzeug hat Slots (Laderaum) und Nutzlast (kg). Crews fahren immer mit „ihrem“ Fahrzeug – ohne Crew wird reihum zugeteilt.</PageHeader>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="🏪 Autohaus" subtitle={`Angebote der Woche ${weekOf(s.day) + 1} – der Bestand wechselt jeden Montag.`}>
+          <ul className="space-y-2">
+            {stock.map((o) => (
+              <li key={o.id} className="subcard p-2.5 text-sm">
+                <div className="flex items-start gap-2">
+                  <VehicleSvg cls={o.vehicleClass} size={72} />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{o.modelName}</div>
+                    <div className="text-xs text-slate-400">{o.dealerName}</div>
+                    <div className="mt-1 flex flex-wrap gap-1"><Badge>{CLASS_LABEL[o.vehicleClass]}</Badge><Badge tone="sky">{VEHICLE_CAP[o.vehicleClass].slots} Slots · {VEHICLE_CAP[o.vehicleClass].kg} kg</Badge><Badge tone={o.initialCondition >= 80 ? 'green' : o.initialCondition >= 60 ? 'amber' : 'red'}>Zustand {o.initialCondition} %</Badge>{o.canCarryHeavyMachines && <Badge tone="violet">Rampe</Badge>}<Badge>⛽ {o.dailyFuel} €/Tag</Badge></div>
+                  </div>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2"><Btn size="sm" onClick={() => say(s.acquireVehicle(o, 'BUY'))}>Kaufen · {eur(o.buyPrice)}</Btn><Btn size="sm" tone="ghost" onClick={() => say(s.acquireVehicle(o, 'LEASE'))}>Leasen · {eur(o.leaseDownPayment)} + {eur(o.monthlyLease)}/M</Btn></div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <div className="space-y-4">
+          <Card title={`🚗 Mein Fuhrpark (${s.fleet.length})`}>
+            {!s.fleet.length && <Empty icon="🚶">Noch kein Fahrzeug – Anfahrt per ÖPNV dauert ×1,7 länger.</Empty>}
+            <div className="space-y-2">
+              {s.fleet.map((v) => {
+                const cap = vehicleCap(v); const cr = crewOfVehicle(s, v.id); const pl = plan.find((p) => p.vehicle.id === v.id);
+                return (
+                  <div key={v.id} className="subcard p-2.5 text-sm">
+                    <div className="flex items-start gap-2">
+                      <VehicleSvg cls={v.vehicleClass} size={64} broken={v.condition < 25} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1"><b className="truncate">{v.modelName}</b><span className="rounded bg-slate-800 px-1.5 text-[0.6875rem] text-slate-300 ring-1 ring-slate-600">{v.plate ?? '—'}</span></div>
+                        <div className="mt-1 flex flex-wrap gap-1"><Badge tone={v.acquisitionType === 'LEASE' ? 'violet' : 'slate'}>{v.acquisitionType === 'LEASE' ? 'Leasing' : 'Eigentum'}</Badge><Badge tone="sky">{cap.slots} Slots · {cap.kg} kg</Badge>{cr ? <Badge tone="green">👥 {cr.name}</Badge> : <Badge>ohne Crew</Badge>}{(v.mileageKm ?? 0) > 0 && <Badge>{(v.mileageKm ?? 0).toLocaleString('de-DE')} km</Badge>}</div>
+                      </div>
+                    </div>
+                    <div className="my-1.5"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Zustand" right={`${Math.round(v.condition)} %`} /></div>
+                    {pl && <div className="my-1.5"><Bar value={Math.min(100, (pl.usedKg / pl.cap.kg) * 100)} tone={pl.overloaded ? 'red' : 'sky'} label="Beladung nächste Schicht" right={`${pl.usedKg}/${pl.cap.kg} kg · ${pl.usedSlots}/${pl.cap.slots} Slots`} /></div>}
+                    <div className="flex flex-wrap gap-1.5">
+                      {(Object.keys(UPGRADES) as UpgradeId[]).map((u) => { const has = (v.upgrades ?? []).includes(u); return <Btn key={u} size="sm" tone="ghost" disabled={has} title={UPGRADES[u].desc} onClick={() => say(s.upgradeVehicle(v.id, u))}>{UPGRADES[u].icon} {UPGRADES[u].label}{has ? ' ✓' : ` · ${eur(UPGRADES[u].cost)}`}</Btn>; })}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <Btn size="sm" tone="ghost" onClick={() => say(s.serviceVehicle(v.id))}>🔧 Inspektion · 150 €</Btn>
+                      <Btn size="sm" tone="ghost" onClick={() => { if (confirm(v.acquisitionType === 'LEASE' ? `Leasing vorzeitig beenden (Gebühr ${eur(leaseExitFee(v))})?` : `Für ${eur(resaleValue(v, s.day))} verkaufen?`)) say(s.sellVehicle(v.id)); }}>{v.acquisitionType === 'LEASE' ? `Rückgabe · ${eur(leaseExitFee(v))}` : `Verkaufen · ${eur(resaleValue(v, s.day))}`}</Btn>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
+
+        <Card title={`👥 Crews (${crews.length}/6)`} subtitle="Eine Crew gehört zu einem Fahrzeug; wer fährt, braucht einen Führerschein." className="lg:col-span-2">
+          <div className="mb-3 flex gap-2"><input className="field max-w-xs" placeholder="Name der Crew (z. B. Nord)" value={name} onChange={(e) => setName(e.target.value)} /><Btn size="sm" onClick={() => { say(s.createCrew(name)); setName(''); }}>+ Crew anlegen</Btn></div>
+          {!crews.length && <Empty icon="👥">Noch keine Crew – Einsätze werden reihum auf die Fahrzeuge verteilt.</Empty>}
+          <div className="grid gap-3 md:grid-cols-2">
+            {crews.map((c) => (
+              <div key={c.id} className="subcard p-2.5 text-sm">
+                <div className="flex items-center justify-between"><b>{c.name}</b><Btn size="sm" tone="ghost" onClick={() => s.deleteCrew(c.id)}>Auflösen</Btn></div>
+                <div className="mt-2 flex flex-wrap gap-2">{c.memberIds.map((id) => { const e = s.employees.find((x) => x.id === id); if (!e) return null; return (
+                  <span key={id} className="flex items-center gap-1 rounded-full bg-slate-800 py-0.5 pl-0.5 pr-2 text-xs ring-1 ring-slate-700"><Avatar name={e.name} size={22} age={e.age} exhaustion={e.exhaustion} morale={e.morale} /> {e.name.split(' ')[0]}{e.hasDrivingLicense ? ' 🚗' : ''}{c.driverId === id ? ' (Fahrer)' : ''}
+                    <button aria-label={`${e.name} entfernen`} className="ml-1 text-slate-400 hover:text-rose-300" onClick={() => say(s.setCrewMember(c.id, id, false))}>✕</button></span>); })}</div>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <select aria-label="Mitglied hinzufügen" className="field" value="" onChange={(e) => e.target.value && say(s.setCrewMember(c.id, e.target.value, true))}><option value="">+ Mitglied…</option>{s.employees.filter((e) => free(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
+                  <select aria-label="Fahrzeug der Crew" className="field" value={c.vehicleId ?? ''} onChange={(e) => say(s.setCrewVehicle(c.id, e.target.value || null))}><option value="">Kein Fahrzeug</option>{s.fleet.map((v) => <option key={v.id} value={v.id}>{v.modelName.slice(0, 28)}{crewOfVehicle(s, v.id) && crewOfVehicle(s, v.id)!.id !== c.id ? ' (belegt)' : ''}</option>)}</select>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card title="🧭 Touren & Beladung der nächsten Schicht" className="lg:col-span-2">
+          {!groups.length ? <Empty icon="🗺">Keine Einsätze in der nächsten Schicht.</Empty> : (
+            <div className="grid gap-2 md:grid-cols-2">
+              {groups.map((g) => { const pl = plan.find((p) => p.vehicle.id === g.vehicle?.id); return (
+                <div key={g.key} className="subcard p-2.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-1"><b>{g.vehicle ? g.vehicle.modelName.slice(0, 30) : 'Ohne Fahrzeug'}</b><span className="flex gap-1">{g.crew && <Badge tone="green">👥 {g.crew.name}</Badge>}<Badge tone="sky">🚗 {g.tour.total} min</Badge></span></div>
+                  <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs text-slate-300">{g.tour.order.map((c, i) => <li key={c.id}>{c.offer.title} <span className="text-slate-500">(+{g.tour.legs[i]} min)</span></li>)}</ol>
+                  {pl && <div className="mt-1.5 text-xs">{pl.overloaded ? <span className="text-rose-300">⚠ Überladen ({pl.usedKg}/{pl.cap.kg} kg, {pl.usedSlots}/{pl.cap.slots} Slots) – Verschleiß +25 %.</span> : <span className="text-slate-400">Beladung {pl.usedKg}/{pl.cap.kg} kg · {pl.usedSlots}/{pl.cap.slots} Slots</span>}</div>}
+                </div>
+              ); })}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

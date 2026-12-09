@@ -1,6 +1,7 @@
-import type { ActiveContract, ShiftType } from '../types/game';
+import type { ActiveContract, FleetVehicle, ShiftType } from '../types/game';
 import type { GameData } from '../types/state';
 import { clamp } from './rng';
+import { assignVehicles, crewOfEmployee, type FleetCrew } from './fleetOps';
 
 /** v1.5 Routenplanung: Schicht-Tour (Firmensitz → Stopps → zurück), manuell oder automatisch. Rein, ohne Mutation. */
 export type RouteMode = 'AUTO' | 'MANUAL';
@@ -100,4 +101,13 @@ export function conflicts(cell: ActiveContract[]): Set<string> {
   const seen = new Map<string, number>(); const bad = new Set<string>();
   for (const c of cell) { seen.set(c.assignedEmployeeId, (seen.get(c.assignedEmployeeId) ?? 0) + 1); if ((seen.get(c.assignedEmployeeId) ?? 0) > 1) bad.add(c.assignedEmployeeId); }
   return bad;
+}
+
+/** v1.8: Touren je Fahrzeug/Crew. Ohne Fahrzeug oder mit einem Fahrzeug entspricht das genau `tourFor`. */
+export interface TourGroup { key: string; vehicle: FleetVehicle | null; crew: FleetCrew | null; tour: Tour }
+export function groupTours(s: GameData, day = s.day, shift = s.shift): TourGroup[] {
+  const stops = dueContracts(s, day, shift); if (!stops.length) return [];
+  const veh = assignVehicles(s, stops); const by = new Map<string, ActiveContract[]>();
+  for (const c of stops) { const k = veh.get(c.id)?.id ?? 'none'; by.set(k, [...(by.get(k) ?? []), c]); }
+  return [...by.entries()].map(([key, list]) => ({ key, vehicle: veh.get(list[0].id) ?? null, crew: crewOfEmployee(s, list[0].assignedEmployeeId) ?? null, tour: planTour(s, list, s.routeMode ?? 'AUTO', s.routeOrder ?? []) }));
 }

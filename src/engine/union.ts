@@ -25,7 +25,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface RiskPart { label: string; value: number }
 /** Streik-Risiko 0–100 mit Zusammensetzung (für die Anzeige). */
-export function strikeRisk(s: Pick<GameData, 'union' | 'employees' | 'teamClimate'>): { risk: number; parts: RiskPart[] } {
+export function strikeRisk(s: Pick<GameData, 'union' | 'employees' | 'teamClimate'> & Partial<Pick<GameData, 'works'>>): { risk: number; parts: RiskPart[] } {
   const u = s.union ?? initialUnion(); const crew = crewOf(s);
   const overwork = crew.length ? crew.filter((e) => e.exhaustion >= 80).length / crew.length : 0;
   const parts: RiskPart[] = [
@@ -34,6 +34,7 @@ export function strikeRisk(s: Pick<GameData, 'union' | 'employees' | 'teamClimat
     { label: 'Überlastung im Team', value: overwork * 30 },
     { label: 'Beziehung zur Gewerkschaft', value: u.relation < 35 ? 10 : 0 },
     { label: 'Tarifzugeständnisse', value: -u.tariffSteps * 4 },
+    ...(s.works?.status === 'AKTIV' && s.works.members.length ? [{ label: 'Betriebsrat vermittelt', value: -12 }] : []),
   ];
   return { risk: Math.round(clamp(parts.reduce((a, p) => a + p.value, 0), 0, 100)), parts };
 }

@@ -1,3 +1,5 @@
+import FaceEditor from './FaceEditor';
+import type { FaceSpec } from '../engine/people';
 import { useMemo, useState } from 'react';
 import type { FounderSetup, HqPremiseType, HqUpgradeId, ScenarioId } from '../types/game';
 import { CAPITAL_TIERS, HQ_PREMISES, HQ_UPGRADES, SCENARIOS } from '../data/catalog';
@@ -30,6 +32,7 @@ export default function StartWizard() {
   const [scenarioId, setScenarioId] = useState<ScenarioId>('FREIES_SPIEL');
   const [companyName, setCompanyName] = useState('Glanz & Gloria Gebäudeservice');
   const [founderName, setFounderName] = useState('Alex Berg');
+  const [face, setFace] = useState<FaceSpec | null>(null);
   const [hasAusbildung, setAus] = useState(true);
   const [hasExperience, setExp] = useState(false);
   const [capitalTier, setCap] = useState<FounderSetup['capitalTier']>('MITTELWEG');
@@ -47,7 +50,7 @@ export default function StartWizard() {
 
   const submit = () =>
     startGame({
-      scenarioId, companyName: companyName.trim(), founderName: founderName.trim(), hasAusbildung, hasExperience,
+      scenarioId, companyName: companyName.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, hasExperience,
       capitalTier, germanLevel, taxStatus, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
     });
@@ -68,6 +71,7 @@ export default function StartWizard() {
           <Field label="Firmenname"><input className="field" value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></Field>
           <Field label="Dein Name"><input className="field" value={founderName} onChange={(e) => setFounderName(e.target.value)} /></Field>
         </div>
+        <details className="mt-3 rounded-lg bg-slate-900/60 p-2"><summary className="cursor-pointer text-sm text-sky-400">🎨 Aussehen des Gründers (optional)</summary><div className="mt-2"><FaceEditor name={founderName} face={face} onChange={setFace} /></div></details>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Choice value={hasAusbildung ? 'A' : 'Q'} onChange={(v) => setAus(v === 'A')} options={[{ v: 'A', label: 'Ausbildung', hint: 'Gebäudereiniger/in – Chemie & Qualität +' }, { v: 'Q', label: 'Quereinsteiger', hint: 'Kein Fachwissen, dafür flexibel' }]} />
           <Choice value={hasExperience ? 'E' : 'N'} onChange={(v) => setExp(v === 'E')} options={[{ v: 'E', label: 'Berufserfahrung', hint: 'Tempo & Routine +' }, { v: 'N', label: 'Keine Erfahrung' }]} />

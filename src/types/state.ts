@@ -16,6 +16,11 @@ import type { CommsState } from '../engine/commsCore';
 import type { TrainingSession } from '../engine/training';
 import type { UnionState } from '../engine/union';
 import type { CrewState } from '../engine/crew';
+import type { FleetCrew } from '../engine/fleetOps';
+import type { SupplierState } from '../engine/suppliers';
+import type { WorksState } from '../engine/betriebsrat';
+import type { HistoryEntry, SaleState } from '../engine/valuation';
+import type { FaceSpec } from '../engine/people';
 import type { GuidanceId } from '../store/useSettingsStore';
 
 export interface MonthReport {
@@ -73,6 +78,12 @@ export interface GameData {
   training: TrainingSession[]; // v1.7: gebuchte/laufende Kurse (Weiterbildung)
   union: UnionState; // v1.7: Gewerkschafts-Beziehung, Druck, Tarif, Streik
   crew: CrewState; // v1.7: Bindungen im Team, Schichttausch
+  crews: FleetCrew[]; // v1.8: feste Crews (Fahrer + Team) je Fahrzeug
+  suppliers: SupplierState; // v1.8: Hersteller-Markt (Chemie/Technik): Preise, Releases, Engpässe, Exklusivverträge
+  works: WorksState; // v1.8: Betriebsrat (BetrVG)
+  history: HistoryEntry[]; // v1.8: Entwicklung je Monat (Firma-Seite)
+  sold: SaleState | null; // v1.8: Firma verkauft (Exit)
+  founderFace: FaceSpec | null; // v1.8: angepasstes Gesicht des Gründers
   guidance: GuidanceId; // v1.7: Spielhilfe-Stufe (aus den Einstellungen gespiegelt) – steuert, was Nachrichten freigeschaltet ist
   shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht
   log: DailyLogEntry[];

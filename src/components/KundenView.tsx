@@ -1,0 +1,72 @@
+import { useState } from 'react';
+import { useGameStore } from '../store/useGameStore';
+import { contactOf, quoteOf } from '../engine/people';
+import { crewOfEmployee } from '../engine/fleetOps';
+import { assignVehicles } from '../engine/fleetOps';
+import { Avatar, ReqIcons, RoomScene } from './Visuals';
+import { Badge, Bar, Card, Empty, PageHeader, StatusBadge, eur, pct } from './ui';
+import { SERVICE_OPTIONS } from '../engine/serviceOptions';
+import type { GameData } from '../types/state';
+
+export default function KundenView() {
+  const s = useGameStore() as unknown as GameData;
+  const names = Array.from(new Set([...s.contracts.map((c) => c.offer.clientName), ...Object.keys(s.customers)])).sort();
+  const [sel, setSel] = useState<string | null>(null);
+  const cur = names.includes(sel ?? '') ? (sel as string) : names[0] ?? null;
+  const contracts = s.contracts.filter((c) => c.offer.clientName === cur);
+  const rec = cur ? s.customers[cur] : undefined;
+  const seg = contracts[0]?.offer.segment ?? rec?.segment ?? 'GEWERBE';
+  const contact = cur ? contactOf(cur, seg) : null;
+  const invs = s.invoices.filter((i) => i.clientName === cur);
+  const evs = s.events.filter((e) => e.clientName === cur);
+  const hist = s.eventHistory.filter((h) => (h as unknown as { clientName?: string }).clientName === cur).slice(0, 5);
+  const results = s.shiftResults.filter((r) => r.clientName === cur);
+  const sat = contracts.length ? contracts.reduce((a, c) => a + c.satisfaction, 0) / contracts.length : rec?.avgQuality ?? 0;
+  const loy = contracts.length ? contracts.reduce((a, c) => a + c.clientLoyalty, 0) / contracts.length : 0;
+  return (
+    <div>
+      <PageHeader title="🤝 Kunden" hint="Alle Auftraggeber mit Ansprechpartner, Vertragsdaten und Verlauf.">{names.length} Kunden · {s.contracts.length} aktive Verträge</PageHeader>
+      {!names.length ? <Empty icon="🤝">Noch keine Kunden – nimm einen Auftrag an.</Empty> : (
+        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+          <div className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" role="list" aria-label="Kundenliste">
+            {names.map((n) => { const r = s.customers[n]; const active = s.contracts.some((c) => c.offer.clientName === n); const c = contactOf(n, s.contracts.find((x) => x.offer.clientName === n)?.offer.segment ?? r?.segment ?? 'GEWERBE'); return (
+              <button key={n} role="listitem" onClick={() => setSel(n)} className={`subcard flex min-w-[12rem] items-center gap-2 p-2 text-left lg:min-w-0 ${n === cur ? 'ring-2 ring-accent-500' : ''}`}>
+                <Avatar name={c.name} face={c.face} age={c.age} neutral size={34} />
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{n}</span><span className="block truncate text-xs text-slate-400">{active ? 'aktiv' : 'beendet'}{r ? ` · ${r.jobsDone} Einsätze` : ''}</span></span>
+              </button>); })}
+          </div>
+          {cur && contact && (
+            <div className="space-y-4">
+              <Card title={cur} right={rec ? <StatusBadge status={rec.status} /> : undefined}>
+                <div className="flex items-start gap-3">
+                  <Avatar name={contact.name} face={contact.face} age={contact.age} neutral size={64} />
+                  <div className="min-w-0"><div className="font-medium">{contact.name}</div><div className="text-sm text-slate-400">{contact.role} · {contact.age} J.</div><div className="mt-1 text-sm italic text-slate-300">„{quoteOf(contact.name, sat >= 70 ? 'FIT' : sat >= 45 ? 'TIRED' : 'STRESSED')}“</div><div className="text-xs text-slate-500">{contact.quirk}</div></div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3"><Bar value={sat} tone={pct(sat, 70, 45) === 'green' ? 'emerald' : pct(sat, 70, 45) === 'amber' ? 'amber' : 'rose'} label="Zufriedenheit" right={`${Math.round(sat)} %`} /><Bar value={loy} tone="sky" label="Treue" right={`${Math.round(loy)} %`} /></div>
+                {rec && <div className="mt-2 flex flex-wrap gap-1"><Badge>{rec.jobsDone} Einsätze</Badge><Badge tone="sky">Ø Qualität {Math.round(rec.avgQuality)} %</Badge><Badge>zuletzt Tag {rec.lastJobDay}</Badge></div>}
+              </Card>
+              {contracts.map((c) => {
+                const e = s.employees.find((x) => x.id === c.assignedEmployeeId); const cr = e ? crewOfEmployee(s, e.id) : null; const veh = assignVehicles(s, [c]).get(c.id) ?? null;
+                const hours = c.estimatedHoursPerVisit * c.scheduledDays.length; const rev = Math.round(c.agreedHourlyRateNet * hours);
+                const wage = e ? Math.round((e.hourlyGross ?? 0) * 1.21 * hours) : 0;
+                return (
+                  <Card key={c.id} title={c.offer.title} subtitle={`${c.offer.areaM2} m² · ${c.offer.frequencyPerWeek}×/Woche · ${c.offer.requiredShift}`}>
+                    <div className="flex items-start gap-3"><RoomScene type={c.offer.serviceType} size={72} /><div className="space-y-1"><ReqIcons offer={c.offer} ph={c.selectedPh} />{(c.offer.options ?? []).length > 0 && <div className="flex flex-wrap gap-1">{(c.offer.options ?? []).map((o) => <Badge key={o} tone="violet">{SERVICE_OPTIONS[o as keyof typeof SERVICE_OPTIONS]?.label ?? o}</Badge>)}</div>}</div></div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div><div className="text-xs text-slate-400">Satz netto</div>{eur(c.agreedHourlyRateNet)}/h</div><div><div className="text-xs text-slate-400">Umsatz/Woche</div>{eur(rev)}</div><div><div className="text-xs text-slate-400">Lohn/Woche</div>{eur(wage)}</div><div><div className="text-xs text-slate-400">Marge (grob)</div><span className={rev - wage < 0 ? 'text-rose-300' : ''}>{rev ? Math.round(((rev - wage) / rev) * 100) : 0} %</span></div></div>
+                    <div className="mt-2 flex flex-wrap gap-1"><Badge>👷 {e?.name ?? '—'}</Badge>{cr && <Badge tone="green">👥 {cr.name}</Badge>}{veh && <Badge tone="sky">🚐 {veh.modelName.slice(0, 20)}</Badge>}</div>
+                  </Card>);
+              })}
+              {!contracts.length && <Card><Empty icon="📁">Kein aktiver Vertrag mit diesem Kunden.</Empty></Card>}
+              <Card title="🧾 Rechnungen & Vorfälle">
+                {invs.length ? <ul className="space-y-1 text-sm">{invs.map((i) => <li key={i.id} className="flex justify-between"><span>fällig Tag {i.dueDay}{i.dueDay < s.day ? ' (überfällig)' : ''}</span><span>{eur(i.amountNet + i.vatAmount)}</span></li>)}</ul> : <div className="text-sm text-slate-400">Keine offenen Rechnungen.</div>}
+                {evs.map((e) => <div key={e.id} className="mt-2 rounded bg-amber-950/40 p-2 text-sm text-amber-200">⚠ {e.title} (bis Tag {e.expiresDay})</div>)}
+                {hist.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-slate-400">{hist.map((h, i) => <li key={i}>{(h as unknown as { text?: string; title?: string }).title ?? (h as unknown as { text?: string }).text ?? 'Ereignis'}</li>)}</ul>}
+                {results.length > 0 && <div className="mt-2 text-xs text-slate-400">Letzte Schicht: {results.map((r) => `${r.title} ${Math.round(r.quality)} %`).join(' · ')}</div>}
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

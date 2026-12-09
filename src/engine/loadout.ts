@@ -119,3 +119,9 @@ export function missingItems(n: VisitNeeds, body: Loadout, car: Loadout, ms: Mac
   }
   return out;
 }
+
+/** v1.8: Laderaum inkl. Ausbaustufen (Regale +8 Slots, Verstärkter Ladeboden +150 kg). */
+export const vehicleCap = (v: Pick<FleetVehicle, 'vehicleClass' | 'upgrades'>): Capacity => {
+  const b = VEHICLE_CAP[v.vehicleClass]; const u = v.upgrades ?? [];
+  return { slots: b.slots + (u.includes('REGALE') ? 8 : 0), kg: b.kg + (u.includes('LADEBODEN') ? 150 : 0) };
+};

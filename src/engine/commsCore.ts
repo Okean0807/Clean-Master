@@ -12,7 +12,8 @@ export type Channel = 'TEAM' | 'B2B' | 'MARKT' | 'UNION';
 export type MsgKind =
   | 'CHAT' | 'PAIR_GOOD' | 'PAIR_CONFLICT' | 'TRAIN_REQ' | 'SWAP_REQ' | 'EMP_POACH'
   | 'SUB_REQ' | 'JOINT_BUY' | 'MACHINE_RENT' | 'PEER' | 'NEWS'
-  | 'TARIFF' | 'OVERTIME' | 'DOCS' | 'STRIKE' | 'CITY';
+  | 'TARIFF' | 'OVERTIME' | 'DOCS' | 'STRIKE' | 'CITY'
+  | 'BR_INIT' | 'BR_OVERTIME' | 'BR_DEMAND' | 'RIVAL_PARTNER' | 'SUP_DEAL';
 export interface MsgAction { id: string; label: string; hint?: string; tone?: 'good' | 'bad' | 'neutral' }
 export interface Message {
   id: string; day: number; channel: Channel; kind: MsgKind; icon: string; from: string; title: string; text: string;

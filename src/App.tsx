@@ -13,6 +13,9 @@ import BuchhaltungView from './components/BuchhaltungView';
 import PlanView from './components/PlanView';
 import CalendarView from './components/CalendarView';
 import CommsView from './components/CommsView';
+import FirmaView from './components/FirmaView';
+import FuhrparkView from './components/FuhrparkView';
+import KundenView from './components/KundenView';
 import WeiterbildungView from './components/WeiterbildungView';
 import { stageOf, tabVisible } from './engine/guide';
 import { useSettingsStore } from './store/useSettingsStore';
@@ -28,8 +31,11 @@ const TABS: { id: TabId; icon: string; label: string; short: string }[] = [
   { id: 'cal', icon: '📆', label: 'Kalender', short: 'Kalender' },
   { id: 'events', icon: '⚖️', label: 'Ereignisse', short: 'Events' },
   { id: 'comms', icon: '💬', label: 'Nachrichten', short: 'Chat' },
+  { id: 'firm', icon: '🏛', label: 'Meine Firma', short: 'Firma' },
+  { id: 'clients', icon: '🤝', label: 'Kunden', short: 'Kunden' },
   { id: 'staff', icon: '👷', label: 'Personal', short: 'Team' },
   { id: 'store', icon: '📦', label: 'Lager & Geräte', short: 'Lager' },
+  { id: 'fleet', icon: '🚐', label: 'Fuhrpark', short: 'Fuhrpark' },
   { id: 'office', icon: '🏢', label: 'Standort & Büro', short: 'Büro' },
   { id: 'plan', icon: '🗺', label: 'Planung & Karte', short: 'Plan' },
   { id: 'books', icon: '🧾', label: 'Buchhaltung', short: 'Buch.' },
@@ -79,7 +85,7 @@ export default function App() {
             <Btn tone="ghost" size="sm" onClick={() => confirm('Spielstand löschen und neu beginnen?') && resetGame()}>Neu</Btn>
           </div>
         </div>
-        <nav className="mt-2 hidden gap-1 md:flex" aria-label="Hauptnavigation">
+        <nav className="mt-2 hidden flex-wrap gap-1 md:flex" aria-label="Hauptnavigation">
           {TABS.filter((t) => visible(t.id)).map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`rounded-lg px-3 py-1.5 text-sm transition ${tab === t.id ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'}`}>{t.icon} {t.label}{badge(t.id)}</button>)}
         </nav>
       </header>
@@ -96,6 +102,9 @@ export default function App() {
         {tab === 'comms' && <CommsView />}
         {tab === 'train' && <WeiterbildungView />}
         {tab === 'market' && <MarktView />}
+        {tab === 'firm' && <FirmaView />}
+        {tab === 'fleet' && <FuhrparkView />}
+        {tab === 'clients' && <KundenView />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Hauptnavigation mobil">
         <div className="mx-auto grid max-w-lg grid-cols-5">

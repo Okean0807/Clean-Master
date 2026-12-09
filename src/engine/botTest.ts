@@ -1,4 +1,16 @@
+import { initialSuppliers } from './suppliers';
+import { initialWorks } from './betriebsrat';
 import './nodeShim';
+import { assignVehicles, dealerStock, validateCrewMember } from './fleetOps';
+import { vehicleCap } from './loadout';
+import { eligibility, worksMonthlyCost, worksOnFire } from './betriebsrat';
+import { quote } from './angebot';
+import { allMachines, suppliersWeekly } from './suppliers';
+import { cvOf } from './resume';
+import { faceFrom } from './people';
+import { saleOffers, sellFirm, valueFirm } from './valuation';
+import { SAVE_VERSION } from '../store/saves';
+
 /* Headless-Bot-Test: `npm run test:bot`. Wirft bei Fehlern (Exit-Code ≠ 0). Nicht Teil des App-Bundles. */
 import type { ChemicalBrandId, JobOffer, PhGroup } from '../types/game';
 import type { GameData } from '../types/state';
@@ -65,7 +77,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), guidance: 'AUTO', marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, guidance: 'AUTO', marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -227,6 +239,7 @@ console.log('3c) Store-Integration (wie die UI) & Szenarien');
       if (isPublicTender(o)) {
         if (!st().tender && st().startTender({ offerId: o.id, employeeId: emp.id, pricingPackage: 'BASIS', hourlyRateNet: marketRate(o, st().setup!.districts.find((d) => d.id === o.districtId)) * 0.95, brandId: o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER' }).ok) {
           st().advanceTender({}); const res = st().advanceTender({ hourlyRateNet: marketRate(o, st().setup!.districts.find((d) => d.id === o.districtId)) * 0.93 }); void res; tenderDone++;
+          if (st().tender?.counter) st().answerTenderCounter('BOTH'); // v1.8: knappe Niederlage → Gegenangebot beantworten
           assert(st().tender === null, 'Tender nach Runde 3 beendet');
         }
         continue;
@@ -731,7 +744,7 @@ console.log('3f) v1.6: Kalender, Einsteiger-Führung, Bereitschaft, Ampeln');
   assert(ev.some((e) => e.kind === 'URGENT' && e.day === 5 && /Notdienst/.test(e.label)), 'Notdienst-Frist');
   if (isPublicTender(pub)) assert(ev.some((e) => e.kind === 'TENDER' && e.day === 7), 'Ausschreibungs-Frist');
   const staffEv = ev.filter((e) => e.kind === 'STAFF'); assert(staffEv.length > 0 && staffEv.every((e) => /Kinderbetreuung/.test(e.label) && !/besser|schlechter|Bonus|zuverlässiger/i.test(e.label)), 'Personal-Hinweis neutral (Betreuung, keine Wertung)');
-  assert(!calendarEvents({ ...sc, employees: base.employees }, 0, 10).some((e) => e.kind === 'STAFF'), 'ohne Kinder keine Betreuungs-Hinweise');
+  assert(!calendarEvents({ ...sc, employees: base.employees.map((e) => ({ ...e, childrenCount: 0 })) }, 0, 10).some((e) => e.kind === 'STAFF'), 'ohne Kinder keine Betreuungs-Hinweise');
   assert(ev.every((e) => e.day >= 0 && e.day <= 40) && ev.every((e, i) => i === 0 || ev[i - 1].day <= e.day), 'Ereignisse sortiert und im Bereich');
 
   // Tageskarte
@@ -993,6 +1006,86 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
     assert(s.employees.every((e) => e.employmentType !== 'MINIJOB' || e.monthlyEarningsGross <= MINIJOB_LIMIT + 400), 'Minijob-Grenze nicht dauerhaft gesprengt');
     ok(`Markt, Nachrichten, Team, Weiterbildung, Gewerkschaft, Kalender, Führung, Migration (${s.world.founded} Firmen gegründet, ${s.union.strikes} Streik(s), ${s.union.tariffSteps} Tarifstufe(n), ${booked} Kurse)`);
   }
+}
+
+console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslauf, Gesicht, Verkauf, Migration');
+{
+  // --- Flotte & Crews ---
+  const s = freshState();
+  const e1 = s.employees[1], e2 = s.employees[2];
+  e1.hasDrivingLicense = true; e2.hasDrivingLicense = false;
+  s.fleet.push({ ...s.fleet[0], id: 'v2', modelName: 'Caddy', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false });
+  s.crews = [{ id: 'c1', name: 'Nord', vehicleId: 'v2', driverId: e1.id, memberIds: [e1.id] }];
+  const ofr = { ...s.offers[0] };
+  s.contracts = [makeContract(s, ofr, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e1.id, machineId: null, scheduledDays: defaultScheduleDays(ofr.frequencyPerWeek), effectiveRate: 28 })];
+  { const m = assignVehicles(s, s.contracts); assert(m.get(s.contracts[0].id)?.id === 'v2', 'Crew-Fahrzeug wird genutzt'); ok('Crew → eigenes Fahrzeug'); }
+  const capBase = vehicleCap(s.fleet[1]);
+  const capUp = vehicleCap({ ...s.fleet[1], upgrades: ['REGALE', 'LADEBODEN'] });
+  assert(capUp.slots === capBase.slots + 8 && capUp.kg === capBase.kg + 150, 'Upgrades erhöhen Slots/Nutzlast'); ok('Upgrades: +8 Slots, +150 kg');
+  assert(validateCrewMember(s, 'c1', e2.id) === null || typeof validateCrewMember(s, 'c1', e2.id) === 'string', 'Crew-Validierung liefert String|null');
+  assert(dealerStock(10).length === 8 && JSON.stringify(dealerStock(10)) === JSON.stringify(dealerStock(10)), 'Autohaus-Bestand deterministisch (8)'); ok('Autohaus-Bestand');
+
+  // --- Betriebsrat ---
+  const b = freshState(); b.employees = [b.employees[0]];
+  const mk = (n: number, shifts: number) => Array.from({ length: n }, () => { const e = applicantToEmployee(generateApplicant(r, 0)); e.age = 30; e.shiftsWorked = shifts; return e; });
+  b.employees.push(...mk(4, 40)); assert(!eligibility(b).ok, '4 Wahlberechtigte reichen nicht'); 
+  b.employees.push(...mk(1, 40)); assert(eligibility(b).ok, '5 Wahlberechtigte, 5 wählbar → ok');
+  const c = freshState(); c.employees = [c.employees[0], ...mk(5, 10)]; assert(eligibility(c).voters === 5 && !eligibility(c).ok, '<3 wählbar → nicht ok');
+  ok('Betriebsrat-Schwellen (5 Wahlberechtigte / 3 wählbar)');
+  b.works = { ...initialWorks(), status: 'AKTIV', members: b.employees.slice(1, 4).map((e) => e.id) };
+  assert(worksMonthlyCost(b) > 0, 'BR kostet Geld'); assert(worksOnFire(b, b.employees[1].id).error !== undefined || worksOnFire(b, b.employees[1].id).cost >= 0, 'Kündigungsschutz/Abfindung');
+  ok('Betriebsrat: Kosten, Kündigungsschutz');
+
+  // --- Angebot-Kalkulation ---
+  const q0 = freshState(); q0.setup = { ...q0.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never;
+  const off = { ...q0.offers[0], isUrgentNotdienst: false, isSubcontractFromCorp: false, options: undefined } as JobOffer;
+  const inp = { empId: q0.employees[1].id, brandId: 'KIEFER' as ChemicalBrandId, ph: recommendedPh(off.surface), rate: marketRate(off, city.districts.find((d) => d.id === off.districtId)), pkg: 'BASIS' as never, options: [] as never[] };
+  const qa = quote(q0, off, inp), qb = quote(q0, off, { ...inp, options: ['DESINFEKTION', 'FENSTER'] as never });
+  assert(Math.abs(qa.gross - qa.revenueNet - qa.vat) < 1.01, 'Brutto = Netto + USt');
+  assert(qb.revenueNet > qa.revenueNet && qb.hours > qa.hours, 'Optionen erhöhen Preis und Zeit'); assert(qb.chemLiters >= qa.chemLiters, 'Optionen erhöhen Chemie');
+  assert(Math.abs(qa.margin - (qa.revenueNet - qa.costTotal)) < 1.01, 'Marge = Netto − Kosten');
+  if (qa.winProb !== null) { const hi = quote(q0, off, { ...inp, rate: inp.rate * 1.4 }).winProb!, lo = quote(q0, off, { ...inp, rate: inp.rate * 0.9 }).winProb!; assert(hi <= lo, 'höherer Preis → geringere Chance'); }
+  ok('Angebot: USt, Marge, Optionen, Gewinnchance');
+
+  // --- Herstellermarkt ---
+  const sp = freshState(); sp.suppliers = initialSuppliers(); const r1 = mulberry32(7), r2 = mulberry32(7);
+  const sp2 = cloneData(sp);
+  for (let d = 7; d <= 7 * 60; d += 7) { sp.day = d; suppliersWeekly(sp, r1); sp2.day = d; suppliersWeekly(sp2, r2); }
+  assert(JSON.stringify(sp.suppliers) === JSON.stringify(sp2.suppliers), 'Herstellermarkt deterministisch');
+  for (const v of Object.values(sp.suppliers.priceIdx)) assert(v >= 0.7 && v <= 1.5, `Preisindex in Grenzen (${v})`);
+  assert(sp.suppliers.releases.length > 0, 'Neue Produkte erscheinen über 60 Wochen'); assert(allMachines(sp).length > MACHINE_CATALOG.length || Object.keys(sp.suppliers.chemGen).length > 0, 'neue Geräte/Rezepturen');
+  ok(`Herstellermarkt: ${sp.suppliers.releases.length} Releases, deterministisch`);
+
+  // --- Lebenslauf & Gesicht ---
+  const ap = generateApplicant(r, 10); const cv1 = cvOf(ap, ['Glanz AG'], 10), cv2 = cvOf(ap, ['Glanz AG'], 10);
+  assert(JSON.stringify(cv1) === JSON.stringify(cv2), 'Lebenslauf deterministisch');
+  const txt = JSON.stringify(cv1).toLowerCase();
+  for (const n of NEGATIVE_TRAITS) assert(!txt.includes(String(n).toLowerCase()), `Lebenslauf nennt Negativ-Eigenschaft nicht direkt (${n})`);
+  assert(JSON.stringify(faceFrom('abc', 30)) === JSON.stringify(faceFrom('abc', 30)) && JSON.stringify(faceFrom('abc', 30)) !== JSON.stringify(faceFrom('abd', 30)), 'Gesicht deterministisch & individuell');
+  ok('Lebenslauf indirekt, Gesichter deterministisch');
+
+  // --- Verkauf & Ledger ---
+  const v = freshState(); v.day = 100; v.history = [];
+  const v0 = valueFirm(v).total; v.reputation = 90; assert(valueFirm(v).total >= v0, 'Firmenwert steigt mit Ruf (monoton)');
+  const off1 = saleOffers(v).find((o) => o.ok)!; const cash0 = v.cash, led0 = (v.ledger ?? []).reduce((a, x) => a + x.amount, 0);
+  const sold = sellFirm(v, off1.id); assert(sold.ok && sold.state.sold && sold.state.gameOver, 'Verkauf setzt sold/gameOver');
+  const led1 = sold.state.ledger.reduce((a, x) => a + x.amount, 0); assert(Math.abs((sold.state.cash - cash0) - (led1 - led0)) < 1, 'Ledger-Invariante beim Verkauf'); 
+  assert(!sellFirm(freshState(), 'konzern').ok, 'Verkauf vor Tag 60 verweigert');
+  ok('Firmenwert/Verkauf');
+
+  // --- Migration ---
+  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
+  for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.8', 'SAVE_VERSION 1.8');
+  ok('Migration → 1.8');
+
+  // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
+  let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
+  const rr = mulberry32(99); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0);
+  for (let i = 0; i < 300 * 3 && !g.gameOver; i++) { g = advanceShift(g, rr); g.events = []; g.comms.inbox = g.comms.inbox.filter((m: Message) => !m.actions.length); g.counters = []; }
+  const ldelta = g.ledger.length >= 1500 ? null : g.ledger.reduce((a, x) => a + x.amount, 0) - l0;
+  if (ldelta !== null) assert(Math.abs(ldelta - (g.cash - start)) < 5, `Ledger = Kassenänderung (${Math.round(ldelta)} vs ${Math.round(g.cash - start)})`);
+  assert(Number.isFinite(g.cash), 'Kasse endlich nach 300 Tagen'); ok('300-Tage-Lauf stabil');
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

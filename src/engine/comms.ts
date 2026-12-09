@@ -9,12 +9,18 @@ import { resolveTeam, teamTick } from './crew';
 import { resolveUnion, unionAuto, unionDefault, unionTick } from './union';
 import { b2bTick, resolveB2b, resolvePoach, weeklyPoach, worldTick } from './world';
 import { finishCourses } from './training';
+import { resolveWorks, worksAuto, worksDefault, worksTick } from './betriebsrat';
+import { resolveRival, rivalAuto, rivalDefault, rivalWeekly } from './rivalry';
+import { resolveSupplier, suppliersWeekly } from './suppliers';
 import type { Rng } from './rng';
 
 type Log = (t: 'INFO' | 'SUCCESS' | 'WARNING' | 'DANGER', x: string) => void;
 export type MessageResult = { state: GameData; ok: boolean; message: string };
 
 function dispatch(s: GameData, m: Message, action: string, r: Rng): { ok: boolean; message: string } {
+  if (m.kind.startsWith('BR_')) return resolveWorks(s, m, action, r);
+  if (m.kind === 'RIVAL_PARTNER') return resolveRival(s, m, action, r);
+  if (m.kind === 'SUP_DEAL') return resolveSupplier(s, m, action);
   if (m.channel === 'UNION') return resolveUnion(s, m, action, r);
   if (m.kind === 'EMP_POACH') return resolvePoach(s, m, action, r);
   if (m.kind === 'SUB_REQ' || m.kind === 'JOINT_BUY' || m.kind === 'MACHINE_RENT') return resolveB2b(s, m, action);
@@ -42,11 +48,17 @@ export function markRead(data: GameData): GameData {
 
 /** Standard-Reaktion nach Fristablauf. */
 export function defaultAction(m: Message): string | null {
+  if (m.kind.startsWith('BR_')) return worksDefault(m.kind);
+  if (m.kind === 'RIVAL_PARTNER') return rivalDefault;
+  if (m.kind === 'SUP_DEAL') return 'decline';
   if (m.channel === 'UNION') return unionDefault(m.kind);
   return ({ TRAIN_REQ: 'later', SWAP_REQ: 'deny', PAIR_GOOD: 'ok', PAIR_CONFLICT: 'ignore', EMP_POACH: 'release', SUB_REQ: 'decline', JOINT_BUY: 'skip', MACHINE_RENT: 'decline' } as Partial<Record<Message['kind'], string>>)[m.kind] ?? null;
 }
 /** Gute Aktion für den Wirtschafts-Bot / „Alle klug beantworten“. */
 export function autoAction(m: Message): string | null {
+  if (m.kind.startsWith('BR_')) return worksAuto(m.kind);
+  if (m.kind === 'RIVAL_PARTNER') return rivalAuto;
+  if (m.kind === 'SUP_DEAL') return 'decline';
   if (m.channel === 'UNION') return unionAuto(m.kind);
   return ({ TRAIN_REQ: 'later', SWAP_REQ: 'approve', PAIR_GOOD: 'praise', PAIR_CONFLICT: 'talk', EMP_POACH: 'talk', SUB_REQ: 'help', JOINT_BUY: 'join', MACHINE_RENT: 'rent' } as Partial<Record<Message['kind'], string>>)[m.kind] ?? null;
 }
@@ -70,6 +82,7 @@ export function commsDaily(s: GameData, r: Rng, log: Log) {
   worldTick(s, r, log);
   teamTick(s, r, log);
   unionTick(s, r, log);
+  worksTick(s, r, log); // v1.8: Betriebsrat
   expireMessages(s, r, log);
   pruneInfos(s);
 }
@@ -77,4 +90,6 @@ export function commsDaily(s: GameData, r: Rng, log: Log) {
 export function commsWeekly(s: GameData, r: Rng) {
   weeklyPoach(s, r);
   b2bTick(s, r);
+  rivalWeekly(s, r); // v1.8: Rivalen werben Partner ab
+  suppliersWeekly(s, r); // v1.8: Hersteller-Markt
 }

@@ -1,5 +1,5 @@
 import type {
-  ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, JobOffer, MachineItem, ShiftType, WeatherType,
+  ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, FleetVehicle, JobOffer, MachineItem, ShiftType, WeatherType,
 } from '../types/game';
 import type { GameData, MonthReport } from '../types/state';
 import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
@@ -7,8 +7,13 @@ import { generateApplicant } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
 import { book } from './ledger';
-import { ROUTE, legMinutes, planTour, dueContracts, tourFor } from './routing';
-import { backpackCap, VEHICLE_CAP, autoPack, checkGear, consume, chemRef, needsKey, needsPsa, holderKey, COMPACT_KG, type VisitNeeds, type Loadout } from './loadout';
+import { ROUTE, legMinutes, planTour, dueContracts, groupTours } from './routing';
+import { optionChemFactor, optionHoursFactor, optionLoyalty } from './serviceOptions';
+import { chemUseFactor, suppliersWeekly } from './suppliers';
+import { loadPlan, wearFactor, fuelFactor } from './fleetOps';
+import { worksMonthlyCost, WORKS } from './betriebsrat';
+import { pushHistory } from './valuation';
+import { backpackCap, vehicleCap, autoPack, checkGear, consume, chemRef, needsKey, needsPsa, holderKey, COMPACT_KG, type VisitNeeds, type Loadout } from './loadout';
 import { TRAIT_LABEL } from './applicantGenerator';
 import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
@@ -73,15 +78,15 @@ export function machineSpeed(m: MachineItem | undefined, offer: JobOffer): numbe
 export function estimateHours(offer: JobOffer, emp: Employee | undefined, machine?: MachineItem): number {
   const def = SERVICES[offer.serviceType];
   const speed = emp ? 0.6 + (emp.stats.tempo / 100) * 0.8 : 1;
-  const raw = ((offer.areaM2 / def.m2PerHour) * POLLUTION_MULT[offer.pollution]) / speed / machineSpeed(machine, offer);
+  const raw = ((offer.areaM2 / def.m2PerHour) * POLLUTION_MULT[offer.pollution]) / speed / machineSpeed(machine, offer) * optionHoursFactor(offer.options);
   return Math.round(raw * 10) / 10;
 }
 
 /** Konzentrat-Bedarf (Liter) für einen Einsatz. */
-export function chemLitersNeeded(s: Pick<GameData, 'hq'>, offer: JobOffer, brandId: ActiveContract['selectedBrand']): number {
+export function chemLitersNeeded(s: Pick<GameData, 'hq'> & Partial<Pick<GameData, 'suppliers'>>, offer: JobOffer, brandId: ActiveContract['selectedBrand']): number {
   const brand = CHEMICAL_BY_ID[brandId];
   const dosing = s.hq?.installedUpgrades.includes('GEFAHRSTOFF_DOSIER') ? 0.8 : 1;
-  const l = offer.areaM2 * CHEM_LITERS_PER_M2 * POLLUTION_MULT[offer.pollution] * (100 / (brand?.dilutionRatio ?? 100)) * dosing;
+  const l = offer.areaM2 * CHEM_LITERS_PER_M2 * POLLUTION_MULT[offer.pollution] * (100 / (brand?.dilutionRatio ?? 100)) * dosing * optionChemFactor(offer.options) * chemUseFactor(s as Pick<GameData, 'suppliers'>, brandId);
   return Math.max(0.1, Math.round(l * 100) / 100);
 }
 
@@ -153,6 +158,7 @@ interface VisitCtx {
   legs: Map<string, number>; // Fahrminuten je Vertrag (Tour)
   stop: Map<string, number>; // Stopp-Nummer in der Tour (für Fahrzeugwahl)
   extraMin: Map<string, number>; // Panne-Verzögerung
+  veh: Map<string, FleetVehicle | null>; // v1.8: Fahrzeug je Einsatz (Crew → Fahrzeug)
 }
 
 function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng) {
@@ -259,11 +265,11 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   // ---- v1.5 Rucksack & Fahrzeug: liegt alles Nötige im Gepäck? ----
   const needs = buildNeeds(s, c, emp, machine?.id ?? null);
-  const veh = s.fleet.length ? s.fleet[(ctx.stop.get(c.id) ?? 0) % s.fleet.length] : null;
+  const veh = ctx.veh.has(c.id) ? ctx.veh.get(c.id) ?? null : s.fleet.length ? s.fleet[(ctx.stop.get(c.id) ?? 0) % s.fleet.length] : null;
   const manual = s.packMode === 'MANUAL';
   let body: Loadout; let car: Loadout;
   if (manual) { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
-  else { const pk = autoPack([needs], backpackCap(emp), veh ? VEHICLE_CAP[veh.vehicleClass] : null, s.machines); body = pk.body; car = pk.car; }
+  else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines); body = pk.body; car = pk.car; }
   let keyForgot = false;
   if (needs.key && emp.traits.includes('SCHLUESSEL_SCHUSSEL') && chance(r, 0.14)) { keyForgot = true; body = body.filter((x) => !(x.kind === 'KEY' && x.ref === c.id)); }
   const gear = checkGear(needs, body, car);
@@ -366,22 +372,26 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 function executeShift(s: GameData, r: Rng) {
   s.shiftResults = [];
   const busy = new Set<string>();
-  const ctx: VisitCtx = { busyMachines: new Set(), legs: new Map(), stop: new Map(), extraMin: new Map() };
+  const ctx: VisitCtx = { busyMachines: new Set(), legs: new Map(), stop: new Map(), extraMin: new Map(), veh: new Map() };
   const done: string[] = [];
   const workers: string[] = [];
   // Tour der Schicht: Firmensitz → Stopps (manuell oder automatisch geordnet) → zurück; Fahrzeit, Kraftstoff, Verschleiß
-  const tour = tourFor(s);
-  tour.order.forEach((c, i) => { ctx.legs.set(c.id, tour.legs[i]); ctx.stop.set(c.id, i); });
-  if (tour.order.length && s.fleet.length) {
-    s.monthRouteMin = (s.monthRouteMin ?? 0) + tour.total;
-    tour.order.forEach((c, i) => {
-      const v = s.fleet[i % s.fleet.length];
-      v.condition = Math.round(clamp(v.condition - (tour.legs[i] + (i === tour.order.length - 1 ? tour.returnMin : 0)) * ROUTE.wearPerMin, 0, 100) * 100) / 100;
+  const groups = groupTours(s); // v1.8: je Fahrzeug/Crew eine Tour
+  const order: ActiveContract[] = [];
+  const plan = loadPlan(s, groups.flatMap((g) => g.tour.order), (c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e) return null; const n = buildNeeds(s, c, e, c.assignedMachineId); return { contractId: c.id, machineId: n.machineId, chemLiters: n.chemLiters, machineKg: 0 }; });
+  for (const g of groups) {
+    g.tour.order.forEach((c, i) => { ctx.legs.set(c.id, g.tour.legs[i]); ctx.stop.set(c.id, order.length); ctx.veh.set(c.id, g.vehicle); order.push(c); });
+    if (!g.vehicle || !s.fleet.length) continue;
+    const v = s.fleet.find((x) => x.id === g.vehicle!.id)!; const over = plan.find((p) => p.vehicle.id === v.id)?.overloaded ? 1.25 : 1;
+    if (over > 1) addLog(s, 'WARNING', `🚐 ${v.modelName} ist überladen (${plan.find((p) => p.vehicle.id === v.id)!.usedKg}/${vehicleCap(v).kg} kg) – Verschleiß +25 %.`);
+    s.monthRouteMin = (s.monthRouteMin ?? 0) + g.tour.total; v.mileageKm = (v.mileageKm ?? 0) + Math.round(g.tour.total * 0.6);
+    g.tour.order.forEach((c, i) => {
+      v.condition = Math.round(clamp(v.condition - (g.tour.legs[i] + (i === g.tour.order.length - 1 ? g.tour.returnMin : 0)) * ROUTE.wearPerMin * wearFactor(v) * over, 0, 100) * 100) / 100;
       if (v.condition < ROUTE.breakdownBelow && chance(r, ROUTE.breakdownChance)) { ctx.extraMin.set(c.id, ROUTE.breakdownMinutes); addLog(s, 'DANGER', `🚐 Panne: ${v.modelName} (Zustand ${v.condition.toFixed(0)} %) – ${ROUTE.breakdownMinutes} min verloren. Werkstatt im Büro-Tab.`); }
     });
   }
   const partner = s.contracts.filter((c) => c.subcontractedToPartner && c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 || c.scheduledDays.includes(weekday(s.day))));
-  for (const c of [...partner, ...tour.order]) {
+  for (const c of [...partner, ...order]) {
     const o = c.offer;
     const oneTime = o.frequencyPerWeek === 0;
     if (c.subcontractedToPartner) {
@@ -467,7 +477,7 @@ function nextWeek(s: GameData, r: Rng) {
   commsWeekly(s, r); // v1.7: Abwerbung von Mitarbeitern, B2B-Anfragen
   // Kündigungen bei dauerhaft schlechter Stimmung
   for (const e of [...s.employees]) {
-    if (e.employmentType !== 'INHABER' && e.loyalty < 15 && e.morale < 25 && chance(r, 0.35)) {
+    if (e.employmentType !== 'INHABER' && e.loyalty < 15 && e.morale < 25 && chance(r, 0.35 * (worksMonthlyCost(s) > 0 ? WORKS.quitFactor : 1))) {
       s.employees = s.employees.filter((x) => x.id !== e.id);
       for (const c of s.contracts) if (c.assignedEmployeeId === e.id) c.assignedEmployeeId = '';
       s.teamClimate = clamp(s.teamClimate - 6, 0, 100);
@@ -509,8 +519,9 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const premise = s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
   const maint = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
-  const fuel = s.fleet.reduce((a, v) => a + v.dailyFuel * 20, 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
+  const fuel = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
   const machineMaint = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
+  const works = worksMonthlyCost(s); // v1.8: Betriebsrat (Freistellung + Sachkosten)
   const holdings = s.ownedFirms.reduce((a, id) => a + (liveCompetitor(s, id)?.monthlyProfit ?? 0) * 0.5, 0);
   const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;
   const repay = Math.min(s.debt, tier.monthlyDebtService);
@@ -519,9 +530,9 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Büropersonal', -office);
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);
   add('Werbung', -s.monthMarketing); add('Kreditzinsen', -interest);
-  add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
+  add('Betriebsrat (Freistellung, Sachkosten)', -works); add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
 
-  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - s.monthSupplies - s.monthMarketing - interest;
+  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest;
   const incomeTax = Math.max(0, (profitBeforeTax - s.founder.monthlyPersonalDraw) * 0.2);
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
   const vatPay = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? s.vatLiability : 0;
@@ -533,9 +544,9 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const travelWage = Math.min(Math.max(0, s.monthTravelWages ?? 0), wages - idle);
   book(s, 'WAGES', -(wages - idle - travelWage)); book(s, 'TRAVEL', -travelWage); book(s, 'IDLE', -idle); book(s, 'SOCIAL', -social);
   book(s, 'INSURANCE', -(ECON.insuranceFixed + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -(s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? 0 : ECON.bookkeepingFixed));
-  book(s, 'OFFICE_STAFF', -office); book(s, 'RENT', -premise); book(s, 'LEASING', -lease); book(s, 'VEHICLES', -maint); book(s, 'FUEL', -fuel); book(s, 'MACHINES', -machineMaint, 'Geräte-Wartung');
+  book(s, 'OFFICE_STAFF', -office); book(s, 'RENT', -premise); book(s, 'LEASING', -lease); book(s, 'VEHICLES', -maint); book(s, 'FUEL', -fuel); book(s, 'MACHINES', -machineMaint, 'Geräte-Wartung'); if (works) book(s, 'WORKS', -works, 'Betriebsrat (§37/§40 BetrVG)');
   book(s, 'HOLDINGS', holdings); book(s, 'INTEREST', -interest); book(s, 'TAX', -incomeTax); book(s, 'VAT_PAY', -vatPay); book(s, 'DEBT', -repay); book(s, 'DRAW', -s.founder.monthlyPersonalDraw);
-  const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint - holdings + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
+  const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
   s.cash -= outflow;
   s.debt = Math.max(0, s.debt - repay);
 
@@ -559,6 +570,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const report: MonthReport = { month, lines, profit, cashAfter: Math.round(s.cash) };
   s.lastReport = report;
   addLog(s, profit >= 0 ? 'SUCCESS' : 'DANGER', `Monatsabschluss ${month}: Ergebnis ${profit} €, Kasse ${Math.round(s.cash)} €.`);
+  pushHistory(s, report, s.monthRevenue); // v1.8: Entwicklung je Monat
   s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
   return report;
 }

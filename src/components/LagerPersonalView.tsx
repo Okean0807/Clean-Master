@@ -6,6 +6,7 @@ import type { EmployeeStats, EmploymentType } from '../types/game';
 import { ECON } from '../engine/simulation';
 import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
+import { cvOf } from '../engine/resume';
 import Hint from './Hint';
 
 const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfalt: 'Sorgfalt', belastbarkeit: 'Belastbarkeit', zuverlaessigkeit: 'Zuverlässigkeit', chemieKompetenz: 'Chemie', kundenumgang: 'Kundenumgang', technikAffinitaet: 'Technik', stressresistenz: 'Stressresistenz' };
@@ -27,7 +28,7 @@ export default function LagerPersonalView() {
               return (
                 <div key={a.id} className="subcard p-3 text-sm">
                   <div className="flex items-start gap-3">
-                    <Avatar name={a.name} neutral />
+                    <Avatar name={a.name} neutral age={a.age} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{a.name}, {a.age}</b><span className="text-xs text-slate-300">wünscht {TYPE_LABEL[a.desiredType]} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
                       <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>
@@ -39,6 +40,15 @@ export default function LagerPersonalView() {
                     <CertBadges certs={a.certificates} />{a.fromFirm && <Badge tone="amber" title="Fachkraft aus einer Firma in Schwierigkeiten – nur kurz verfügbar">🧑‍🔧 frei von {a.fromFirm}</Badge>}
                     {a.visibleTraits.filter((tr) => !NEGATIVE_TRAITS.has(tr)).map((tr) => <Badge key={tr} tone="green">✓ {TRAIT_LABEL[tr]}</Badge>)}
                   </div>
+                  <details className="mt-2 rounded-lg bg-slate-900/60 p-2 text-xs text-slate-300">
+                    <summary className="cursor-pointer text-sky-400">📄 Lebenslauf & Unterlagen</summary>
+                    {(() => { const cv = cvOf(a, s.world.firms.map((f) => f.name), s.day); return (<div className="mt-1.5 space-y-1.5">
+                      <ul className="space-y-0.5">{cv.entries.map((e, i) => <li key={i}>{e.fromYear}–{e.toYear}: <b>{e.employer}</b>{e.world ? ' 🏢' : ''} · {e.role} <span className="text-slate-500">({e.reason})</span></li>)}{!cv.entries.length && <li className="text-slate-500">Berufseinsteiger/in</li>}</ul>
+                      <div>Stärken: {cv.strengths.join(', ') || '–'} · Wunsch: {cv.wish}</div>
+                      <div className="flex flex-wrap gap-1">{cv.docs.map((d, i) => <Badge key={i} tone={d.kind === 'LICENSE' ? 'sky' : 'green'}>{d.icon} {d.label}</Badge>)}</div>
+                      {cv.zeugnis.length > 0 && <div className="italic text-slate-400">Zeugnis: „{cv.zeugnis.join(' ')}“</div>}
+                    </div>); })()}
+                  </details>
                   <div className="mt-1 text-xs text-slate-500">{a.familyNote} · ✉ {a.coverLetterHint}</div>
                   <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
                     <select aria-label="Anstellungsart" className="field" value={t} onChange={(e) => setTypes({ ...types, [a.id]: e.target.value as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' })}>
@@ -62,7 +72,7 @@ export default function LagerPersonalView() {
             {crew.map((e) => (
               <div key={e.id} className="subcard p-3 text-sm">
                 <div className="flex items-start gap-3">
-                  <Avatar name={e.name} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
+                  <Avatar name={e.name} age={e.age} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{e.name}</b><span className="text-xs text-slate-300">{TYPE_LABEL[e.employmentType]}{e.hourlyGross ? ` · ${e.hourlyGross.toFixed(2)} €/h` : ''}</span></div>
                     <div className="text-xs text-slate-400">{e.shiftsWorked} Schichten · Monat {eur(e.monthlyEarningsGross)} brutto</div>

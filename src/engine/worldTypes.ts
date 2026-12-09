@@ -23,6 +23,8 @@ export interface WorldState {
   rel: Record<string, number>;
   founded: number; // bisher gegründete Firmen (Obergrenze)
   lastAid: number; // Tag der letzten Aushilfe-Anfrage (Abklingzeit)
+  /** v1.8: Tag des letzten Partner-Abwerbeversuchs eines Rivalen (Abklingzeit). */
+  lastRival?: number;
 }
 export const initialWorld = (): WorldState => ({ firms: [], rel: {}, founded: 0, lastAid: -99 });
 

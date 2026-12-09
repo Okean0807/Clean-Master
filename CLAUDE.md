@@ -86,6 +86,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - Kalender/`dayCard`/`nextActions` zeigen neue Termine ohne Mutation. `migrateData` (SAVE_VERSION 1.7) ergänzt `world`, `comms`, `crew`, `union`, Training. `cloneData` in `engine/clone.ts`.
 - Bot: Mitarbeiter-IDs im Wirtschaftsbot aus dem Seed-RNG → Ergebnisse deterministisch (n=24: Marge 9,9 %). Ledger-Invariante auch über 300 Tage getestet.
 
+## v1.8 — Fuhrpark & Crews, Meine Firma, Betriebsrat, Kunden, Angebot-Rechner, Herstellermarkt, Porträts, Lebenslauf
+- **Flotte (`engine/fleetOps.ts`, `FuhrparkView`):** `GameData.crews` (Fahrzeug, Fahrer, ≤ 4 Mitglieder), `dealerStock(day)`, Upgrades, `assignVehicles`/`loadPlan`; `routing.groupTours` und `loadout.vehicleCap` arbeiten je Fahrzeug. Ohne Crews: Verteilung reihum (altes Verhalten). Überladung → Verschleiß ×1,25.
+- **Firma (`FirmaView`, `valuation.ts`):** `history`, `valueFirm`, `saleOffers`/`sellFirm` (ab Tag 60, setzt `sold` + `gameOver`, Ledger `FIRM_SALE`/`DEBT`/`TAX`). **Betriebsrat (`betriebsrat.ts`):** `works`, ≥ 5 Wahlberechtigte/≥ 3 Wählbare, Nachrichten `BR_*`, Ledger `WORKS`, wirkt auf Kündigung/Streikrisiko.
+- **Angebot (`serviceOptions.ts`, `angebot.ts`):** `JobOffer.options`, `quote()` (Netto/USt/Brutto, Marge, Gewinnchance, Konkurrenz); Ausschreibungs-Gegenangebot `tenderCounter.ts`; Rivalen-Partnerabwerbung `rivalry.ts`.
+- **Hersteller (`suppliers.ts`):** `GameData.suppliers` (Preisindex, Engpässe, Releases, Chemie-Generationen, Exklusivvertrag); Kauf immer über `chemPrice10L`/`machinePrice`/`allMachines`.
+- **Personen (`people.ts`, `resume.ts`):** `FaceSpec`, `faceFrom`, `contactOf`, `cvOf` (deterministisch, negative Eigenschaften nur indirekt); `founderFace`.
+- Staffelung: Tabs `firm`/`fleet`/`clients` ab Stufe 2, komplexer Angebot-Rechner ab Stufe 3. `migrateData` → `SAVE_VERSION 1.8`. Test-Sektion 3h in botTest.ts.
+
 ## Roadmap (offen)
 1. Gerät/Tuchwechsel und Raum-Reihenfolge als Spieler-Entscheidung statt Zufall/Priorität. Mehrere Fahrzeuge gleichzeitig mit festen Fahrern/Crews.
 2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Gegenangebote auch bei Ausschreibungen/Vertragsverlängerung.

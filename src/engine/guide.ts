@@ -3,13 +3,14 @@ import type { ActiveContract, Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import type { TabId, PlanSub } from '../store/useUiStore';
 import { buildNeeds } from './simulation';
-import { tourFor } from './routing';
-import { VEHICLE_CAP, autoPack, backpackCap, checkGear, holderKey, missingItems, type GearCheck, type LoadItem, type Loadout, type VisitNeeds } from './loadout';
+import { groupTours } from './routing';
+import { assignVehicles } from './fleetOps';
+import { vehicleCap, autoPack, backpackCap, checkGear, holderKey, missingItems, type GearCheck, type LoadItem, type Loadout, type VisitNeeds } from './loadout';
 import { nextActions, runway, type NextAction } from './insights';
 
 export { stageOf, type Stage } from './stage';
 import { stageOf, type Stage } from './stage';
-export const TAB_STAGE: Record<TabId, Stage> = { dash: 1, jobs: 1, events: 1, cal: 1, plan: 1, staff: 2, store: 2, office: 2, books: 2, market: 3, comms: 2, train: 3 };
+export const TAB_STAGE: Record<TabId, Stage> = { dash: 1, jobs: 1, events: 1, cal: 1, plan: 1, staff: 2, store: 2, office: 2, books: 2, market: 3, comms: 2, train: 3, firm: 2, fleet: 2, clients: 2 };
 export const STAGE_TEXT: Record<Stage, string> = { 1: 'Basis: Auftrag annehmen, Schicht starten.', 2: 'Team, Lager und Büro sind freigeschaltet.', 3: 'Alles freigeschaltet: Logistik, Tender, Analyse.' };
 export const tabVisible = (t: TabId, stage: Stage, hasEvents = false, extra: TabId[] = []) => TAB_STAGE[t] <= stage || (t === 'events' && hasEvents) || extra.includes(t);
 export const planSubsFor = (stage: Stage): PlanSub[] => (stage >= 3 ? ['map', 'week', 'month', 'pack'] : ['pack']);
@@ -17,15 +18,16 @@ export const planSubsFor = (stage: Stage): PlanSub[] => (stage >= 3 ? ['map', 'w
 export interface StopGear { contract: ActiveContract; emp: Employee | undefined; needs: VisitNeeds | null; check: GearCheck | null; missing: LoadItem[]; body: Loadout; car: Loadout; vehicleId: string | null }
 /** Gepäck-Zustand aller Stopps der nächsten Schicht (gleiche Logik wie in `runVisit`). */
 export function shiftGear(s: GameData): StopGear[] {
-  return tourFor(s).order.map((c, i) => {
+  const order = groupTours(s).flatMap((g) => g.tour.order); const vm = assignVehicles(s, order);
+  return order.map((c) => {
     const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
     if (!emp) return { contract: c, emp, needs: null, check: null, missing: [], body: [], car: [], vehicleId: null };
-    const veh = s.fleet.length ? s.fleet[i % s.fleet.length] : null;
+    const veh = vm.get(c.id) ?? null;
     const machineId = c.assignedMachineId && s.machines.find((m) => m.id === c.assignedMachineId && !m.brokenDown) ? c.assignedMachineId : null;
     const needs = buildNeeds(s, c, emp, machineId);
     let body: Loadout, car: Loadout;
     if (s.packMode === 'MANUAL') { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
-    else { const pk = autoPack([needs], backpackCap(emp), veh ? VEHICLE_CAP[veh.vehicleClass] : null, s.machines); body = pk.body; car = pk.car; }
+    else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines); body = pk.body; car = pk.car; }
     return { contract: c, emp, needs, check: checkGear(needs, body, car), missing: missingItems(needs, body, car, s.machines), body, car, vehicleId: veh?.id ?? null };
   });
 }

@@ -2,6 +2,9 @@
  * Spielstände (v1.5): Autosave + 4 manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
  * Alte Spielstände werden beim Laden mit Standardwerten für neue Felder ergänzt (`migrateData`).
  */
+import { initialSuppliers } from '../engine/suppliers';
+import { initialWorks } from '../engine/betriebsrat';
+import { plateOf } from '../engine/fleetOps';
 import type { GameData } from '../types/state';
 import { initialData, useGameStore } from './useGameStore';
 import { initialWorld } from '../engine/worldTypes';
@@ -12,7 +15,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.7';
+export const SAVE_VERSION = '1.8';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -48,6 +51,18 @@ export function migrateData(raw: Partial<GameData>): GameData {
   d.crew = { ...initialCrew(), ...(raw.crew ?? {}) }; if (!d.crew.bonds || typeof d.crew.bonds !== 'object') d.crew.bonds = {}; if (!Array.isArray(d.crew.swaps)) d.crew.swaps = []; if (!Array.isArray(d.crew.noted)) d.crew.noted = [];
   if (d.guidance !== 'EINSTEIGER' && d.guidance !== 'VOLL') d.guidance = 'AUTO';
   for (const e of d.employees) if (!Array.isArray(e.certificates)) e.certificates = ['BASIS'];
+  // v1.8: Crews, Hersteller-Markt, Betriebsrat, Historie, Verkauf, Gesicht
+  if (!Array.isArray(d.crews)) d.crews = [];
+  d.crews = d.crews.filter((c) => c && Array.isArray(c.memberIds)).map((c) => ({ ...c, memberIds: c.memberIds.filter((id) => d.employees.some((e) => e.id === id)), vehicleId: c.vehicleId && d.fleet.some((v) => v.id === c.vehicleId) ? c.vehicleId : null, driverId: c.driverId && d.employees.some((e) => e.id === c.driverId) ? c.driverId : null }));
+  d.suppliers = { ...initialSuppliers(), ...(raw.suppliers ?? {}) };
+  for (const k of ['firms', 'releases', 'machines', 'news'] as const) if (!Array.isArray(d.suppliers[k])) (d.suppliers as unknown as Record<string, unknown>)[k] = initialSuppliers()[k];
+  for (const k of ['priceIdx', 'shortage', 'chemGen'] as const) if (!d.suppliers[k] || typeof d.suppliers[k] !== 'object') (d.suppliers as unknown as Record<string, unknown>)[k] = {};
+  if (!d.suppliers.firms.length) d.suppliers.firms = initialSuppliers().firms;
+  d.works = { ...initialWorks(), ...(raw.works ?? {}) }; if (!Array.isArray(d.works.members)) d.works.members = []; if (!Array.isArray(d.works.history)) d.works.history = [];
+  if (!Array.isArray(d.history)) d.history = [];
+  if (!d.sold) d.sold = null;
+  if (!d.founderFace) d.founderFace = null;
+  for (const v of d.fleet) { if (!Array.isArray(v.upgrades)) v.upgrades = []; if (!v.plate) v.plate = plateOf(v.id); if (typeof v.boughtDay !== 'number') v.boughtDay = d.day; }
   return d;
 }
 

@@ -38,7 +38,7 @@ export default function DashboardView() {
 
   return (
     <div className="space-y-4">
-      {s.gameOver && <div className="rounded-xl border border-rose-700 bg-rose-950 p-4 text-rose-200">Game Over – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
+      {s.gameOver && <div className={`rounded-xl border p-4 ${s.sold ? 'border-emerald-700 bg-emerald-950 text-emerald-200' : 'border-rose-700 bg-rose-950 text-rose-200'}`}>{s.sold ? 'Verkauft' : 'Game Over'} – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
 
       <NextActionBanner />
       <TrafficLights />
