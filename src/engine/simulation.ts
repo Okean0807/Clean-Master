@@ -25,6 +25,8 @@ import { cloneData } from './clone';
 import { commsDaily, commsWeekly } from './comms';
 import { activeSwap, crewTempo, updateBonds } from './crew';
 import { hasCert, trainingOf } from './training';
+import { absentOf, ABSENCE_LABEL } from './absence';
+import { staffOpsTick } from './staffOps';
 import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
 import { modeMods, modeTick, bossAllows } from './hardcore';
@@ -447,6 +449,7 @@ function executeShift(s: GameData, r: Rng) {
     if (!emp) { c.satisfaction -= 15; addLog(s, 'WARNING', `${o.title}: kein Mitarbeiter zugewiesen – Einsatz ausgefallen.`); continue; }
     if (emp.employmentType !== 'INHABER' && isStrikeToday(s)) { c.satisfaction -= 10; c.clientLoyalty = clamp(c.clientLoyalty - 6, 0, 100); s.reputation = clamp(s.reputation - 0.3, 0, 100); addLog(s, 'DANGER', `✊ Warnstreik: ${o.title} fällt aus (${emp.name}).`); continue; }
     if (trainingOf(s, emp.id, s.day)) { c.satisfaction -= 6; addLog(s, 'WARNING', `🎓 ${emp.name} ist im Kurs – ${o.title} ausgefallen. Einsatz neu besetzen!`); continue; }
+    { const ab = absentOf(emp, s.day); if (ab) { c.satisfaction -= 6; addLog(s, 'WARNING', `${emp.name} ist ${ABSENCE_LABEL[ab]} – ${o.title} ausgefallen. Einsatz neu besetzen!`); continue; } }
     if (busy.has(emp.id)) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist doppelt verplant (${o.title} ausgefallen).`); continue; }
     if (emp.exhaustion >= 95) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist erschöpft und meldet sich krank.`); continue; }
     if (emp.childrenCount > 0 && chance(r, 0.03 * emp.childrenCount)) { c.satisfaction -= 6; emp.morale = clamp(emp.morale - 3, 0, 100); addLog(s, 'WARNING', `${emp.name}: Familien-Notfall (Kind krank) – ${o.title} ausgefallen.`); continue; }
@@ -466,6 +469,7 @@ function nextDay(s: GameData, r: Rng) {
   if (lapsed.length) { s.counters = s.counters.filter((x) => x.expiresDay > s.day); lapsed.forEach((x) => addLog(s, 'WARNING', `🤝 ${x.clientName} springt ab: Du hast nicht auf sein Gegenangebot geantwortet.`)); }
   s.weather = randomWeather(r, s.day);
   renewalTick(s, r); // v1.9: Vertragsende/Verlängerung
+  staffOpsTick(s); // v1.23: Ziele, Führerschein, Zuschüsse, Urlaubswünsche, Kündigungstermine
   if (!s.boss) taxTick(s, (ty, x) => addLog(s, ty, x)); // v1.11 (Objektleiter: keine eigene Steuerlast): Jahreswechsel, Kleinunternehmer-Grenze
   for (const e of s.employees) {
     e.exhaustion = clamp(e.exhaustion - 18, 0, 100);

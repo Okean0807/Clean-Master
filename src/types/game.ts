@@ -220,6 +220,16 @@ export interface Employee {
   lastRaiseDay?: number;
   /** v1.20 Vertragshistorie (Lohn-/Positionsänderungen) */ contractLog?: { day: number; text: string }[];
   /** v1.22 Anleitung: diese Person arbeitet unter der Anleitung von … (Mentor/Brigadier). */ mentorId?: string;
+  /** v1.23 Personalakte & Maßnahmen */
+  discipline?: { day: number; kind: 'ERMAHNUNG' | 'ABMAHNUNG' | 'FREISTELLUNG'; reason: string; valid: boolean }[];
+  focusUntil?: number; suspendedFrom?: number; suspendedUntil?: number; leaveFrom?: number; leaveUntil?: number; leaveWish?: { day: number }; lastLeaveDay?: number;
+  goal?: { skill: SkillId; start: number; until: number; xp0: number; target: number };
+  pairWith?: { mentorId: string; until: number };
+  homeOfferId?: string;
+  perks?: { commuteNext?: number; voucherMonth?: number; gear?: boolean };
+  hoursCap?: number; hoursCapMonth?: number; licensePending?: number;
+  controls?: number[]; lastFeedback?: number; praisedDay?: number;
+  leavesDay?: number; leaveKind?: 'ORDENTLICH' | 'PROBEZEIT' | 'AUFHEBUNG';
   /** v1.22 Gespräche (Tag) und einmalige Prämien im laufenden Monat */ lastTalk?: number; lastDeepTalk?: number; lastBonusDay?: number; monthlyBonus?: number;
 }
 

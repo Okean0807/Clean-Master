@@ -15,6 +15,8 @@ import { bossLeft } from '../engine/hardcore';
 import { CAREER, ROLE_INFO, ROLE_LIST, raiseDue, roleReqs, wageGap } from '../engine/career';
 import { HUB, TALK_INFO, assignCheck, bonusCheck, canMentor, fitFor, hubTasks, maxMentees, menteesOf, moodText, raisePreview, rankFor, recommend, relationsOf, talkCheck, type Fit, type TalkTopic } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
+import { absenceOf } from '../engine/staffOps';
+import { ContractPanel, DevelopExtras, DisciplinePanel, TeamPanel } from './StaffOpsPanels';
 
 const FIT_TONE: Record<Fit['level'], Tone> = { GUT: 'green', OK: 'sky', SCHWACH: 'amber', BLOCKIERT: 'red' };
 const FILTERS: { id: StaffFilter; label: string }[] = [{ id: 'ALL', label: 'Alle' }, { id: 'FIT', label: 'Passend' }, { id: 'FREE', label: 'Frei' }, { id: 'TIRED', label: 'Erschöpft' }, { id: 'WISH', label: 'Wünsche' }];
@@ -22,19 +24,22 @@ const FILTERS: { id: StaffFilter; label: string }[] = [{ id: 'ALL', label: 'Alle
 function Actions({ emp, stage }: { emp: Employee; stage: number }) {
   const s = useGameStore() as unknown as GameData & Record<string, (...a: never[]) => { message: string }>;
   const act = s as unknown as { talkToStaff: (id: string, t: TalkTopic) => { message: string }; giveRaise: (id: string, a?: number) => { message: string }; payBonus: (id: string, a: number) => { message: string }; setStaffRole: (id: string, r: Employee['role'] | null) => { message: string }; promoteEmployee: (id: string) => { message: string }; assignMentor: (id: string, m: string | null) => { message: string } };
-  const [msg, setMsg] = useState(''); const [raise, setRaise] = useState(0.5); const [bonus, setBonus] = useState(100);
+  const [msg, setMsg] = useState(''); const [raise, setRaise] = useState(0.5); const [bonus, setBonus] = useState(100); const [tab, setTab] = useState<'talk' | 'develop' | 'contract' | 'discipline' | 'team'>('talk');
+  const staffOp = useGameStore((x) => x.staffOp); const run = (op: Parameters<typeof staffOp>[0], ...a: unknown[]) => setMsg(staffOp(op, ...a).message);
+  const TABS: { id: typeof tab; label: string; min: number }[] = [{ id: 'talk', label: '💬 Gespräch & Geld', min: 2 }, { id: 'contract', label: '📑 Vertrag & Zeit', min: 2 }, { id: 'develop', label: '🎓 Entwickeln', min: 3 }, { id: 'discipline', label: '⚖️ Disziplin', min: 3 }, { id: 'team', label: '👥 Team', min: 3 }];
   const crew = emp.employmentType !== 'INHABER'; const first = emp.name.split(' ')[0];
   const rp = raisePreview(s, emp, raise); const bErr = bonusCheck(s, emp, bonus); const gap = wageGap(emp);
   const mentees = menteesOf(s, emp.id); const mentor = emp.mentorId ? s.employees.find((x) => x.id === emp.mentorId) : undefined;
   const rels = relationsOf(s, emp.id).slice(0, 4);
   return (
     <div className="mt-3 space-y-3 border-t border-slate-800 pt-3 text-xs" data-testid={`actions-${emp.id}`}>
-      <p className="text-slate-300">Stimmung: {first} ist {moodText(emp)}.</p>
-      {crew && <section aria-label="Gespräch">
+      <p className="text-slate-300">Stimmung: {first} ist {moodText(emp)}.{absenceOf(s, emp) ? ' (gerade abwesend)' : ''}{emp.leavesDay !== undefined ? ` Endet am Tag ${emp.leavesDay + 1}.` : ''}</p>
+      {crew && <div className="flex flex-wrap gap-1" role="tablist" aria-label="Bereiche">{TABS.filter((x) => stage >= x.min).map((x) => <button key={x.id} role="tab" aria-selected={tab === x.id} data-testid={`tab-${x.id}`} onClick={() => setTab(x.id)} className={`rounded-full px-2.5 py-1 ring-1 ${tab === x.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{x.label}</button>)}</div>}
+      {crew && tab === 'talk' && <section aria-label="Gespräch">
         <b className="text-slate-100">💬 Sprechen</b>
         <div className="mt-1 flex flex-wrap gap-1.5">{(Object.keys(TALK_INFO) as TalkTopic[]).map((k) => { const err = talkCheck(s, emp, k); return <Btn key={k} size="sm" tone="ghost" disabled={!!err} title={err ?? TALK_INFO[k].plain} data-testid={`talk-${k}`} onClick={() => setMsg(act.talkToStaff(emp.id, k).message)}>{TALK_INFO[k].icon} {TALK_INFO[k].label}</Btn>; })}</div>
       </section>}
-      {crew && <section aria-label="Gehalt" data-testid="raise-box">
+      {crew && tab === 'talk' && <section aria-label="Gehalt" data-testid="raise-box">
         <b className="text-slate-100">💶 Gehalt erhöhen</b> <span className="text-slate-400">jetzt {emp.hourlyGross.toFixed(2)} €/h{gap >= 0.1 ? ` · Fachprämie offen ${gap.toFixed(2)} €/h` : ''}</span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1">+ <input type="number" min={0.1} max={3} step={0.1} value={raise} onChange={(e) => setRaise(Math.round(Number(e.target.value) * 10) / 10)} className="field !w-20 !py-1" aria-label="Erhöhung in Euro pro Stunde" data-testid="raise-input" /> €/h</label>
@@ -44,7 +49,7 @@ function Actions({ emp, stage }: { emp: Employee; stage: number }) {
         <p className="mt-1 text-slate-400">{rp.error ?? `Neu ${rp.newRate.toFixed(2)} €/h · ca. +${eur(rp.monthlyDelta)}/Monat inkl. Abgaben.`}</p>
         {rp.notes.map((n) => <p key={n} className="text-slate-500">• {n}</p>)}
       </section>}
-      {crew && <section aria-label="Prämie" data-testid="bonus-box">
+      {crew && tab === 'talk' && <section aria-label="Prämie" data-testid="bonus-box">
         <b className="text-slate-100">🎁 Prämie zahlen</b> <span className="text-slate-400">einmalig, Journal „HR“{s.boss ? ` · Bereichsbudget frei ${eur(bossLeft(s))}` : ''}</span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {[50, 100, 250].map((v) => <Btn key={v} size="sm" tone={bonus === v ? 'primary' : 'ghost'} onClick={() => setBonus(v)}>{v} €</Btn>)}
@@ -53,7 +58,11 @@ function Actions({ emp, stage }: { emp: Employee; stage: number }) {
         </div>
         {bErr && <p className="mt-1 text-rose-300">{bErr}</p>}
       </section>}
-      {crew && stage >= 3 && <section aria-label="Beförderung" data-testid="promote-box">
+      {crew && tab === 'contract' && <ContractPanel emp={emp} run={run} stage={stage} />}
+      {crew && stage >= 3 && tab === 'develop' && <DevelopExtras emp={emp} run={run} />}
+      {crew && stage >= 3 && tab === 'discipline' && <DisciplinePanel emp={emp} run={run} />}
+      {crew && stage >= 3 && tab === 'team' && <TeamPanel emp={emp} run={run} />}
+      {crew && stage >= 3 && tab === 'develop' && <section aria-label="Beförderung" data-testid="promote-box">
         <b className="text-slate-100">⬆️ Befördern</b>
         <div className="mt-1 grid gap-1.5 sm:grid-cols-3">
           {ROLE_LIST.map((r) => { const req = roleReqs(emp, r); const on = emp.role === r; return (
@@ -65,7 +74,7 @@ function Actions({ emp, stage }: { emp: Employee; stage: number }) {
         </div>
         {emp.employmentType !== 'VORARBEITER' && <Btn size="sm" tone="ghost" className="mt-1.5" onClick={() => setMsg(act.promoteEmployee(emp.id).message)} data-testid="promote-vorarbeiter">Zum Vorarbeiter (+2 €/h, ≥ 20 Schichten)</Btn>}
       </section>}
-      {crew && stage >= 3 && <section aria-label="Anleitung" data-testid="assign-box">
+      {crew && stage >= 3 && tab === 'develop' && <section aria-label="Anleitung" data-testid="assign-box">
         <b className="text-slate-100">🎓 Anleitung & Unterstellung</b>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <label className="flex w-full min-w-0 items-center gap-1 text-slate-300 sm:w-auto">Unter:
@@ -101,7 +110,7 @@ export default function MitarbeiterView() {
     if (filter === 'FIT') return !!f && !f.blocked && f.score >= 55;
     if (filter === 'FREE') return !workingNow(s, e.id) && !(f?.busy);
     if (filter === 'TIRED') return e.exhaustion >= 45;
-    if (filter === 'WISH') return !!e.raiseWish || (e.grievance ?? 0) >= 3;
+    if (filter === 'WISH') return !!e.raiseWish || !!e.leaveWish || (e.grievance ?? 0) >= 3;
     return true;
   });
   const founder = s.employees.find((e) => e.id === 'founder');
@@ -139,7 +148,7 @@ export default function MitarbeiterView() {
               <div className="flex items-start gap-3">
                 <Avatar name={e.name} age={e.age} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5"><b className="truncate text-slate-100">{e.name}</b>{e.role && <Badge tone="amber">{ROLE_INFO[e.role].icon}</Badge>}<Badge tone="slate">{e.employmentType === 'VORARBEITER' ? 'Vorarbeiter' : e.employmentType === 'MINIJOB' ? 'Minijob' : e.employmentType === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}</Badge>{workingNow(s, e.id) && <Badge tone="sky">im Einsatz</Badge>}{f && <Badge tone={FIT_TONE[f.level]} title="Eignung für die gewählte Aufgabe">{f.level === 'BLOCKIERT' ? '⛔ nicht möglich' : `Eignung ${f.score} %`}</Badge>}{mine && <Badge tone="green">📌 eingeteilt</Badge>}</div>
+                  <div className="flex flex-wrap items-center gap-1.5"><b className="truncate text-slate-100">{e.name}</b>{e.role && <Badge tone="amber">{ROLE_INFO[e.role].icon}</Badge>}<Badge tone="slate">{e.employmentType === 'VORARBEITER' ? 'Vorarbeiter' : e.employmentType === 'MINIJOB' ? 'Minijob' : e.employmentType === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}</Badge>{workingNow(s, e.id) && <Badge tone="sky">im Einsatz</Badge>}{f && <Badge tone={FIT_TONE[f.level]} title="Eignung für die gewählte Aufgabe">{f.level === 'BLOCKIERT' ? '⛔ nicht möglich' : `Eignung ${f.score} %`}</Badge>}{mine && <Badge tone="green">📌 eingeteilt</Badge>}{absenceOf(s, e) && <Badge tone="amber">abwesend</Badge>}{e.leavesDay !== undefined && <Badge tone="red">endet Tag {e.leavesDay + 1}</Badge>}{e.leaveWish && <Badge tone="amber">🏖 Urlaubswunsch</Badge>}{e.discipline?.some((d) => d.kind === 'ABMAHNUNG' && d.valid) && <Badge tone="red">Abmahnung</Badge>}</div>
                   <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-400">
                     <Bar value={100 - e.exhaustion} tone={e.exhaustion >= 70 ? 'rose' : e.exhaustion >= 45 ? 'amber' : 'emerald'} label="Frische" right={`${Math.round(100 - e.exhaustion)} %`} />
                     <Bar value={e.morale} tone={e.morale < 40 ? 'rose' : 'sky'} label="Moral" right={`${Math.round(e.morale)} %`} />

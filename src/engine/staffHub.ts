@@ -12,6 +12,7 @@ import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
 import { bondOf, chemistry, workingNow } from './crew';
 import { SKILLS, SKILL_INFO, jobSkills, skillFx, skillLevel, isSpec, revealApt, topSkill, ensureSkills, APT_LABEL } from './skills';
 import { raiseCheck, wageGap } from './career';
+import { absentOf, ABSENCE_LABEL } from './absence';
 import { ECON } from './simulation';
 import { clamp } from './rng';
 import { TRAIT_LABEL } from './applicantGenerator';
@@ -43,6 +44,10 @@ export function fitFor(s: GameData, emp: Employee, o: JobOffer, ctx: { contractI
   const reasons: string[] = []; const warns: string[] = []; let score = 50; let blocked = false;
   const training = (s.training ?? []).some((t) => t.empId === emp.id && t.endDay >= s.day);
   if (training) { blocked = true; warns.push('Ist gerade in einer Weiterbildung.'); }
+  const ab = absentOf(emp, s.day); if (ab) { blocked = true; warns.push(`Ist ${ABSENCE_LABEL[ab]}.`); }
+  if (emp.leavesDay !== undefined) warns.push(`Arbeitsverhältnis endet am Tag ${emp.leavesDay + 1}.`);
+  if (emp.hoursCap && emp.monthlyHoursWorked > emp.hoursCap * 0.9) { score -= 6; warns.push(`Stundenkontingent fast erreicht (${Math.round(emp.monthlyHoursWorked)}/${emp.hoursCap} h).`); }
+  if (emp.homeOfferId && emp.homeOfferId === o.id) { score += 4; reasons.push('🏠 Stammkraft in diesem Objekt'); }
   for (const n of needCert(o)) if (!emp.certificates.includes(n.cert)) { blocked = true; warns.push(`Fehlt: ${n.why}.`); } else { score += 6; reasons.push(`✔ ${n.why}`); }
   for (const [id, w] of jobSkills(o)) {
     const L = skillLevel(emp, id); const sk = emp.skills; const seen = !!sk?.seen.includes(id);

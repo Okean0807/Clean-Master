@@ -1,5 +1,6 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
+import { runStaffOp, type StaffOpName } from '../engine/staffOps';
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
@@ -147,6 +148,7 @@ interface GameActions {
   giveRaise: (id: string, amount?: number) => ActionResult;
   setStaffRole: (id: string, role: StaffRole | null) => ActionResult;
   talkToStaff: (id: string, topic: TalkTopic) => ActionResult;
+  staffOp: (op: StaffOpName, ...args: unknown[]) => ActionResult;
   payBonus: (id: string, amount: number) => ActionResult;
   assignMentor: (id: string, mentorId: string | null) => ActionResult;
   reassignContract: (contractId: string, empId: string) => ActionResult;
@@ -548,6 +550,7 @@ export const useGameStore = create<GameStore>()(
       answerFraud: (id, choice) => { const d = cloneData(get() as GameData); const res = answerFraudEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       trainFraud: () => { const d = cloneData(get() as GameData); const res = trainFraudEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       giveRaise: (id, amount) => { const d = cloneData(get() as GameData); const res = giveRaiseEngine(d, id, amount); if (res.ok) { raiseSideEffects(d, id, amount ?? 0); set(d); } return res.ok ? ok(res.message) : fail(res.message); },
+      staffOp: (op, ...args) => { const d = cloneData(get() as GameData); const res = runStaffOp(d, op, ...args); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       talkToStaff: (id, topic) => { const d = cloneData(get() as GameData); const res = talkEngine(d, id, topic); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       payBonus: (id, amount) => { const d = cloneData(get() as GameData); const res = bonusEngine(d, id, amount); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       reassignContract: (contractId, empId) => { const d = cloneData(get() as GameData); const res = reassignEngine(d, contractId, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },

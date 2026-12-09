@@ -11,7 +11,7 @@ import { book } from './ledger';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
 
 export interface ShiftSwap { id: string; day: number; shift: ShiftType; empId: string; subId: string; contractId: string }
-export interface CrewState { bonds: Record<string, number>; noted: string[]; swaps: ShiftSwap[]; lastChat: number }
+export interface CrewState { bonds: Record<string, number>; noted: string[]; swaps: ShiftSwap[]; lastChat: number; /** v1.23 getrennte Paare (pairKey) */ apart?: string[] }
 export const initialCrew = (): CrewState => ({ bonds: {}, noted: [], swaps: [], lastChat: -9 });
 export const BOND = { good: 40, bad: -40, tempoGood: 0.97, tempoBad: 1.04 } as const;
 export const MEDIATION_COST = 120;

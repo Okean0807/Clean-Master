@@ -23,7 +23,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.22';
+export const SAVE_VERSION = '1.23';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -97,6 +97,21 @@ export function migrateData(raw: Partial<GameData>): GameData {
     for (const k of ['lastTalk', 'lastDeepTalk', 'lastBonusDay'] as const) if (e[k] !== undefined && !Number.isFinite(e[k])) e[k] = undefined;
     if (e.monthlyBonus !== undefined && !(Number.isFinite(e.monthlyBonus) && e.monthlyBonus >= 0)) e.monthlyBonus = 0;
   }
+  // v1.23: Personalakte, Abwesenheit, Ziele, Benefits bereinigen (keine Nachzahlung)
+  const nz = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  for (const e of d.employees) {
+    e.discipline = Array.isArray(e.discipline) ? e.discipline.filter((x) => x && nz(x.day) && ['ERMAHNUNG', 'ABMAHNUNG', 'FREISTELLUNG'].includes(x.kind) && typeof x.reason === 'string').map((x) => ({ ...x, valid: x.valid !== false })).slice(-10) : undefined;
+    for (const k of ['focusUntil', 'suspendedFrom', 'suspendedUntil', 'leaveFrom', 'leaveUntil', 'lastLeaveDay', 'hoursCap', 'hoursCapMonth', 'licensePending', 'lastFeedback', 'praisedDay', 'leavesDay'] as const) if (e[k] !== undefined && !nz(e[k])) e[k] = undefined;
+    if (e.employmentType === 'INHABER') { e.suspendedUntil = e.leaveUntil = e.leavesDay = e.goal = e.pairWith = e.homeOfferId = undefined; }
+    if (e.leaveWish && !nz(e.leaveWish.day)) e.leaveWish = undefined;
+    if (e.goal && !(nz(e.goal.until) && nz(e.goal.xp0) && nz(e.goal.target) && SKILLS.includes(e.goal.skill))) e.goal = undefined;
+    if (e.pairWith && !(nz(e.pairWith.until) && d.employees.some((x) => x.id === e.pairWith!.mentorId) && e.pairWith.mentorId !== e.id)) e.pairWith = undefined;
+    if (e.homeOfferId && !d.contracts.some((c) => c.offer.id === e.homeOfferId && c.assignedEmployeeId === e.id)) e.homeOfferId = undefined;
+    if (e.perks && typeof e.perks === 'object') { if (e.perks.commuteNext !== undefined && !nz(e.perks.commuteNext)) e.perks.commuteNext = undefined; if (e.perks.voucherMonth !== undefined && !nz(e.perks.voucherMonth)) e.perks.voucherMonth = undefined; e.perks.gear = e.perks.gear === true ? true : undefined; } else e.perks = undefined;
+    e.controls = Array.isArray(e.controls) ? e.controls.filter(nz).slice(-6) : undefined;
+    if (e.leavesDay === undefined) e.leaveKind = undefined; else if (!['ORDENTLICH', 'PROBEZEIT', 'AUFHEBUNG'].includes(e.leaveKind as string)) e.leaveKind = 'ORDENTLICH';
+  }
+  if (d.crew && d.crew.apart !== undefined) d.crew.apart = Array.isArray(d.crew.apart) ? d.crew.apart.filter((k) => typeof k === 'string' && k.includes('|')) : undefined;
   for (const e of d.employees) { const m = e.mentorId ? d.employees.find((x) => x.id === e.mentorId) : undefined; if (m && m.mentorId === e.id) e.mentorId = undefined; }
   // v1.17: Betrugsversuche (alte Stände: leer; ungültige Einträge entfernt)
   if (d.fraud && typeof d.fraud === 'object') { const fr = d.fraud; fr.cases = Array.isArray(fr.cases) ? fr.cases.filter((c) => c && typeof c.id === 'string' && Number.isFinite(c.amount) && (c.status === 'OPEN' || c.status === 'DONE')).map((c) => ({ ...c, clues: Array.isArray(c.clues) ? c.clues : [] })) : []; for (const k of ['victims', 'saved', 'lost', 'reported'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; fr.trained = !!fr.trained; fr.insured = !!fr.insured; if (!fr.insured) fr.nextPremium = undefined; else if (!Number.isFinite(fr.nextPremium)) fr.nextPremium = d.day + 30; for (const k of ['refunded', 'premiums'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; if (!Number.isFinite(fr.lastCase)) fr.lastCase = -99; } else d.fraud = undefined;
