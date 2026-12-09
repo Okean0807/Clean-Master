@@ -46,6 +46,7 @@ import { quickBidWinProbability, QUICK_BID } from './tenderEngine';
 import { bulkPct, chemOrder, chemStorageCap, machineOrder, machineBulkPct, machineSlots, machinePrice } from './suppliers';
 import { BUNDLES, bundleOrder } from './bundles';
 import { acquirable, acquireInfo, acquireWorldFirm } from './acquire';
+import { answerFraud, trainFraud, fraudTick, initialFraud, checkAccuracy, checkFee, FRAUD } from './fraud';
 import { initMode, modeMods, evaluateMode, modeTick, finishMode, bossLimit, bossAllows, bossLevel, LEVELS, pickFocus, OWN_START, careerScore, careerGrade, type ModeId } from './hardcore';
 import { initialGear, gearOrder, gearProfile, gearPackPrice, gearTick, wearGear, basicProducts, MAX_FIRMS, CLOTH_COLORS, SUPPLY, supplyQuote, addSupply, updateSupply, cancelSupply, supplyTick, resolveRecall, recallOptions, recallTick, needsGear, stockOfProduct, RECALL_BAN_DAYS } from './gear';
 import { canAssignKit, newKit, kitFatigue, KIT } from './kits';
@@ -1099,7 +1100,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   // --- Migration ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
   for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
-  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.16', 'SAVE_VERSION 1.10');
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.17', 'SAVE_VERSION 1.10');
   ok('Migration → 1.8');
 
   // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
@@ -1173,7 +1174,7 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
 
   // --- Migration & 300 Tage ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.renewals; const mg = migrateData(old as never);
-  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.16', 'Migration ergänzt renewals'); ok('Migration → 1.9');
+  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.17', 'Migration ergänzt renewals'); ok('Migration → 1.9');
   let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.guidance = 'VOLL'; g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
   g.contracts = Array.from({ length: 3 }, (_, i) => { const o = { ...g.offers[i], isUrgentNotdienst: false, isSubcontractFromCorp: false, protocol: (['STRIKT', 'SCHNELL', undefined] as const)[i] } as JobOffer; return makeContract(g, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: recommendedPh(o.surface), employeeId: g.employees[1 + i].id, machineId: null, scheduledDays: defaultScheduleDays(3), effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }); });
   const rr = mulberry32(77); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let renewed = 0;
@@ -1316,7 +1317,7 @@ console.log('3l) v1.12: Bot-Einstellung, Chemie-Mengenrabatt, Firmenwachstum');
   assert(calendarEvents(wg, 300, wg.day).some((e) => e.id.startsWith('fg_')), 'Kalender zeigt Wachstum (Stufe 3)'); assert(!calendarEvents({ ...wg, guidance: 'AUTO', day: 1 } as GameData, 0, 400).some((e) => e.id.startsWith('fg_')), 'Stufe 1: kein Marktrauschen');
   assert(wg.comms.inbox.some((m: Message) => /wächst|expandiert|jetzt/.test(m.title)), 'Marktmeldung zum Stufenwechsel');
   ok(`Firmenwachstum: Personal/Fuhrpark/Stufen, Krisen, Druck, Chance, Kalender, Staffelung (${fa.employees} MA)`);
-  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.16' && migrateData(old as never).world.firms.every((f) => fleetOf(f) >= 1), 'SAVE_VERSION 1.14, alte Firmen ohne Wachstumsfelder'); ok('Migration → 1.12');
+  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.17' && migrateData(old as never).world.firms.every((f) => fleetOf(f) >= 1), 'SAVE_VERSION 1.14, alte Firmen ohne Wachstumsfelder'); ok('Migration → 1.12');
 }
 
 console.log('3m) v1.13: Geräte-Mengenrabatt, Übernahmen zwischen Welt-Firmen');
@@ -1355,7 +1356,7 @@ console.log('3m) v1.13: Geräte-Mengenrabatt, Übernahmen zwischen Welt-Firmen')
   wm.world.firms.push(mk('w_x', 'DUMPING', 4, 10, 'KRISE')); const lm = wm.world.lastMerger; for (let i = 0; i < 6; i++) mergerTick(wm, mr, () => undefined); assert(wm.world.lastMerger === lm, 'Abklingzeit zwischen Übernahmen');
   const young = { ...wm, day: 10, world: { ...wm.world, lastMerger: undefined, mergers: 0, firms: [mk('a', 'GROSSOBJEKTE', 14, 85), mk('b', 'DUMPING', 4, 10, 'KRISE')] } } as GameData; for (let i = 0; i < 30; i++) mergerTick(young, mr, () => undefined); assert(young.world.mergers === 0, 'Keine Übernahmen in den ersten Tagen');
   ok('Welt-Firmen-Übernahmen: Regeln, Vollzug, Meldung, Kalender, Abklingzeit');
-  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.16' && migrateData(oldm as never).world.firms.every((f) => !f.acquiredBy), 'SAVE_VERSION 1.14, alte Firmen ohne Übernahmefelder'); ok('Migration → 1.13');
+  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.17' && migrateData(oldm as never).world.firms.every((f) => !f.acquiredBy), 'SAVE_VERSION 1.14, alte Firmen ohne Übernahmefelder'); ok('Migration → 1.13');
 }
 
 console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien, Objektleiter');
@@ -1440,7 +1441,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   gs2.getState().startGame(wiz as never, 'OBJEKTLEITER'); assert(!!gs2.getState().boss && gs2.getState().mode.id === 'OBJEKTLEITER' && gs2.getState().contracts.length >= 4, 'startGame(…, OBJEKTLEITER)');
   gs2.getState().resetGame(); gs2.getState().startGame(wiz as never, 'KALTSTART'); assert(gs2.getState().cash <= 1700 && gs2.getState().mode.status === 'RUN', 'startGame(…, KALTSTART)'); gs2.getState().resetGame(); gs2.getState().startGame(wiz as never); assert(!gs2.getState().mode && !gs2.getState().boss, 'Freie Wahl: kein Modus');
   gs2.getState().resetGame();
-  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const mg = migrateData(oldm as never); assert(SAVE_VERSION === '1.16' && mg.mode === undefined && mg.boss === undefined && Array.isArray(mg.contracts), 'SAVE_VERSION 1.16, alte Stände ohne Modus'); const rt = migrateData(JSON.parse(JSON.stringify(ob)) as never); assert(rt.boss?.company === ob.boss!.company && rt.mode?.id === 'OBJEKTLEITER', 'Modus/Objektleiter überleben Speichern & Laden');
+  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const mg = migrateData(oldm as never); assert(SAVE_VERSION === '1.17' && mg.mode === undefined && mg.boss === undefined && Array.isArray(mg.contracts), 'SAVE_VERSION 1.16, alte Stände ohne Modus'); const rt = migrateData(JSON.parse(JSON.stringify(ob)) as never); assert(rt.boss?.company === ob.boss!.company && rt.mode?.id === 'OBJEKTLEITER', 'Modus/Objektleiter überleben Speichern & Laden');
   ok('Store: Modus-Start, freie Wahl, Migration → 1.14');
 
   // ===== 3p) v1.15: Titelbildschirm, Inventar-Markt, Kits, Objektleiter-Karriere, Modus-Balance =====
@@ -1542,7 +1543,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   }
   { // Migration 1.15/1.16
     const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.gear; delete old.kits; old.goals = { G1: 3 }; old.day = 40; const m = migrateData(old as never);
-    assert(SAVE_VERSION === '1.16' && !!m.gear && m.gear.firms.length >= 5 && m.gear.products.length >= 35 && Array.isArray(m.kits) && m.kits.length === 0 && JSON.stringify(m.goals) === JSON.stringify({ G1: 3 }), 'Migration 1.15/1.16: Inventar/Kits ergänzt, keine nachträglichen Ziele');
+    assert(SAVE_VERSION === '1.17' && !!m.gear && m.gear.firms.length >= 5 && m.gear.products.length >= 35 && Array.isArray(m.kits) && m.kits.length === 0 && JSON.stringify(m.goals) === JSON.stringify({ G1: 3 }), 'Migration 1.15/1.16: Inventar/Kits ergänzt, keine nachträglichen Ziele');
     const withKit = { ...freshState(), kits: [{ id: 'k', bundleId: 'BUERO', label: 'x', icon: '🏢', day: 1, machineIds: [], vehicleId: 'gone', crewId: 'gone' }], gear: { ...initialGear(0), stock: { 'f_pro:mop': 3 } } }; const m2 = migrateData(JSON.parse(JSON.stringify(withKit)));
     assert(m2.kits![0].vehicleId === null && m2.kits![0].crewId === null && m2.gear!.stock['f_pro:mop'] === 3, 'Migration: verwaiste Zuordnungen gelöst, Bestand bleibt');
     const jt = migrateData({ ...(JSON.parse(JSON.stringify(freshState()))), gear: { firms: [], products: [] } } as never); assert(jt.gear!.firms.length >= 5 && jt.gear!.products.length >= 35 && !!jt.gear!.stock, 'Migration: beschädigter Inventar-Zustand wird repariert');
@@ -1633,11 +1634,34 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   }
   { // Migration 1.16
     const old = JSON.parse(JSON.stringify(ob)) as Record<string, unknown>; (old.gear as Record<string, unknown> | undefined) && delete (old.gear as Record<string, unknown>).contracts; delete old.career; (old.boss as { level?: number }).level = 3; old.goals = { G1: 5 }; old.day = 90;
-    const m = migrateData(old as never); assert(SAVE_VERSION === '1.16' && Array.isArray(m.gear!.contracts) && Array.isArray(m.gear!.recalls) && typeof m.gear!.banned === 'object' && Array.isArray(m.gear!.flagged), 'Migration 1.16: Rahmenverträge/Rückrufe ergänzt');
+    const m = migrateData(old as never); assert(SAVE_VERSION === '1.17' && Array.isArray(m.gear!.contracts) && Array.isArray(m.gear!.recalls) && typeof m.gear!.banned === 'object' && Array.isArray(m.gear!.flagged), 'Migration 1.16: Rahmenverträge/Rückrufe ergänzt');
     assert(m.boss!.level === 3 && !m.career && JSON.stringify(m.goals) === JSON.stringify({ G1: 5 }), 'Migration: Karrierestufe bleibt, keine Ziel-Nachzahlung');
     const dirty = { ...JSON.parse(JSON.stringify(freshState())), gear: { ...initialGear(0), contracts: [{ id: 'a', productId: 'f_pro:mop', packs: 999, every: 1, nextDay: NaN, startDay: 0, paused: false, fails: 0, delivered: 0, spent: 0 }, { id: 'b', productId: 'gibt-es-nicht', packs: 1, every: 7, nextDay: 5, startDay: 0, paused: false, fails: 0, delivered: 0, spent: 0 }], banned: { 'gibt-es-nicht': 5 }, recalls: [{ id: 'r', productId: 'gibt-es-nicht' }], flagged: ['gibt-es-nicht', 'f_pro:mop'] } };
     const d = migrateData(dirty as never); assert(d.gear!.contracts!.length === 1 && d.gear!.contracts![0].packs <= 20 && d.gear!.contracts![0].every >= 7 && Number.isFinite(d.gear!.contracts![0].nextDay) && d.gear!.recalls!.length === 0 && Object.keys(d.gear!.banned!).length === 0 && d.gear!.flagged!.length === 1, 'Migration: ungültige Verträge/Rückrufe bereinigt');
     ok('Migration → 1.16 (Karriere, Rahmenverträge, Rückrufe, Bereinigung)');
+  }
+  // ===== 3r) v1.17: Betrugsversuche =====
+  console.log('3r) v1.17: Betrugsversuche (Phishing, falsche Behörde, Lieferant, Schadensforderung)');
+  { const mkF = (fraud: boolean, amount = 400) => { const x = freshState(); x.cash = 3000; x.day = 20; x.fraud = initialFraud(); x.fraud.cases = [{ id: 'fr_t', kind: 'PHISHING', day: 20, expiresDay: 25, title: 'T', text: 't', amount, clues: ['a'], fraud, status: 'OPEN' }]; return x; };
+    const led = (x: GameData) => x.ledger.reduce((a, e) => a + e.amount, 0);
+    { const x = mkF(true); const c0 = x.cash, l0 = led(x); assert(answerFraud(x, 'fr_t', 'PAY').ok && x.cash === c0 - 400 && x.fraud!.lost === 400 && x.fraud!.victims === 1 && x.ledger.some((e) => e.cat === 'FRAUD'), 'Bezahlt bei Betrug: Geld weg, Journal FRAUD'); assert(Math.round(led(x) - l0) === Math.round(x.cash - c0), 'Betrug: Journal = Kassenänderung'); assert(!answerFraud(x, 'fr_t', 'PAY').ok, 'Zweite Antwort abgelehnt'); }
+    { const x = mkF(false); const c0 = x.cash; assert(answerFraud(x, 'fr_t', 'PAY').ok && x.cash === c0 - 400 && x.fraud!.lost === 0 && x.ledger.some((e) => e.cat === 'EVENTS') && x.reputation === freshState().reputation, 'Echte Forderung bezahlt: kein Betrugsverlust, kein Ruf-Effekt'); }
+    { const x = mkF(true); const c0 = x.cash, rep = x.reputation; assert(answerFraud(x, 'fr_t', 'REPORT').ok && x.cash === c0 && x.reputation === rep + 0.5 && x.fraud!.saved === 400 && x.fraud!.reported === 1, 'Betrug angezeigt: nichts verloren, Ruf +0,5'); }
+    { const x = mkF(false); const c0 = x.cash, rep = x.reputation, l0 = led(x); answerFraud(x, 'fr_t', 'REPORT'); assert(x.cash === c0 - 440 && x.reputation === rep - 1 && Math.round(led(x) - l0) === Math.round(x.cash - c0), 'Echte Forderung zurückgewiesen: +10 % Mahnkosten, Ruf −1, Journal stimmt'); }
+    { const x = mkF(true); const c0 = x.cash; answerFraud(x, 'fr_t', 'IGNORE'); assert(x.cash === c0 && x.fraud!.saved === 400, 'Betrug ignoriert: ohne Folgen'); const y = mkF(false); const d0 = y.cash; answerFraud(y, 'fr_t', 'IGNORE'); assert(y.cash === d0 - 460, 'Echte Forderung ignoriert: +15 % Mahngebühr'); }
+    { const x = mkF(true); x.cash = 5; assert(!answerFraud(x, 'fr_t', 'PAY').ok && x.fraud!.cases[0].status === 'OPEN', 'Bezahlen ohne Kasse abgelehnt'); }
+    { let right = 0, n = 200; for (let i = 0; i < n; i++) { const x = mkF(i % 2 === 0); x.fraud!.cases[0].id = `fr_${i}`; const c0 = x.cash; answerFraud(x, `fr_${i}`, 'CHECK'); const c = x.fraud!.cases[0]; assert(c.checked && x.cash === c0 - FRAUD.checkFee && !!c.verdict, 'Prüfung: Gebühr, Urteil'); if ((c.verdict === 'BETRUG') === c.fraud) right++; assert(!answerFraud(x, `fr_${i}`, 'CHECK').ok, 'Nur eine Prüfung je Fall'); } assert(right / n > 0.75 && right / n < 0.97, `Prüf-Trefferquote ≈ 85 % (${right}/${n})`); }
+    { const x = mkF(true); x.officeStaff = [{ id: 'o', name: 'B', role: 'BUCHHALTUNG', monthlySalaryGross: 1800 } as never]; const c0 = x.cash; answerFraud(x, 'fr_t', 'CHECK'); assert(x.cash === c0 && checkAccuracy(x) === FRAUD.accuracyPro, 'Buchhaltungskraft: kostenlose Prüfung, bessere Quote'); const y = mkF(true); assert(trainFraud(y).ok && y.fraud!.trained && !trainFraud(y).ok && checkFee(y) === 0 && y.ledger.some((e) => e.cat === 'FRAUD' && e.amount === -FRAUD.trainCost), 'Schulung: einmalig, Journal'); const z = mkF(true); z.cash = 10; assert(!trainFraud(z).ok, 'Schulung ohne Kasse abgelehnt'); }
+    { const x = mkF(false); x.day = 25; const c0 = x.cash; fraudTick(x, 3, () => undefined); assert(x.fraud!.cases[0].status === 'DONE' && x.cash === c0 - 460, 'Frist abgelaufen = Nicht reagieren'); }
+    { let n = 0, fr = 0, clueF = 0, clueL = 0, nf = 0, nl = 0; for (let d = 0; d < 3000; d++) { const x = freshState(); x.fraud = initialFraud(); x.day = FRAUD.fromDay + d; fraudTick(x, 3, () => undefined); const c = x.fraud.cases[0]; if (c) { n++; if (c.fraud) { fr++; clueF += c.clues.length; nf++; } else { clueL += c.clues.length; nl++; } assert(c.amount >= 100 && c.amount <= 900 && c.expiresDay === c.day + FRAUD.days, 'Fall: Betrag/Frist plausibel'); } } assert(n > 60 && n < 400, `Fälle selten (${n}/3000 Tage)`); assert(fr / n > 0.5 && fr / n < 0.85, 'Mehrheit Betrug, aber auch echte Forderungen'); assert(clueF / nf > clueL / nl + 0.8, `Hinweise: Betrug zeigt mehr Indizien (${(clueF / nf).toFixed(1)} vs ${(clueL / nl).toFixed(1)})`); }
+    { const a = freshState(), b = freshState(); a.fraud = initialFraud(); b.fraud = initialFraud(); a.day = b.day = 40; for (let i = 0; i < 30; i++) { a.day = b.day = 40 + i; fraudTick(a, 3, () => undefined); fraudTick(b, 3, () => undefined); } assert(JSON.stringify(a.fraud) === JSON.stringify(b.fraud), 'Betrug deterministisch (eigener Strom)'); }
+    { const x = freshState(); x.fraud = initialFraud(); for (let d = 0; d < 400; d++) { x.day = 12 + d; fraudTick(x, 1, () => undefined); } assert(x.fraud.cases.length === 0, 'Stufe 1: keine Betrugsfälle'); const y = freshState(); y.fraud = initialFraud(); y.boss = {} as never; for (let d = 0; d < 400; d++) { y.day = 12 + d; fraudTick(y, 3, () => undefined); } assert(y.fraud.cases.length === 0, 'Objektleiter: keine Betrugsfälle'); const z = freshState(); z.fraud = initialFraud(); for (let d = 0; d < 400; d++) { z.day = d; fraudTick(z, 3, () => undefined); if (d < FRAUD.fromDay) assert(z.fraud.cases.length === 0, 'Nicht vor Tag 12'); } }
+    { const x = mkF(true); x.fraud!.victims = 3; const base = freshState(); base.fraud = initialFraud(); let a = 0, b2 = 0; for (let d = 0; d < 2000; d++) { x.fraud!.cases = []; x.fraud!.lastCase = -99; x.day = 20 + d; fraudTick(x, 3, () => undefined); a += x.fraud!.cases.length; base.fraud!.cases = []; base.fraud!.lastCase = -99; base.day = 20 + d; fraudTick(base, 3, () => undefined); b2 += base.fraud!.cases.length; } assert(a > b2, `Opfer werden öfter angeschrieben (${a} vs ${b2})`); }
+    assert(nextActions(Object.assign(mkF(true), { guidance: 'VOLL' as never })).some((x) => x.id === 'fraud'), 'Nächster Schritt: Betrugsfall');
+    { let y = freshState(); y.cash = 5000; y.day = 12; y.fraud = initialFraud(); const rr = mulberry32(3); const c0 = y.cash, l0 = led(y); for (let i = 0; i < 3 * 90 && !y.gameOver; i++) y = advanceShift(y, rr); assert(Math.round(led(y) - l0) === Math.round(y.cash - c0) && Number.isFinite(y.cash), 'Journal = Kassenänderung mit Betrugsfällen (90 Tage)'); }
+    { const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.fraud; const m = migrateData(old as never); assert(m.fraud === undefined && SAVE_VERSION === '1.17', 'Migration 1.17: alter Stand ohne fraud bleibt gültig'); const dirty = migrateData({ ...JSON.parse(JSON.stringify(freshState())), fraud: { cases: [null, { id: 'x', amount: NaN, status: 'OPEN' }, { id: 'ok', kind: 'PHISHING', amount: 100, status: 'OPEN', clues: 'kaputt' }], victims: 'x', trained: 1 } } as never); assert(dirty.fraud!.cases.length === 1 && Array.isArray(dirty.fraud!.cases[0].clues) && dirty.fraud!.victims === 0 && dirty.fraud!.trained === true && dirty.fraud!.lastCase === -99, 'Migration: ungültige Fälle bereinigt'); }
+    { gs2.setState({ ...mkF(true), boss: undefined, mode: undefined } as never); assert(gs2.getState().answerFraud('fr_t', 'REPORT').ok && gs2.getState().fraud.reported === 1 && !gs2.getState().answerFraud('fr_t', 'REPORT').ok, 'Store: answerFraud'); gs2.setState({ ...mkF(true), boss: undefined, mode: undefined } as never); const c0 = gs2.getState().cash; assert(gs2.getState().trainFraud().ok && gs2.getState().cash === c0 - FRAUD.trainCost, 'Store: trainFraud'); }
+    ok('Betrug: 4 Antworten (echt/Betrug), Prüfung, Schulung, Fristablauf, Häufigkeit, Indizien, Stufen, Journal, Migration');
   }
 }
 

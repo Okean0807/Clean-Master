@@ -1,3 +1,5 @@
+import { FRAUD, KIND_INFO, fraudOf, openFraud, fraudOptions, checkAccuracy, type FraudChoice } from '../engine/fraud';
+import type { GameData } from '../types/state';
 import { BossBudget } from './ModeCard';
 import { useMemo, useState } from 'react';
 import SteuerCard from './SteuerCard';
@@ -41,6 +43,7 @@ export default function BuchhaltungView() {
       </div>
 
       <SteuerCard />
+      <FraudCard />
       <Card title="Zeitraum" right={<Badge tone="slate">{entries.length} Buchungen</Badge>}>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Zeitraum">
           {PERIODS.map((p) => <button key={p} onClick={() => { setPeriod(p); setLimit(40); }} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${period === p ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{PERIOD_LABEL[p]}</button>)}
@@ -86,5 +89,33 @@ export default function BuchhaltungView() {
         </Card>
       )}
     </div>
+  );
+}
+
+/** v1.17: Betrugsversuche – Hinweise sind nur Indizien; ehrliche Folgen je Antwort. */
+export function FraudCard() {
+  const s = useGameStore() as unknown as GameData & { answerFraud: (id: string, c: FraudChoice) => { message: string }; trainFraud: () => { message: string } };
+  const [msg, setMsg] = useState('');
+  const f = fraudOf(s); const open = openFraud(s); const done = f.cases.filter((c) => c.status === 'DONE').slice(-4).reverse();
+  if (!open.length && !done.length && !f.trained && s.day < FRAUD.fromDay) return null;
+  const say = (r: { message: string }) => setMsg(r.message);
+  return (
+    <Card title="🕵️ Betrugsversuche" subtitle="Nicht jede Forderung ist echt – und nicht jede verdächtige ist Betrug." tone={open.length ? 'amber' : 'slate'} right={<Badge tone="slate">{eur(f.saved)} gespart · {eur(f.lost)} verloren</Badge>}>
+      <div className="space-y-3" data-testid="fraud">
+        {open.map((c) => (
+          <div key={c.id} className="subcard p-3" data-testid={`fraud-${c.id}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{KIND_INFO[c.kind].icon} {c.title} · {eur(c.amount)}</div><Badge tone={c.expiresDay - s.day <= 1 ? 'red' : 'amber'}>bis Tag {c.expiresDay + 1}</Badge></div>
+            <p className="mt-1 text-xs text-slate-300">{c.text}</p>
+            <ul className="mt-1 list-disc pl-4 text-xs text-amber-200">{c.clues.length ? c.clues.map((x) => <li key={x}>{x}</li>) : <li className="text-slate-400">Auf den ersten Blick nichts Auffälliges.</li>}</ul>
+            {c.checked && <div className="mt-1 text-xs font-medium text-sky-300" data-testid="fraud-verdict">🔎 Prüfung: {c.verdict === 'BETRUG' ? 'sieht nach Betrug aus' : 'scheint echt zu sein'} ({Math.round(checkAccuracy(s) * 100)} % Trefferquote)</div>}
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">{fraudOptions(s, c).map((o) => <button key={o.id} disabled={o.id === 'CHECK' && c.checked} onClick={() => say(s.answerFraud(c.id, o.id))} className="rounded-lg bg-slate-800 p-2 text-left text-xs hover:bg-slate-700 disabled:opacity-40" data-testid={`fraud-${o.id}`}><b className="text-slate-100">{o.label}</b><div className="text-slate-400">{o.hint}</div></button>)}</div>
+          </div>
+        ))}
+        {!open.length && <p className="text-xs text-slate-400">Aktuell keine verdächtige Forderung. Bei Rechnungen mit neuer IBAN, Druck oder Drohung: erst prüfen.</p>}
+        {done.length > 0 && <ul className="space-y-0.5 text-xs text-slate-400">{done.map((c) => <li key={c.id}>Tag {c.day + 1}: {c.result}</li>)}</ul>}
+        {!f.trained && s.day >= FRAUD.fromDay && <Btn size="sm" tone="ghost" onClick={() => say(s.trainFraud())} data-testid="fraud-train">🎓 Betrugs-Schulung ({FRAUD.trainCost} €): Prüfungen kostenlos, bessere Trefferquote</Btn>}
+        {msg && <p className="text-xs text-emerald-300" role="status">{msg}</p>}
+      </div>
+    </Card>
   );
 }

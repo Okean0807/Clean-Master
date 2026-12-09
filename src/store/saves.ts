@@ -19,7 +19,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.16';
+export const SAVE_VERSION = '1.17';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -80,6 +80,8 @@ export function migrateData(raw: Partial<GameData>): GameData {
   if (!Array.isArray(g16.recalls)) g16.recalls = []; g16.recalls = g16.recalls.filter((r) => r && g16.products.some((p) => p.id === r.productId));
   if (!g16.banned || typeof g16.banned !== 'object') g16.banned = {}; for (const k of Object.keys(g16.banned)) if (!g16.products.some((p) => p.id === k)) delete g16.banned[k];
   g16.flagged = Array.isArray(g16.flagged) ? g16.flagged.filter((id) => g16.products.some((p) => p.id === id)) : [];
+  // v1.17: Betrugsversuche (alte Stände: leer; ungültige Einträge entfernt)
+  if (d.fraud && typeof d.fraud === 'object') { const fr = d.fraud; fr.cases = Array.isArray(fr.cases) ? fr.cases.filter((c) => c && typeof c.id === 'string' && Number.isFinite(c.amount) && (c.status === 'OPEN' || c.status === 'DONE')).map((c) => ({ ...c, clues: Array.isArray(c.clues) ? c.clues : [] })) : []; for (const k of ['victims', 'saved', 'lost', 'reported'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; fr.trained = !!fr.trained; if (!Number.isFinite(fr.lastCase)) fr.lastCase = -99; } else d.fraud = undefined;
   if (!Array.isArray(d.kits)) d.kits = []; d.kits = d.kits.filter((k) => k && Array.isArray(k.machineIds)).map((k) => ({ ...k, vehicleId: k.vehicleId && d.fleet.some((v) => v.id === k.vehicleId) ? k.vehicleId : null, crewId: k.crewId && (d.crews ?? []).some((c) => c.id === k.crewId) ? k.crewId : null }));
   return d;
 }

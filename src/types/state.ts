@@ -99,6 +99,7 @@ export interface GameData {
   lastReport: MonthReport | null;
   gameOver: string | null;
   mode?: ModeState; // v1.14: Hardcore-Szenario / Objektleiter
+  fraud?: import('../engine/fraud').FraudState; // v1.17: Betrugsversuche
   career?: import('../engine/hardcore').Career; // v1.16: Karriere-Bilanz
   boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)

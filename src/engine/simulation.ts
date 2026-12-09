@@ -28,6 +28,7 @@ import { hasCert, trainingOf } from './training';
 import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
 import { modeMods, modeTick, bossAllows } from './hardcore';
+import { fraudTick } from './fraud';
 import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear } from './gear';
 import { stageOf } from './stage';
 import { kitFatigue } from './kits';
@@ -495,6 +496,7 @@ function nextDay(s: GameData, r: Rng) {
 
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
+  fraudTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.17: Betrugsversuche (eigener Zufallsstrom)
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)
   gearTick(s, (t, x) => addLog(s, t, x), stageOf(s.day, s.guidance)); // v1.15: Inventar-Markt (wöchentlich) + v1.16 Rückrufe
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter

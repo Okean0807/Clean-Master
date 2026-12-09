@@ -9,7 +9,7 @@ export type LedgerCat =
   // Einnahmen
   | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'REV_B2B' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE' | 'FIRM_SALE' | 'BONUS' | 'GEAR_REFUND'
   // Ausgaben
-  | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'GEAR' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
+  | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'GEAR' | 'FRAUD' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
   | 'MARKETING' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
   | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE';
 
@@ -30,6 +30,7 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   TRAVEL: { label: 'Wegezeit (Fahrtlohn)', income: false, icon: '🚗' },
   CHEMICALS: { label: 'Chemie-Einkauf', income: false, icon: '🧴' },
   GEAR: { label: 'Inventar-Einkauf', income: false, icon: '🧽' },
+  FRAUD: { label: 'Betrug & Schulung', income: false, icon: '🕵️' },
   GEAR_REFUND: { label: 'Inventar-Erstattung', income: true, icon: '↩️' },
   MACHINES: { label: 'Geräte (Kauf/Reparatur/Wartung)', income: false, icon: '🔌' },
   RENT: { label: 'Miete', income: false, icon: '🏠' },

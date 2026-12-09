@@ -1,3 +1,4 @@
+import { openFraud } from './fraud';
 import { openRecalls } from './gear';
 import { stageOf } from './stage';
 /** Spielhilfen für die Oberfläche: Runway und „Nächster Schritt“. Rein, keine Mutation. */
@@ -37,6 +38,7 @@ export function nextActions(s: GameData): NextAction[] {
   const urgent = s.events.filter((e) => e.expiresDay - s.day <= 1);
   if (s.events.length) a.push({ id: 'events', tone: urgent.length ? 'red' : 'amber', icon: '⚖️', title: `${s.events.length} offene Entscheidung${s.events.length > 1 ? 'en' : ''}`, text: urgent.length ? 'Mindestens eine läuft heute/morgen ab – sonst greift die schlechteste Reaktion.' : 'Beschwerden, Kontrollen oder Gespräche warten auf dich.', tab: 'events', cta: 'Entscheiden' });
   const rcl = openRecalls(s).filter((r) => r.choice !== 'BAN'); if (rcl.length && stageOf(s.day, s.guidance) >= 2) a.push({ id: 'recall', tone: rcl.some((r) => r.expiresDay - s.day <= 2) ? 'red' : 'amber', icon: '📢', title: `${rcl.length} Chargen-Rückruf${rcl.length > 1 ? 'e' : ''} offen`, text: `${rcl[0].batch}: bis Tag ${rcl[0].expiresDay + 1} entscheiden (ersetzen, zurückgeben, sperren …).`, tab: 'gear', cta: 'Zum Inventar' });
+  const fr = openFraud(s); if (fr.length && stageOf(s.day, s.guidance) >= 2) a.push({ id: 'fraud', tone: fr.some((c) => c.expiresDay - s.day <= 1) ? 'red' : 'amber', icon: '🕵️', title: `${fr.length} verdächtige Zahlungsforderung${fr.length > 1 ? 'en' : ''}`, text: `${fr[0].title} (${Math.round(fr[0].amount)} €): erst prüfen, dann zahlen. Bis Tag ${fr[0].expiresDay + 1}.`, tab: 'books', cta: 'Prüfen' });
   const cnt = s.counters ?? [];
   if (cnt.length) a.push({ id: 'counter', tone: cnt.some((c) => c.expiresDay - s.day <= 1) ? 'red' : 'amber', icon: '🤝', title: `${cnt.length} Gegenangebot${cnt.length > 1 ? 'e' : ''} offen`, text: `${cnt[0].clientName} will nachverhandeln. Antwortest du nicht, springt der Kunde ab.`, tab: 'jobs', cta: 'Verhandeln' });
   const L = limitStatus(s); if (L.ku && L.level !== 'OK') a.push({ id: 'taxlimit', tone: L.level === 'UEBER' ? 'red' : 'amber', icon: '🧾', title: 'Kleinunternehmer-Grenze', text: L.text, tab: 'books', cta: 'Zur Buchhaltung' });

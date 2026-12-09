@@ -156,6 +156,13 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Szenario-Feintuning:** Kaltstart Startkasse 1.700 €, Kraftstoff ×1,3, Verschleiß ×1,4 (Bot n=24: 12 Siege/12 Niederlagen, vorher 7/17). Tarif: Ziel „Mitbestimmung geregelt“ = Betriebsrat **oder** Tarifstufe **oder** Betriebsvereinbarung (Bot n=24/120 T: 2 Siege/2 Niederlagen, 20 laufend, vorher 0/3). Verify n=24: Marge 11,8 %, Risiko 8 %, keine Pleiten (unverändert).
 - `SAVE_VERSION 1.16`: `migrateData` normalisiert `gear.contracts/recalls/banned/flagged` (ungültige Produkte entfernt, Grenzen geklemmt); `career`/`boss.level 4` optional; keine Ziel-Nachzahlung. Test-Sektion 3q in botTest.ts (Verträge, Rückrufe, Rucksack, Endspiel inkl. Ledger, Szenario-Balance, Migration).
 
+## v1.17 — Betrugsversuche gegen die Firma
+- **Engine (`engine/fraud.ts`, `GameData.fraud`):** vier Arten `PHISHING` (Rechnung per E-Mail), `AUTHORITY` (falsche Behörde), `SUPPLIER` (neue Bankverbindung), `DAMAGE` (erfundene Schadensforderung). Jeder Fall ist **Betrug (68 %) oder echt** – die sichtbaren Hinweise (`clues`) sind nur Indizien (Betrug meist 2–3, echt 0–1). Antworten: `PAY` (bei Betrug Geld weg, Journal `FRAUD`; bei echt Journal `EVENTS`), `CHECK` (15 €, Trefferquote 85 %; mit Buchhaltungskraft oder Schulung kostenlos/96 %, einmal je Fall), `REPORT` (Betrug: Ruf +0,5; echt: +10 % Mahnkosten, Ruf −1), `IGNORE`/Fristablauf (Betrug: nichts; echt: +15 % Mahngebühr, Ruf −1). Schulung 90 € einmalig (`trainFraud`, 20 % weniger Versuche). Opfer (`victims`) werden öfter angeschrieben (bis ×2).
+- **Tick (`fraudTick` in `nextDay`):** ab Tag 12, nur Stufe ≥ 2, nicht im Objektleiter-Modus, Abklingzeit 6 Tage, max. 2 offen, Frist 5 Tage; **eigener Zufallsstrom** aus dem Tag (Hash + Aufwärmen), Spiel-RNG unberührt. Ledger `FRAUD` (Ausgabe); Journal = Kasse (getestet, 90 Tage).
+- **UI:** `FraudCard` in der Buchhaltung (Fälle mit Hinweisen, 4 Antworten mit ehrlichen Folgen, Prüfurteil, Verlauf, Schulungs-Button, gespart/verloren), „Was jetzt?“-Eintrag `fraud`. Store: `answerFraud`, `trainFraud`.
+- **Balance:** Bot ignoriert alles (Worst-Case-ähnlich): n=24 Marge 11,0 % (vorher 11,8 %), Risiko 13 % (vorher 8 %), keine Pleiten.
+- `SAVE_VERSION 1.17` (`migrateData` bereinigt `fraud`, alte Stände ohne). Test-Sektion 3r in botTest.ts.
+
 ## Roadmap (offen)
 1. Raum-Reihenfolge innerhalb eines Einsatzes als Spieler-Entscheidung.
 2. Inventar je Fahrzeug/Crew (statt je Person) und Kits als eigene Rucksack-Slots; Rahmenverträge mit Lieferverzug/Preisbindung je Hersteller.
