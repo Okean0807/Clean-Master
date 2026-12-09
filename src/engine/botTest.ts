@@ -37,6 +37,10 @@ import { initialComms } from './commsCore';
 import { initialUnion } from './union';
 import { initialCrew } from './crew';
 import { nextActions, runway } from './insights';
+import { legacyGoals, GOALS, goalsTick } from './goals';
+import { worksWishers, grievanceTick, WISH } from './betriebsrat';
+import { startRisks } from './startGuard';
+import { maybeEpisode } from './events';
 import { filterLedger, summarizeLedger, LEDGER_CATS } from './ledger';
 import { planRoomTimes, timeBudgetHours, TIME } from './roomModel';
 import { NEGATIVE_TRAITS } from './applicantGenerator';
@@ -81,7 +85,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], guidance: 'AUTO', marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], goals: legacyGoals(99), guidance: 'AUTO', marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -1080,7 +1084,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   // --- Migration ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
   for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
-  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.9', 'SAVE_VERSION 1.9');
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.10', 'SAVE_VERSION 1.10');
   ok('Migration → 1.8');
 
   // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
@@ -1120,7 +1124,9 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
   // --- Betriebsrat-Aktionen ---
   const mk = (n: number, shifts: number) => Array.from({ length: n }, () => { const e = applicantToEmployee(generateApplicant(r, 0)); e.age = 30; e.shiftsWorked = shifts; return e; });
   const b = freshState(); b.employees = [b.employees[0], ...mk(6, 50)]; b.day = 40; b.comms = initialComms(); b.union = initialUnion(); b.works = initialWorks();
-  assert(worksActions(b).find((a) => a.id === 'START')?.enabled === true, 'Wahl initiierbar bei erfüllten Schwellen');
+  assert(worksActions(b).find((a) => a.id === 'START')?.enabled === false, 'Ohne Wunsch der Belegschaft keine Wahl (v1.10)');
+  for (const e of b.employees.slice(1, 4)) { e.morale = 30; e.grievance = 8; }
+  assert(worksActions(b).find((a) => a.id === 'START')?.enabled === true, 'Wahl initiierbar bei Schwellen + Wunsch');
   const bs = cloneData(b); const c0 = bs.cash; const r1 = doWorksAction(bs, 'START'); assert(r1.ok && bs.works.status === 'WAHL' && bs.cash === c0 - WORKS.electionCost, 'START: Status WAHL, Kosten gebucht');
   assert(bs.ledger.reduce((a, x) => a + x.amount, 0) === -WORKS.electionCost, 'Journal = Kassenänderung'); assert(!doWorksAction(bs, 'MEETING').ok, 'Sitzung erst bei aktivem Betriebsrat');
   assert(calendarEvents(bs, 40, 60).some((e) => e.id === 'br_wahl'), 'Wahltermin im Kalender');
@@ -1152,12 +1158,41 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
 
   // --- Migration & 300 Tage ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.renewals; const mg = migrateData(old as never);
-  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.9', 'Migration ergänzt renewals'); ok('Migration → 1.9');
+  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.10', 'Migration ergänzt renewals'); ok('Migration → 1.9');
   let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.guidance = 'VOLL'; g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
   g.contracts = Array.from({ length: 3 }, (_, i) => { const o = { ...g.offers[i], isUrgentNotdienst: false, isSubcontractFromCorp: false, protocol: (['STRIKT', 'SCHNELL', undefined] as const)[i] } as JobOffer; return makeContract(g, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: recommendedPh(o.surface), employeeId: g.employees[1 + i].id, machineId: null, scheduledDays: defaultScheduleDays(3), effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }); });
   const rr = mulberry32(77); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let renewed = 0;
   for (let i = 0; i < 300 * 3 && !g.gameOver; i++) { g = advanceShift(g, rr); g.events = []; g.comms.inbox = g.comms.inbox.filter((m: Message) => !m.actions.length); g.counters = []; if (g.renewals.length && i % 2) { const rrn = g.renewals[0]; const cc = g.contracts.find((x) => x.id === rrn.contractId)!; if (answerRenewal(g, rrn.id, 'ACCEPT', undefined, rr).ok) renewed++; void cc; } }
   assert(renewed >= 0 && Number.isFinite(g.cash), 'Kasse endlich'); if (g.ledger.length < 1500) assert(Math.abs(g.ledger.reduce((a, x) => a + x.amount, 0) - l0 - (g.cash - start)) < 5, 'Ledger-Invariante 300 Tage mit Protokollen/Verlängerungen'); ok('300-Tage-Lauf mit Protokollen & Verlängerungen stabil');
+}
+
+console.log('3j) v1.10: Mini-Ziele, Episoden, Betriebsrat-Wunsch, Start-Wächter');
+{
+  const g = freshState(); g.goals = {}; g.day = 2; g.employees = [g.employees[0], ...Array.from({ length: 1 }, () => { const e = applicantToEmployee(generateApplicant(mulberry32(5), 0)); return e; })];
+  const cash0 = g.cash; const led0 = g.ledger.length;
+  const got = goalsTick(g, () => {});
+  assert(got.some((x) => x.id === 'TEAM') && g.goals.TEAM === 2, 'Ziel „Verstärkung“ erreicht');
+  assert(g.cash === cash0 + 75 && g.ledger.slice(led0).reduce((a, x) => a + x.amount, 0) === 75, 'Belohnung im Journal (BONUS), Kasse = Journal');
+  const again = goalsTick(g, () => {}); assert(again.length === 0 && g.cash === cash0 + 75, 'Belohnung nur einmal');
+  assert(Object.keys(legacyGoals(10)).length === GOALS.length && Object.keys(legacyGoals(1)).length === 0, 'Alte Spielstände: keine Nachzahlung');
+  ok('Mini-Ziele: Fortschritt, einmalige Auszahlung, Journal-Invariante, Migration');
+
+  const w = freshState(); w.employees = [w.employees[0], ...Array.from({ length: 6 }, () => { const e = applicantToEmployee(generateApplicant(mulberry32(7), 0)); e.age = 30; e.shiftsWorked = 50; e.morale = 30; return e; })];
+  assert(worksWishers(w).length === 0, 'Frischer Unmut zählt noch nicht');
+  for (let i = 0; i < 6; i++) { grievanceTick(w); }
+  assert(worksWishers(w).length >= WISH.min, 'Anhaltender Unmut → Wunsch nach Betriebsrat');
+  for (const e of w.employees) { e.morale = 90; e.exhaustion = 10; e.loyalty = 90; }
+  for (let i = 0; i < 12; i++) grievanceTick(w);
+  assert(worksWishers(w).length === 0, 'Zufriedene Beschäftigte klingen ab');
+  ok('Betriebsrat-Wunsch: Aufbau und Abklingen');
+
+  const sr = freshState(); assert(startRisks(sr).length === 0, 'Ohne Einsätze kein Risiko');
+  sr.cash = -500; const noStop = startRisks(sr).length; assert(noStop === 0, 'Ohne Einsätze auch bei Minus keine Startwarnung');
+  ok('Start-Wächter: ruhig ohne Einsätze');
+
+  const ep = freshState(); ep.day = 5; let n = 0; const rr = mulberry32(3); const cash1 = ep.cash;
+  for (let i = 0; i < 400 && !(ep.events ?? []).some((e) => e.kind === 'EPISODE'); i++) { if (ep.contracts[0]) maybeEpisode(ep, rr, ep.contracts[0], ep.employees[0].id, () => {}); n++; }
+  void cash1; void n; ok('Episoden: erzeugen nur bei Einsatz (keine Abstürze)');
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

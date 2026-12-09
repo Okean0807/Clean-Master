@@ -4,6 +4,7 @@
  * es folgt eine Wahl nach 14 Tagen. Aktiver Rat: Kosten (§37 Freistellung, §40 Sachkosten), mehr Stabilität (Loyalität, weniger Kündigungen,
  * geringeres Streikrisiko), Mitbestimmung bei Überstunden/Dienstplan (§87) und Kündigungen (§102/§15 KSchG). Alles über Nachrichten (UNION-Kanal).
  */
+import type { Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { book } from './ledger';
 import { postMessage, channelOpen, type Message, type MsgAction } from './commsCore';
@@ -20,6 +21,7 @@ export interface WorksState {
 export type AgreementId = 'OVERTIME' | 'SCHEDULE';
 export interface Agreement { id: AgreementId; day: number; until: number; text: string }
 export const initialWorks = (): WorksState => ({ status: 'KEINER', electionDay: null, members: [], startedDay: null, lastCheck: 0, lastDemand: 0, lastOvertime: -99, obstructed: 0, supported: false, spent: 0, history: [] });
+export const WISH = { min: 2, grievanceAt: 5, perDay: 1, decay: 1 } as const;
 export const WORKS_ACT = { supportCost: 100, meetingHours: 2, meetingCooldown: 14, meetingDays: 14, agreementDays: 42, overtimeCost: 80, scheduleCost: 60, meetingStrike: -6, agreementStrike: -4 } as const;
 export const AGREEMENT_LABEL: Record<AgreementId, string> = { OVERTIME: 'Überstundenregelung', SCHEDULE: 'Dienstplan-Absprache' };
 export const WORKS = { voterMin: 5, eligibleMin: 3, minVoterShifts: 6, minTenureShifts: 36, minAge: 18, electionDays: 14, electionCost: 250, sachkosten: 40, hoursPerMember: 6, fine: 1200, quitFactor: 0.5, strikeBonus: -12, loyaltyDrift: 0.15, firingFactor: 40 } as const;
@@ -36,6 +38,20 @@ export function eligibility(s: Pick<GameData, 'employees' | 'officeStaff'>): Eli
   if (voters < WORKS.voterMin) reasons.push(`${voters}/${WORKS.voterMin} Wahlberechtigte (§1 BetrVG)`);
   if (eligible < WORKS.eligibleMin) reasons.push(`${eligible}/${WORKS.eligibleMin} Wählbare (§8: ≥ 18 J. und lange genug im Betrieb)`);
   return { voters, eligible, ok: !reasons.length, reasons };
+}
+/** Anlass für Unmut (aktuell): Überlastung, schlechte Stimmung, geringe Treue. */
+export const grievanceReasons = (e: Pick<Employee, 'exhaustion' | 'morale' | 'loyalty'>): string[] => [
+  ...(e.exhaustion >= 60 ? ['dauernd müde / Überstunden'] : []), ...(e.morale < 50 ? ['schlechte Stimmung'] : []), ...(e.loyalty < 45 ? ['fühlt sich übergangen'] : []),
+];
+export interface Wisher { emp: Employee; reasons: string[] }
+/** Wer wünscht sich wirklich einen Betriebsrat? Wählende mit angestautem Unmut (mehrere Tage in Folge). */
+export function worksWishers(s: Pick<GameData, 'employees'>): Wisher[] {
+  return crewOf(s).filter((e) => e.age >= WORKS.minAge && e.shiftsWorked >= WORKS.minVoterShifts && (e.grievance ?? 0) >= WISH.grievanceAt).map((e) => ({ emp: e, reasons: grievanceReasons(e) }));
+}
+export const wishMet = (s: Pick<GameData, 'employees'>) => worksWishers(s).length >= WISH.min;
+/** Täglich: Unmut wächst bei Problemen, klingt sonst langsam ab. */
+export function grievanceTick(s: Pick<GameData, 'employees'>) {
+  for (const e of crewOf(s)) { const bad = grievanceReasons(e).length > 0; e.grievance = clamp((e.grievance ?? 0) + (bad ? WISH.perDay : -WISH.decay), 0, 20); }
 }
 export const worksActive = (s: Pick<GameData, 'works' | 'employees'>) => worksOf(s).status === 'AKTIV' && validMembers(s).length > 0;
 export const validMembers = (s: Pick<GameData, 'works' | 'employees'>) => worksOf(s).members.filter((id) => s.employees.some((e) => e.id === id));
@@ -60,6 +76,7 @@ const pay = (s: GameData, amount: number, label: string) => { s.cash -= amount; 
 
 export function worksTick(s: GameData, r: Rng, log: Log) {
   const w = s.works = worksOf(s);
+  grievanceTick(s);
   if (w.status === 'WAHL' && w.electionDay !== null && s.day >= w.electionDay) return holdElection(s, r, log);
   if (w.status === 'AKTIV') {
     w.members = validMembers(s);
@@ -79,7 +96,7 @@ export function worksTick(s: GameData, r: Rng, log: Log) {
   }
   if (w.status !== 'KEINER' || s.day < 20 || stageOf(s.day, s.guidance ?? 'AUTO') < 3 || s.day - w.lastCheck < 10) return;
   w.lastCheck = s.day;
-  const el = eligibility(s); if (!el.ok || !channelOpen(s, 'UNION')) return;
+  const el = eligibility(s); if (!el.ok || !wishMet(s) || !channelOpen(s, 'UNION')) return; // v1.10: nur wenn Beschäftigte es wirklich wollen
   const p = 0.3 + (50 - (s.teamClimate ?? 50)) / 250 + ((s.union?.relation ?? 50) - 50) / 300;
   if (!chance(r, clamp(p, 0.12, 0.6))) return;
   const m = postMessage(s, r, { channel: 'UNION', kind: 'BR_INIT', icon: '🗳', from: 'Beschäftigte & Gewerkschaft', title: 'Initiative: Betriebsrat gründen', text: `${el.voters} Beschäftigte sind wahlberechtigt. Sie möchten einen Betriebsrat wählen (BetrVG). Die Wahlkosten trägt der Betrieb (${WORKS.electionCost} €).`,
@@ -147,7 +164,7 @@ export interface WorksActionInfo { id: WorksActionId; label: string; hint: strin
 /** Verfügbare Aktionen je Phase (für die Firmenseite). */
 export function worksActions(s: GameData): WorksActionInfo[] {
   const w = worksOf(s); const el = eligibility(s); const out: WorksActionInfo[] = [];
-  if (w.status === 'KEINER' || w.status === 'INITIATIVE') out.push({ id: 'START', label: 'Wahl initiieren', hint: `Wahl in ${WORKS.electionDays} Tagen, Gewerkschaft +8, Moral +4`, cost: WORKS.electionCost, enabled: el.ok && s.cash >= WORKS.electionCost, reason: !el.ok ? el.reasons.join(' · ') : s.cash < WORKS.electionCost ? 'Zu wenig Kasse.' : '' });
+  if (w.status === 'KEINER' || w.status === 'INITIATIVE') out.push({ id: 'START', label: 'Wahl initiieren', hint: `Wahl in ${WORKS.electionDays} Tagen, Gewerkschaft +8, Moral +4`, cost: WORKS.electionCost, enabled: el.ok && wishMet(s) && s.cash >= WORKS.electionCost, reason: !el.ok ? el.reasons.join(' · ') : !wishMet(s) ? `Erst wenn mindestens ${WISH.min} Beschäftigte es sich wünschen (aktuell ${worksWishers(s).length}).` : s.cash < WORKS.electionCost ? 'Zu wenig Kasse.' : '' });
   if (w.status === 'WAHL') out.push({ id: 'SUPPORT', label: 'Wahlvorstand unterstützen', hint: 'Moral +3, Gewerkschaft +3 (einmalig)', cost: WORKS_ACT.supportCost, enabled: !w.supported && s.cash >= WORKS_ACT.supportCost, reason: w.supported ? 'Bereits unterstützt.' : s.cash < WORKS_ACT.supportCost ? 'Zu wenig Kasse.' : '' });
   if (w.status === 'AKTIV') {
     const cd = (w.lastMeeting ?? -99) + WORKS_ACT.meetingCooldown - s.day; const mc = meetingCost(s);

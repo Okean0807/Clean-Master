@@ -12,7 +12,8 @@ import { MINIJOB_LIMIT } from './tenderEngine';
 import { book } from './ledger';
 import { chance, clamp, pick, uid, type Rng } from './rng';
 
-export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE';
+export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE';
+export type EpisodeId = 'CLIENT_WISH' | 'CHEM_DOUBT' | 'TEMPO';
 export type Authority = 'ZOLL_SCHWARZARBEIT' | 'ORDNUNGSAMT' | 'GESUNDHEITSAMT_RKI';
 export type DialogueTrigger = 'EKEL_ANGST' | 'UEBERLASTUNG' | 'TEAM_KONFLIKT' | 'FAMILIE_NOTFALL';
 
@@ -30,6 +31,8 @@ export interface PendingEvent {
   clientName?: string;
   authority?: Authority;
   trigger?: DialogueTrigger;
+  /** v1.10: Episode während der Schicht (Kundenwunsch, Chemie-Zweifel, Tempo vs. Sorgfalt). */
+  episode?: EpisodeId;
   severity?: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
   /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
   amount?: number;
@@ -194,6 +197,24 @@ export function maybeDialogue(s: GameData, r: Rng, log: Logger): void {
   log('INFO', `💬 ${emp.name} möchte mit dir sprechen.`);
 }
 
+
+// ---------- v1.10: Episoden während der Schicht ----------
+export const EPISODE_CHANCE = 0.07;
+/** Kurze Situationen am Einsatzort mit Entscheidung. Nur eine offene Episode gleichzeitig; Eigenschaften und Zertifikate verändern, was passiert. */
+export function maybeEpisode(s: GameData, r: Rng, c: ActiveContract, empId: string, log: Logger): void {
+  if (s.day < 1 || (s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'EPISODE') || !chance(r, EPISODE_CHANCE)) return;
+  const emp = s.employees.find((e) => e.id === empId); if (!emp) return;
+  const name = emp.name.split(' ')[0]; const client = c.offer.clientName;
+  const kinds: EpisodeId[] = ['CLIENT_WISH', 'TEMPO'];
+  if (!emp.certificates.includes('CHEMIE') || emp.traits.includes('TECHNIK_MUFFEL')) kinds.push('CHEM_DOUBT');
+  const episode = pick(r, kinds);
+  const base = { id: uid('ev', r), kind: 'EPISODE' as const, episode, createdDay: s.day, expiresDay: s.day + 2, contractId: c.id, employeeId: emp.id, clientName: client };
+  if (episode === 'CLIENT_WISH') s.events.push({ ...base, title: `${client}: „Geht noch schnell…?“`, text: `Vor Ort bittet jemand bei ${client}: „Könnten Sie noch kurz die Fenster im Flur mitmachen?“ ${name} schaut dich fragend an.`, options: [{ id: 'PAID', label: 'Gern – gegen Aufpreis', hint: '+45 €, Kunde zufrieden' }, { id: 'FREE', label: 'Machen wir kostenlos', hint: 'Kunde begeistert, Team etwas müder' }, { id: 'NO', label: 'Freundlich ablehnen', hint: 'keine Folgen, kleine Enttäuschung' }] });
+  else if (episode === 'CHEM_DOUBT') s.events.push({ ...base, title: `${name} ist unsicher bei der Chemie`, text: `${name} fragt: „Reicht der Reiniger hier – oder soll ich lieber was Milderes nehmen? Ich will nichts kaputt machen.“`, options: [{ id: 'SAFE', label: 'Lieber das Milde nehmen', hint: '−5 €, sicher, Team gestärkt' }, { id: 'HELP', label: 'Ich komme kurz vorbei', hint: 'Moral +4, kostet dich Nerven' }, { id: 'FAST', label: 'Nimm, was da ist', hint: 'schnell – aber Schaden möglich' }] });
+  else s.events.push({ ...base, title: `${client}: Zeitplan wird knapp`, text: `Es läuft zäh bei ${client}. ${name}: „Ich kann Gas geben – oder ich mache es gründlich und werde später fertig.“`, options: [{ id: 'CAREFUL', label: 'Gründlich bleiben', hint: 'Qualität ↑, Kunde freut sich' }, { id: 'RUSH', label: 'Tempo machen', hint: '+30 € Pünktlichkeit, Risiko für Patzer' }] });
+  log('INFO', `💬 Unterwegs bei ${client}: ${name} braucht eine Entscheidung.`);
+}
+
 // ---------- Auflösung ----------
 function addHistory(s: GameData, e: PendingEvent, choice: string, effect: string) {
   s.eventHistory = [{ day: s.day, title: e.title, choice, effect }, ...(s.eventHistory ?? [])].slice(0, 30);
@@ -243,6 +264,19 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
     if (!clean && ev.followUp) { rep(-2); parts.push('wiederholter Verstoß'); }
     if (clean && ev.followUp) { rep(1); parts.push('Auflagen erfüllt'); }
     if (!clean && ev.authority === 'ZOLL_SCHWARZARBEIT') s.founder.stressLevel = clamp(s.founder.stressLevel + 6, 0, 100);
+  } else if (ev.kind === 'EPISODE') {
+    const earn = (d: number) => { s.cash += d; book(s, 'REV_ZUSATZ', d, ev.title); parts.push(`+${eurS(d)}`); };
+    const tired = (d: number) => { if (emp) emp.exhaustion = clamp(emp.exhaustion + d, 0, 100); parts.push(`${d >= 0 ? 'müder' : 'erholter'} (${d >= 0 ? '+' : '−'}${Math.abs(d)})`); };
+    const opt = expired ? (ev.episode === 'CLIENT_WISH' ? 'NO' : ev.episode === 'CHEM_DOUBT' ? 'FAST' : 'RUSH') : optionId;
+    if (ev.episode === 'CLIENT_WISH') { if (opt === 'PAID') { earn(45); sat(3); } else if (opt === 'FREE') { sat(10); rep(0.3); tired(6); } else { sat(-1); } }
+    else if (ev.episode === 'CHEM_DOUBT') {
+      if (opt === 'SAFE') { cash(-5); morale(3); }
+      else if (opt === 'HELP') { morale(4); loyalty(2); s.founder.stressLevel = clamp(s.founder.stressLevel + 1, 0, 100); }
+      else { const bad = chance(r, emp?.certificates.includes('CHEMIE') ? 0.2 : 0.45); if (bad) { cash(-150); rep(-0.6); sat(-8); parts.push('Oberfläche beschädigt'); } else { parts.push('ist gutgegangen'); } }
+    } else {
+      if (opt === 'CAREFUL') { rep(0.3); sat(4); tired(3); }
+      else { earn(30); const slip = chance(r, 0.35 + (emp && emp.exhaustion > 70 ? 0.15 : 0)); if (slip) { rep(-0.4); sat(-6); tired(8); parts.push('kleiner Patzer'); } }
+    }
   } else {
     const t = ev.trigger!;
     const rest = () => { if (emp) emp.exhaustion = clamp(emp.exhaustion - 40, 0, 100); parts.push('Erschöpfung −40'); };
@@ -275,6 +309,7 @@ export function expireEvents(s: GameData, r: Rng): void {
 /** Bot-/Auto-Strategie: wählt für jede Ereignisart eine vernünftige Option. */
 export function autoPolicy(e: PendingEvent): string {
   if (e.kind === 'COMPLAINT') return e.severity === 'LEICHT' ? 'DISCOUNT' : 'REDO';
+  if (e.kind === 'EPISODE') return e.options[0].id;
   if (e.kind === 'INSPECTION') return e.phase === 'NOTICE' ? (e.risk === 'NIEDRIG' ? 'WAIT' : 'PREPARE') : 'COOPERATE';
   return e.options[0].id;
 }

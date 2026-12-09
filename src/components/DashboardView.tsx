@@ -1,4 +1,6 @@
 import { useGameStore } from '../store/useGameStore';
+import { requestAdvance } from './StartGuard';
+import GoalsCard from './GoalsCard';
 import { useUiStore } from '../store/useUiStore';
 import { SHIFT_LABEL, DAYS_PER_MONTH, weekday } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
@@ -29,9 +31,9 @@ export default function DashboardView() {
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const controls = (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => s.advanceShifts(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
-      <Btn onClick={() => s.advanceShifts(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
-      <Btn onClick={() => s.advanceShifts(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
+      <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => requestAdvance(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
+      <Btn onClick={() => requestAdvance(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
+      <Btn onClick={() => requestAdvance(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
       <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
     </div>
   );
@@ -42,6 +44,7 @@ export default function DashboardView() {
 
       <NextActionBanner />
       <TrafficLights />
+      <GoalsCard />
       {stage < 2 && <Card title="⏱ Zeit steuern">{controls}<div className="mt-2"><StageNote stage={stage} /></div></Card>}
 
       {/* Kennzahlen */}
@@ -72,9 +75,9 @@ export default function DashboardView() {
           ))}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => s.advanceShifts(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
-          <Btn onClick={() => s.advanceShifts(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
-          <Btn onClick={() => s.advanceShifts(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
+          <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => requestAdvance(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
+          <Btn onClick={() => requestAdvance(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
+          <Btn onClick={() => requestAdvance(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
           <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
         </div>
         <p className="mt-2 text-[0.6875rem] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { requestAdvance } from './StartGuard';
 import { useGameStore } from '../store/useGameStore';
 import type { LiveShiftPreview } from '../types/game';
 import { CLOTH, buildShiftPreviews, roomMinutes } from '../engine/shiftVisualizer';
@@ -27,7 +28,7 @@ export default function ShiftLiveCard() {
   const finished = tick >= total;
   useEffect(() => { if (playing && finished && !done.current) { done.current = true; setPlaying(false); } }, [playing, finished]);
 
-  const finish = () => { setPlaying(false); setLastForecast(previews); s.advanceShifts(1); };
+  const finish = () => { setPlaying(false); setLastForecast(previews); requestAdvance(1); };
 
   return (
     <Card title={`🧽 Schicht live · ${SHIFT_LABEL[s.shift]}`} subtitle="Sieh vor der Schicht, wo Risiken liegen – oder überspringe direkt." right={<Badge tone={previews.length ? 'sky' : 'slate'}>{previews.length} Einsatz{previews.length === 1 ? '' : 'e'}</Badge>}>

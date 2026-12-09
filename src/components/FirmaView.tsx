@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
-import { eligibility, validMembers, worksMonthlyCost, worksActions, activeAgreements, meetingActive, WORKS } from '../engine/betriebsrat';
+import { worksWishers, WISH, eligibility, validMembers, worksMonthlyCost, worksActions, activeAgreements, meetingActive, WORKS } from '../engine/betriebsrat';
 import { SALE_MIN_DAY, histOf, saleOffers, valueFirm } from '../engine/valuation';
 import { stageOf } from '../engine/stage';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { Avatar } from './Visuals';
 import { CertBadges } from './Certs';
 import FaceEditor from './FaceEditor';
+import { worksPlain } from '../engine/plain';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, Stat, eur } from './ui';
 import type { GameData } from '../types/state';
 import { normalizeFace } from '../engine/people';
@@ -28,7 +29,7 @@ export default function FirmaView() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const setup = s.setup; const name = setup?.founderName ?? 'Gründer';
   const face = normalizeFace(s.founderFace, name, 34);
-  const hist = histOf(s); const val = valueFirm(s); const el = eligibility(s); const w = s.works;
+  const hist = histOf(s); const val = valueFirm(s); const el = eligibility(s); const w = s.works; const wish = worksWishers(s);
   const offers = saleOffers(s);
   const staff = s.employees.filter((e) => e.employmentType !== 'INHABER');
   const byType = (t: string) => staff.filter((e) => e.employmentType === t).length;
@@ -61,12 +62,17 @@ export default function FirmaView() {
             {w.status === 'AKTIV' && <Badge tone="sky">💶 {eur(worksMonthlyCost(s))}/Monat</Badge>}{meetingActive(s) && <Badge tone="green">Sitzung wirkt bis Tag {w.meetingUntil}</Badge>}
           </div>
           {!el.ok && w.status === 'KEINER' && <ul className="mb-2 list-disc pl-5 text-xs text-slate-400">{el.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+          {w.status !== 'AKTIV' && <div className="mb-2 rounded-lg bg-slate-900/60 p-2" data-testid="works-wish">
+            <div className="flex flex-wrap items-center gap-1.5"><Badge tone={wish.length >= WISH.min ? 'green' : 'slate'}>🙋 {wish.length}/{WISH.min} wünschen es sich</Badge><span className="text-xs text-slate-300">{worksPlain(wish.length, WISH.min)}</span></div>
+            {wish.length > 0 && <div className="mt-2 flex flex-wrap gap-3">{wish.map(({ emp, reasons }) => <span key={emp.id} className="flex items-center gap-1.5 text-xs text-slate-300"><Avatar name={emp.name} size={30} age={emp.age} exhaustion={emp.exhaustion} morale={emp.morale} /><span>{emp.name}<br /><span className="text-slate-500">{reasons.join(', ')}</span></span></span>)}</div>}
+            <p className="mt-1.5 text-[11px] text-slate-500">Ein Betriebsrat entsteht nicht aus heiterem Himmel: Erst wenn mehrere Beschäftigte wegen Dauer-Müdigkeit, schlechter Stimmung oder Überstunden unzufrieden sind, kommt der Wunsch auf.</p>
+          </div>}
           {w.status === 'WAHL' && <div className="mb-2 rounded-lg bg-sky-950/40 p-2 text-xs text-sky-200">🗳 Der Wahltermin steht im Kalender (Tag {(w.electionDay ?? 0) + 1}). {w.supported ? 'Du unterstützt die Wahl.' : 'Du kannst den Wahlvorstand unterstützen.'}</div>}
-          {w.status === 'AKTIV' && <div className="mb-2"><div className="text-xs text-slate-400">Mitglieder</div><div className="mt-1 flex flex-wrap gap-3">{members.map((id) => { const e = s.employees.find((x) => x.id === id); return e ? <span key={id} className="flex items-center gap-1.5 text-xs"><Avatar name={e.name} size={32} age={e.age} exhaustion={e.exhaustion} morale={e.morale} />{e.name}</span> : null; })}</div></div>}
+          {w.status === 'AKTIV' && <div className="mb-2"><div className="text-xs text-slate-400">Mitglieder (genießen Kündigungsschutz – ein Rauswurf kostet dich viel Ruf und Geld)</div><div className="mt-1 flex flex-wrap gap-3">{members.map((id) => { const e = s.employees.find((x) => x.id === id); return e ? <span key={id} className="flex items-center gap-1.5 text-xs"><Avatar name={e.name} size={32} age={e.age} exhaustion={e.exhaustion} morale={e.morale} />{e.name}</span> : null; })}</div></div>}
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {worksActions(s).map((a) => (
               <div key={a.id} className="subcard p-2.5 text-sm"><div className="font-medium">{a.label}</div><div className="text-xs text-slate-400">{a.hint}</div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2"><Btn size="sm" disabled={!a.enabled} onClick={() => { const r = s.worksAction(a.id); setBrMsg(r.message); }}>{a.cost ? `${eur(a.cost)} · ` : ''}Durchführen</Btn>{!a.enabled && a.reason && <span className="text-[0.6875rem] text-amber-300">{a.reason}</span>}</div></div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2"><Btn size="sm" disabled={!a.enabled} onClick={() => { const r = s.worksAction(a.id); setBrMsg(r.message); useUiStore.getState().flash(r.message, r.ok ? 'green' : 'amber'); }}>{a.cost ? `${eur(a.cost)} · ` : ''}Durchführen</Btn>{!a.enabled && a.reason && <span className="text-[0.6875rem] text-amber-300">{a.reason}</span>}</div></div>
             ))}
           </div>
           {brMsg && <div role="status" className="mt-2 text-xs text-emerald-300">{brMsg}</div>}

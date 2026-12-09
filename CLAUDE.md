@@ -100,6 +100,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Verlängerung (`engine/renewals.ts`, `RenewalCard`):** `ActiveContract.endDay/ending`, `GameData.renewals`; `renewalTick` (täglich in `nextDay`), `clientTerms`, `renewalQuote` (nutzt `quote`), `renewalOdds`, `answerRenewal`. Unbeantwortet: Kundenkonditionen; Stufe 1 stille Verlängerung. Kalender/`nextActions` zeigen Fristen. Store: `answerRenewal`, `setProtocol`, `setClothPlan`.
 - `migrateData` → `SAVE_VERSION 1.9`. Test-Sektion 3i in botTest.ts.
 
+## v1.10 — Einsteiger-Motivation, Episoden, Start-Wächter, Betriebsrat nur auf Wunsch
+- **Mini-Ziele (`engine/goals.ts`, `GoalsCard`):** `GameData.goals` (Ziel-ID → Tag). 5 Ziele (Sauberer Start, Das erste Geld, Gut gepackt, Verstärkung, Starke Schicht) mit Belohnung (Ruf, Geld über Journal `BONUS`, Chemie); Fortschritt aus dem echten Zustand, Auszahlung einmalig in `goalsTick` (nach jeder Schicht); alte Spielstände ab Tag 8 gelten als erledigt (`legacyGoals`, keine Nachzahlung). Toast bei Erfolg (`Toaster`, `useUiStore.flash`).
+- **Episoden (`events.ts`: `maybeEpisode`, `EventKind` `EPISODE`):** 7 % je Einsatz – Kundenwunsch vor Ort, Chemie-Zweifel des Neulings, Tempo vs. Sorgfalt; Optionen mit klaren Folgen (Kasse über Journal, Ruf, Schadenswurf; Zertifikat CHEMIE senkt Risiko). Unbeantwortet = schlechtere Wahl; `autoPolicy` für den Bot.
+- **Start-Wächter (`engine/startGuard.ts`, `components/StartGuard.tsx`):** `startRisks(s)` (kritische Bereitschaft: Schlüssel/PSA/Chemie leer/kein MA/erschöpft; Fahrzeug < 25 %; Kasse im Minus/Runway < 10 Tage), nur wenn Einsätze anstehen. **Alle Zeitvorläufe laufen über `requestAdvance(n)`** (nie direkt `advanceShifts` in der UI); Dialog mit Schnell-Fix (`packAuto`, `serviceVehicle`, Navigation) oder „Trotzdem starten“. Bot/Engine unberührt.
+- **Betriebsrat nur auf Wunsch (`betriebsrat.ts`):** `Employee.grievance` wächst täglich bei Erschöpfung ≥ 60 / Moral < 50 / Treue < 45, klingt sonst ab; `worksWishers` (≥ `WISH.grievanceAt` 5), `wishMet` (≥ `WISH.min` 2). `START` und die Nachricht `BR_INIT` brauchen Schwellen (≥ 5/≥ 3) **und** Wunsch. FirmaView: Wunsch-Panel mit Avataren + Gründen, Kündigungsschutz-Hinweis, Toast.
+- **Klartext (`engine/plain.ts`):** `marginPlain`, `overtimePlain`, `worksPlain` (Angebot zeigt „Von 100 € bleiben …“).
+- `migrateData` → `SAVE_VERSION 1.10`. Test-Sektion 3j in botTest.ts; botTest-Startzustand setzt `goals: legacyGoals(99)`, damit ältere Tests keine Prämien/Chemie erhalten.
+
 ## Roadmap (offen)
 1. Raum-Reihenfolge innerhalb eines Einsatzes als Spieler-Entscheidung (Tuchwechsel: erledigt in v1.9, Crews/Fahrzeuge: v1.8).
 2. Gegenangebote bei Verlängerung öffentlicher Ausschreibungen.

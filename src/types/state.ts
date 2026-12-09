@@ -86,6 +86,7 @@ export interface GameData {
   sold: SaleState | null; // v1.8: Firma verkauft (Exit)
   founderFace: FaceSpec | null; // v1.8: angepasstes Gesicht des Gründers
   renewals: Renewal[]; // v1.9: offene Vertragsverlängerungen
+  goals: Record<string, number>; // v1.10: erreichte Mini-Ziele (Id → Tag)
   guidance: GuidanceId; // v1.7: Spielhilfe-Stufe (aus den Einstellungen gespiegelt) – steuert, was Nachrichten freigeschaltet ist
   shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht
   log: DailyLogEntry[];

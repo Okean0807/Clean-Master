@@ -16,6 +16,7 @@ import { pushHistory } from './valuation';
 import { backpackCap, vehicleCap, autoPack, checkGear, consume, chemRef, needsKey, needsPsa, holderKey, COMPACT_KG, type VisitNeeds, type Loadout } from './loadout';
 import { TRAIT_LABEL } from './applicantGenerator';
 import { renewalTick } from './renewals';
+import { goalsTick } from './goals';
 import { PROTOCOLS, CLOTH_REBUY, CLOTH_WASH_H, QUICK_INCIDENT, protocolHours, protocolOf, sensitivity } from './protocol';
 import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, roomTemplates, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
@@ -26,7 +27,7 @@ import { hasCert, trainingOf } from './training';
 import { isStrikeToday } from './union';
 import { updateRelations } from './world';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
-import { createComplaint, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
+import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
 
 export const SHIFTS: ShiftType[] = ['FRUEH', 'TAG', 'SPAET'];
 export const SHIFT_LABEL: Record<ShiftType, string> = { FRUEH: 'Frühschicht', TAG: 'Tagschicht', SPAET: 'Spätschicht' };
@@ -388,6 +389,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
   if (hygieneIncident) { c.satisfaction = Math.round(clamp(c.satisfaction - 6, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - 4, 0, 100); if (chance(r, 0.35 * sensitivity(o))) createComplaint(s, c, quality, r, (tt, x) => addLog(s, tt, x), 'Hygiene-Mängel (verkürzte Tuch-/Zonenwechsel)'); }
   afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
+  maybeEpisode(s, r, c, emp.id, (ty, x) => addLog(s, ty, x)); // v1.10: Situation am Einsatzort
 }
 
 function executeShift(s: GameData, r: Rng) {
@@ -604,6 +606,7 @@ export function advanceShift(data: GameData, r: Rng = Math.random): GameData {
   executeShift(s, r);
   const i = SHIFTS.indexOf(s.shift);
   if (i === SHIFTS.length - 1) { s.shift = 'FRUEH'; nextDay(s, r); } else s.shift = SHIFTS[i + 1];
+  goalsTick(s, (ty, x) => addLog(s, ty, x)); // v1.10: Mini-Ziele
   if (!s.victory) {
     const g = scenarioGoal(s);
     if (g?.done) { s.victory = `Ziel erreicht: ${g.title}!`; addLog(s, 'SUCCESS', `🏆 ${s.victory} Du kannst weiterspielen.`); }

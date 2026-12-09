@@ -1,4 +1,5 @@
 import { useGameStore } from '../store/useGameStore';
+import { requestAdvance } from './StartGuard';
 import { useUiStore } from '../store/useUiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { guideNext, stageOf, tabVisible, trafficLights, type Light, type TrafficLight, STAGE_TEXT } from '../engine/guide';
@@ -9,7 +10,7 @@ import Hint from './Hint';
 export function NextActionBanner() {
   const s = useGameStore(); const setTab = useUiStore((u) => u.setTab); const goPlan = useUiStore((u) => u.goPlan);
   const g = guideNext(s);
-  const act = () => { if (g.start) s.advanceShifts(1); else if (g.sub) goPlan(g.sub); else if (g.tab) setTab(g.tab); };
+  const act = () => { if (g.start) requestAdvance(1); else if (g.sub) goPlan(g.sub); else if (g.tab) setTab(g.tab); };
   return (
     <section aria-label="Was jetzt?" className="rounded-xl border border-sky-700 bg-gradient-to-br from-sky-950 to-slate-900 p-3 sm:p-4">
       {g.urgent && (

@@ -199,6 +199,8 @@ export interface Employee {
   monthlyHoursWorked: number;
   monthlyEarningsGross: number;
   warningsCount: number;
+  /** v1.10: angestauter Unmut (Überlastung, Stimmung, Treue) – Grundlage des Betriebsrat-Wunsches. */
+  grievance?: number;
 }
 
 export type RecruitmentChannel = 'KLEINANZEIGEN' | 'ARBEITSAGENTUR' | 'EMPFEHLUNG';

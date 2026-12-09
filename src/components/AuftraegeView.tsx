@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { marginPlain } from '../engine/plain';
 import type { ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
 import { liveCompetitors } from '../engine/competitors';
 import { CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
@@ -147,6 +148,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-4">
               <div><span className="text-slate-400">Netto</span> <b>{eur(q.revenueNet)}</b></div><div><span className="text-slate-400">USt</span> {eur(q.vat)}</div><div><span className="text-slate-400">Brutto</span> <b>{eur(q.gross)}</b></div>
               <div><span className="text-slate-400">Prognose-Marge</span> <b className={q.margin < 0 ? 'text-rose-400' : 'text-emerald-400'}>{eur(q.margin)} ({q.marginPct} %)</b></div>
+              <div className="col-span-2 text-xs text-slate-300" data-testid="margin-plain">{marginPlain(q.marginPct).text}</div>
             </div>
             <ul className="mt-1.5 space-y-0.5">{q.lines.map((l, i) => <li key={i} className={`flex justify-between gap-2 ${l.kind === 'TOTAL' ? 'border-t border-slate-700 pt-0.5 font-semibold' : l.kind === 'COST' ? 'text-slate-400' : ''}`}><span>{l.label}</span><span>{eur(l.value)}</span></li>)}</ul>
             {q.winProb !== null && <div className="mt-1.5">🎯 Zuschlag-Chance <b>{Math.round(q.winProb * 100)} %</b>{q.winParts.length > 0 && <span className="text-slate-500"> ({q.winParts.map((w) => `${w.label} ${w.value > 0 ? '+' : ''}${w.value}`).join(' · ')})</span>}</div>}

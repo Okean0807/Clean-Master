@@ -2,6 +2,7 @@
  * Spielstände (v1.5): Autosave + 4 manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
  * Alte Spielstände werden beim Laden mit Standardwerten für neue Felder ergänzt (`migrateData`).
  */
+import { legacyGoals } from '../engine/goals';
 import { initialSuppliers } from '../engine/suppliers';
 import { initialWorks } from '../engine/betriebsrat';
 import { plateOf } from '../engine/fleetOps';
@@ -15,7 +16,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.9';
+export const SAVE_VERSION = '1.10';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -63,6 +64,7 @@ export function migrateData(raw: Partial<GameData>): GameData {
   if (!d.sold) d.sold = null;
   if (!d.founderFace) d.founderFace = null;
   if (!Array.isArray(d.renewals)) d.renewals = []; // v1.9
+  if (!d.goals || typeof d.goals !== 'object') d.goals = legacyGoals(d.day); // v1.10 (laufende Spiele ohne Nachzahlung)
   for (const v of d.fleet) { if (!Array.isArray(v.upgrades)) v.upgrades = []; if (!v.plate) v.plate = plateOf(v.id); if (typeof v.boughtDay !== 'number') v.boughtDay = d.day; }
   return d;
 }
