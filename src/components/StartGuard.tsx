@@ -15,7 +15,7 @@ function applyFix(r: StartRisk) {
   const st = useGameStore.getState(); const ui = useUiStore.getState(); const fx = r.fix; if (!fx) return;
   if (fx.id === 'PACK') { const res = st.packAuto(); ui.flash(res.message, res.ok ? 'green' : 'amber'); }
   else if (fx.id === 'SERVICE' && fx.arg) { const res = st.serviceVehicle(fx.arg); ui.flash(res.message, res.ok ? 'green' : 'red'); }
-  else { ui.setGuard(null); if (fx.id === 'GO_PLAN') ui.goPlan('pack'); else ui.setTab(fx.id === 'GO_STAFF' ? 'staff' : 'books'); return; }
+  else { ui.setGuard(null); if (fx.id === 'GO_PLAN') ui.goPlan('pack'); else ui.setTab(fx.id === 'GO_STAFF' ? 'staff' : fx.id === 'GO_FLEET' ? 'fleet' : 'books'); return; }
   const g = ui.guard; if (g) ui.setGuard({ ...g, risks: startRisks(useGameStore.getState()) });
 }
 

@@ -3,6 +3,7 @@ import type { ActiveContract, Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import type { TabId, PlanSub } from '../store/useUiStore';
 import { buildNeeds } from './simulation';
+import { vehBaseCar, hasVehGear } from './vehGear';
 import { groupTours } from './routing';
 import { assignVehicles } from './fleetOps';
 import { vehicleCap, autoPack, backpackCap, checkGear, holderKey, missingItems, type GearCheck, type LoadItem, type Loadout, type VisitNeeds } from './loadout';
@@ -27,7 +28,7 @@ export function shiftGear(s: GameData): StopGear[] {
     const needs = buildNeeds(s, c, emp, machineId);
     let body: Loadout, car: Loadout;
     if (s.packMode === 'MANUAL') { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
-    else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines); body = pk.body; car = pk.car; }
+    else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines, [], vehBaseCar(s, veh?.id)); body = pk.body; car = pk.car; }
     return { contract: c, emp, needs, check: checkGear(needs, body, car), missing: missingItems(needs, body, car, s.machines), body, car, vehicleId: veh?.id ?? null };
   });
 }

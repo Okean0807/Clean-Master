@@ -1,3 +1,4 @@
+import { VehSlotsInfo } from './VehGearPanel';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { SHIFT_LABEL } from '../engine/simulation';
@@ -145,7 +146,7 @@ export default function LoadoutPanel() {
       <Card title="🚐 Fahrzeuge" subtitle="Laderaum (Slots) und Nutzlast nach Fahrzeugklasse.">
         {s.fleet.length === 0 ? <Empty icon="🚶">Kein Fahrzeug – nur Rucksack. Schwere Geräte bleiben zu Hause. Kauf im Büro-Tab.</Empty> : (
           <div className="grid gap-2 lg:grid-cols-2">{s.fleet.map((v) => { const cap = VEHICLE_CAP[v.vehicleClass]; return (
-            <div key={v.id} className="space-y-1.5"><Holder id={holderKey('veh', v.id)} kind="veh" vehicle={v} missing={missingFor(holderKey('veh', v.id))} title={v.modelName} sub={`${CLASS_LABEL[v.vehicleClass]} · Zustand ${Math.round(v.condition)} %${v.canCarryHeavyMachines ? ' · Rampe' : ''}`} cap={cap} />
+            <div key={v.id} className="space-y-1.5"><Holder id={holderKey('veh', v.id)} kind="veh" vehicle={v} missing={missingFor(holderKey('veh', v.id))} title={v.modelName} sub={`${CLASS_LABEL[v.vehicleClass]} · Zustand ${Math.round(v.condition)} %${v.canCarryHeavyMachines ? ' · Rampe' : ''}`} cap={cap} /><VehSlotsInfo vehicleId={v.id} />
               <div className="flex items-center justify-between gap-2 text-xs"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Verschleiß" /><Btn size="sm" tone="ghost" disabled={s.cash < 150 || v.condition >= 90} onClick={() => setMsg(s.serviceVehicle(v.id).message)}>🔧 Werkstatt 150 €</Btn></div></div>
           ); })}</div>
         )}

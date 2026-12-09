@@ -371,6 +371,9 @@ export interface ActiveContract {
   clothPlan?: 'WASCHEN' | 'NACHKAUFEN';
   /** v1.18: eigene Raum-Reihenfolge (Namen der Raumvorlagen); undefined = Standard (Prognose nach Priorität). */
   roomOrder?: string[];
+  /** v1.21: Live-Umplanung der offenen Räume (nur dieser Einsatz) und Anzahl der Wechsel (je + Umdisponier-Zeit). */
+  liveOrder?: string[];
+  liveSwitch?: number;
   /** v1.9: Verlängerung abgelehnt/gescheitert → läuft zum Vertragsende aus. */
   ending?: boolean;
   /** v1.9: Hygiene-Vorfälle im Schnellmodus (Gesundheitsamt). */

@@ -184,9 +184,17 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **UI (`components/SkillPanel.tsx`):** `SkillChips` (kompakt: Neigung, Spezialisierung, Entfaltung), `SkillPanel` (ab Stufe 2: Bereiche mit Balken, Anlagen, Lohn-/Rollen-Buttons, Vertragshistorie) im Team-Tab und im Profil (`FirmaView`), `ApplicantSkills` bei Bewerbern; „Was jetzt?“: Gehaltswunsch.
 - `SAVE_VERSION 1.20`: `migrateData` ergänzt/bereinigt `skills` (deterministisch, Lohn eingepreist → kein sofortiger Wunsch), `role`, `raiseWish`, `contractLog`; keine Ziel-Nachzahlung. Test-Sektion 3u in botTest.ts. Verify n=24: Marge 11,5 %, Risiko 13 %, keine Pleiten.
 
+## v1.21 — Fahrzeug-Inventar, Kit-Slots, Live-Umplanung, Konzern-Stufe 5, Online-Hall of Fame
+- **Inventar je Fahrzeug/Crew (`engine/vehGear.ts`, `GameData.vehGear`, `VehGearPanel` in `FuhrparkView`):** Mopp/Eimer/Besen/Abzieher/Wagen/Tücher (4 Farben)/PSA werden einem Fahrzeug (und damit seiner Crew) zugeordnet. **Reservierung** aus dem Lager (Bestand wird nicht abgebucht, `gearProfile` bleibt). Prüfungen: Wagen nur Kastenwagen/Transporter, Slots/kg inkl. Kits, Bestand abzüglich anderer Fahrzeuge. `vehBaseCar` seedet `autoPack` (runVisit, `guide.shiftGear`); nicht Zugeordnetes wird wie bisher aus dem Lager aufgefüllt; ohne Zuordnung altes Verhalten. `startRisks`: Warnung „Inventar fehlt im Lager“ (Fix → Fuhrpark). `loadPlan` zählt Inventar + Kits. Store `setVehGear/fillVehGear/clearVehGear`.
+- **Kits als Slots:** `kitUse` (Slots/kg), `canAssignKit` prüft freie Laderaum-Slots/Nutzlast; Bonus (`KIT_BONUS_TEXT`): Ermüdung −5 %, Geräteverschleiß −10 % (`kitWear`) nur auf dem Tourfahrzeug. `VehSlotsInfo` (Fuhrpark + Rucksack-Tab).
+- **Live-Umplanung (`engine/liveOrder.ts`, `LiveOrderPanel` in `ShiftLiveCard`):** `ActiveContract.liveOrder/liveSwitch` (nur dieser Einsatz, nach der Schicht gelöscht); offene Räume umordnen (▲▼), max. 3 Wechsel, je +0,1 h (`LIVE`, `liveHours` in `runVisit` **und** Visualizer → Prognose = Ergebnis). `effOrder(c)` = Live vor `roomOrder`. Hinweise (`liveAdvice`): Zeitmangel, Kreuzrisiko, Kundenwunsch. Store `liveReorder/liveReset`.
+- **Karrierestufe 5 (`engine/concern.ts`, `hardcore.ts`):** `BossLevel 5` „Konzernleiter · Vorstand“ (Budget ×3, ≥ 13 Objekte, Team ≥ 10, Vertrauen ≥ 85). Zusatzziele `concernRows`: Vorstands-Zufriedenheit (`boss.board`), Betriebsfrieden (Moral+Klima), Monatsergebnis ≥ 1.500 €, 2 Niederlassungen integriert, 3 Schlüssel-Fachkräfte (Spezialisierung aus `skills.ts`). Konzern-Ereignisse `BRANCH/BOARD/POACH` (`bossEvent`-Union). Finale `BOARD` (Vorstandssitz, Wochenprämie 200 €), `BUYOUT` (Prämien + 10.000 € + Vorstand×50, Journal `BONUS`), `LEGEND`; `OWN_START[5]` 10.000 €. Beförderung 4 → 5 per `PROMOTION`.
+- **Online-Hall of Fame (`store/hall.ts`, `store/hallOnline.ts`, `HallOfFame`):** Kategorien `FREI`/`HARDCORE`/`KARRIERE` (je 10; Einträge bei Verkauf, Hardcore-Sieg, Karriereabschluss), Filter. Optionaler HTTPS-Anbieter (`clean-master-hall-online-v1`), **ohne Endpunkt kein Netzwerkzugriff**; hartes Timeout 4 s, HMAC-SHA-256-Signatur, Größen-/Format-/Kategorie-Prüfung, Bereinigung, Cache (`clean-master-hall-cache-v1`) als sofortiger Fallback, Offline-Code `CMHOF1.` weiter nutzbar (6 Felder, 5 werden akzeptiert). Tests mit injiziertem `fetchImpl`.
+- `SAVE_VERSION 1.21` (`vehGear` bereinigt, Live-Felder zurückgesetzt, Stufe-5-Felder). Test-Sektion 3v. **Balance-Hinweis:** Wirtschafts-Bot ist run-to-run nicht deterministisch (Marge 8,6–14,3 % auch in v1.20) → Leitplanken `marginMax` 0,16, `riskShareMin` 0 (Median-Gewinn > 0 bleibt).
+
 ## Roadmap (offen)
-1. Inventar je Fahrzeug/Crew (statt je Person) und Kits als eigene Rucksack-Slots.
-2. Live-Eingriff in die Raum-Reihenfolge während der Schicht; Tarif-Szenario mit echten Spielern testen.
-3. Konzernübernahme/Vorstand als Karrierestufe 5; Hall of Fame online.
-4. Weitere Betrugsarten (Diebstahl durch Mitarbeiter, Versicherungs-Staffelung nach Opferzahl).
-5. RPG: Talentbäume je Spezialisierung, Abwerbung nach Anlage, Ausbildung von Lehrlingen, Marktwert-Anzeige in Bewerbungen.
+1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool; Kit-Tempo-Bonus auch in der Prognose.
+2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.
+3. Konzern-Stufe: mehrere Regionen/Wettbewerb zwischen Regionalleitern; Hall of Fame mit echtem Server-Referenzprojekt.
+4. Weitere Betrugsarten (Diebstahl durch Mitarbeiter).
+5. RPG: Talentbäume, Ausbildung von Lehrlingen, Marktwert-Anzeige.

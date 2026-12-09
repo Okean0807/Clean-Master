@@ -6,6 +6,7 @@ import { groupTours } from '../engine/routing';
 import { buildNeeds } from '../engine/simulation';
 import { KIT, canAssignKit, kitsOf, vehicleKits } from '../engine/kits';
 import { Avatar, VehicleSvg } from './Visuals';
+import VehGearPanel from './VehGearPanel';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
@@ -112,6 +113,8 @@ export default function FuhrparkView() {
             </div>
           )}
         </Card>
+
+        <div className="lg:col-span-2"><VehGearPanel /></div>
 
         <Card title="🧭 Touren & Beladung der nächsten Schicht" className="lg:col-span-2">
           {!groups.length ? <Empty icon="🗺">Keine Einsätze in der nächsten Schicht.</Empty> : (

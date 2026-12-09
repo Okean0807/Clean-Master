@@ -36,7 +36,7 @@ export interface PendingEvent {
   /** v1.10: Episode während der Schicht (Kundenwunsch, Chemie-Zweifel, Tempo vs. Sorgfalt). */
   episode?: EpisodeId;
   /** v1.14: Objektleiter-Ereignis. */
-  bossEvent?: 'TRANSFER' | 'AUDIT' | 'TRAINING' | 'NORM';
+  bossEvent?: 'TRANSFER' | 'AUDIT' | 'TRAINING' | 'NORM' | 'BRANCH' | 'BOARD' | 'POACH';
   severity?: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
   /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
   amount?: number;

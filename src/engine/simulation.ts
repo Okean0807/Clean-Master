@@ -19,7 +19,7 @@ import { TRAIT_LABEL } from './applicantGenerator';
 import { renewalTick } from './renewals';
 import { goalsTick } from './goals';
 import { PROTOCOLS, CLOTH_REBUY, CLOTH_WASH_H, QUICK_INCIDENT, protocolHours, protocolOf, sensitivity } from './protocol';
-import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, roomTemplates, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
+import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, effOrder, liveHours, roomTemplates, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
 import { cloneData } from './clone';
 import { commsDaily, commsWeekly } from './comms';
@@ -33,7 +33,8 @@ import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
 import { careerTick } from './career';
 import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear } from './gear';
 import { stageOf } from './stage';
-import { kitFatigue } from './kits';
+import { kitFatigue, kitWear } from './kits';
+import { vehBaseCar } from './vehGear';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
 
@@ -256,7 +257,7 @@ export function revealTraits(s: Pick<GameData, 'teamClimate' | 'employees' | 'lo
 /** Was für diesen Einsatz im Gepäck sein muss (Chemie, Tücher je Raumfarbe, Schlüssel, PSA, Gerät). */
 export function buildNeeds(s: GameData, c: ActiveContract, emp: Employee, machineId: string | null): VisitNeeds {
   const o = c.offer; const brand = CHEMICAL_BY_ID[c.selectedBrand];
-  const colors = [...new Set(evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, emp, order: c.roomOrder }).map((x) => x.color))];
+  const colors = [...new Set(evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, emp, order: effOrder(c) }).map((x) => x.color))];
   return { contractId: c.id, chemRef: chemRef(c.selectedBrand, c.selectedPh), chemLiters: chemLitersNeeded(s, o, c.selectedBrand), colors, key: needsKey(c), psa: needsPsa(c), machineId, clothQty: PROTOCOLS[protocolOf(o)].clothQty, gear: needsGear(s, o.serviceType) };
 }
 
@@ -287,7 +288,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   const manual = s.packMode === 'MANUAL';
   let body: Loadout; let car: Loadout;
   if (manual) { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
-  else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines); body = pk.body; car = pk.car; }
+  else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines, [], vehBaseCar(s, veh?.id)); body = pk.body; car = pk.car; } // v1.21: Fahrzeug-Inventar/Kits
   let keyForgot = false;
   if (needs.key && emp.traits.includes('SCHLUESSEL_SCHUSSEL') && chance(r, 0.14)) { keyForgot = true; body = body.filter((x) => !(x.kind === 'KEY' && x.ref === c.id)); }
   const gear = checkGear(needs, body, car);
@@ -322,7 +323,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0; // v1.16: nicht eingeladenes Inventar wirkt nicht
   if (gear.gearMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Inventar nicht eingeladen (${gear.gearMissing.join(', ')}) – Zeit- und Ermüdungsvorteile entfallen.`);
-  let hours = Math.round((visitHours(s, o, emp, machine, brand) * (1 + (1 - hoursFactor(s, o.serviceType)) * gearShare) + gearHours) * 10) / 10;
+  let hours = Math.round((visitHours(s, o, emp, machine, brand) * (1 + (1 - hoursFactor(s, o.serviceType)) * gearShare) + gearHours + liveHours(c)) * 10) / 10;
   const travelH = travelH0;
 
   const baseQ = baseQuality(s, o, emp, brand, qMod) + (r() - 0.5) * 16;
@@ -344,7 +345,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
 
   // ---- Räume: pH-Verträglichkeit & Oberflächenrisiko je Raum (gemeinsames Modell mit dem Visualizer) ----
-  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult * fx.cross, order: c.roomOrder });
+  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult * fx.cross, order: effOrder(c) });
   for (const re of roomEvals) {
     if (gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; }
     if (gearDamage > 0 && re.damageChance >= 0) re.damageChance += gearDamage;
@@ -354,14 +355,14 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   // ---- Geräte-Verschleiß & Risiken ----
   if (machine) {
     const careful = (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1);
-    machine.condition = clamp(Math.round((machine.condition - (1.5 + r() * 1.5) * careful) * 10) / 10, 0, 100);
+    machine.condition = clamp(Math.round((machine.condition - (1.5 + r() * 1.5) * careful * kitWear(s, machine.id, veh?.id)) * 10) / 10, 0, 100);
     const breakChance = machine.condition < 40 ? (40 - machine.condition) / 150 : 0;
     if (chance(r, breakChance)) { machine.brokenDown = true; visitPenalty += 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
     else if (machine.condition < 25) addLog(s, 'WARNING', `${machine.name}: Zustand nur noch ${machine.condition}% – bald Ausfall.`);
   }
   // ---- Zeitbudget: Pflichträume zuerst, Rest bei Zeitmangel SKIPPED_TIME_OUT ----
   const budgetHours = visitBudgetHours(s, c, emp);
-  const plan = planRoomTimes(roomEvals, hours, budgetHours, !!c.roomOrder?.length);
+  const plan = planRoomTimes(roomEvals, hours, budgetHours, !!effOrder(c)?.length);
   const roomResults: RoomResult[] = roomEvals.map((re, i) => {
     if (plan.skipped[i]) return { name: re.name, color: re.color, surface: re.surface, quality: TIME.skippedQuality, damaged: false, crossContaminated: false, skipped: true };
     let q = baseQ + re.qAdj - chemPenalty - visitPenalty;
@@ -636,6 +637,7 @@ export function advanceShift(data: GameData, r: Rng = Math.random): GameData {
   if (data.gameOver || !data.setup) return data;
   const s = cloneData(data);
   executeShift(s, r);
+  for (const c of s.contracts) if (c.liveOrder || c.liveSwitch) { delete c.liveOrder; delete c.liveSwitch; } // v1.21: Live-Umplanung gilt nur für diesen Einsatz
   const i = SHIFTS.indexOf(s.shift);
   if (i === SHIFTS.length - 1) { s.shift = 'FRUEH'; nextDay(s, r); } else s.shift = SHIFTS[i + 1];
   goalsTick(s, (ty, x) => addLog(s, ty, x)); // v1.10: Mini-Ziele

@@ -138,3 +138,8 @@ export function overallQuality(rooms: { share: number; quality: number }[]): num
   return Math.round(clampN(rooms.reduce((a, r) => a + r.share * r.quality, 0), 5, 100));
 }
 const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** v1.21: Live-Eingriff (siehe liveOrder.ts) – hier, damit Simulation/Visualizer ohne Zyklus darauf zugreifen. */
+export const LIVE = { switchHours: 0.1, maxSwitches: 3 };
+export const effOrder = (c: { liveOrder?: string[]; roomOrder?: string[] }): string[] | undefined => (c.liveOrder?.length ? c.liveOrder : c.roomOrder);
+export const liveHours = (c: { liveSwitch?: number }): number => Math.round((c.liveSwitch ?? 0) * LIVE.switchHours * 10) / 10;

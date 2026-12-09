@@ -7,6 +7,7 @@ import type { ActiveContract, DealerOffer, FleetVehicle } from '../types/game';
 import type { GameData } from '../types/state';
 import { CAR_DEALER_OFFERS } from '../data/catalog';
 import { mulberry32 } from './rng';
+import { vehLoadInfo } from './vehGear';
 import { vehicleCap, backpackCap, usage, kgOf, type Capacity } from './loadout';
 
 export interface FleetCrew { id: string; name: string; vehicleId: string | null; driverId: string | null; memberIds: string[] }
@@ -103,15 +104,17 @@ export function assignVehicles(s: Pick<GameData, 'fleet' | 'crews' | 'employees'
 export interface VehicleLoad { vehicle: FleetVehicle; crew: FleetCrew | null; stops: number; usedSlots: number; usedKg: number; cap: Capacity; overloaded: boolean; kgOver: number }
 export interface LoadNeeds { contractId: string; machineId: string | null; chemLiters: number; machineKg: number }
 /** Grobe Gesamtbeladung: einzigartige Geräte + Chemie aller Stopps (gleiche Logik der Einzelprüfung, nur summiert). */
-export function loadPlan(s: Pick<GameData, 'fleet' | 'crews' | 'employees' | 'machines'>, stops: ActiveContract[], needsOf: (c: ActiveContract) => LoadNeeds | null): VehicleLoad[] {
+export function loadPlan(s: Pick<GameData, 'fleet' | 'crews' | 'employees' | 'machines'> & Partial<GameData>, stops: ActiveContract[], needsOf: (c: ActiveContract) => LoadNeeds | null): VehicleLoad[] {
   const map = assignVehicles(s, stops); const per = new Map<string, { v: FleetVehicle; list: LoadNeeds[] }>();
   for (const c of stops) { const v = map.get(c.id); if (!v) continue; const n = needsOf(c); if (!n) continue; const e = per.get(v.id) ?? { v, list: [] }; e.list.push(n); per.set(v.id, e); }
   return [...per.values()].map(({ v, list }) => {
-    const machines = [...new Set(list.map((n) => n.machineId).filter((x): x is string => !!x))];
+    const inKit = new Set((s.kits ?? []).filter((k) => k.vehicleId === v.id).flatMap((k) => k.machineIds)); // v1.21: Kit-Geräte zählen über das Kit
+    const machines = [...new Set(list.map((n) => n.machineId).filter((x): x is string => !!x && !inKit.has(x)))];
     const kg = machines.reduce((a, id) => a + kgOf({ kind: 'MACHINE', ref: id, qty: 1 }, s.machines), 0) + list.reduce((a, n) => a + Math.max(5, n.chemLiters * 1.2) * 1.05, 0) + 5 * list.length;
     const slotsUsed = usage(machines.map((id) => ({ kind: 'MACHINE' as const, ref: id, qty: 1 })), s.machines).slots + list.reduce((a, n) => a + Math.ceil(Math.max(5, n.chemLiters * 1.2) / 5) + 1, 0);
-    const cap = vehicleCap(v);
-    return { vehicle: v, crew: crewOfVehicle(s, v.id) ?? null, stops: list.length, usedSlots: slotsUsed, usedKg: Math.round(kg), cap, overloaded: kg > cap.kg || slotsUsed > cap.slots, kgOver: Math.max(0, Math.round(kg - cap.kg)) };
+    const cap = vehicleCap(v); const fixed = s.vehGear || s.kits ? vehLoadInfo(s as GameData, v.id) : null; // v1.21: fest zugeordnetes Inventar + Kits belegen Laderaum
+    const fk = fixed ? fixed.kg : 0; const fs = fixed ? fixed.slots : 0; const usedS = slotsUsed + fs; const usedK = kg + fk;
+    return { vehicle: v, crew: crewOfVehicle(s, v.id) ?? null, stops: list.length, usedSlots: usedS, usedKg: Math.round(usedK), cap, overloaded: usedK > cap.kg || usedS > cap.slots, kgOver: Math.max(0, Math.round(usedK - cap.kg)) };
   });
 }
 export const driverBackpack = (s: Pick<GameData, 'employees'>, c: FleetCrew) => { const e = s.employees.find((x) => x.id === (c.driverId ?? c.memberIds[0])); return e ? backpackCap(e) : null; };

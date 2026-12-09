@@ -3,11 +3,16 @@ import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '..
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
 import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupply, cancelSupply, resolveRecall as resolveRecallEngine, type RecallChoice } from '../engine/gear';
+import { applyReorder as applyLiveReorder } from '../engine/liveOrder';
 import { assignKit as assignKitEngine, newKit } from '../engine/kits';
+import { setVehGear as setVehGearEngine, fillVehGear as fillVehGearEngine, type VehKind } from '../engine/vehGear';
 import type { ClothColor } from '../types/game';
 import { acquireWorldFirm } from '../engine/acquire';
 import { roomNames } from '../engine/roomModel';
-import { pushHall } from './hall';
+import { pushHall, modeScore, readHall } from './hall';
+import { publishOnline } from './hallOnline';
+/** Meldet den jüngsten Eintrag online – nur wenn ein Anbieter eingestellt ist (sonst kein Netzwerkzugriff). */
+const announceHall = () => { const h = readHall().sort((a, b) => b.at - a.at)[0]; if (h) void publishOnline(h).catch(() => undefined); };
 import { initMode, finishMode as finishModeEngine, bossAllows, type ModeId, type FinishChoice } from '../engine/hardcore';
 import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
@@ -128,6 +133,9 @@ interface GameActions {
   sellVehicle: (id: string) => ActionResult;
   buyGear: (productId: string, packs: number, color?: ClothColor) => ActionResult;
   assignKit: (kitId: string, vehicleId: string | null, crewId?: string | null) => ActionResult;
+  setVehGear: (vehicleId: string, kind: VehKind, ref: string, qty: number) => ActionResult; // v1.21
+  fillVehGear: (vehicleId: string) => ActionResult;
+  clearVehGear: (vehicleId: string) => ActionResult;
   subscribeGear: (productId: string, packs: number, every: number, color?: ClothColor, lock?: boolean) => ActionResult;
   updateSupply: (id: string, patch: { packs?: number; every?: number; paused?: boolean }) => ActionResult;
   cancelSupply: (id: string) => ActionResult;
@@ -147,6 +155,8 @@ interface GameActions {
   setFounderFace: (face: FaceSpec) => void;
   setProtocol: (contractId: string, p: ProtocolId) => ActionResult;
   setRoomOrder: (contractId: string, order: string[] | null) => ActionResult;
+  liveReorder: (contractId: string, done: number, remaining: string[]) => ActionResult; // v1.21
+  liveReset: (contractId: string) => ActionResult;
   setClothPlan: (contractId: string, plan: 'WASCHEN' | 'NACHKAUFEN' | null) => ActionResult;
   answerRenewal: (renId: string, action: RenewalAction, counter?: RenewalCounter) => ActionResult;
   switchTax: (to: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG') => ActionResult;
@@ -193,7 +203,17 @@ export const useGameStore = create<GameStore>()(
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
       },
-      finishMode: (choice) => { const d = cloneData(get() as GameData); const res = finishModeEngine(d, choice); if (res.ok) { set(d); const f = d.career?.final; if (f && f.choice !== 'FREE') pushHall({ company: f.company, grade: f.grade, score: f.score, day: f.day, choice: f.choice }); } return res.ok ? ok(res.message) : fail(res.message); },
+      finishMode: (choice) => {
+        const before = get() as GameData; const d = cloneData(before); const res = finishModeEngine(d, choice);
+        if (res.ok) {
+          set(d); const f = d.career?.final; if (f && f.choice !== 'FREE') { pushHall({ company: f.company, grade: f.grade, score: f.score, day: f.day, choice: f.choice, kind: 'KARRIERE' }); announceHall(); }
+          const m0 = before.mode; if (m0 && m0.status === 'WON' && m0.id !== 'OBJEKTLEITER' && !m0.acknowledged) { // v1.21: Hardcore-Szenario gewonnen → Eintrag
+            const sc = modeScore({ cash: before.cash, reputation: before.reputation, contracts: before.contracts.length, staff: before.employees.filter((e) => e.employmentType !== 'INHABER').length, days: (m0.endDay ?? before.day) - m0.startDay });
+            pushHall({ company: before.setup?.companyName ?? 'Meine Firma', grade: sc.grade, score: sc.score, day: m0.endDay ?? before.day, choice: m0.id, kind: 'HARDCORE' }); announceHall();
+          }
+        }
+        return res.ok ? ok(res.message) : fail(res.message);
+      },
       buyBundle: (id) => {
         const s = get() as GameData; const b = BUNDLES.find((x) => x.id === id); if (!b) return fail('Unbekanntes Paket.');
         const od = bundleOrder(s, b); if (!od.ok) return fail(od.reason ?? 'Paket nicht bestellbar.');
@@ -528,17 +548,20 @@ export const useGameStore = create<GameStore>()(
       cancelFraudInsurance: () => { const d = cloneData(get() as GameData); const res = cancelInsuranceEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       resolveRecall: (id, choice) => { const d = cloneData(get() as GameData); const res = resolveRecallEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       assignKit: (kitId, vehicleId, crewId = null) => { const d = cloneData(get() as GameData); const res = assignKitEngine(d, kitId, vehicleId, crewId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      setVehGear: (vehicleId, kind, ref, qty) => { const d = cloneData(get() as GameData); const res = setVehGearEngine(d, vehicleId, kind, ref, qty); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      fillVehGear: (vehicleId) => { const d = cloneData(get() as GameData); const res = fillVehGearEngine(d, vehicleId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      clearVehGear: (vehicleId) => { const d = cloneData(get() as GameData); if (d.vehGear) delete d.vehGear[vehicleId]; set(d); return ok('Fahrzeug ausgeräumt.'); },
       sellVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const crews = crewList(s).map((c) => (c.vehicleId === id ? { ...c, vehicleId: null } : c));
         const kits = (s.kits ?? []).map((k) => (k.vehicleId === id ? { ...k, vehicleId: null, crewId: null } : k));
         if (v.acquisitionType === 'LEASE') {
           const fee = leaseExitFee(v); if (s.cash < fee) return fail(`Vorzeitige Rückgabe kostet ${fee} € (2 Leasingraten).`);
-          set({ cash: s.cash - fee, ledger: pushLedger(s.ledger, s.day, s.shift, 'LEASING', -fee, `Leasing-Rückgabe ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits });
+          set({ cash: s.cash - fee, ledger: pushLedger(s.ledger, s.day, s.shift, 'LEASING', -fee, `Leasing-Rückgabe ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits, vehGear: Object.fromEntries(Object.entries(s.vehGear ?? {}).filter(([k]) => k !== id)) });
           return ok(`${v.modelName} zurückgegeben (Gebühr ${fee} €).`);
         }
         const val = resaleValue(v, s.day);
-        set({ cash: s.cash + val, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', val, `Fahrzeugverkauf ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits });
+        set({ cash: s.cash + val, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', val, `Fahrzeugverkauf ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits, vehGear: Object.fromEntries(Object.entries(s.vehGear ?? {}).filter(([k]) => k !== id)) });
         return ok(`${v.modelName} für ${val} € verkauft.`);
       },
       createCrew: (name) => {
@@ -573,9 +596,14 @@ export const useGameStore = create<GameStore>()(
       },
       sellFirm: (buyerId) => {
         const s = get(); if (s.boss) return fail('Als Objektleiter kannst du die Firma nicht verkaufen – sie gehört der Zentrale.'); const res = sellFirmEngine(s as GameData, buyerId); if (!res.ok) return fail(res.message);
-        set(res.state); return ok(res.message);
+        set(res.state); { const so = res.state.sold; if (so) { const sc = Math.min(2000, Math.round(so.net / 100)); pushHall({ company: res.state.setup?.companyName ?? 'Meine Firma', grade: sc >= 900 ? 'S' : sc >= 650 ? 'A' : sc >= 400 ? 'B' : 'C', score: sc, day: so.day, choice: 'VERKAUF', kind: 'FREI' }); announceHall(); } } return ok(res.message);
       },
       setFounderFace: (face) => set({ founderFace: face }),
+      liveReorder: (contractId, done, remaining) => {
+        const d = cloneData(get() as GameData); const c = d.contracts.find((x) => x.id === contractId); if (!c) return fail('Vertrag nicht gefunden.');
+        const res = applyLiveReorder(c, done, remaining); if (!res.ok) return fail(res.message); set({ contracts: d.contracts }); return ok(res.message);
+      },
+      liveReset: (contractId) => { const s = get(); set({ contracts: s.contracts.map((x) => { if (x.id !== contractId) return x; const { liveOrder: _a, liveSwitch: _b, ...rest } = x; return rest as typeof x; }) }); return ok('Umplanung zurückgesetzt.'); },
       setRoomOrder: (contractId, order) => {
         const s = get(); const c = s.contracts.find((x) => x.id === contractId); if (!c) return fail('Vertrag nicht gefunden.');
         const names = roomNames(c.offer);

@@ -1,0 +1,65 @@
+import { useGameStore } from '../store/useGameStore';
+import { useUiStore } from '../store/useUiStore';
+import type { GameData } from '../types/state';
+import { crewOfVehicle } from '../engine/fleetOps';
+import { KIT, KIT_BONUS_TEXT, vehicleKits } from '../engine/kits';
+import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, canSetVehGear, hasVehGear, itemLabel, itemUse, kitUse, stockOf, vehGearOf, vehLoadInfo, vehStatus, type VehKind } from '../engine/vehGear';
+import { Badge, Bar, Btn, Card, Empty } from './ui';
+
+/** v1.21: Belegung des Laderaums eines Fahrzeugs (Inventar + Kits) – Slots, Inhalt, Boni. Auch im Rucksack-Tab. */
+export function VehSlotsInfo({ vehicleId }: { vehicleId: string }) {
+  const s = useGameStore() as unknown as GameData; const info = vehLoadInfo(s, vehicleId); if (!info) return null;
+  const kits = vehicleKits(s, vehicleId); const gear = vehGearOf(s, vehicleId);
+  if (!kits.length && !gear.length) return <div className="mt-1 text-xs text-slate-500" data-testid={`veh-slots-${vehicleId}`}>Laderaum: nichts fest zugeordnet (Auto-Packen füllt aus dem Lager).</div>;
+  return (
+    <div className="mt-1 rounded-lg border border-slate-800 p-2 text-xs" data-testid={`veh-slots-${vehicleId}`}>
+      <div className="flex flex-wrap items-center justify-between gap-1"><b>🧳 Fest belegt: {info.slots}/{info.capSlots} Slots · {Math.round(info.kg)}/{info.capKg} kg</b><Badge tone={info.freeSlots < 4 ? 'amber' : 'slate'}>{info.freeSlots} Slots frei</Badge></div>
+      {kits.map((k) => <div key={k.id} className="mt-1 flex flex-wrap items-center gap-1"><span>{k.icon} {k.label}</span><Badge>{kitUse(s, k.id).slots} Slots</Badge><span className="text-slate-400">{k.machineIds.map((id) => s.machines.find((m) => m.id === id)?.name).filter(Boolean).join(', ')}</span></div>)}
+      {kits.length > 0 && <div className="mt-0.5 text-emerald-300">🎁 {KIT_BONUS_TEXT}</div>}
+      {gear.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{gear.map((g) => { const l = itemLabel(g); return <Badge key={g.kind + g.ref}>{l.icon} {g.qty}× {l.label} · {itemUse(g).slots} Slots</Badge>; })}</div>}
+    </div>
+  );
+}
+
+/** v1.21: Inventar je Fahrzeug/Crew zuordnen (Reservierung aus dem Lager, Kapazitäts- und Wagen-Prüfung). */
+export default function VehGearPanel() {
+  const s = useGameStore(); const g = s as unknown as GameData; const flash = (m: string) => useUiStore.getState().flash?.(m);
+  return (
+    <Card title="🧰 Inventar je Fahrzeug" subtitle="Mopps, Eimer, Besen, Abzieher, Wagen, Tücher und PSA fest einem Fahrzeug (und seiner Crew) zuordnen. Das ist eine Reservierung aus dem Lager; Kits belegen Laderaum mit. Ohne Zuordnung packt die Automatik aus dem Lager." >
+      {!s.fleet.length ? <Empty icon="🚐">Kein Fahrzeug – Inventar liegt im Rucksack.</Empty> : (
+        <div className="grid gap-2 lg:grid-cols-2" data-testid="vehgear">
+          {s.fleet.map((v) => {
+            const crew = crewOfVehicle(s, v.id); const info = vehLoadInfo(g, v.id)!; const st = vehStatus(g, v.id); const short = st.filter((x) => !x.ok);
+            const cur = (kind: VehKind, ref: string) => vehGearOf(g, v.id).find((x) => x.kind === kind && x.ref === ref)?.qty ?? 0;
+            const row = (kind: VehKind, ref: string) => {
+              const l = itemLabel({ kind, ref }); const q = cur(kind, ref); const up = canSetVehGear(g, v.id, kind, ref, q + 1); const have = stockOf(g, { kind, ref });
+              return (
+                <div key={kind + ref} className="flex items-center gap-1.5 rounded border border-slate-800 px-1.5 py-1 text-xs" data-testid={`vg-${v.id}-${ref}`}>
+                  <span className="min-w-0 flex-1 truncate">{l.icon} {l.label} <span className="text-slate-500">· Lager {have}</span></span>
+                  <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={q <= 0} onClick={() => flash(s.setVehGear(v.id, kind, ref, q - 1).message)} aria-label={`${l.label} weniger`}>−</button>
+                  <b className="w-5 text-center">{q}</b>
+                  <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={!up.ok} title={up.ok ? '' : up.reason} onClick={() => flash(s.setVehGear(v.id, kind, ref, q + 1).message)} aria-label={`${l.label} mehr`}>+</button>
+                </div>
+              );
+            };
+            return (
+              <div key={v.id} className="subcard p-3" data-testid={`vehgear-${v.id}`}>
+                <div className="flex flex-wrap items-center justify-between gap-1"><b>{v.modelName.slice(0, 32)}</b><span className="flex gap-1">{crew ? <Badge tone="green">👥 {crew.name}</Badge> : <Badge>keine Crew</Badge>}<Badge tone="sky">{info.slots}/{info.capSlots} Slots</Badge></span></div>
+                <Bar value={Math.min(100, (info.slots / info.capSlots) * 100)} tone={info.freeSlots < 4 ? 'amber' : 'sky'} label={`Laderaum (Kits ${info.kitSlots}, Inventar ${info.gearSlots})`} />
+                <div className="mt-2 grid gap-1 sm:grid-cols-2">{VEH_GEAR_REFS.map((r) => row('GEAR', r))}{VEH_CLOTH_COLORS.map((c) => row('CLOTH', c))}{row('PSA', 'set')}</div>
+                {v.vehicleClass === 'KOMBI' && <div className="mt-1 text-[0.6875rem] text-slate-500">Reinigungswagen passen nur in Kastenwagen oder Transporter.</div>}
+                {short.length > 0 && <div className="mt-1 rounded border border-amber-800 bg-amber-950/20 p-1.5 text-xs text-amber-200" role="alert">⚠ Bestand reicht nicht: {short.map((x) => `${itemLabel(x.item).label} (${x.short} fehlen)`).join(', ')} – im Inventar-Markt nachkaufen.</div>}
+                <VehSlotsInfo vehicleId={v.id} />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Btn size="sm" tone="ghost" onClick={() => flash(s.fillVehGear(v.id).message)} data-testid={`vg-fill-${v.id}`}>✨ Empfohlen füllen</Btn>
+                  {hasVehGear(g, v.id) && <Btn size="sm" tone="ghost" onClick={() => flash(s.clearVehGear(v.id).message)}>🗑 Ausräumen</Btn>}
+                  <span className="self-center text-[0.6875rem] text-slate-500">Kits: {vehicleKits(g, v.id).length}/{KIT.perVehicle}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}

@@ -2,6 +2,7 @@
  * Spielstände (v1.5): Autosave + 4 manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
  * Alte Spielstände werden beim Laden mit Standardwerten für neue Felder ergänzt (`migrateData`).
  */
+import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, type VehGearItem } from '../engine/vehGear';
 import { SKILLS, skillsForEmployee, ceilXp, skillPremium } from '../engine/skills';
 import { ROLE_LIST } from '../engine/career';
 import type { SkillState } from '../types/game';
@@ -22,7 +23,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.20';
+export const SAVE_VERSION = '1.21';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -97,6 +98,15 @@ export function migrateData(raw: Partial<GameData>): GameData {
   // v1.18: eigene Raum-Reihenfolge nur als String-Liste behalten
   d.contracts = (d.contracts ?? []).map((c) => (c.roomOrder !== undefined && !(Array.isArray(c.roomOrder) && c.roomOrder.every((n) => typeof n === 'string')) ? { ...c, roomOrder: undefined } : c));
   if (!Array.isArray(d.kits)) d.kits = []; d.kits = d.kits.filter((k) => k && Array.isArray(k.machineIds)).map((k) => ({ ...k, vehicleId: k.vehicleId && d.fleet.some((v) => v.id === k.vehicleId) ? k.vehicleId : null, crewId: k.crewId && (d.crews ?? []).some((c) => c.id === k.crewId) ? k.crewId : null }));
+  // v1.21: Fahrzeug-Inventar bereinigen (nur vorhandene Fahrzeuge, gültige Arten/Referenzen, Mengen 1–12), Live-Umplanung zurücksetzen, Konzernstufe
+  if (d.vehGear && typeof d.vehGear === 'object') {
+    const ids = new Set(d.fleet.map((v) => v.id)); const clean: Record<string, VehGearItem[]> = {};
+    for (const [vid, list] of Object.entries(d.vehGear)) { if (!ids.has(vid) || !Array.isArray(list)) continue; const out: VehGearItem[] = []; for (const it of list) { if (!it || !['GEAR', 'CLOTH', 'PSA'].includes(it.kind) || typeof it.ref !== 'string' || !Number.isFinite(it.qty)) continue; if (it.kind === 'GEAR' && !VEH_GEAR_REFS.includes(it.ref as never)) continue; if (it.kind === 'CLOTH' && !VEH_CLOTH_COLORS.includes(it.ref as never)) continue; if (out.some((x) => x.kind === it.kind && x.ref === it.ref)) continue; out.push({ kind: it.kind, ref: it.kind === 'PSA' ? 'set' : it.ref, qty: Math.max(1, Math.min(12, Math.floor(it.qty))) }); } if (out.length) clean[vid] = out; }
+    d.vehGear = clean;
+  } else d.vehGear = {};
+  d.contracts = d.contracts.map((c) => { if (!c.liveOrder && c.liveSwitch === undefined) return c; const { liveOrder: _o, liveSwitch: _w, ...rest } = c; return rest as typeof c; });
+  if (d.boss) { const lv = d.boss.level; if (lv !== undefined && ![1, 2, 3, 4, 5].includes(lv)) d.boss.level = 1; if ((d.boss.level ?? 1) >= 5) { d.boss.board = Number.isFinite(d.boss.board) ? Math.max(0, Math.min(100, d.boss.board!)) : 60; d.boss.branches = Number.isFinite(d.boss.branches) ? Math.max(0, Math.floor(d.boss.branches!)) : 0; } }
+  d.history = d.history ?? [];
   return d;
 }
 

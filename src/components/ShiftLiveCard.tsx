@@ -5,6 +5,7 @@ import type { LiveShiftPreview } from '../types/game';
 import { CLOTH, buildShiftPreviews, roomMinutes } from '../engine/shiftVisualizer';
 import { SHIFT_LABEL } from '../engine/simulation';
 import { Badge, Btn, Card, Empty, pct, toneText } from './ui';
+import LiveOrderPanel from './LiveOrderPanel';
 
 const SPEEDS = [1, 3, 8] as const;
 
@@ -54,6 +55,7 @@ export default function ShiftLiveCard() {
                   ⏱ <b>Zeitmangel:</b> {p.neededHours?.toFixed(1)} h nötig, nur {p.budgetHours?.toFixed(1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
                 </div>
               )}
+              <LiveOrderPanel p={p} tick={tick} />
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
                 {p.rooms.map((rm) => {
                   if (rm.status === 'SKIPPED_TIME_OUT') return (
