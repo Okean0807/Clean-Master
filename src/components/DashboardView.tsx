@@ -7,7 +7,6 @@ import { SHIFT_LABEL, DAYS_PER_MONTH, weekday } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import { scenarioGoal } from '../engine/scenarios';
 import { nextActions, runway } from '../engine/insights';
-import ShiftLiveCard from './ShiftLiveCard';
 import { NextActionBanner, StageNote, TrafficLights } from './NextActionBanner';
 import { stageOf } from '../engine/guide';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -85,7 +84,7 @@ export default function DashboardView() {
         <p className="mt-2 text-[0.6875rem] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>
       </Card>}
 
-      {!s.gameOver && <ShiftLiveCard />}
+      {!s.gameOver && <Card title="🧹 Schicht ansehen" subtitle="Live-Ablauf, Raumreihenfolge ändern und Ergebnis der Schicht findest du im Bereich Kunden."><Btn size="sm" onClick={() => setTab('jobs')} data-testid="to-shift">Zur Schicht</Btn></Card>}
 
       <div className="grid gap-4 lg:grid-cols-3">
         {stage >= 2 ? <div className="space-y-4 lg:col-span-2">
@@ -97,38 +96,10 @@ export default function DashboardView() {
             </Card>
           )}
 
-          <Card title="🏠 Gründer-Privatleben" subtitle="Mehr Entnahme = weniger Stress, aber weniger Kasse.">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <div className="mb-1 flex justify-between text-sm"><span><Term k="Privatentnahme" /></span><b>{eur(s.founder.monthlyPersonalDraw)}</b></div>
-                <input aria-label="Privatentnahme" type="range" min={1100} max={2400} step={50} value={s.founder.monthlyPersonalDraw} onChange={(e) => s.setDraw(+e.target.value)} className="h-8 w-full accent-emerald-500" />
-                <div className="text-xs text-slate-500">Unter 1.500 € steigt der Stress, über 2.000 € sinkt er.</div>
-              </div>
-              <Bar label="Stress" right={`${Math.round(s.founder.stressLevel)} %`} value={s.founder.stressLevel} tone={s.founder.stressLevel > 70 ? 'red' : s.founder.stressLevel > 40 ? 'amber' : 'green'} />
-              <Bar label="Familie" right={`${Math.round(s.founder.familyHappiness)} %`} value={s.founder.familyHappiness} tone="sky" />
-            </div>
-          </Card>
 
-          {s.lastReport && (
-            <Card title={<>Letzter <Term k="Monatsabschluss" /> · Monat {s.lastReport.month}</>} right={<span className={`text-sm font-bold ${s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{s.lastReport.profit >= 0 ? '+' : ''}{eur(s.lastReport.profit)}</span>}>
-              <ul className="divide-y divide-slate-800 text-sm">
-                {s.lastReport.lines.map((l) => <li key={l.label} className="flex justify-between gap-3 py-1"><span className="text-slate-300">{l.label}</span><span className={`shrink-0 tabular-nums ${l.amount < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{eur(l.amount)}</span></li>)}
-                <li className="flex justify-between gap-3 py-1.5 font-semibold"><span>Ergebnis</span><span className="tabular-nums">{eur(s.lastReport.profit)}</span></li>
-              </ul>
-            </Card>
-          )}
 
-          <Card title={`Kundenstamm (${customers.length})`} subtitle="Zufriedene Kunden werden Stamm- und VIP-Kunden und bringen Zusatzaufträge.">
-            {customers.length === 0 ? <Empty icon="🤝">Noch keine Kunden bedient.</Empty> : (
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {customers.map((c) => (
-                  <li key={c.name} className="subcard flex items-center justify-between gap-2 p-2.5 text-sm">
-                    <div className="min-w-0"><div className="truncate font-medium">{c.name}</div><div className="text-xs text-slate-400">{c.jobsDone} Aufträge · Ø Qualität {c.avgQuality}%</div></div>
-                    <StatusBadge status={c.status} />
-                  </li>
-                ))}
-              </ul>
-            )}
+          <Card title={`🤝 Kunden: ${customers.length} im Stamm`} subtitle="Verträge, Angebote und Reklamationen findest du im Bereich Kunden." right={<Btn size="sm" tone="ghost" onClick={() => setTab('jobs')} data-testid="to-kunden">Zu Kunden</Btn>}>
+            <div className="text-xs text-slate-400">{customers.filter((c) => c.status === 'VIP_PARTNER').length} VIP · {customers.filter((c) => c.status === 'STAMMKUNDE').length} Stamm</div>
           </Card>
         </div> : <div className="lg:col-span-2"><details className="card p-3 text-sm"><summary className="cursor-pointer">Mehr Kennzahlen anzeigen</summary><div className="mt-2 grid grid-cols-2 gap-2"><Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} /><Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} /></div></details></div>}
 

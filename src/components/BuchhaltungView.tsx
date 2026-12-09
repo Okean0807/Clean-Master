@@ -8,6 +8,7 @@ import { LEDGER_CATS, PERIOD_LABEL, filterLedger, summarizeLedger, type LedgerPe
 import { runway } from '../engine/insights';
 import { SHIFT_LABEL } from '../engine/simulation';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, Stat, eur } from './ui';
+import { DevelopmentCard, FirmWorthCard } from './FinanzExtras';
 
 const PERIODS: LedgerPeriod[] = ['SHIFT', 'DAY', 'WEEK', 'MONTH', 'LAST_MONTH', 'ALL'];
 const money = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
@@ -42,8 +43,13 @@ export default function BuchhaltungView() {
         <Stat icon="📆" label="Monat" value={`Tag ${(s.day % 30) + 1}/30`} sub={s.lastReport ? `Letzter Abschluss: ${s.lastReport.profit >= 0 ? '+' : ''}${eur(s.lastReport.profit)}` : 'Noch kein Abschluss'} tone={s.lastReport && s.lastReport.profit < 0 ? 'red' : 'slate'} />
       </div>
 
+      {s.invoices.length > 0 && <Card title={`🧾 Offene Rechnungen (${s.invoices.length})`} subtitle="Nach Kunde. Zahlungsaufschub-Bitten und Betrugsfälle stehen weiter unten.">
+        <ul className="grid gap-1.5 text-sm sm:grid-cols-2" data-testid="open-invoices">{[...s.invoices].sort((a, b) => a.dueDay - b.dueDay).slice(0, 12).map((i) => <li key={i.id} className="subcard flex justify-between gap-2 p-2"><span className="min-w-0 truncate">{i.clientName} · fällig Tag {i.dueDay}{i.dueDay < s.day ? ' (überfällig)' : ''}</span><b className="shrink-0">{eur(i.amountNet + i.vatAmount)}</b></li>)}</ul>
+      </Card>}
       <SteuerCard />
       <FraudCard />
+      <DevelopmentCard />
+      <FirmWorthCard />
       <Card title="Zeitraum" right={<Badge tone="slate">{entries.length} Buchungen</Badge>}>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Zeitraum">
           {PERIODS.map((p) => <button key={p} onClick={() => { setPeriod(p); setLimit(40); }} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${period === p ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{PERIOD_LABEL[p]}</button>)}

@@ -8,7 +8,7 @@ import { ROLE_LIST } from '../engine/career';
 import type { SkillState } from '../types/game';
 import { legacyGoals } from '../engine/goals';
 import { initialTax, legacyTax } from '../engine/tax';
-import { initialGear } from '../engine/gear';
+import { initialGear, ensureLadders } from '../engine/gear';
 import { initialSuppliers } from '../engine/suppliers';
 import { initialWorks } from '../engine/betriebsrat';
 import { plateOf } from '../engine/fleetOps';
@@ -23,7 +23,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.24';
+export const SAVE_VERSION = '1.25';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -77,6 +77,7 @@ export function migrateData(raw: Partial<GameData>): GameData {
   for (const v of d.fleet) { if (!Array.isArray(v.upgrades)) v.upgrades = []; if (!v.plate) v.plate = plateOf(v.id); if (typeof v.boughtDay !== 'number') v.boughtDay = d.day; }
   // v1.15: Inventar-Markt, Pakete (Kits)
   d.gear = { ...initialGear(d.day), ...(raw.gear ?? {}) }; if (!Array.isArray(d.gear.firms) || !d.gear.firms.length) d.gear.firms = initialGear(d.day).firms; if (!Array.isArray(d.gear.products) || !d.gear.products.length) d.gear.products = initialGear(d.day).products;
+  ensureLadders(d.gear);
   for (const k of ['stock', 'wear'] as const) if (!d.gear[k] || typeof d.gear[k] !== 'object') d.gear[k] = {};
   for (const k of ['innovations', 'news'] as const) if (!Array.isArray(d.gear[k])) (d.gear as unknown as Record<string, unknown>)[k] = [];
   // v1.16: Rahmenverträge, Rückrufe, gesperrte/mangelhafte Produkte

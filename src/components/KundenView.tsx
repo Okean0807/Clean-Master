@@ -9,12 +9,14 @@ import RoomOrderPanel from './RoomOrderPanel';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { stageOf } from '../engine/stage';
 import { Avatar, ReqIcons, RoomScene } from './Visuals';
-import { Badge, Bar, Card, Empty, PageHeader, StatusBadge, eur, pct } from './ui';
+import { useUiStore } from '../store/useUiStore';
+import { Badge, Bar, Btn, Card, Empty, PageHeader, StatusBadge, eur, pct } from './ui';
 import { SERVICE_OPTIONS } from '../engine/serviceOptions';
 import type { GameData } from '../types/state';
 
 export default function KundenView() {
   const s = useGameStore() as unknown as GameData;
+  const setTab = useUiStore((u) => u.setTab);
   const names = Array.from(new Set([...s.contracts.map((c) => c.offer.clientName), ...Object.keys(s.customers)])).sort();
   const [sel, setSel] = useState<string | null>(null);
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
@@ -66,8 +68,8 @@ export default function KundenView() {
                   </Card>);
               })}
               {!contracts.length && <Card><Empty icon="📁">Kein aktiver Vertrag mit diesem Kunden.</Empty></Card>}
-              <Card title="🧾 Rechnungen & Vorfälle">
-                {invs.length ? <ul className="space-y-1 text-sm">{invs.map((i) => <li key={i.id} className="flex justify-between"><span>fällig Tag {i.dueDay}{i.dueDay < s.day ? ' (überfällig)' : ''}</span><span>{eur(i.amountNet + i.vatAmount)}</span></li>)}</ul> : <div className="text-sm text-slate-400">Keine offenen Rechnungen.</div>}
+              <Card title="⚠ Vorfälle & Qualität">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400"><span>{invs.length ? `${invs.length} offene Rechnung(en) · ${eur(invs.reduce((x, i) => x + i.amountNet + i.vatAmount, 0))}` : 'Keine offenen Rechnungen.'}</span>{invs.length > 0 && <Btn size="sm" tone="ghost" onClick={() => setTab('books')} data-testid="to-books">🧾 In Finanzen ansehen</Btn>}</div>
                 {evs.map((e) => <div key={e.id} className="mt-2 rounded bg-amber-950/40 p-2 text-sm text-amber-200">⚠ {e.title} (bis Tag {e.expiresDay})</div>)}
                 {hist.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-slate-400">{hist.map((h, i) => <li key={i}>{(h as unknown as { text?: string; title?: string }).title ?? (h as unknown as { text?: string }).text ?? 'Ereignis'}</li>)}</ul>}
                 {results.length > 0 && <div className="mt-2 text-xs text-slate-400">Letzte Schicht: {results.map((r) => `${r.title} ${Math.round(r.quality)} %`).join(' · ')}</div>}

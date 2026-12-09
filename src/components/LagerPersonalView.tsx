@@ -70,38 +70,16 @@ export default function LagerPersonalView() {
           </div>
         </Card>
 
-        <Card title={`Team (${crew.length})`}>
-          <div className="space-y-2.5">
+        <Card title={`Team (${crew.length})`} subtitle="Gespräche, Gehalt, Kurse, Verträge und Kündigungen findest du im Mitarbeiter-Center.">
+          <ul className="space-y-1.5">
             {crew.map((e) => (
-              <div key={e.id} className="subcard p-3 text-sm">
-                <div className="flex items-start gap-3">
-                  <Avatar name={e.name} age={e.age} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{e.name}</b><span className="text-xs text-slate-300">{TYPE_LABEL[e.employmentType]}{e.hourlyGross ? ` · ${e.hourlyGross.toFixed(2)} €/h` : ''}</span></div>
-                    <div className="text-xs text-slate-400">{e.shiftsWorked} Schichten · Monat {eur(e.monthlyEarningsGross)} brutto</div>
-                  </div>
-                </div>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  <Bar label={<>Erschöpfung<Hint title="Erschöpfung" text="Steigt mit jeder Arbeitsstunde, sinkt über Nacht. Ab ca. 85 % wird das Gesicht rot, die Qualität sinkt; ab 95 % meldet sich die Person krank." /></>} right={`${Math.round(e.exhaustion)}%`} value={e.exhaustion} tone={e.exhaustion > 70 ? 'red' : e.exhaustion > 40 ? 'amber' : 'green'} />
-                  <Bar label="Moral" right={`${Math.round(e.morale)}%`} value={e.morale} tone={pct(e.morale, 60, 35)} />
-                  <Bar label="Treue" right={`${Math.round(e.loyalty)}%`} value={e.loyalty} tone={pct(e.loyalty, 60, 30)} />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {e.revealedTraits.map((t) => <Badge key={t} tone={NEGATIVE_TRAITS.has(t) ? 'red' : 'green'}>{TRAIT_LABEL[t]}</Badge>)}
-                  {e.traits.length > e.revealedTraits.length && <Badge title="Zeigt sich mit der Zeit im Betrieb">❓ verborgene Eigenschaft</Badge>}
-                  {e.childrenCount > 0 && <Badge tone="slate" title="Lebensumstand – keine Auswirkung auf Qualität oder Tempo">👪 {e.childrenCount} Kind(er)</Badge>}
-                  <CertBadges certs={e.certificates} />
-                  {(s.training ?? []).filter((t) => t.empId === e.id).map((t) => <Badge key={t.id} tone="violet">{t.startDay <= s.day ? `📚 im Kurs bis Tag ${t.endDay + 1}` : `📅 Kurs ab Tag ${t.startDay + 1}`}</Badge>)}
-                  {e.warningsCount > 0 && <Badge tone="red">Abmahnungen {e.warningsCount}</Badge>}
-                </div>
-                <SkillPanel emp={e} />
-                <details className="mt-2 text-xs"><summary className="cursor-pointer text-sky-400">Fähigkeiten anzeigen</summary>
-                  <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">{(Object.keys(STAT_LABEL) as (keyof EmployeeStats)[]).map((k) => <Bar key={k} label={STAT_LABEL[k]} right={e.stats[k]} value={e.stats[k]} tone="sky" height="h-1.5" />)}</div>
-                </details>
-                {e.id !== 'founder' && <div className="mt-3"><Btn size="sm" tone="ghost" onClick={() => { useStaffUi.getState().setOpen(e.id); goStaff(); }} data-testid={`manage-${e.id}`}>👥 Verwalten (Beförderung, Kündigung, Gespräche …)</Btn></div>}
-              </div>
+              <li key={e.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm" data-testid={`roster-${e.id}`}>
+                <div className="min-w-0"><div className="truncate font-medium">{e.name}</div><div className="text-xs text-slate-400">{TYPE_LABEL[e.employmentType]} · {e.shiftsWorked} Schichten · Moral {Math.round(e.morale)} %</div></div>
+                <Btn size="sm" tone="ghost" onClick={() => { useStaffUi.getState().setOpen(e.id); goStaff(); }} data-testid={`manage-${e.id}`}>👥 Verwalten</Btn>
+              </li>
             ))}
-          </div>
+            {crew.length === 0 && <Empty icon="👷">Noch niemand im Team – stelle jemanden aus den Bewerbungen ein.</Empty>}
+          </ul>
         </Card>
       </div>
     </div>

@@ -4,6 +4,7 @@ import type { ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../ty
 import { liveCompetitors } from '../engine/competitors';
 import { CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
 import { DUMPING_FLOOR, isPublicTender, quickBidWinProbability, tenderWeights } from '../engine/tenderEngine';
+import ShiftLiveCard from './ShiftLiveCard';
 import { useGameStore } from '../store/useGameStore';
 import { ECON, chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelMinutes, visitHours } from '../engine/simulation';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -251,6 +252,7 @@ export default function AuftraegeView() {
   return (
     <div className="space-y-4">
       <PageHeader title="📋 Aufträge" hint="Hier nimmst du Kundenanfragen an. Wähle eine Anfrage, weise jemanden zu und gib ein Angebot ab.">So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
+      {!s.gameOver && <ShiftLiveCard />}
       <TenderPanel />
       {counterRes && (
         <div role="status" className={`flex items-start justify-between gap-2 rounded-lg border p-2.5 text-sm ${counterRes.ok ? 'border-emerald-800 bg-emerald-950/40 text-emerald-200' : 'border-rose-800 bg-rose-950/40 text-rose-200'}`}>

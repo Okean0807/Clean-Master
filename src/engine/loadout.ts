@@ -5,7 +5,7 @@ export type LoadKind = 'CHEM' | 'CLOTH' | 'PSA' | 'KEY' | 'TOOL' | 'MACHINE' | '
 /** v1.16: Inventar (Mopp, Eimer, Besen, Abzieher, Wagen) im Rucksack-Modell: Slots/Gewicht je Kategorie; sperriges kommt ins Fahrzeug. */
 export const GEAR_LOAD: Record<string, { label: string; icon: string; slots: number; kg: number; where: 'BODY' | 'CAR' }> = {
   MOP: { label: 'Mopp-System', icon: '🧹', slots: 1, kg: 1.2, where: 'BODY' }, BUCKET: { label: 'Doppeleimer', icon: '🪣', slots: 2, kg: 3, where: 'BODY' },
-  BROOM: { label: 'Besen-Set', icon: '🪥', slots: 1, kg: 1.5, where: 'BODY' }, SQUEEGEE: { label: 'Abzieher', icon: '🪟', slots: 1, kg: 0.8, where: 'BODY' }, CART: { label: 'Reinigungswagen', icon: '🛒', slots: 6, kg: 15, where: 'CAR' },
+  BROOM: { label: 'Besen-Set', icon: '🪥', slots: 1, kg: 1.5, where: 'BODY' }, SQUEEGEE: { label: 'Abzieher', icon: '🪟', slots: 1, kg: 0.8, where: 'BODY' }, CART: { label: 'Reinigungswagen', icon: '🛒', slots: 6, kg: 15, where: 'CAR' }, LADDER: { label: 'Leiter', icon: '🪜', slots: 4, kg: 8, where: 'CAR' },
 };
 export interface LoadItem { kind: LoadKind; ref: string; qty: number }
 export type Loadout = LoadItem[];

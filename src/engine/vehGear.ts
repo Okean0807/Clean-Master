@@ -13,7 +13,7 @@ import { kitsOf, vehicleKits } from './kits';
 export type VehKind = 'GEAR' | 'CLOTH' | 'PSA';
 export interface VehGearItem { kind: VehKind; ref: string; qty: number }
 export const VEH_CLOTH_COLORS: ClothColor[] = ['ROT', 'GELB', 'BLAU', 'GRUEN'];
-export const VEH_GEAR_REFS = ['MOP', 'BUCKET', 'BROOM', 'SQUEEGEE', 'CART'] as const;
+export const VEH_GEAR_REFS = ['MOP', 'BUCKET', 'BROOM', 'SQUEEGEE', 'LADDER', 'CART'] as const;
 export const MAX_PER_ITEM = 12;
 
 export const vehGearOf = (s: Pick<GameData, 'vehGear'>, vehicleId: string): VehGearItem[] => s.vehGear?.[vehicleId] ?? [];

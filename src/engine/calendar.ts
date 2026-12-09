@@ -70,7 +70,7 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
   for (let d = from; d <= to; d++) {
     if (d < s.day) continue;
     const v = visitsOn(s, d);
-    if (v.length) out.push({ id: `sh_${d}`, day: d, kind: 'SHIFTS', icon: '🧹', label: `${v.length} Einsatz/Einsätze`, tone: 'slate', tab: 'plan' });
+    if (v.length) out.push({ id: `sh_${d}`, day: d, kind: 'SHIFTS', icon: '🧹', label: `${v.length} Einsatz/Einsätze`, tone: 'slate', tab: 'jobs' });
     for (const e of s.employees) {
       const mine = v.filter((c) => c.assignedEmployeeId === e.id);
       if (!mine.length || e.childrenCount <= 0) continue;
@@ -111,16 +111,16 @@ export function dayCard(s: GameData, day: number): DayCard {
     if (stock < need) risks.push({ level: 'HOCH', text: `${t}: Chemie reicht nicht (${stock.toFixed(0)} von ${need.toFixed(0)} L)`, tab: 'store' });
     else if (stock < need * 2) risks.push({ level: 'WARN', text: `${t}: Chemie nur noch für 1–2 Einsätze`, tab: 'store' });
     if (!emp) risks.push({ level: 'HOCH', text: `${t}: kein Mitarbeiter zugewiesen`, tab: 'staff' });
-    if (needsKey(c) && s.packMode === 'MANUAL' && emp && !(s.loadouts[holderKey('emp', emp.id)] ?? []).some((x) => x.kind === 'KEY' && x.ref === c.id)) risks.push({ level: 'HOCH', text: `${t}: Schlüssel nicht eingepackt`, tab: 'plan' });
-    if (emp?.revealedTraits.includes('SCHLUESSEL_SCHUSSEL') && needsKey(c)) risks.push({ level: 'WARN', text: `${t}: ${first(emp.name)} vergisst manchmal den Schlüssel`, tab: 'plan' });
+    if (needsKey(c) && s.packMode === 'MANUAL' && emp && !(s.loadouts[holderKey('emp', emp.id)] ?? []).some((x) => x.kind === 'KEY' && x.ref === c.id)) risks.push({ level: 'HOCH', text: `${t}: Schlüssel nicht eingepackt`, tab: 'pack' });
+    if (emp?.revealedTraits.includes('SCHLUESSEL_SCHUSSEL') && needsKey(c)) risks.push({ level: 'WARN', text: `${t}: ${first(emp.name)} vergisst manchmal den Schlüssel`, tab: 'pack' });
     const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
     if (m && s.fleet.length === 0 && m.weightKg > COMPACT_KG) risks.push({ level: 'HOCH', text: `${t}: ${m.name} lässt sich ohne Fahrzeug nicht transportieren`, tab: 'office' });
     if (m?.brokenDown) risks.push({ level: 'WARN', text: `${t}: ${m.name} ist defekt`, tab: 'store' });
     if (emp && emp.exhaustion >= 85) risks.push({ level: 'WARN', text: `${first(emp.name)} ist sehr erschöpft`, tab: 'staff' });
   }
   if (vs.length && s.fleet.length === 0) risks.push({ level: 'INFO', text: 'Kein Fahrzeug: Wegezeiten sind ×1,7 länger', tab: 'office' });
-  if (vs.length && s.fleet.some((v) => v.condition < 25)) risks.push({ level: 'WARN', text: 'Fahrzeug stark verschlissen – Pannenrisiko', tab: 'plan' });
-  for (const sh of ['FRUEH', 'TAG', 'SPAET'] as const) { const bad = conflicts(vs.filter((c) => c.offer.requiredShift === sh)); bad.forEach((id) => risks.push({ level: 'HOCH', text: `${first(s.employees.find((e) => e.id === id)?.name ?? '–')} ist in der ${SHIFT_LABEL[sh]} doppelt verplant`, tab: 'plan' })); }
+  if (vs.length && s.fleet.some((v) => v.condition < 25)) risks.push({ level: 'WARN', text: 'Fahrzeug stark verschlissen – Pannenrisiko', tab: 'pack' });
+  for (const sh of ['FRUEH', 'TAG', 'SPAET'] as const) { const bad = conflicts(vs.filter((c) => c.offer.requiredShift === sh)); bad.forEach((id) => risks.push({ level: 'HOCH', text: `${first(s.employees.find((e) => e.id === id)?.name ?? '–')} ist in der ${SHIFT_LABEL[sh]} doppelt verplant`, tab: 'crew' })); }
   // v1.7: Streik, Kurse, Paare im Team
   if (vs.length && s.union?.strikeDay === day) risks.push({ level: 'HOCH', text: 'Warnstreik: Alle Einsätze mit Angestellten fallen aus', tab: 'comms' });
   for (const c of vs) { const e = s.employees.find((x) => x.id === (swapOf(c)?.subId ?? c.assignedEmployeeId)); const t = e && trainingOf(s, e.id, day); if (e && t) risks.push({ level: 'HOCH', text: `${first(e.name)} ist im Kurs „${COURSES[t.courseId].label}“ – ${c.offer.title} fällt aus`, tab: 'train' }); }

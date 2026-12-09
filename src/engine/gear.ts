@@ -10,7 +10,7 @@ import type { GameData } from '../types/state';
 import { mulberry32, clamp } from './rng';
 import { book } from './ledger';
 
-export type GearCat = 'CLOTH' | 'MOP' | 'BUCKET' | 'CART' | 'BROOM' | 'SQUEEGEE' | 'PSA';
+export type GearCat = 'CLOTH' | 'MOP' | 'BUCKET' | 'CART' | 'BROOM' | 'SQUEEGEE' | 'LADDER' | 'PSA';
 export type FirmProfile = 'BUDGET' | 'ERGO' | 'ECO' | 'GLAS' | 'PRO';
 export const GEAR_CATS: Record<GearCat, { label: string; icon: string; basic: string }> = {
   CLOTH: { label: 'Mikrofasertücher', icon: '🧽', basic: 'Tücher in 4 Farben für den Zonenwechsel' },
@@ -19,6 +19,7 @@ export const GEAR_CATS: Record<GearCat, { label: string; icon: string; basic: st
   CART: { label: 'Reinigungswagen', icon: '🛒', basic: 'Alles dabei, weniger Laufwege' },
   BROOM: { label: 'Besen & Stiele', icon: '🪥', basic: 'Außen-, Hallen- und Innenbesen' },
   SQUEEGEE: { label: 'Abzieher & Glas', icon: '🪟', basic: 'Streifenfreies Glas, Fassade' },
+  LADDER: { label: 'Leitern & Tritte', icon: '🪜', basic: 'Stehleiter/Anlegeleiter für Glas, Fassade und Höhe' },
   PSA: { label: 'Schutzausrüstung (PSA)', icon: '🦺', basic: 'Handschuhe, Schutzanzug, Brille' },
 };
 export const CLOTH_COLORS: ClothColor[] = ['ROT', 'GELB', 'BLAU', 'GRUEN'];
@@ -59,6 +60,7 @@ const TPL: Tpl[] = [
   { cat: 'CART', key: 'cart', name: 'Reinigungswagen', pack: 1, price: 210, durability: 400, slots: 8, heavy: true, base: { hoursMult: 0.97, fatigueMult: 0.96 }, sector: 'Objekte ab Büro-Größe', text: 'Serviceswagen mit Pressen, Fächern und Müllsack.' },
   { cat: 'BROOM', key: 'bes', name: 'Besen-Set', pack: 2, price: 22, durability: 90, slots: 1, base: { hoursMult: 0.995, fatigueMult: 0.99 }, sector: 'Außen, Treppenhaus, Halle', text: 'Innen-/Außenbesen mit Teleskopstiel und Kehrblech.' },
   { cat: 'SQUEEGEE', key: 'abz', name: 'Fensterabzieher', pack: 2, price: 30, durability: 80, slots: 0.5, base: { glassMult: 0.93 }, sector: 'Glas, Fassade', text: 'Abzieher + Einwascher für streifenfreies Glas.' },
+  { cat: 'LADDER', key: 'lei', name: 'Stufen-Mehrzweckleiter', pack: 1, price: 95, durability: 500, slots: 4, base: { glassMult: 0.97, fatigueMult: 0.99 }, sector: 'Glas, Fassade, Höhe', text: 'Standsichere Leiter mit Normprüfung: Glas, Fassade und hohe Räume ohne Improvisieren.' },
   { cat: 'PSA', key: 'psa', name: 'PSA-Set', pack: 5, price: 40, durability: 12, slots: 0.4, base: { fatigueMult: 0.99, qBonus: 0.3 }, sector: 'RKI, Notdienst, Höhe', text: 'Handschuhe, Einwegschutzanzug, Brille – geschützt arbeitet es sich ruhiger.' },
 ];
 const PROFILE_MOD: Record<FirmProfile, { priceK: number; durK: number; tier: 1 | 2 | 3; mult: (t: GearCat) => Partial<GearProduct> }> = {
@@ -94,6 +96,10 @@ function makeProducts(f: Pick<GearFirm, 'id' | 'profile' | 'quality'>): GearProd
 export function initialGear(day = 0): GearState {
   const firms: GearFirm[] = START_FIRMS.map((f) => ({ ...f, priceIdx: 1, promoPct: 0, promoUntil: 0, opened: day }));
   return { firms, products: firms.flatMap(makeProducts), stock: {}, wear: {}, innovations: [], news: [], lastTick: day, spent: 0 };
+}
+/** v1.25: ältere Spielstände ohne Leitern – fehlende Leiter-Produkte je Hersteller ergänzen. */
+export function ensureLadders(g: GearState): void {
+  for (const f of g.firms) if (!g.products.some((p) => p.firm === f.id && p.cat === 'LADDER')) { const lp = makeProducts(f).find((p) => p.cat === 'LADDER'); if (lp) g.products.push(lp); }
 }
 export const gearOf = (s: Pick<GameData, 'gear'>): GearState => s.gear ?? initialGear(0);
 
@@ -205,7 +211,7 @@ export function gearProfile(s: Pick<GameData, 'gear'>): GearProfile {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return NEUTRAL;
   const out: GearProfile = { hoursMult: 1, fatigueMult: 1, crossMult: 1, qBonus: 0, glassMult: 1, active: [] };
   const take = (p: GearProduct | undefined) => { if (!p) return; out.hoursMult *= p.hoursMult ?? 1; out.fatigueMult *= p.fatigueMult ?? 1; out.qBonus += p.qBonus ?? 0; out.glassMult *= p.glassMult ?? 1; out.active.push({ id: p.id, name: p.name, cat: p.cat }); };
-  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'PSA'] as GearCat[]) take(bestIn(g, cat));
+  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'LADDER', 'PSA'] as GearCat[]) take(bestIn(g, cat));
   // Tücher: Mittel über die 4 Farben (fehlende Farbe = neutral); Qualität (Dichte) wirkt gedeckelt
   let cross = 0; let q = 0;
   for (const c of CLOTH_COLORS) { const p = bestIn(g, 'CLOTH', c); cross += p?.crossMult ?? 1; q += p?.qBonus ?? 0; if (p && !out.active.some((a) => a.id === p.id)) out.active.push({ id: p.id, name: p.name, cat: 'CLOTH' }); }
@@ -227,13 +233,14 @@ export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, gl
   };
   for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM'] as GearCat[]) { const p = skip.includes(cat) ? undefined : bestIn(g, cat); if (p) wearOne(p); }
   if (glass && !skip.includes('SQUEEGEE')) { const p = bestIn(g, 'SQUEEGEE'); if (p) wearOne(p); }
+  if (glass && !skip.includes('LADDER')) { const p = bestIn(g, 'LADDER'); if (p) wearOne(p); }
   if (usesPsa) { const p = bestIn(g, 'PSA'); if (p) wearOne(p); }
   for (const c of colors) { const p = bestIn(g, 'CLOTH', c); if (p) wearOne(p, c); }
   return used;
 }
 export const lowStock = (s: GameData): { name: string; left: number }[] => {
   const g = gearOf(s); const out: { name: string; left: number }[] = [];
-  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'PSA'] as GearCat[]) { const p = bestIn(g, cat); if (p) { const n = g.stock[p.id] ?? 0; if (n <= 1 && (g.wear[p.id] ?? 0) > 0.6) out.push({ name: p.name, left: n }); } }
+  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'LADDER', 'PSA'] as GearCat[]) { const p = bestIn(g, cat); if (p) { const n = g.stock[p.id] ?? 0; if (n <= 1 && (g.wear[p.id] ?? 0) > 0.6) out.push({ name: p.name, left: n }); } }
   return out;
 };
 /** Stage 1: Basis-Ansicht – nur die Produkte des Allrounders, ohne Markennamen/Kennwerte. */
@@ -243,7 +250,7 @@ export const basicProducts = (s: GameData) => gearOf(s).products.filter((p) => p
 /** Inventar-Kategorien, die für einen Einsatz mitzunehmen sind (nur, was im Lager vorhanden und nicht gesperrt ist). */
 export function needsGear(s: Pick<GameData, 'gear'>, serviceType: string): string[] {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return [];
-  const cats: GearCat[] = ['MOP', 'BUCKET', 'BROOM', 'CART']; if (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR') cats.push('SQUEEGEE');
+  const cats: GearCat[] = ['MOP', 'BUCKET', 'BROOM', 'CART']; if (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR') cats.push('SQUEEGEE', 'LADDER');
   return cats.filter((c) => !!bestIn(g, c));
 }
 
