@@ -8,6 +8,8 @@ import { isPublicTender, MINIJOB_LIMIT } from './tenderEngine';
 import { AUTHORITY_LABEL } from './events';
 import { conflicts } from './routing';
 import { limitStatus, taxOf, TAX } from './tax';
+import { SIZE_INFO, sizeOf } from './growth';
+import { stageOf } from './stage';
 import { COMPACT_KG, needsKey, holderKey } from './loadout';
 import { chemLitersNeeded } from './simulation';
 import { COURSES, trainingOf } from './training';
@@ -39,6 +41,7 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
     if (L.ku && inR(ye)) out.push({ id: `ty_${ye}`, day: ye, kind: 'URGENT', icon: '🧾', label: `Steuerjahr endet: Umsatz > ${TAX.limitPrev.toLocaleString('de-DE')} € → Regelbesteuerung`, tone: L.used > TAX.limitPrev ? 'red' : 'amber', tab: 'books' });
     if (L.ku && L.level !== 'OK' && inR(s.day)) out.push({ id: `tl_${s.day}`, day: s.day, kind: 'URGENT', icon: '🧾', label: L.text, tone: L.level === 'UEBER' ? 'red' : 'amber', tab: 'books' });
   }
+  if (stageOf(s.day, s.guidance ?? 'AUTO') >= 3) for (const f of s.world?.firms ?? []) if (f.lastGrowth !== undefined && f.status !== 'INSOLVENT' && inR(f.lastGrowth)) out.push({ id: `fg_${f.id}_${f.lastGrowth}`, day: f.lastGrowth, kind: 'MARKET', icon: SIZE_INFO[sizeOf(f)].icon, label: `${f.name} wächst (${f.employees} MA)`, tone: 'slate', tab: 'market' });
   for (const rn of s.renewals ?? []) if (inR(rn.expiresDay)) out.push({ id: `rn_${rn.id}`, day: rn.expiresDay, kind: 'URGENT', icon: '📄', label: `${rn.pub ? 'Neuausschreibung' : 'Verlängerung'} ${rn.clientName}: Frist`, tone: rn.expiresDay - s.day <= 4 ? 'red' : 'amber', tab: 'clients' });
   for (const c of s.contracts) if (c.endDay !== undefined && inR(c.endDay) && !(s.renewals ?? []).some((x) => x.contractId === c.id)) out.push({ id: `ce_${c.id}`, day: c.endDay, kind: 'URGENT', icon: c.ending ? '📄' : '🗓', label: c.ending ? `Vertrag ${c.offer.clientName} läuft aus` : `Vertragsende ${c.offer.clientName}`, tone: c.ending ? 'slate' : 'sky', tab: 'clients' });
   if (s.works?.status === 'WAHL' && s.works.electionDay !== null && s.works.electionDay !== undefined && inR(s.works.electionDay)) out.push({ id: 'br_wahl', day: s.works.electionDay, kind: 'UNION', icon: '🗳', label: 'Betriebsratswahl', tone: 'sky', tab: 'firm' });

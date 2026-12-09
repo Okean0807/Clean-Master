@@ -8,7 +8,8 @@ import { CAPITAL_TIERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, market
 import { generateCity } from './cityGenerator';
 import { defaultScheduleDays, generateOffer } from './jobGenerator';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
-import { advanceShift, chemLitersNeeded } from './simulation';
+import { advanceShift, chemLitersNeeded, ECON } from './simulation';
+import { monthlyCosts, runway } from './insights';
 import { book } from './ledger';
 import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
 import { autoPolicy, resolveEvent } from './events';
@@ -118,7 +119,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   const monthFrac = Math.max(1, (s.day % 30) + 1) / 30;
   const crew = s.employees;
   const projectedHours = crew.reduce((a, e) => a + e.monthlyHoursWorked, 0) / monthFrac / crew.length;
-  if (state.missedForCapacity >= 3 && projectedHours > 90 && s.cash > 4000 && s.employees.length < 8 && s.applicants.length) {
+  if (state.missedForCapacity >= 2 && s.applicants.length && botShouldHire(s, state.missedForCapacity)) {
     const best = [...s.applicants].sort((a, b) => avgStat(b) / b.desiredHourlyGross - avgStat(a) / a.desiredHourlyGross)[0];
     const hired = applicantToEmployee(best, 'TEILZEIT');
     hired.id = `emp_bot${s.employees.length}_${s.day}_${Math.floor(r() * 1e6)}`;
@@ -126,6 +127,22 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
     s.applicants = s.applicants.filter((a) => a.id !== best.id);
     state.missedForCapacity = 0;
   }
+}
+
+
+/** v1.12: Einstellung nur bei echter Auslastung, tragbarer Lohnsumme und ausreichender Liquidität (kein Vorrats-Personal). */
+export function botShouldHire(s: GameData, missed: number): boolean {
+  const crew = s.employees.filter((e) => e.employmentType !== 'INHABER'); if (s.employees.length >= 8) return false;
+  const monthFrac = Math.max(1, (s.day % 30) + 1) / 30;
+  const hours = s.employees.reduce((a, e) => a + e.monthlyHoursWorked, 0) / monthFrac;
+  const capacity = crew.reduce((a, e) => a + Math.max(ECON.guaranteedHours[e.employmentType] ?? 0, e.employmentType === 'MINIJOB' ? 40 : 80), 0) + 120; // Inhaber ≈ 120 h
+  const util = hours / Math.max(1, capacity);
+  const underused = crew.filter((e) => e.employmentType !== 'MINIJOB' && e.monthlyHoursWorked / monthFrac < (ECON.guaranteedHours[e.employmentType] || 60) * 0.6).length;
+  const costs = monthlyCosts(s); const rw = runway(s);
+  const lastProfit = s.lastReport?.profit ?? 0;
+  const perHead = costs / Math.max(1, s.employees.length);
+  const revPerHead = (s.contracts.reduce((a, c) => a + c.agreedHourlyRateNet * c.estimatedHoursPerVisit * c.scheduledDays.length * 4.3, 0)) / Math.max(1, s.employees.length);
+  return missed >= 2 && util >= 0.5 && underused <= 2 && rw.level !== 'KRITISCH' && s.cash > Math.max(4000, costs * 0.6) && lastProfit > -300 && revPerHead > perHead * 0.75;
 }
 
 export function runEconomy(seed: number, days = 180): EconomyResult {

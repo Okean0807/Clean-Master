@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { PhGroup } from '../types/game';
 import { CHEMICAL_CATALOG } from '../data/catalog';
-import { allMachines, chemGenOf, chemPrice10L, isShort, machinePrice, suppliersOf } from '../engine/suppliers';
+import { allMachines, chemGenOf, chemOrder, BULK_TIERS, isShort, machinePrice, suppliersOf } from '../engine/suppliers';
 import { useGameStore } from '../store/useGameStore';
 import { ChemPassportView, MachinePassportView } from './Passport';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
@@ -13,6 +13,8 @@ const PH_TONE: Record<PhGroup, Tone> = { SAUER: 'red', NEUTRAL: 'green', ALKALIS
 export default function LagerView() {
   const s = useGameStore();
   const [ph, setPh] = useState<PhGroup>('NEUTRAL');
+  const [packs, setPacks] = useState(1);
+  const cap = chemOrder(s, 'KIEFER', 1);
   const hasTransporter = s.fleet.some((v) => v.canCarryHeavyMachines);
   return (
     <div>
@@ -35,16 +37,29 @@ export default function LagerView() {
         </Card>
 
         <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<select aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</select>}>
+          <div className="mb-2 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
+            <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <select aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
+              <span className="text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
+            <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
+          </div>
           <ul className="space-y-1.5">
-            {CHEMICAL_CATALOG.map((c) => (
+            {CHEMICAL_CATALOG.map((c) => { const od = chemOrder(s, c.id, packs); return (
               <li key={c.id} className="subcard p-2 text-sm">
                 <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1"><div className="truncate font-medium">{c.name}{chemGenOf(s, c.id) > 0 && <Badge tone="sky" title="Neue Rezeptur: −8 % Verbrauch je Generation">Gen {chemGenOf(s, c.id) + 1}</Badge>}{isShort(s, c.id) && <Badge tone="red">knapp</Badge>}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><span>1:{c.dilutionRatio}</span><span>pH {c.phTypical[ph]}</span>{c.ecoCertified && <Badge tone="green">🌿 Eco</Badge>}{c.disinfectionRki && <Badge tone="amber">✚ RKI</Badge>}{c.damageRiskModifier > 1.2 && <Badge tone="red">⚠ schadensanfällig</Badge>}</div></div>
-                <Btn size="sm" tone="ghost" onClick={() => say(s.buyChemicals(c.id, ph, 1))}>+10 L · {eur(chemPrice10L(s, c.id))}{isShort(s, c.id) ? ' ⚠' : ''}</Btn>
+                <Btn size="sm" tone="ghost" disabled={!od.fitsStorage || od.short} title={!od.fitsStorage ? `Nur ${od.room.toFixed(0)} L Platz frei` : od.short ? 'Nicht lieferbar' : undefined} onClick={() => say(s.buyChemicals(c.id, ph, packs))}>+{od.liters} L · {eur(od.total)}{od.short ? ' ⚠' : ''}</Btn>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="bulk-line">
+                  <span className="text-slate-400">Einzel {eur(od.unitBase)}/10 L{od.pct > 0 && <> → <b className="text-emerald-300">{od.unit.toFixed(2)} €/10 L</b> (−{Math.round(od.pct * 100)} %)</>}</span>
+                  {od.saved > 0 && <span className="text-emerald-300">Ersparnis {od.saved.toFixed(2)} €</span>}
+                  {od.next && <span className="text-slate-500">ab {od.next.packs} Pack.: −{Math.round(od.next.pct * 100)} %</span>}
+                  {s.setup?.taxStatus === 'REGELBESTEUERUNG' && <span className="text-slate-500">nach Vorsteuer ≈ {eur(od.netAfterVat)}</span>}
+                  {!od.fitsStorage && <span className="text-amber-300">Lager voll – nur {od.room.toFixed(0)} L frei</span>}
+                  {od.fitsStorage && !od.affordable && <span className="text-rose-300">zu wenig Kasse</span>}
                 </div>
                 <ChemPassportView brand={c} focus={ph} />
               </li>
-            ))}
+            ); })}
           </ul>
         </Card>
 

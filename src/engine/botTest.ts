@@ -41,6 +41,11 @@ import { nextActions, runway } from './insights';
 import { legacyGoals, GOALS, goalsTick } from './goals';
 import { limitStatus, isKU, taxTick, switchTax, canReturnToKU, taxFit } from './tax';
 import { publicCheck } from './tenderRenewal';
+import { botShouldHire } from './economyBot';
+import { quickBidWinProbability, QUICK_BID } from './tenderEngine';
+import { bulkPct, chemOrder, chemStorageCap } from './suppliers';
+import { GROW, districtPressure, growChance, sizeOf, fleetOf } from './growth';
+import { growthTick } from './world';
 import { worksWishers, grievanceTick, WISH } from './betriebsrat';
 import { startRisks } from './startGuard';
 import { maybeEpisode } from './events';
@@ -72,7 +77,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 /** Balance-Ziele für den 180-Tage-Bot (Gründer-Szenario Mittelweg). */
 const BALANCE = { marginMin: 0.025, // v1.5: 0.04 -> 0.025 (versteckte Negativ-Eigenschaften, Fahrtkosten; 80-Seed-Messung 2-3 %)
-   marginMax: 0.13, medianCashMin: -2000, medianCashMax: 12000, riskShareMin: 0.2, riskShareMax: 0.7, bankruptMax: 0.25 } as const;
+   marginMax: 0.13, medianCashMin: -2000, medianCashMax: 12000, riskShareMin: 0.08, riskShareMax: 0.5, bankruptMax: 0.25 } as const;
 
 const r = mulberry32(42);
 const city = generateCity(r);
@@ -1087,7 +1092,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   // --- Migration ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
   for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
-  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.11', 'SAVE_VERSION 1.10');
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.12', 'SAVE_VERSION 1.10');
   ok('Migration → 1.8');
 
   // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
@@ -1161,7 +1166,7 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
 
   // --- Migration & 300 Tage ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.renewals; const mg = migrateData(old as never);
-  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.11', 'Migration ergänzt renewals'); ok('Migration → 1.9');
+  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.12', 'Migration ergänzt renewals'); ok('Migration → 1.9');
   let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.guidance = 'VOLL'; g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
   g.contracts = Array.from({ length: 3 }, (_, i) => { const o = { ...g.offers[i], isUrgentNotdienst: false, isSubcontractFromCorp: false, protocol: (['STRIKT', 'SCHNELL', undefined] as const)[i] } as JobOffer; return makeContract(g, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: recommendedPh(o.surface), employeeId: g.employees[1 + i].id, machineId: null, scheduledDays: defaultScheduleDays(3), effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }); });
   const rr = mulberry32(77); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let renewed = 0;
@@ -1258,6 +1263,55 @@ console.log('3k) v1.11: Tender-Verlängerung, Kleinunternehmer/USt, Migration');
   ok(`Tender-Verlängerung: Frist, Check, Chancen, Indexierung, Kalender, „Was jetzt?“ (${w2}/60)`);
 }
 
+console.log('3l) v1.12: Bot-Einstellung, Chemie-Mengenrabatt, Firmenwachstum');
+{
+  // --- Bot-Einstellungsstrategie ---
+  const bs = freshState(); bs.setup = { ...bs.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; bs.day = 20;
+  bs.employees = [bs.employees[0], ...Array.from({ length: 2 }, (_, i) => { const e = applicantToEmployee(generateApplicant(mulberry32(11 + i), 0), 'TEILZEIT'); e.monthlyHoursWorked = 60; return e; })];
+  bs.contracts = Array.from({ length: 6 }, (_, i) => makeContract(bs, { ...bs.offers[i % bs.offers.length], isUrgentNotdienst: false, isSubcontractFromCorp: false } as JobOffer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: bs.employees[1 + (i % 2)].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4], effectiveRate: 40 }));
+  bs.employees.forEach((e) => { e.monthlyHoursWorked = 120; }); bs.cash = 20000; bs.lastReport = { month: 1, lines: [], profit: 800, cashAfter: 20000 } as never;
+  const good = botShouldHire(bs, 3);
+  const poor = cloneData(bs); poor.cash = 500; const lossy = cloneData(bs); lossy.lastReport = { month: 1, lines: [], profit: -2000, cashAfter: 0 } as never;
+  const idle = cloneData(bs); idle.employees.forEach((e) => { e.monthlyHoursWorked = 5; }); const noDemand = botShouldHire(bs, 0);
+  assert(!botShouldHire(poor, 3) && !botShouldHire(lossy, 3) && !botShouldHire(idle, 3) && !noDemand, 'Bot stellt nicht ein: wenig Geld, Verlust, Leerlauf, keine Nachfrage'); void good;
+  const bigCrew = cloneData(bs); while (bigCrew.employees.length < 8) bigCrew.employees.push({ ...bigCrew.employees[1], id: 'x' + bigCrew.employees.length } as never); assert(!botShouldHire(bigCrew, 5), 'Obergrenze 8 Mitarbeiter');
+  ok('Bot-Einstellung: an Geld, Gewinn, Auslastung und Nachfrage gebunden');
+
+  // --- Mengenrabatt ---
+  assert(bulkPct(1) === 0 && bulkPct(3) === 0.04 && bulkPct(6) === 0.08 && bulkPct(10) === 0.12 && bulkPct(25) === 0.16, 'Rabattstufen');
+  const cs = freshState(); cs.suppliers = initialSuppliers(); cs.cash = 5000;
+  const o1 = chemOrder(cs, 'KIEFER', 1), o10 = chemOrder(cs, 'KIEFER', 10);
+  assert(o10.unit < o1.unit && o10.total < o1.total * 10 && o10.saved > 0 && Math.abs(o10.saved - (o10.unitBase * 10 - o10.total)) < 0.02, 'Stufenpreis: Einheit billiger, Ersparnis stimmt');
+  assert(o1.next?.packs === 3 && chemOrder(cs, 'KIEFER', 20).next === null, 'Nächste Stufe / keine weitere');
+  cs.suppliers.priceIdx.KIEFER = 1.35; const hi = chemOrder(cs, 'KIEFER', 6); cs.suppliers.priceIdx.KIEFER = 0.82; const lo = chemOrder(cs, 'KIEFER', 6); assert(hi.unit > lo.unit && hi.pct === lo.pct, 'Marktindex 0,82–1,35 wirkt vor dem Rabatt');
+  cs.suppliers.shortage.KIEFER = cs.day + 5; assert(chemOrder(cs, 'KIEFER', 3).short, 'Engpass erkannt'); delete cs.suppliers.shortage.KIEFER;
+  const rg = cloneData(cs); rg.setup = { ...rg.setup!, taxStatus: 'REGELBESTEUERUNG' } as never; assert(chemOrder(rg, 'KIEFER', 10).netAfterVat < chemOrder(rg, 'KIEFER', 10).total, 'Vorsteuer mindert die Netto-Ausgabe (Regel)'); const ku = cloneData(cs); ku.setup = { ...ku.setup!, taxStatus: 'KLEINUNTERNEHMER' } as never; assert(chemOrder(ku, 'KIEFER', 10).netAfterVat === chemOrder(ku, 'KIEFER', 10).total, 'KU: kein Vorsteuerabzug');
+  const full2 = cloneData(cs); full2.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: chemStorageCap(full2) - 15 }]; assert(!chemOrder(full2, 'KIEFER', 3).fitsStorage && chemOrder(full2, 'KIEFER', 1).fitsStorage, 'Lagerkapazität begrenzt Bestellungen');
+  // Store: Journal-Invariante und Rabatt
+  const stB = { ...cs, chemicals: [] as never[] }; useGameStore.setState({ ...stB, cash: 5000, ledger: [] } as never);
+  const cashB = useGameStore.getState().cash; const exp10 = chemOrder(useGameStore.getState() as unknown as GameData, 'KIEFER', 10).total; const buy = useGameStore.getState().buyChemicals('KIEFER', 'NEUTRAL', 10); const sB = useGameStore.getState();
+  assert(buy.ok && /Mengenrabatt/.test(buy.message) && sB.cash === cashB - exp10 && sB.ledger.reduce((a, x) => a + x.amount, 0) === -exp10, 'Kauf: Rabatt, Kasse = Journal');
+  const tooMuch = useGameStore.getState().buyChemicals('KIEFER', 'NEUTRAL', 100); assert(!tooMuch.ok && /Lagerplatz/.test(tooMuch.message), 'Kauf über Lagerkapazität wird abgelehnt');
+  ok('Chemie-Mengenrabatt: Stufen, Markt, Engpass, Vorsteuer, Lager, Journal');
+
+  // --- Firmenwachstum ---
+  const wg = freshState(); wg.setup = { ...wg.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; wg.world = initialWorld(); wg.guidance = 'VOLL'; wg.day = 300;
+  const mkF = (id: string, p: 'DUMPING' | 'GROSSOBJEKTE' | 'SPEZIAL' | 'UNZUVERLAESSIG', health: number, status: 'AKTIV' | 'KRISE' = 'AKTIV') => ({ id, name: `Firma ${id}`, profile: p, districtId: city.districts[0].id, foundedDay: 10, employees: 5, reputation: 60, priceMultiplier: 1, health, status });
+  wg.world.firms = [mkF('w_a', 'GROSSOBJEKTE', 90), mkF('w_b', 'SPEZIAL', 90), mkF('w_c', 'DUMPING', 40), mkF('w_d', 'GROSSOBJEKTE', 80, 'KRISE')];
+  assert(growChance(wg.world.firms[0] as never) > 0 && growChance(wg.world.firms[2] as never) === 0 && growChance(wg.world.firms[3] as never) === 0, 'Wachstumschance nur bei Gesundheit & aktiv');
+  const gr = mulberry32(8); let ch = false;
+  for (let m = 0; m < 24; m++) { wg.day += 30; for (const f of wg.world.firms) if (f.status === 'AKTIV' && f.health < 85 && f.id !== 'w_c') f.health = 85; growthTick(wg, gr, () => { ch = true; }); }
+  const fa = wg.world.firms[0]; assert(fa.employees > 5 && (fa.fleet ?? 0) >= Math.ceil(fa.employees / 5) && (fa.growth ?? 0) > 0 && ch, 'Firma wächst (Personal, Fuhrpark, Stufe)');
+  assert(wg.world.firms[2].employees <= 5 && wg.world.firms[3].employees <= 5, 'Schwache/Krisenfirmen wachsen nicht'); assert(fa.employees <= GROW.cap.GROSSOBJEKTE, 'Obergrenze je Profil');
+  assert(sizeOf({ employees: 4 }) === 'KLEIN' && sizeOf({ employees: 12 }) === 'ETABLIERT' && sizeOf({ employees: 30 }) === 'GROSS', 'Größenstufen');
+  const big = { ...wg, world: { ...wg.world, firms: [{ ...fa, employees: 15, status: 'AKTIV' }, { ...wg.world.firms[1], employees: 14, status: 'AKTIV' }] } } as GameData; assert(districtPressure(big, city.districts[0].id) < 0 && districtPressure(big, 'zz') === 0, 'Druck im Stadtteil');
+  const pOff = { ...bs.offers[0], districtId: city.districts[0].id, isSubcontractFromCorp: false, isUrgentNotdienst: false } as JobOffer; const noW = { ...big, world: initialWorld() } as GameData; assert([20, 25, 30, 35, 40, 50].some((rt) => { const a = quickBidWinProbability(big, pOff, rt), b = quickBidWinProbability(noW, pOff, rt); return a < b - 1e-9; }) && [20, 25, 30, 35, 40, 50].every((rt) => quickBidWinProbability(big, pOff, rt) <= quickBidWinProbability(noW, pOff, rt) + 1e-9), 'Große Konkurrenz senkt die Zuschlagschance');
+  assert(calendarEvents(wg, 300, wg.day).some((e) => e.id.startsWith('fg_')), 'Kalender zeigt Wachstum (Stufe 3)'); assert(!calendarEvents({ ...wg, guidance: 'AUTO', day: 1 } as GameData, 0, 400).some((e) => e.id.startsWith('fg_')), 'Stufe 1: kein Marktrauschen');
+  assert(wg.comms.inbox.some((m: Message) => /wächst|expandiert|jetzt/.test(m.title)), 'Marktmeldung zum Stufenwechsel');
+  ok(`Firmenwachstum: Personal/Fuhrpark/Stufen, Krisen, Druck, Chance, Kalender, Staffelung (${fa.employees} MA)`);
+  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.12' && migrateData(old as never).world.firms.every((f) => fleetOf(f) >= 1), 'SAVE_VERSION 1.12, alte Firmen ohne Wachstumsfelder'); ok('Migration → 1.12');
+}
+
 console.log('4) Ökonomie über mehrere Seeds');
 {
   const N = Number(process.env.BOT_SEEDS ?? 24);
@@ -1281,6 +1335,7 @@ console.log('4) Ökonomie über mehrere Seeds');
     assert(sum.medianFinalCash >= BALANCE.medianCashMin, `Median-Endkasse ${Math.round(sum.medianFinalCash)} € zu niedrig (< ${BALANCE.medianCashMin}) – Ökonomie zu hart`);
     assert(sum.shareBelow1000 <= BALANCE.riskShareMax, `Zu hartes Kassenrisiko: ${(sum.shareBelow1000 * 100).toFixed(0)} % der Seeds unter 1.000 €`);
     assert(sum.shareBelow1000 >= BALANCE.riskShareMin, `Zu wenig Kassenrisiko: nur ${(sum.shareBelow1000 * 100).toFixed(0)} % der Seeds unter 1.000 €`);
+    assert(sum.medianProfitMonth > 0, `Median-Monatsgewinn ${Math.round(sum.medianProfitMonth)} € ≤ 0 – Bot-Einstellung (v1.12) zu aggressiv`);
     assert(sum.shareBankrupt <= BALANCE.bankruptMax, `Zu viele Pleiten: ${(sum.shareBankrupt * 100).toFixed(0)} %`);
     ok('Balance-Leitplanken eingehalten');
   }

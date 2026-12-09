@@ -133,3 +133,24 @@ export function resolveSupplier(s: GameData, m: Message, action: string): { ok: 
 export function chargePurchase(s: GameData, cost: number, label: string, cat: 'CHEMICALS' | 'MACHINES'): boolean {
   if (s.cash < cost) return false; s.cash -= cost; s.monthSupplies += cat === 'CHEMICALS' ? cost : 0; book(s, cat, -cost, label); return true;
 }
+
+// ---------- v1.12: Mengenrabatt & Lagerkapazität (Chemie) ----------
+export const BULK_TIERS = [{ packs: 3, pct: 0.04 }, { packs: 6, pct: 0.08 }, { packs: 10, pct: 0.12 }, { packs: 20, pct: 0.16 }] as const;
+export const bulkPct = (packs: number): number => BULK_TIERS.reduce((a, t) => (packs >= t.packs ? t.pct : a), 0);
+export const nextBulkTier = (packs: number) => BULK_TIERS.find((t) => t.packs > packs) ?? null;
+/** Lagerkapazität für Chemie (Liter): Standort + Regale/Gefahrstoffschrank. */
+export const CHEM_CAP: Record<string, number> = { HOMEOFFICE_GARAGE: 80, GEWERBE_BOX: 200, LAGERHALLE_BUERO: 600 };
+export const chemStorageCap = (s: Pick<GameData, 'setup'>): number => (CHEM_CAP[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 80) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 40 : 0) + ((s.setup?.hqUpgrades ?? []).includes('GEFAHRSTOFF_DOSIER') ? 40 : 0);
+export const chemStock = (s: Pick<GameData, 'chemicals'>): number => s.chemicals.reduce((a, c) => a + c.litersRemaining, 0);
+export interface ChemOrder {
+  packs: number; liters: number; unitBase: number; unit: number; pct: number; total: number; saved: number; netAfterVat: number;
+  next: { packs: number; pct: number; unit: number } | null; stock: number; cap: number; room: number; fitsStorage: boolean; affordable: boolean; short: boolean;
+}
+/** Bestellung einer Position: Stufenrabatt auf den aktuellen Marktpreis (Index 0,82–1,35, Exklusivvertrag, Engpass). */
+export function chemOrder(s: GameData, brandId: string, packs: number): ChemOrder {
+  const n = Math.max(1, Math.floor(packs)); const unitBase = chemPrice10L(s, brandId); const pct = bulkPct(n);
+  const unit = Math.round(unitBase * (1 - pct) * 100) / 100; const total = Math.round(unit * n * 100) / 100; const saved = Math.round((unitBase * n - total) * 100) / 100;
+  const nt = nextBulkTier(n); const stock = Math.round(chemStock(s) * 10) / 10; const cap = chemStorageCap(s); const room = Math.max(0, cap - stock);
+  const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? total * 0.19 / 1.19 : 0;
+  return { packs: n, liters: n * 10, unitBase, unit, pct, total, saved, netAfterVat: Math.round((total - vat) * 100) / 100, next: nt ? { packs: nt.packs, pct: nt.pct, unit: Math.round(unitBase * (1 - nt.pct) * 100) / 100 } : null, stock, cap, room, fitsStorage: n * 10 <= room + 1e-6, affordable: s.cash >= total, short: isShort(s, brandId) };
+}

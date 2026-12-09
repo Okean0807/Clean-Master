@@ -16,6 +16,8 @@ export interface WorldFirm {
   health: number; // 0–100; < 35 Krise, < 8 Insolvenz
   status: FirmStatus;
   endDay?: number;
+  /** v1.12: Wachstum (optional, ältere Stände ohne Felder). */
+  fleet?: number; growth?: number; lastGrowth?: number; lastShrink?: number;
 }
 export interface WorldState {
   firms: WorldFirm[];

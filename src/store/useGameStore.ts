@@ -1,4 +1,4 @@
-import { initialSuppliers, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
+import { initialSuppliers, chemOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
 import { initialTax } from '../engine/tax';
 import { UPGRADES, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
@@ -306,15 +306,16 @@ export const useGameStore = create<GameStore>()(
         const brand = CHEMICAL_BY_ID[brandId];
         const n = Math.max(1, Math.floor(packs));
         if (isShort(s, brandId)) return fail(`${brand.name} ist derzeit nicht lieferbar (Lieferengpass).`);
-        const cost = Math.round(chemPrice10L(s, brandId) * n * 100) / 100;
+        const od = chemOrder(s as GameData, brandId, n); const cost = od.total;
+        if (!od.fitsStorage) return fail(`Zu wenig Lagerplatz: ${od.room.toFixed(0)} L frei (Kapazität ${od.cap} L). Bestelle weniger oder baue das Lager aus.`);
         if (s.cash < cost) return fail('Nicht genug Geld.');
         const liters = n * 10;
         const has = s.chemicals.some((c) => c.brandId === brandId && c.phGroup === phGroup);
         set({
-          cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'CHEMICALS', -cost),
+          cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'CHEMICALS', -cost, od.pct ? `Chemie ${brand.name} ${n}×10 L (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined),
           chemicals: has ? s.chemicals.map((c) => (c.brandId === brandId && c.phGroup === phGroup ? { ...c, litersRemaining: Math.round((c.litersRemaining + liters) * 100) / 100 } : c)) : [...s.chemicals, { brandId, phGroup, litersRemaining: liters }],
         });
-        return ok(`${liters} L ${brand.name} (${phGroup}) für ${cost} € gekauft.`);
+        return ok(`${liters} L ${brand.name} (${phGroup}) für ${cost} € gekauft${od.saved > 0 ? ` – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %)` : ''}.`);
       },
       buyMachine: (catalogId) => {
         const s = get();

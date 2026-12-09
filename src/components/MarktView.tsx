@@ -1,4 +1,5 @@
 import { liveCompetitors } from '../engine/competitors';
+import { SIZE_INFO, fleetOf, sizeOf } from '../engine/growth';
 import { COMPETITORS } from '../data/catalog';
 import { checkBuyout } from '../engine/tenderEngine';
 import { useGameStore } from '../store/useGameStore';
@@ -29,6 +30,7 @@ export default function MarktView() {
                 <div className="mt-1 flex flex-wrap gap-1"><Badge tone="slate">{v.label}</Badge><Badge tone={STANCE_LABEL[v.stance].tone}>{STANCE_LABEL[v.stance].icon} {STANCE_LABEL[v.stance].label}</Badge>{v.status === 'KRISE' && <Badge tone="amber">⚠ in der Krise</Badge>}{v.status === 'INSOLVENT' && <Badge tone="red">insolvent</Badge>}</div>
                 <div className="mt-1 text-xs text-slate-400">{v.text}</div>
                 <div className="mt-1 text-xs text-slate-300">Ruf {v.reputation} · Preis ×{v.priceMultiplier.toFixed(2)} · {v.employees} MA · seit Tag {(v.since ?? 0) + 1}</div>
+                {(() => { const w = s.world.firms.find((x) => x.id === v.id); if (!w) return null; const sz = SIZE_INFO[sizeOf(w)]; const recent = w.lastGrowth !== undefined && s.day - w.lastGrowth <= 45; return <div className="mt-1 flex flex-wrap items-center gap-1 text-xs" data-testid="firm-growth"><Badge tone={w.employees >= 12 ? 'amber' : 'slate'}>{sz.icon} {sz.label}</Badge><span className="text-slate-400">🚐 {fleetOf(w)} Fahrzeuge</span>{recent && <Badge tone="green">📈 wächst</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance === 'KONKURRENT' && <Badge tone="red" title="Zuschlagschance im Stadtteil −2 %, wirbt häufiger Personal ab">Druck im Stadtteil</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance !== 'KONKURRENT' && <Badge tone="sky" title="Überlauf-Aufträge/Partnerschaft möglich">Partner-Chance</Badge>}</div>; })()}
               </div>
             ))}
           </div>

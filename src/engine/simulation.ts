@@ -26,7 +26,7 @@ import { commsDaily, commsWeekly } from './comms';
 import { activeSwap, crewTempo, updateBonds } from './crew';
 import { hasCert, trainingOf } from './training';
 import { isStrikeToday } from './union';
-import { updateRelations } from './world';
+import { updateRelations, growthTick } from './world';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
 
@@ -584,6 +584,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   if (crew.length) s.teamClimate = clamp(s.teamClimate + (crew.reduce((a, e) => a + e.morale, 0) / crew.length - s.teamClimate) * 0.15, 0, 100);
   updateCompetitors(s, r, (t, x) => addLog(s, t, x));
   updateRelations(s); // v1.7: Beziehungen zu den Firmen
+  growthTick(s, r, (t, x) => addLog(s, t, x)); // v1.12: Firmenwachstum
 
   // Privatleben
   const draw = s.founder.monthlyPersonalDraw;

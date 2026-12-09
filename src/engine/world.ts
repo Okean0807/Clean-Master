@@ -4,6 +4,7 @@
  * Spieler (Konkurrent · Neutral · Partner), die B2B-Angebote, Abwerbung und Reaktionen steuert.
  * Reine Funktionen auf einer Kopie; Katalog-Konkurrenz bleibt über `liveCompetitors` erreichbar.
  */
+import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance } from './growth';
 import type { CompetitorFirm, Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -121,6 +122,24 @@ export function worldTick(s: GameData, r: Rng, log: Log) {
   }
 }
 
+/** Monatlich (v1.12): erfolgreiche Welt-Firmen wachsen; Überdehnung und Krisen lassen Firmen schrumpfen; Stufenwechsel erzeugen Marktmeldungen/Chancen. */
+export function growthTick(s: GameData, r: Rng, log: Log) {
+  if (!s.setup || !s.world) return;
+  for (const f of s.world.firms) {
+    if (f.status === 'KRISE' && f.employees > 3 && s.day - (f.lastShrink ?? -99) >= 30) { f.employees -= 1; f.lastShrink = s.day; continue; }
+    if (!chance(r, growChance(f))) continue;
+    const { from, to } = applyGrowth(f, randInt(r, 1, 2), randInt(r, GROW.strainMin, GROW.strainMax)); f.lastGrowth = s.day;
+    if (f.health < GROW.overstretch && chance(r, 0.4)) { f.health = Math.max(0, f.health - 8); news(s, r, '⚖️', `${f.name} wächst zu schnell`, `${f.name} hat sich übernommen (${f.employees} MA, ${fleetOf(f)} Fahrzeuge) – Qualität und Liquidität wackeln.`, 'market', f.id); }
+    if (from === to) continue;
+    const d = s.setup.districts.find((x) => x.id === f.districtId)?.name ?? 'der Stadt'; const info = SIZE_INFO[to];
+    if (relOf(s, f.id) >= 0) {
+      const hot = releaseWork(s, r, f.name, 1, 0);
+      news(s, r, info.icon, `${f.name}: jetzt ${info.label}`, `${f.name} wächst auf ${f.employees} MA und ${fleetOf(f)} Fahrzeuge. Gute Beziehung zahlt sich aus: ${hot ? 'Überlauf-Auftrag im Aufträge-Tab (🔥).' : 'Partnerschaft oder Subaufträge sind denkbar.'}`, hot ? 'jobs' : 'market', f.id);
+    } else news(s, r, info.icon, `${f.name} expandiert in ${d}`, `${f.name} ist jetzt ${info.label} (${f.employees} MA, ${fleetOf(f)} Fahrzeuge) – mehr Konkurrenz um Aufträge, Tender und Personal in ${d}.`, 'market', f.id);
+    log('INFO', `${info.icon} ${f.name} ist jetzt ${info.label} (${f.employees} MA).`);
+  }
+}
+
 /** Monatlich: Beziehungen driften zum Standard, Groll kühlt sie ab, Partnerverträge wärmen sie. */
 export function updateRelations(s: GameData) {
   s.world = s.world ?? initialWorld();
@@ -140,7 +159,7 @@ const POACH_RAISE = 1.5;
 function poacher(s: GameData, r: Rng): CompetitorFirm | undefined {
   const pool = [...liveCompetitors(s).filter((f) => !s.ownedFirms.includes(f.id) && !f.acquiredBy), ...activeWorldFirms(s).map(worldAsCompetitor)].filter((f) => stanceFor(s, f.id) !== 'PARTNER');
   if (!pool.length) return undefined;
-  const w = pool.map((f) => 1 + 2 * (s.market[f.id]?.grudge ?? 0) + (stanceFor(s, f.id) === 'KONKURRENT' ? 2 : 0));
+  const w = pool.map((f) => 1 + 2 * (s.market[f.id]?.grudge ?? 0) + (stanceFor(s, f.id) === 'KONKURRENT' ? 2 : 0) + (f.employeesCount >= GROW.bigFrom ? 1 : 0)); // große Firmen werben häufiger ab
   let x = r() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) return pool[i]; }
   return pool[0];
