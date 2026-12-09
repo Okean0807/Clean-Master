@@ -22,6 +22,7 @@ export function ChemPassportView({ brand, focus }: { brand: ChemicalBrand; focus
           <Badge tone={brand.damageRiskModifier > 1.1 ? 'red' : brand.damageRiskModifier < 0.9 ? 'green' : 'slate'}>Schadensrisiko ×{brand.damageRiskModifier}</Badge><Badge>Tempo ×{brand.speedFactor}</Badge>
         </div>
         <div><b className="text-slate-100">Aufgaben:</b> {p.tasks.join(' · ')}</div>
+        <div className="rounded border border-violet-900/60 bg-violet-950/20 p-1.5 text-violet-200">🎓 Kurs „Chemie &amp; pH-Wert“ senkt das Schadensrisiko durch falschen pH um 40 %.</div>
         <div className="flex flex-wrap items-center gap-1"><b className="text-slate-100">Am besten für:</b>{p.sectors.map((x) => <SectorChip key={x} text={x} />)}</div>
         <div className="rounded border border-rose-900/60 bg-rose-950/20 p-1.5 text-rose-200"><b>⚠ Vorsicht:</b> {p.danger}</div>
         <div className="space-y-1">
@@ -49,6 +50,7 @@ export function MachinePassportView({ machine }: { machine: MachineItem }) {
       <summary className="cursor-pointer select-none px-2 py-1.5 text-sky-400 marker:text-slate-600">📋 Gerätepass</summary>
       <div className="space-y-2 border-t border-slate-800 p-2 text-slate-300">
         <div><b className="text-slate-100">{catLabel[machine.category]}:</b> {p.purpose}</div>
+        <div className="rounded border border-violet-900/60 bg-violet-950/20 p-1.5 text-violet-200">🎓 Kurs „Maschinen &amp; Lärm“: Tempo +5 %, Verschleiß −30 %.</div>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           <div className="min-w-0 rounded bg-slate-950 p-1.5"><div className="truncate text-[0.625rem] uppercase text-slate-500">Leistung</div><b>{p.powerW ? `${p.powerW} W` : 'manuell'}</b></div>
           <div className="min-w-0 rounded bg-slate-950 p-1.5"><div className="truncate text-[0.625rem] uppercase text-slate-500">Flächenleistung</div><b>≈ {p.m2PerHour} m²/h</b></div>

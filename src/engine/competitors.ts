@@ -7,6 +7,7 @@ import type { CompetitorFirm } from '../types/game';
 import type { GameData } from '../types/state';
 import { COMPETITORS } from '../data/catalog';
 import { chance, clamp, pick, randInt, type Rng } from './rng';
+import { TIER_REL, worldAsCompetitor } from './worldTypes';
 
 export type MarketMood = 'AGGRESSIV' | 'NORMAL' | 'ZURUECKHALTEND';
 export interface CompetitorLive {
@@ -26,7 +27,10 @@ export function liveCompetitors(s: Pick<GameData, 'market'>): CompetitorFirm[] {
   const m = s.market ?? {};
   return COMPETITORS.map((f) => (m[f.id] ? { ...f, ...m[f.id] } : f));
 }
-export const liveCompetitor = (s: Pick<GameData, 'market'>, id: string): CompetitorFirm | undefined => liveCompetitors(s).find((f) => f.id === id);
+/** Aktive Firmen der dynamischen Stadt (v1.7) in Konkurrenten-Form – als Bieter in Ausschreibungen. */
+export const worldCompetitors = (s: Partial<Pick<GameData, 'world'>>): CompetitorFirm[] => (s.world?.firms ?? []).filter((f) => f.status !== 'INSOLVENT').map(worldAsCompetitor);
+export const liveCompetitor = (s: Pick<GameData, 'market'> & Partial<Pick<GameData, 'world'>>, id: string): CompetitorFirm | undefined =>
+  liveCompetitors(s).find((f) => f.id === id) ?? (s.world?.firms ?? []).filter((f) => f.id === id).map(worldAsCompetitor)[0];
 
 const active = (s: Pick<GameData, 'market' | 'ownedFirms'>) => liveCompetitors(s).filter((f) => !s.ownedFirms.includes(f.id) && !f.acquiredBy && f.tier !== 'KONZERN');
 
@@ -39,9 +43,9 @@ export function marketPressure(s: Pick<GameData, 'market' | 'ownedFirms'>): numb
 }
 
 /** Wer wirbt ab? Konkurrenten mit Groll werden bevorzugt. */
-export function pickRival(s: Pick<GameData, 'market' | 'ownedFirms'>, r: Rng): CompetitorFirm {
-  const firms = active(s);
-  const weights = firms.map((f) => 1 + 3 * (s.market?.[f.id]?.grudge ?? 0));
+export function pickRival(s: Pick<GameData, 'market' | 'ownedFirms'> & Partial<Pick<GameData, 'world'>>, r: Rng): CompetitorFirm {
+  const firms = [...active(s), ...worldCompetitors(s)];
+  const weights = firms.map((f) => 1 + 3 * (s.market?.[f.id]?.grudge ?? 0) + ((s.world?.rel?.[f.id] ?? (f.id.startsWith('w_') ? 0 : TIER_REL[f.tier])) <= -25 ? 2 : 0)); // v1.7: Konkurrenz-Beziehung erhöht das Abwerbe-Gewicht
   let x = r() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < firms.length; i++) { x -= weights[i]; if (x <= 0) return firms[i]; }
   return pick(r, firms.length ? firms : liveCompetitors(s));
@@ -53,9 +57,9 @@ const liveOf = (s: Pick<GameData, 'market'>, base: CompetitorFirm): CompetitorLi
 export type PlayerMove = { kind: 'QUICK_WIN' | 'TENDER_WIN' | 'TENDER_LOSS'; rate: number; market: number; rivalIds?: string[]; winnerId?: string };
 
 /** Konkurrenten reagieren auf Schritte des Spielers: Preisunterbietung, gewonnene/verlorene Tender. */
-export function reactToPlayer(s: Pick<GameData, 'market' | 'ownedFirms'>, m: PlayerMove, log: (type: 'INFO' | 'WARNING', text: string) => void) {
+export function reactToPlayer(s: Pick<GameData, 'market' | 'ownedFirms'> & Partial<Pick<GameData, 'world'>>, m: PlayerMove, log: (type: 'INFO' | 'WARNING', text: string) => void) {
   s.market = s.market ?? {};
-  const live = (id: string) => COMPETITORS.find((c) => c.id === id)!;
+  const live = (id: string) => (COMPETITORS.find((c) => c.id === id) ?? liveCompetitor(s, id))!;
   const cheap = m.rate < m.market * 0.92 && m.kind !== 'TENDER_LOSS';
   if (cheap) {
     const names: string[] = [];

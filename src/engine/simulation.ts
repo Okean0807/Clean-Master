@@ -12,6 +12,12 @@ import { backpackCap, VEHICLE_CAP, autoPack, checkGear, consume, chemRef, needsK
 import { TRAIT_LABEL } from './applicantGenerator';
 import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
+import { cloneData } from './clone';
+import { commsDaily, commsWeekly } from './comms';
+import { activeSwap, crewTempo, updateBonds } from './crew';
+import { hasCert, trainingOf } from './training';
+import { isStrikeToday } from './union';
+import { updateRelations } from './world';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
 
@@ -36,12 +42,7 @@ export const weekday = (day: number) => day % 7;
 const POLLUTION_MULT = { LEICHT: 0.8, MITTEL: 1, STARK: 1.4 } as const;
 const STATUS_ORDER: CustomerStatus[] = ['NEUKUNDE', 'STAMMKUNDE', 'VIP_PARTNER'];
 
-/** Tiefe Kopie nur der Spieldaten – ignoriert Funktionen (z. B. Store-Aktionen), die structuredClone sprengen würden. */
-export function cloneData(d: GameData): GameData {
-  const plain: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(d)) if (typeof v !== 'function') plain[k] = v;
-  return structuredClone(plain) as unknown as GameData;
-}
+export { cloneData };
 
 function addLog(s: GameData, type: DailyLogEntry['type'], text: string) {
   s.log = [{ day: s.day, type, text }, ...s.log].slice(0, 120);
@@ -98,18 +99,21 @@ export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate'>, o: JobOffer
   if (o.requiresEco && !brand?.ecoCertified) q -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) q -= 30;
   if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) q -= 10;
+  if ((o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR') && hasCert(emp, 'HOEHENARBEIT')) q += 4;
   return q;
 }
 
 /** Tatsächliche Einsatzdauer (h) ohne Chemie-Engpass: Tempo, Erschöpfung, Eigenschaften, Marke, Gerät. Gemeinsam für Simulation und Visualizer. */
-export function visitHours(s: Pick<GameData, 'hq'>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
+export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
   let hours = Math.round(estimateHours(o, emp, machine) * traitMod(emp, o.requiredShift).t * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
   if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
   if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
+  if (machine && hasCert(emp, 'MASCHINEN')) hours = Math.round(hours * 0.95 * 10) / 10;
+  hours = Math.round(hours * crewTempo(s, emp.id) * 10) / 10; // v1.7: eingespielte Paare schneller, Konflikt-Paare langsamer
   return hours;
 }
 /** Normaldauer: normal müder Mitarbeiter (Erschöpfung 40), intaktes Gerät, volle Chemie – Grundlage des Zeitbudgets (nur vorübergehende Störungen führen zu Zeitmangel). */
-export function normalVisitHours(s: Pick<GameData, 'hq' | 'machines'>, c: ActiveContract, emp: Employee): number {
+export function normalVisitHours(s: Pick<GameData, 'hq' | 'machines' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, c: ActiveContract, emp: Employee): number {
   const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
   return visitHours(s, c.offer, { ...emp, exhaustion: TIME.baselineExhaustion }, m ? { ...m, brokenDown: false } : undefined, CHEMICAL_BY_ID[c.selectedBrand]);
 }
@@ -164,10 +168,11 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   return { amount, deduction };
 }
 
-function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, timeout?: { skippedShare: number; complaintRisk: number; rooms: string[] }) {
+function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, timeout?: { skippedShare: number; complaintRisk: number; rooms: string[] }, emp?: Employee) {
   const o = c.offer;
   const pkg = PRICING_PACKAGES[c.pricingPackage];
-  c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3, 0, 100));
+  const service = hasCert(emp, 'KUNDEN'); // v1.7: Kundenservice-Kurs
+  c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3 + (service ? 1.5 : 0), 0, 100));
   c.clientLoyalty = clamp(c.clientLoyalty + (quality >= 70 ? 2 + pkg.loyaltyBonus : quality < 45 ? -10 : 0), 0, 100);
   c.cleanVisitsStreak = quality >= 60 ? c.cleanVisitsStreak + 1 : 0;
   const repDelta = quality >= 85 ? 0.4 : quality >= 70 ? 0.15 : quality < 45 ? -0.8 : 0;
@@ -175,7 +180,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, tim
   const rec = upsertCustomer(s, c, quality);
   if (timeout) { c.satisfaction = Math.round(clamp(c.satisfaction - timeout.skippedShare * 12, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - Math.round(timeout.skippedShare * 12), 0, 100); }
   const timeoutComplaint = !!timeout && chance(r, timeout.complaintRisk);
-  if ((quality < 50 && chance(r, quality < 30 ? 0.6 : 0.3)) || timeoutComplaint) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined);
+  if ((quality < 50 && chance(r, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1))) || timeoutComplaint) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined);
   if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
     const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
     const area = randInt(r, 4, 20) * 5;
@@ -313,7 +318,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   // ---- Geräte-Verschleiß & Risiken ----
   if (machine) {
-    const careful = emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1;
+    const careful = (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1);
     machine.condition = clamp(Math.round((machine.condition - (1.5 + r() * 1.5) * careful) * 10) / 10, 0, 100);
     const breakChance = machine.condition < 40 ? (40 - machine.condition) / 150 : 0;
     if (chance(r, breakChance)) { machine.brokenDown = true; visitPenalty += 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
@@ -355,7 +360,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     if (veh) s.loadouts[holderKey('veh', veh.id)] = consume(car, { ...needs, colors: [] }, { chem: used - fromBody });
   }
   addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
-  afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined);
+  afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
 }
 
 function executeShift(s: GameData, r: Rng) {
@@ -363,6 +368,7 @@ function executeShift(s: GameData, r: Rng) {
   const busy = new Set<string>();
   const ctx: VisitCtx = { busyMachines: new Set(), legs: new Map(), stop: new Map(), extraMin: new Map() };
   const done: string[] = [];
+  const workers: string[] = [];
   // Tour der Schicht: Firmensitz → Stopps (manuell oder automatisch geordnet) → zurück; Fahrzeit, Kraftstoff, Verschleiß
   const tour = tourFor(s);
   tour.order.forEach((c, i) => { ctx.legs.set(c.id, tour.legs[i]); ctx.stop.set(c.id, i); });
@@ -383,17 +389,22 @@ function executeShift(s: GameData, r: Rng) {
       if (oneTime) done.push(c.id);
       continue;
     }
-    const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
+    const swapped = activeSwap(s, c); // v1.7: genehmigter Schichttausch
+    const emp = swapped ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
+    if (swapped) { swapped.morale = clamp(swapped.morale - 0.5, 0, 100); addLog(s, 'INFO', `🔁 ${swapped.name} springt bei ${o.title} ein (Schichttausch).`); }
     if (!emp) { c.satisfaction -= 15; addLog(s, 'WARNING', `${o.title}: kein Mitarbeiter zugewiesen – Einsatz ausgefallen.`); continue; }
+    if (emp.employmentType !== 'INHABER' && isStrikeToday(s)) { c.satisfaction -= 10; c.clientLoyalty = clamp(c.clientLoyalty - 6, 0, 100); s.reputation = clamp(s.reputation - 0.3, 0, 100); addLog(s, 'DANGER', `✊ Warnstreik: ${o.title} fällt aus (${emp.name}).`); continue; }
+    if (trainingOf(s, emp.id, s.day)) { c.satisfaction -= 6; addLog(s, 'WARNING', `🎓 ${emp.name} ist im Kurs – ${o.title} ausgefallen. Einsatz neu besetzen!`); continue; }
     if (busy.has(emp.id)) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist doppelt verplant (${o.title} ausgefallen).`); continue; }
     if (emp.exhaustion >= 95) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist erschöpft und meldet sich krank.`); continue; }
     if (emp.childrenCount > 0 && chance(r, 0.03 * emp.childrenCount)) { c.satisfaction -= 6; emp.morale = clamp(emp.morale - 3, 0, 100); addLog(s, 'WARNING', `${emp.name}: Familien-Notfall (Kind krank) – ${o.title} ausgefallen.`); continue; }
-    busy.add(emp.id);
+    busy.add(emp.id); workers.push(emp.id);
     if (emp.childrenCount > 0 && s.shift === 'SPAET') emp.morale = clamp(emp.morale - 0.5, 0, 100); // Schichtwunsch: Spätschicht ist mit Kinderbetreuung unbeliebt
     runVisit(s, c, emp, r, ctx);
     if (oneTime) done.push(c.id);
   }
   s.contracts = s.contracts.filter((c) => !done.includes(c.id));
+  updateBonds(s, workers);
 }
 
 function nextDay(s: GameData, r: Rng) {
@@ -412,7 +423,7 @@ function nextDay(s: GameData, r: Rng) {
     const net = due.reduce((a, i) => a + i.amountNet, 0);
     const vat = due.reduce((a, i) => a + i.vatAmount, 0);
     s.cash += net + vat; s.monthRevenue += net; s.vatLiability += vat;
-    const catOf = { RECHNUNG: 'REV_INVOICE', SOFORT: 'REV_SOFORT', NOTDIENST: 'REV_NOTDIENST', ZUSATZ: 'REV_ZUSATZ' } as const;
+    const catOf = { RECHNUNG: 'REV_INVOICE', SOFORT: 'REV_SOFORT', NOTDIENST: 'REV_NOTDIENST', ZUSATZ: 'REV_ZUSATZ', B2B: 'REV_B2B' } as const;
     for (const i of due) book(s, catOf[i.cat ?? 'RECHNUNG'], i.amountNet);
     book(s, 'VAT_IN', vat);
     addLog(s, 'SUCCESS', `${due.length} Zahlung(en) eingegangen: ${(net + vat).toFixed(0)} €.`);
@@ -434,6 +445,7 @@ function nextDay(s: GameData, r: Rng) {
   expireEvents(s, r);
   runDueInspections(s, r, (t, x) => addLog(s, t, x));
   maybeDialogue(s, r, (t, x) => addLog(s, t, x));
+  commsDaily(s, r, (t, x) => addLog(s, t, x)); // v1.7: Kurse, Markt, Team, Gewerkschaft, Nachrichten
 
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
@@ -452,6 +464,7 @@ function nextWeek(s: GameData, r: Rng) {
   const fresh = Array.from({ length: randInt(r, 2, 4) }, () => generateApplicant(r, s.day));
   s.applicants = [...s.applicants.filter((a) => s.day - a.createdDay < 21), ...fresh].slice(-14);
   maybeInspection(s, r, (t, x) => addLog(s, t, x));
+  commsWeekly(s, r); // v1.7: Abwerbung von Mitarbeitern, B2B-Anfragen
   // Kündigungen bei dauerhaft schlechter Stimmung
   for (const e of [...s.employees]) {
     if (e.employmentType !== 'INHABER' && e.loyalty < 15 && e.morale < 25 && chance(r, 0.35)) {
@@ -530,6 +543,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const crew = s.employees.filter((e) => e.employmentType !== 'INHABER');
   if (crew.length) s.teamClimate = clamp(s.teamClimate + (crew.reduce((a, e) => a + e.morale, 0) / crew.length - s.teamClimate) * 0.15, 0, 100);
   updateCompetitors(s, r, (t, x) => addLog(s, t, x));
+  updateRelations(s); // v1.7: Beziehungen zu den Firmen
 
   // Privatleben
   const draw = s.founder.monthlyPersonalDraw;

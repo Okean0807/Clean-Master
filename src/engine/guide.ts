@@ -2,22 +2,16 @@
 import type { ActiveContract, Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import type { TabId, PlanSub } from '../store/useUiStore';
-import type { GuidanceId } from '../store/useSettingsStore';
 import { buildNeeds } from './simulation';
 import { tourFor } from './routing';
 import { VEHICLE_CAP, autoPack, backpackCap, checkGear, holderKey, missingItems, type GearCheck, type LoadItem, type Loadout, type VisitNeeds } from './loadout';
 import { nextActions, runway, type NextAction } from './insights';
 
-export type Stage = 1 | 2 | 3;
-/** Ab welchem Tag welche Stufe gilt. AUTO: Tag 1 = 1, Tag 2–3 = 2, ab Tag 4 = 3. */
-export function stageOf(day: number, g: GuidanceId = 'AUTO'): Stage {
-  if (g === 'VOLL') return 3;
-  const [a, b] = g === 'EINSTEIGER' ? [3, 7] : [1, 3];
-  return day < a ? 1 : day < b ? 2 : 3;
-}
-export const TAB_STAGE: Record<TabId, Stage> = { dash: 1, jobs: 1, events: 1, cal: 1, plan: 1, staff: 2, store: 2, office: 2, books: 2, market: 3 };
+export { stageOf, type Stage } from './stage';
+import { stageOf, type Stage } from './stage';
+export const TAB_STAGE: Record<TabId, Stage> = { dash: 1, jobs: 1, events: 1, cal: 1, plan: 1, staff: 2, store: 2, office: 2, books: 2, market: 3, comms: 2, train: 3 };
 export const STAGE_TEXT: Record<Stage, string> = { 1: 'Basis: Auftrag annehmen, Schicht starten.', 2: 'Team, Lager und Büro sind freigeschaltet.', 3: 'Alles freigeschaltet: Logistik, Tender, Analyse.' };
-export const tabVisible = (t: TabId, stage: Stage, hasEvents = false) => TAB_STAGE[t] <= stage || (t === 'events' && hasEvents);
+export const tabVisible = (t: TabId, stage: Stage, hasEvents = false, extra: TabId[] = []) => TAB_STAGE[t] <= stage || (t === 'events' && hasEvents) || extra.includes(t);
 export const planSubsFor = (stage: Stage): PlanSub[] => (stage >= 3 ? ['map', 'week', 'month', 'pack'] : ['pack']);
 
 export interface StopGear { contract: ActiveContract; emp: Employee | undefined; needs: VisitNeeds | null; check: GearCheck | null; missing: LoadItem[]; body: Loadout; car: Loadout; vehicleId: string | null }

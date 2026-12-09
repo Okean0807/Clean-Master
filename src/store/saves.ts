@@ -4,11 +4,15 @@
  */
 import type { GameData } from '../types/state';
 import { initialData, useGameStore } from './useGameStore';
+import { initialWorld } from '../engine/worldTypes';
+import { initialComms } from '../engine/commsCore';
+import { initialUnion } from '../engine/union';
+import { initialCrew } from '../engine/crew';
 
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.5';
+export const SAVE_VERSION = '1.7';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -37,6 +41,13 @@ export function migrateData(raw: Partial<GameData>): GameData {
   if (!d.loadouts || typeof d.loadouts !== 'object') d.loadouts = {};
   if (typeof d.monthRouteMin !== 'number') d.monthRouteMin = 0;
   if (typeof d.teamClimate !== 'number') d.teamClimate = 60;
+  d.world = { ...initialWorld(), ...(raw.world ?? {}) }; if (!Array.isArray(d.world.firms)) d.world.firms = []; if (!d.world.rel || typeof d.world.rel !== 'object') d.world.rel = {};
+  d.comms = { ...initialComms(), ...(raw.comms ?? {}) }; if (!Array.isArray(d.comms.inbox)) d.comms.inbox = []; if (!Array.isArray(d.comms.history)) d.comms.history = [];
+  if (!Array.isArray(d.training)) d.training = [];
+  d.union = { ...initialUnion(), ...(raw.union ?? {}) };
+  d.crew = { ...initialCrew(), ...(raw.crew ?? {}) }; if (!d.crew.bonds || typeof d.crew.bonds !== 'object') d.crew.bonds = {}; if (!Array.isArray(d.crew.swaps)) d.crew.swaps = []; if (!Array.isArray(d.crew.noted)) d.crew.noted = [];
+  if (d.guidance !== 'EINSTEIGER' && d.guidance !== 'VOLL') d.guidance = 'AUTO';
+  for (const e of d.employees) if (!Array.isArray(e.certificates)) e.certificates = ['BASIS'];
   return d;
 }
 

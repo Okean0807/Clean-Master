@@ -9,7 +9,8 @@ import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
 import { cloneData, estimateHours, firmSubCut } from './simulation';
 import { book } from './ledger';
-import { liveCompetitor, liveCompetitors, reactToPlayer } from './competitors';
+import { liveCompetitor, liveCompetitors, reactToPlayer, worldCompetitors } from './competitors';
+import { certMatch } from './training';
 import { clamp, shuffle, uid, type Rng } from './rng';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
@@ -85,7 +86,7 @@ export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRa
   const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
   const repBonus = (s.reputation - 40) / 200;
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
-  const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0);
+  const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0); // „heißer“ Auftrag: weniger Konkurrenz
   return clamp(p, QUICK_BID.min, QUICK_BID.max);
 }
 
@@ -133,6 +134,7 @@ function playerBid(s: GameData, session: ActiveTenderSession, market: number): T
   } else {
     quality = 0.45 * s.reputation + 0.3 * (emp?.stats.sorgfalt ?? 40) + 0.1 * (emp?.stats.chemieKompetenz ?? 40) + 0.1 * (emp?.stats.kundenumgang ?? 40) + 5;
     if (machine && machine.suitableServices.includes(o.serviceType)) quality += 4;
+    quality += Math.min(9, certMatch(emp, o) * 3); // v1.7 Weiterbildung: passende Zertifikate stärken das Gebot
     if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) quality += 3;
     eco = brand?.ecoCertified ? 90 : brand?.allergenFree ? 55 : 30;
     if (o.requiresRki && !brand?.disinfectionRki) { dq = true; note = 'Kein RKI-zugelassenes Mittel gewählt'; }
@@ -173,7 +175,7 @@ export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r:
   const market = marketRate(offer, district);
   const partner = input.partnerId ? liveCompetitor(s, input.partnerId) : undefined;
   const big = offer.segment === 'GROSSKONZERN' || offer.areaM2 >= 800;
-  const pool = liveCompetitors(s).filter((f) => !s.ownedFirms.includes(f.id) && !f.acquiredBy && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
+  const pool = [...liveCompetitors(s), ...worldCompetitors(s)].filter((f) => !s.ownedFirms.includes(f.id) && !f.acquiredBy && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
   const rivals = shuffle(r, pool).slice(0, 4);
   const base: ActiveTenderSession = {
     offer, round: 1, isPublicTender: true, weighting: tenderWeights(offer), pricingPackage: input.pricingPackage,

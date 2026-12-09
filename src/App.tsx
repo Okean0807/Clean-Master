@@ -12,6 +12,8 @@ import EreignisseView from './components/EreignisseView';
 import BuchhaltungView from './components/BuchhaltungView';
 import PlanView from './components/PlanView';
 import CalendarView from './components/CalendarView';
+import CommsView from './components/CommsView';
+import WeiterbildungView from './components/WeiterbildungView';
 import { stageOf, tabVisible } from './engine/guide';
 import { useSettingsStore } from './store/useSettingsStore';
 import SettingsDialog from './components/SettingsDialog';
@@ -25,12 +27,14 @@ const TABS: { id: TabId; icon: string; label: string; short: string }[] = [
   { id: 'jobs', icon: '📋', label: 'Aufträge', short: 'Jobs' },
   { id: 'cal', icon: '📆', label: 'Kalender', short: 'Kalender' },
   { id: 'events', icon: '⚖️', label: 'Ereignisse', short: 'Events' },
+  { id: 'comms', icon: '💬', label: 'Nachrichten', short: 'Chat' },
   { id: 'staff', icon: '👷', label: 'Personal', short: 'Team' },
   { id: 'store', icon: '📦', label: 'Lager & Geräte', short: 'Lager' },
   { id: 'office', icon: '🏢', label: 'Standort & Büro', short: 'Büro' },
   { id: 'plan', icon: '🗺', label: 'Planung & Karte', short: 'Plan' },
   { id: 'books', icon: '🧾', label: 'Buchhaltung', short: 'Buch.' },
-  { id: 'market', icon: '🏆', label: 'Markt (M&A)', short: 'Markt' },
+  { id: 'train', icon: '🎓', label: 'Weiterbildung', short: 'Kurse' },
+  { id: 'market', icon: '🏆', label: 'Markt & Firmen', short: 'Markt' },
 ];
 const PRIMARY: TabId[] = ['dash', 'jobs', 'cal', 'events'];
 
@@ -39,6 +43,9 @@ export default function App() {
   const resetGame = useGameStore((s) => s.resetGame);
   const pendingEvents = useGameStore((s) => s.events.length);
   const pendingCounters = useGameStore((s) => (s.counters ?? []).length);
+  const asks = useGameStore((s) => (s.comms?.inbox ?? []).filter((m) => m.actions.length > 0).length);
+  const urgentAsks = useGameStore((s) => (s.comms?.inbox ?? []).filter((m) => m.actions.length > 0 && m.expiresDay !== undefined && m.expiresDay - s.day <= 1).length);
+  const trainActive = useGameStore((s) => (s.training ?? []).length + (s.comms?.inbox ?? []).filter((m) => m.kind === 'TRAIN_REQ').length);
   const urgentEvents = useGameStore((s) => s.events.filter((e) => e.expiresDay - s.day <= 1).length);
   const cash = useGameStore((s) => s.cash);
   const day = useGameStore((s) => s.day);
@@ -50,12 +57,13 @@ export default function App() {
   const [more, setMore] = useState(false);
   const guidance = useSettingsStore((x) => x.guidance);
   const stage = stageOf(day, guidance);
-  const visible = (id: TabId) => tabVisible(id, stage, pendingEvents > 0);
-  useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0)) setTab('dash'); }, [setup, tab, stage, pendingEvents, setTab]);
+  const extra: TabId[] = [...(asks > 0 ? (['comms'] as TabId[]) : []), ...(trainActive > 0 ? (['train'] as TabId[]) : [])];
+  const visible = (id: TabId) => tabVisible(id, stage, pendingEvents > 0, extra);
+  useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
   const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}</>;
   if (!setup) return <><StartWizard />{dialogs}</>;
-  const badge = (id: TabId) => id === 'jobs' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : null);
+  const badge = (id: TabId) => id === 'jobs' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
   return (
     <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4">
       <header className="sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
@@ -85,6 +93,8 @@ export default function App() {
         {tab === 'cal' && <CalendarView />}
         {tab === 'plan' && <PlanView />}
         {tab === 'books' && <BuchhaltungView />}
+        {tab === 'comms' && <CommsView />}
+        {tab === 'train' && <WeiterbildungView />}
         {tab === 'market' && <MarktView />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Hauptnavigation mobil">
@@ -96,11 +106,11 @@ export default function App() {
               {t.id === 'events' && pendingEvents > 0 && <span className={`absolute right-2 top-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span>}
             </button>
           ))}
-          <button onClick={() => setMore((m) => !m)} aria-expanded={more} className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[0.625rem] ${!PRIMARY.includes(tab) || more ? 'text-emerald-400' : 'text-slate-400'}`}><span className="text-lg leading-none" aria-hidden>☰</span>Mehr</button>
+          <button onClick={() => setMore((m) => !m)} aria-expanded={more} className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[0.625rem] ${!PRIMARY.includes(tab) || more ? 'text-emerald-400' : 'text-slate-400'}`}><span className="text-lg leading-none" aria-hidden>☰</span>Mehr{asks > 0 && <span className={`absolute right-2 top-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span>}</button>
         </div>
         {more && (
           <div className="grid grid-cols-3 gap-2 border-t border-slate-800 p-3">
-            {TABS.filter((t) => !PRIMARY.includes(t.id) && visible(t.id)).map((t) => <button key={t.id} onClick={() => { setTab(t.id); setMore(false); }} className={`min-h-[44px] rounded-lg px-2 text-xs ${tab === t.id ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-200'}`}>{t.icon} {t.label}</button>)}
+            {TABS.filter((t) => !PRIMARY.includes(t.id) && visible(t.id)).map((t) => <button key={t.id} onClick={() => { setTab(t.id); setMore(false); }} className={`min-h-[44px] rounded-lg px-2 text-xs ${tab === t.id ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-200'}`}>{t.icon} {t.label}{badge(t.id)}</button>)}
             <button onClick={() => { setMore(false); setDialog('saves'); }} className="min-h-[44px] rounded-lg bg-slate-900 px-2 text-xs text-slate-200">💾 Spielstände</button>
             <button onClick={() => { setMore(false); setDialog('settings'); }} className="min-h-[44px] rounded-lg bg-slate-900 px-2 text-xs text-slate-200">⚙️ Einstellungen</button>
           </div>

@@ -11,6 +11,12 @@ import type { CounterOffer } from '../engine/counterOffers';
 import type { LedgerEntry } from '../engine/ledger';
 import type { RouteMode } from '../engine/routing';
 import type { Loadout, PackMode } from '../engine/loadout';
+import type { WorldState } from '../engine/worldTypes';
+import type { CommsState } from '../engine/commsCore';
+import type { TrainingSession } from '../engine/training';
+import type { UnionState } from '../engine/union';
+import type { CrewState } from '../engine/crew';
+import type { GuidanceId } from '../store/useSettingsStore';
 
 export interface MonthReport {
   month: number;
@@ -62,6 +68,12 @@ export interface GameData {
   packMode: PackMode; // v1.5: Rucksack/Fahrzeug automatisch oder manuell packen
   loadouts: Record<string, Loadout>; // 'emp:<id>' / 'veh:<id>' (nur manueller Packmodus)
   teamClimate: number; // 0–100, Betriebsklima
+  world: WorldState; // v1.7: neue/untergehende Firmen, Beziehungen zum Spieler
+  comms: CommsState; // v1.7: Nachrichten (Team, Firmen, Markt, Gewerkschaft)
+  training: TrainingSession[]; // v1.7: gebuchte/laufende Kurse (Weiterbildung)
+  union: UnionState; // v1.7: Gewerkschafts-Beziehung, Druck, Tarif, Streik
+  crew: CrewState; // v1.7: Bindungen im Team, Schichttausch
+  guidance: GuidanceId; // v1.7: Spielhilfe-Stufe (aus den Einstellungen gespiegelt) – steuert, was Nachrichten freigeschaltet ist
   shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht
   log: DailyLogEntry[];
   lastReport: MonthReport | null;

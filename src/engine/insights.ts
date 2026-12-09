@@ -4,6 +4,7 @@ import { ECON, DAYS_PER_MONTH } from './simulation';
 import { chemLitersNeeded } from './simulation';
 import { HQ_PREMISES } from '../data/catalog';
 import type { TabId } from '../store/useUiStore';
+import { trainingConflicts } from './training';
 
 /** Geschätzte monatliche Fixkosten (aus letztem Monatsabschluss, sonst Schätzung). */
 export function monthlyCosts(s: GameData): number {
@@ -35,6 +36,14 @@ export function nextActions(s: GameData): NextAction[] {
   const cnt = s.counters ?? [];
   if (cnt.length) a.push({ id: 'counter', tone: cnt.some((c) => c.expiresDay - s.day <= 1) ? 'red' : 'amber', icon: '🤝', title: `${cnt.length} Gegenangebot${cnt.length > 1 ? 'e' : ''} offen`, text: `${cnt[0].clientName} will nachverhandeln. Antwortest du nicht, springt der Kunde ab.`, tab: 'jobs', cta: 'Verhandeln' });
   if (s.poaching.length) a.push({ id: 'poach', tone: 'red', icon: '🎯', title: 'Kunde wird abgeworben', text: `${s.poaching[0].competitorName} wirbt ${s.poaching[0].clientName} ab – Preis anpassen oder gehen lassen.`, tab: 'jobs', cta: 'Reagieren' });
+  const asks = (s.comms?.inbox ?? []).filter((m) => m.actions.length > 0);
+  if (asks.length) {
+    const hot = asks.filter((m) => m.expiresDay !== undefined && m.expiresDay - s.day <= 1);
+    a.push({ id: 'comms', tone: hot.length ? 'red' : 'sky', icon: '💬', title: `${asks.length} Nachricht${asks.length > 1 ? 'en' : ''} warten auf Antwort`, text: hot.length ? `„${hot[0].title}“ läuft heute/morgen ab – ein Klick genügt.` : `„${asks[0].title}“ – Team, Firmen oder Gewerkschaft fragen an.`, tab: 'comms', cta: 'Nachrichten' });
+  }
+  if (s.union?.strikeDay !== null && s.union?.strikeDay !== undefined && s.union.strikeDay - s.day <= 1 && s.union.strikeDay >= s.day) a.push({ id: 'strike', tone: 'red', icon: '✊', title: s.union.strikeDay === s.day ? 'Warnstreik heute' : 'Warnstreik morgen', text: 'Das Team streikt einen Tag: Einsätze fallen aus. Kunden vorab beruhigen, Kasse und Termine prüfen.', tab: 'cal', cta: 'Kalender' });
+  const soon = (s.training ?? []).filter((t) => t.startDay === s.day + 1 && trainingConflicts(s, t.empId, t.startDay, t.endDay - t.startDay + 1).length);
+  if (soon.length) a.push({ id: 'trainclash', tone: 'amber', icon: '🎓', title: 'Kurs startet morgen – Einsätze betroffen', text: `${s.employees.find((e) => e.id === soon[0].empId)?.name ?? 'Jemand'} ist im Kurs. Neu besetzen oder tauschen.`, tab: 'train', cta: 'Weiterbildung' });
   const noEmp = s.contracts.filter((c) => !c.subcontractedToPartner && !c.assignedEmployeeId);
   if (noEmp.length) a.push({ id: 'noemp', tone: 'red', icon: '🧑‍🔧', title: `${noEmp.length} Vertrag/Verträge ohne Mitarbeiter`, text: 'Einsätze fallen aus und Kunden werden unzufrieden. Stelle jemanden ein.', tab: 'staff', cta: 'Personal' });
   const r = runway(s);

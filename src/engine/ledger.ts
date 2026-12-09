@@ -7,17 +7,18 @@ import type { GameData } from '../types/state';
 
 export type LedgerCat =
   // Einnahmen
-  | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE'
+  | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'REV_B2B' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE'
   // Ausgaben
   | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
   | 'MARKETING' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
-  | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE';
+  | 'TRAINING' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE';
 
 export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; icon: string }> = {
   REV_INVOICE: { label: 'Bezahlte Rechnungen', income: true, icon: '🧾' },
   REV_SOFORT: { label: 'Sofortzahler (bar/kurzes Ziel)', income: true, icon: '💵' },
   REV_NOTDIENST: { label: 'Notdienst-Zuschläge', income: true, icon: '🚨' },
   REV_ZUSATZ: { label: 'Zusatzaufträge', income: true, icon: '➕' },
+  REV_B2B: { label: 'Firmen-Kooperation (Aushilfe/Vermietung)', income: true, icon: '🤝' },
   VAT_IN: { label: 'Umsatzsteuer vereinnahmt', income: true, icon: '🏛' },
   HOLDINGS: { label: 'Beteiligungsgewinne', income: true, icon: '🤝' },
   ASSET_SALE: { label: 'Verkauf (Geräte)', income: true, icon: '♻️' },
@@ -41,6 +42,9 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   VAT_PAY: { label: 'Umsatzsteuer-Zahllast', income: false, icon: '🏛' },
   DEBT: { label: 'Kredittilgung', income: false, icon: '🏦' },
   INTEREST: { label: 'Kreditzinsen', income: false, icon: '📉' },
+  TRAINING: { label: 'Weiterbildung (Kurse)', income: false, icon: '🎓' },
+  B2B_COST: { label: 'Firmen-Kooperation (Einkauf/Aushilfe)', income: false, icon: '🤝' },
+  UNION: { label: 'Gewerkschaft & Tarif (Zuschläge)', income: false, icon: '✊' },
   EVENTS: { label: 'Bußgelder & Kulanz', income: false, icon: '⚖️' },
   CONCESSIONS: { label: 'Zugeständnisse an Kunden', income: false, icon: '🎁' },
   ACQUISITIONS: { label: 'Firmenübernahmen', income: false, icon: '🏢' },

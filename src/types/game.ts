@@ -139,7 +139,7 @@ export interface MachineItem {
 }
 
 export type EmploymentType = 'INHABER' | 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' | 'VORARBEITER';
-export type CertificateType = 'BASIS' | 'RKI' | 'HOEHENARBEIT' | 'GRUNDREINIGUNG' | 'PSA_BIO';
+export type CertificateType = 'BASIS' | 'RKI' | 'HOEHENARBEIT' | 'GRUNDREINIGUNG' | 'PSA_BIO' | 'CHEMIE' | 'MASCHINEN' | 'KUNDEN';
 export type LanguageSkill = 'C2_MUTTERSPRACHE' | 'B2_GUT' | 'A2_BASIS' | 'KAUM_DEUTSCH';
 
 export type EmployeeTrait =
@@ -225,6 +225,8 @@ export interface Applicant {
   visibleTraits: EmployeeTrait[];
   channel: RecruitmentChannel;
   createdDay: number;
+  /** v1.7: Fachkraft, die durch Krise/Insolvenz einer Firma frei wurde. */
+  fromFirm?: string;
 }
 
 // Office Staff (Büropersonal)
@@ -307,6 +309,8 @@ export interface JobOffer {
   maxNoiseDb?: number;
   paymentTermDays: number;
   isSubcontractFromCorp?: boolean;
+  /** v1.7: „heißer“ Auftrag, den eine Firma in Schwierigkeiten abgeben musste (weniger Konkurrenz). */
+  hotFrom?: string;
   expiresInDays: number;
 }
 
@@ -363,7 +367,7 @@ export interface PendingInvoice {
   dueDay: number;
   segment: CustomerSegment;
   /** v1.5 Buchhaltung: Einnahmeart der Rechnung. */
-  cat?: 'RECHNUNG' | 'SOFORT' | 'NOTDIENST' | 'ZUSATZ';
+  cat?: 'RECHNUNG' | 'SOFORT' | 'NOTDIENST' | 'ZUSATZ' | 'B2B';
 }
 
 export interface Complaint {

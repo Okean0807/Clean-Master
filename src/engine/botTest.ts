@@ -16,6 +16,10 @@ import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
 import { createComplaint, inspectionViolations, resolveEvent, expireEvents, maybeInspection, runDueInspections } from './events';
 import { buildShiftPreviews, CLOTH } from './shiftVisualizer';
 import { liveCompetitors, updateCompetitors, reactToPlayer } from './competitors';
+import { initialWorld } from './worldTypes';
+import { initialComms } from './commsCore';
+import { initialUnion } from './union';
+import { initialCrew } from './crew';
 import { nextActions, runway } from './insights';
 import { filterLedger, summarizeLedger, LEDGER_CATS } from './ledger';
 import { planRoomTimes, timeBudgetHours, TIME } from './roomModel';
@@ -27,6 +31,18 @@ import { migrateData, exportJson, parseImport, saveToSlot, readSlots, deleteSlot
 import { stageOf, tabVisible, planSubsFor, guideNext, readiness, trafficLights, shiftGear, moodOf } from './guide';
 import { calendarEvents, dayCard, worstRisk } from './calendar';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { cloneData } from './clone';
+import { postMessage, MAX_INFO, MAX_OPEN_ASKS, openAsks, type Message } from './commsCore';
+import { autoAction, expireMessages, resolveMessage } from './comms';
+import { BOND, bondOf, chemistry, crewTempo, findSubstitute, MEDIATION_COST, pairKey, teamTick, updateBonds } from './crew';
+import { COURSES, TRAIN_HORIZON, bestStart, bookCourse, cancelCourse, certMatch, courseAdvice, finishCourses, relevantCerts, trainingConflicts, validateCourse } from './training';
+import { BONUS_PER_HEAD, MEDIATION_FEE, strikeRisk, unionTick } from './union';
+import { AID_COST, MAX_ACTIVE_FIRMS, MAX_FOUNDED, activeWorldFirms, adjustRel, b2bTick, relOf, releaseWork, requestAid, stanceFor, weeklyPoach, worldTick } from './world';
+import { TIER_REL, stanceOf } from './worldTypes';
+import { makeSpecialist } from './specialist';
+import { evaluateRooms } from './roomModel';
+import { baseQuality, visitHours } from './simulation';
+import { liveCompetitor, worldCompetitors } from './competitors';
 import { counterOptions, counterTerms, maybeCounter, resolveCounter } from './counterOffers';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -49,7 +65,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), guidance: 'AUTO', marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -737,6 +753,246 @@ console.log('3f) v1.6: Kalender, Einsteiger-Führung, Bereitschaft, Ampeln');
   for (let i = 0; i < 90; i++) sl = advanceShift(sl, r3);
   assert(Math.abs(sl.ledger.reduce((a, e) => a + e.amount, 0) - (sl.cash - 60000)) < 1, 'Ledger-Invariante gilt weiter');
   ok('Stufen, „Was jetzt?“, Ampeln, Bereitschaft, Kalender, Tageskarte, Avatar, Ledger-Invariante');
+}
+
+console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft');
+{
+  const base0 = freshState(); const ds = base0.setup!.districts;
+  const emps0 = base0.employees.filter((e) => e.id !== 'founder');
+  const full = (x: Partial<GameData> = {}): GameData => cloneData({ ...base0, guidance: 'VOLL', day: 30, ...x });
+  const mkOffer = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET' = 'FRUEH'): JobOffer => ({ ...generateOffer(mulberry32(500 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS', segment: 'HAUSVERWALTUNG', surface: 'STANDARD_PVC', requiredShift: shift, frequencyPerWeek: 5, isUrgentNotdienst: false, requiresRki: false, requiresEco: false, requiresHeightCert: false, maxNoiseDb: undefined, isSubcontractFromCorp: undefined, areaM2: 200, pollution: 'MITTEL', paymentTermDays: 14, expiresInDays: 9 });
+  const mk = (s: GameData, i: number, empId: string, shift: 'FRUEH' | 'TAG' | 'SPAET' = 'FRUEH') => makeContract(s, mkOffer(i, shift), { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: empId, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
+  const msg = (over: Partial<Message> = {}): Omit<Message, 'id' | 'day' | 'read'> => ({ channel: 'TEAM', kind: 'CHAT', icon: '💬', from: 'x', title: 't', text: 'x', actions: [], ...over });
+  const R = (n: number) => mulberry32(n);
+
+  // ---- Stufen-Filter: Nachrichten erst, wenn die Spielhilfe sie freischaltet ----
+  const g1 = full({ guidance: 'AUTO', day: 0 }); const g2 = full({ guidance: 'AUTO', day: 1 }); const g3 = full({ guidance: 'AUTO', day: 5 });
+  const ask: Omit<Message, 'id' | 'day' | 'read'> = msg({ kind: 'TRAIN_REQ', actions: [{ id: 'later', label: 'x' }] });
+  assert(postMessage(g1, R(1), msg()) === null && postMessage(g1, R(1), ask) === null, 'Stufe 1 (Tag 1): keine Nachrichten');
+  assert(postMessage(g2, R(1), msg()) !== null && postMessage(g2, R(1), ask) === null && postMessage(g2, R(1), msg({ channel: 'B2B' })) === null && postMessage(g2, R(1), msg({ channel: 'UNION' })) === null, 'Stufe 2: nur Team-/Markt-Hinweise, keine Anfragen, keine Firmen/Gewerkschaft');
+  assert(postMessage(g3, R(1), ask) !== null && postMessage(g3, R(1), msg({ channel: 'UNION', actions: [{ id: 'a', label: 'a' }] })) !== null, 'Stufe 3: Anfragen und Gewerkschaft erlaubt');
+  const gFull = full({ day: 0 }); assert(postMessage(gFull, R(1), ask) !== null, 'Spielhilfe „Alles sofort“ schaltet sofort frei');
+  { const gi = full(); for (let i = 0; i < 12; i++) postMessage(gi, R(i), msg()); assert(gi.comms.inbox.length <= MAX_INFO, 'Hinweis-Eingang begrenzt'); for (let i = 0; i < 9; i++) postMessage(gi, R(i), ask); assert(openAsks(gi).length === MAX_OPEN_ASKS, 'offene Anfragen begrenzt'); }
+  assert(tabVisible('comms', 1) === false && tabVisible('comms', 2) && !tabVisible('train', 2) && tabVisible('train', 3) && tabVisible('train', 1, false, ['train']), 'Tabs Nachrichten/Weiterbildung nach Stufe, Ausnahme bei Bedarf');
+
+  // ---- Team: Chemie, Bindungen, Tempo, Konflikt, Schichttausch ----
+  assert(chemistry('a', 'b') === chemistry('b', 'a') && pairKey('b', 'a') === 'a|b', 'Chemie symmetrisch und deterministisch');
+  let idGood: [string, string] | null = null, idBad: [string, string] | null = null;
+  for (let i = 0; i < 400 && (!idGood || !idBad); i++) { const c = chemistry(`p${i}`, `q${i}`); if (c === 1 && !idGood) idGood = [`p${i}`, `q${i}`]; if (c === -1 && !idBad) idBad = [`p${i}`, `q${i}`]; }
+  assert(idGood && idBad, 'Paare mit guter und schlechter Chemie gefunden');
+  const pairState = (ids: [string, string]) => {
+    const s = full({ day: 3 }); const a = { ...emps0[0], id: ids[0] }, b = { ...emps0[1], id: ids[1] };
+    s.employees = [s.employees[0], a, b]; s.contracts = [mk(s, 1, a.id), mk(s, 2, b.id)]; return s;
+  };
+  { const s = pairState(idGood!); const [a, b] = [s.employees[1], s.employees[2]]; const t0 = visitHours(s, s.contracts[0].offer, a, undefined, undefined);
+    for (let i = 0; i < 15; i++) updateBonds(s, [a.id, b.id]);
+    assert(bondOf(s, a.id, b.id) >= BOND.good, 'gute Chemie → eingespieltes Paar nach wenigen Schichten');
+    const t1 = visitHours(s, s.contracts[0].offer, a, undefined, undefined); assert(t1 < t0 && Math.abs(t1 / t0 - BOND.tempoGood) < 0.04, `eingespieltes Paar arbeitet ~3 % schneller (${t0} → ${t1})`);
+    s.shift = 'TAG'; assert(visitHours(s, s.contracts[0].offer, a, undefined, undefined) === t0 || crewTempo(s, a.id) === 1, 'Tempo-Bonus nur in derselben Schicht');
+    s.shift = 'FRUEH'; const mo = a.morale; updateBonds(s, [a.id, b.id]); assert(a.morale > mo, 'Moral-Bonus für eingespielte Paare');
+    teamTick(s, R(3), () => undefined); assert(s.comms.inbox.some((m) => m.kind === 'PAIR_GOOD'), 'Meldung „Gut eingespieltes Duo“');
+    const pm = s.comms.inbox.find((m) => m.kind === 'PAIR_GOOD')!; const m0 = a.morale; const res = resolveMessage(s, pm.id, 'praise', R(1)); assert(res.ok && res.state.employees[1].morale >= m0 + 3.9 && !res.state.comms.inbox.some((m) => m.id === pm.id), 'Lob: Moral +4, Nachricht erledigt');
+    assert(s.comms.inbox.some((m) => m.id === pm.id), 'resolveMessage verändert die Eingabe nicht (rein)'); }
+  { const s = pairState(idBad!); const [a, b] = [s.employees[1], s.employees[2]]; const t0 = visitHours({ ...s, crew: initialCrew() }, s.contracts[0].offer, a, undefined, undefined);
+    for (let i = 0; i < 15; i++) updateBonds(s, [a.id, b.id]);
+    assert(bondOf(s, a.id, b.id) <= BOND.bad && crewTempo(s, a.id) === BOND.tempoBad && visitHours(s, s.contracts[0].offer, a, undefined, undefined) > t0, 'schlechte Chemie → Konflikt, langsamer');
+    teamTick(s, R(4), () => undefined); const cm = s.comms.inbox.find((m) => m.kind === 'PAIR_CONFLICT'); assert(cm && cm.actions.length === 3, 'Konflikt-Meldung mit 3 Aktionen');
+    const dc = dayCard(s, s.day); assert(dc.risks.some((r) => /Konflikt/.test(r.text)), 'Tageskarte: Konflikt-Paar in derselben Schicht → trennen');
+    const tk = resolveMessage(s, cm!.id, 'talk', R(2)); assert(tk.ok && bondOf(tk.state, a.id, b.id) === bondOf(s, a.id, b.id) + 20, 'Aussprache: Bindung +20');
+    const c0 = s.cash; const md = resolveMessage(s, cm!.id, 'mediate', R(2)); assert(md.ok && md.state.cash === c0 - MEDIATION_COST && Math.abs(md.state.ledger.reduce((x, e) => x + e.amount, 0) + MEDIATION_COST) < 0.01, 'Mediation kostet Geld und wird gebucht'); }
+  { // Schichttausch: genehmigt → Ersatzkraft arbeitet
+    const s = full({ day: 3, shift: 'FRUEH' }); const a = { ...emps0[0], id: 'ea' }, b = { ...emps0[1], id: 'eb' }; s.employees = [s.employees[0], a, b]; s.contracts = [mk(s, 1, a.id)];
+    const sw = findSubstitute(s, s.contracts[0], 4, a.id); assert(sw && sw.id === 'eb', 'Ersatzkraft gefunden (frei, nicht erschöpft)');
+    s.comms.inbox.push({ id: 'm1', day: 3, channel: 'TEAM', kind: 'SWAP_REQ', icon: '🔁', from: 'A', title: 'Tausch', text: '', actions: [{ id: 'approve', label: 'ok' }, { id: 'deny', label: 'nein' }], empId: 'ea', empId2: 'eb', data: { contract: s.contracts[0].id, day: 4, shift: 'FRUEH' }, read: false });
+    const res = resolveMessage(s, 'm1', 'approve', R(1)); assert(res.ok && res.state.crew.swaps.length === 1, 'Tausch genehmigt');
+    const s4 = { ...res.state, day: 4, shift: 'FRUEH' as const }; const out = advanceShift(s4, R(5));
+    assert(out.shiftResults.length === 1 && out.shiftResults[0].employeeName === b.name, 'Ersatzkraft führt den Einsatz aus'); assert(out.log.some((l) => /springt bei/.test(l.text)), 'Log: Schichttausch');
+    assert(calendarEvents(res.state, 0, 10).some((e) => /Schichttausch/.test(e.label) && e.day === 4), 'Kalender: Schichttausch');
+    const dn = resolveMessage(s, 'm1', 'deny', R(1)); assert(dn.ok && dn.state.crew.swaps.length === 0 && dn.state.employees[1].morale === a.morale - 3, 'Ablehnen: kein Tausch, Moral −3'); }
+
+  // ---- Weiterbildung ----
+  const trainState = () => { const s = full({ day: 10 }); const e = { ...emps0[0], id: 'tr1', certificates: ['BASIS'] as never[], monthlyEarningsGross: 0 }; s.employees = [s.employees[0], e]; s.contracts = [mk(s, 1, e.id)]; return { s, e }; };
+  {
+    const { s, e } = trainState(); const lg0 = s.ledger.length;
+    assert(validateCourse(s, e.id, 'CHEMIE', 11) === null && validateCourse(s, e.id, 'CHEMIE', 10) !== null && validateCourse(s, e.id, 'CHEMIE', 10 + TRAIN_HORIZON + 1) !== null, 'Kurs: frühestens morgen, höchstens 14 Tage im Voraus');
+    assert(validateCourse({ ...s, cash: 50 }, e.id, 'CHEMIE', 11) !== null, 'Kurs: ohne Geld nicht buchbar');
+    const b = bookCourse(s, e.id, 'CHEMIE', 12); assert(b.ok && b.state.cash === s.cash - COURSES.CHEMIE.cost && b.state.training.length === 1 && s.training.length === 0, 'Buchung: Kasse sinkt, Eingabe unverändert');
+    assert(Math.abs(b.state.ledger.slice(lg0).reduce((a, x) => a + x.amount, 0) + COURSES.CHEMIE.cost) < 0.01 && b.state.ledger.some((x) => x.cat === 'TRAINING'), 'Buchung im Journal (Kategorie Weiterbildung)');
+    assert(/⚠/.test(b.message) && trainingConflicts(b.state, e.id, 12, 2).length === 2, 'Warnung bei Kollision mit Einsätzen');
+    assert(validateCourse(b.state, e.id, 'CHEMIE', 20) !== null, 'derselbe Kurs kein zweites Mal');
+    const cx = cancelCourse(b.state, b.state.training[0].id); assert(cx.ok && cx.state.cash === s.cash - COURSES.CHEMIE.cost + COURSES.CHEMIE.cost * 0.5 && cx.state.training.length === 0, 'Storno: 50 % Erstattung');
+    const bs = bestStart({ ...s, training: [] }, e.id, 2); assert(bs >= 11 && bs <= 17, 'Bester Starttag im Fenster');
+    assert(validateCourse({ ...s, employees: [s.employees[0], { ...e, employmentType: 'MINIJOB', monthlyEarningsGross: 590 }] }, e.id, 'HYGIENE', 11)?.includes('Minijob') === true, 'Minijob-Grenze verhindert bezahlte Kursstunden über 603 €');
+    // Kurs läuft: Einsatz fällt aus
+    const run = { ...b.state, day: 12, shift: 'FRUEH' as const }; const out = advanceShift(run, R(6));
+    assert(out.shiftResults.length === 0 && out.log.some((l) => /im Kurs/.test(l.text)) && out.contracts[0].satisfaction < run.contracts[0].satisfaction, 'Im Kurs: Einsatz fällt aus, Zufriedenheit sinkt');
+    // Abschluss
+    const fin = cloneData({ ...b.state, day: 14 }); finishCourses(fin, R(1), () => undefined); const e2 = fin.employees[1];
+    assert(e2.certificates.includes('CHEMIE') && e2.stats.chemieKompetenz === Math.min(100, e.stats.chemieKompetenz + 6) && fin.training.length === 0 && e2.monthlyEarningsGross > 0 && e2.morale >= e.morale, 'Kursende: Zertifikat, Kompetenz, bezahlte Stunden');
+    // Kalender
+    const evs = calendarEvents(b.state, 10, 16).filter((x) => x.kind === 'TRAINING'); assert(evs.length === 2 && evs[0].day === 12 && evs[1].day === 13, 'Kalender: Kurstage');
+    const dcT = dayCard(b.state, 12); assert(dcT.risks.some((x) => x.level === 'HOCH' && /im Kurs/.test(x.text)), 'Tageskarte: Einsatz fällt in Kurs');
+    assert(nextActions({ ...b.state, day: 11 }).some((a) => a.id === 'trainclash'), '„Was jetzt?“: Kurs morgen kollidiert');
+  }
+  { // Wirkungen der Zertifikate
+    const e = emps0[0]; const withC = (c: string[]) => ({ ...e, certificates: ['BASIS', ...c] as never[] });
+    const off = { ...mkOffer(3), surface: 'MARMOR_NATURSTEIN' as const }; const sum = (x: { damageChance: number }[]) => x.reduce((a, r) => a + r.damageChance, 0);
+    const d0 = sum(evaluateRooms({ offer: off, phGroup: 'SAUER', emp: withC([]) })), d1 = sum(evaluateRooms({ offer: off, phGroup: 'SAUER', emp: withC(['CHEMIE']) }));
+    assert(d0 > 0 && d1 < d0 * 0.7, `Chemie-Kurs senkt Schadensrisiko (${d0.toFixed(2)} → ${d1.toFixed(2)})`);
+    const kit = { ...mkOffer(3), serviceType: 'PRAXIS_RKI' as const }; const x0 = evaluateRooms({ offer: kit, phGroup: 'NEUTRAL', emp: withC([]) }).reduce((a, r) => a + r.crossChance, 0), x1 = evaluateRooms({ offer: kit, phGroup: 'NEUTRAL', emp: withC(['RKI']) }).reduce((a, r) => a + r.crossChance, 0);
+    assert(x1 < x0 || x0 === 0, 'Hygiene-Kurs senkt Kreuzkontamination');
+    const mach = { ...MACHINE_CATALOG[0], id: 'mx', condition: 100 } as never; const s = full({ day: 3 }); const h0 = visitHours(s, mkOffer(3), withC([]), mach, undefined), h1 = visitHours(s, mkOffer(3), withC(['MASCHINEN']), mach, undefined);
+    assert(h1 < h0 || h0 <= 0.2, `Maschinen-Kurs: Tempo (${h0} → ${h1} h)`);
+    const glas = { ...mkOffer(3), serviceType: 'GLAS' as const }; assert(baseQuality(s, glas, withC(['HOEHENARBEIT']), undefined, 0) === baseQuality(s, glas, withC([]), undefined, 0) + 4, 'Höhenarbeit: Glasreinigung Qualität +4');
+    assert(relevantCerts({ ...mkOffer(3), requiresRki: true, requiresEco: true }).join() === 'RKI,CHEMIE,KUNDEN' && certMatch(withC(['RKI', 'CHEMIE']), { ...mkOffer(3), requiresRki: true, requiresEco: true }) === 2, 'relevantCerts / certMatch');
+    assert(courseAdvice({ contracts: [], offers: [{ ...mkOffer(3), requiresRki: true }] }, withC([])).some((a) => a.courseId === 'HYGIENE'), 'Kurs-Empfehlung aus offenen Anfragen');
+    // Kundenservice: zufriedenere Kunden (Mittel über viele Einsätze)
+    const sat = (cert: boolean) => { let t = full({ day: 3 }); const w = { ...emps0[0], id: 'k1', certificates: cert ? ['BASIS', 'KUNDEN'] : ['BASIS'] } as never; t.employees = [t.employees[0], w]; t.contracts = [mk(t, 1, 'k1')]; const rr = R(77); for (let i = 0; i < 60; i++) t = advanceShift(t, rr); return t.contracts[0]?.satisfaction ?? 0; };
+    assert(sat(true) >= sat(false) - 1, 'Kundenservice-Kurs: Zufriedenheit nicht schlechter');
+    // Ausschreibung: passende Zertifikate stärken das Gebot
+    let pubO: JobOffer | null = null; for (let k = 0; k < 400 && !pubO; k++) { const o = { ...generateOffer(mulberry32(2000 + k), ds), expiresInDays: 5, requiresRki: false, requiresHeightCert: false, isUrgentNotdienst: false, isSubcontractFromCorp: undefined }; if (isPublicTender(o)) pubO = { ...o, requiresEco: true }; }
+    if (pubO) {
+      const sT = full({ day: 3 }); const ea = { ...emps0[0], id: 'ta', certificates: ['BASIS'] as never[] }, eb = { ...emps0[0], id: 'tb', certificates: ['BASIS', 'CHEMIE', 'KUNDEN'] as never[] }; sT.employees = [sT.employees[0], ea, eb];
+      const q = (id: string) => { const st = startTender(sT, pubO!, { pricingPackage: 'BASIS', hourlyRateNet: 30, brandId: 'OEKOFROSCH', phGroup: 'NEUTRAL', employeeId: id, machineId: null, scheduledDays: [0, 2] } as never, R(9)); return 'session' in st ? st.session.bids.find((b) => b.competitorId === 'PLAYER')!.qualityScore : -1; };
+      const qa = q('ta'), qb = q('tb'); assert(qa >= 0 && qb > qa, `Ausschreibung: Zertifikate stärken das Gebot (${qa} → ${qb})`);
+    }
+  }
+
+  // ---- Lebendiger Markt ----
+  assert(stanceOf(-30) === 'KONKURRENT' && stanceOf(0) === 'NEUTRAL' && stanceOf(40) === 'PARTNER', 'Beziehungsstufen');
+  {
+    const s = full({ day: 10 }); assert(relOf(s, 'c1') === TIER_REL.DUMPING && stanceFor(s, 'c3') === 'NEUTRAL' && relOf(s, 'c3') === TIER_REL.SUB_PARTNER, 'Standard-Beziehung nach Katalog-Stufe'); adjustRel(s, 'c3', 10); assert(stanceFor(s, 'c3') === 'PARTNER', 'Zusammenarbeit macht aus Neutral einen Partner');
+    adjustRel(s, 'c1', -10); assert(stanceFor(s, 'c1') === 'KONKURRENT' && relOf(s, 'c1') === -30, 'Beziehung veränderbar');
+    // Simulation des Marktes über viele Tage
+    const w = full({ day: 8, applicants: [], offers: [] }); const rr = R(11); const seenHot = new Set<string>(); let maxActive = 0; const statuses = new Set<string>(); let lastSpec = 0;
+    for (let d = 0; d < 900; d++) {
+      w.day = 8 + d; worldTick(w, rr, () => undefined); maxActive = Math.max(maxActive, activeWorldFirms(w).length);
+      for (const f of w.world.firms) statuses.add(f.status);
+      for (const o of w.offers) if (o.hotFrom) seenHot.add(o.id); lastSpec = Math.max(lastSpec, w.applicants.filter((a) => a.fromFirm).length);
+      if (d % 6 === 0) { w.offers = w.offers.filter((o) => !o.hotFrom || d % 12 === 0); w.comms.inbox = []; }
+    }
+    assert(w.world.founded > 0 && w.world.founded <= MAX_FOUNDED && maxActive <= MAX_ACTIVE_FIRMS, `neue Firmen entstehen, Obergrenzen gelten (${w.world.founded} gegründet, max ${maxActive} aktiv)`);
+    assert(statuses.has('KRISE') || statuses.has('INSOLVENT'), 'Firmen geraten in Krisen / gehen pleite');
+    assert(seenHot.size > 0 && lastSpec > 0, `Krisen erzeugen heiße Aufträge (${seenHot.size}) und freie Fachkräfte (${lastSpec})`);
+    const hot = w.offers.find((o) => o.hotFrom) ?? (() => { const t = full(); releaseWork(t, R(3), 'Testfirma', 2, 1); w.applicants = t.applicants; return t.offers.find((o) => o.hotFrom); })();
+    assert(hot && !hot.isUrgentNotdienst && hot.expiresInDays === 4, 'heißer Auftrag: kein Notdienst, 4 Tage');
+    const sp = makeSpecialist({ day: 20 }, R(2), 'X'); assert(sp.certificates.length >= 3 && sp.fromFirm && 20 - sp.createdDay >= 14, 'freie Fachkraft: Zusatz-Zertifikate, verfällt nach 7 Tagen');
+    const wf = w.world.firms[0]; if (wf) { assert(liveCompetitor(w, wf.id)?.name === wf.name && worldCompetitors(w).every((c) => c.id.startsWith('w_')), 'Weltfirma als Konkurrent abrufbar (Tender-Bieter)'); }
+    // Weltfirmen bieten in Ausschreibungen mit
+    const t = full({ day: 5 }); t.world.firms = [0, 1, 2].map((i) => ({ id: `w_${i}`, name: `W${i}`, profile: 'GROSSOBJEKTE' as const, districtId: ds[0].id, foundedDay: 1, employees: 12, reputation: 60, priceMultiplier: 1, health: 80, status: 'AKTIV' as const }));
+    const te = { ...emps0[0], id: 'tz', certificates: ['BASIS'] as never[] }; t.employees = [t.employees[0], te]; let sawWorld = false;
+    for (let k = 0; k < 300 && !sawWorld; k++) { const o = { ...generateOffer(mulberry32(3000 + k), ds), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, isSubcontractFromCorp: undefined, expiresInDays: 5 }; if (!isPublicTender(o)) continue; const st = startTender(t, o, { pricingPackage: 'BASIS', hourlyRateNet: 30, brandId: o.requiresEco ? 'OEKOFROSCH' : 'KIEFER', phGroup: 'NEUTRAL', employeeId: 'tz', machineId: null, scheduledDays: [0, 2] } as never, R(k)); if ('session' in st) { sawWorld = st.session.bids.some((b) => b.competitorId.startsWith('w_')); if (sawWorld) { const adv = advanceTender(t, st.session, {}, R(k)); assert(!!adv.session, 'Tender-Runde mit Weltfirma läuft'); } } }
+    assert(sawWorld, 'Weltfirmen treten in Ausschreibungen als Bieter auf');
+  }
+  { // Abwerbung von Mitarbeitern
+    const s = full({ day: 20 }); const e = { ...emps0[0], id: 'pz', exhaustion: 90, morale: 40, loyalty: 30 }; s.employees = [s.employees[0], e]; s.contracts = [mk(s, 1, 'pz')];
+    let found: Message | undefined; for (let k = 0; k < 60 && !found; k++) { const t = cloneData(s); weeklyPoach(t, R(k), ); found = t.comms.inbox.find((m) => m.kind === 'EMP_POACH'); if (found) { s.comms = t.comms; } }
+    assert(found && found.actions.length === 3 && found.expiresDay === 24, 'überlasteter Mitarbeiter wird abgeworben (Nachricht mit Frist)');
+    const r1 = resolveMessage(s, found!.id, 'raise', R(1)); assert(r1.ok && r1.state.employees[1].hourlyGross === e.hourlyGross + 1.5 && r1.state.employees[1].loyalty === 45, 'Gehalt: bleibt, +1,50 €/h, Treue +15');
+    const r2 = resolveMessage(s, found!.id, 'release', R(1)); assert(r2.ok && r2.state.employees.length === 1 && r2.state.contracts[0].assignedEmployeeId === '', 'Ziehen lassen: Person weg, Vertrag unbesetzt');
+    const r3 = resolveMessage(s, found!.id, 'talk', R(1)); assert(r3.ok, 'Gespräch möglich'); const ex = cloneData(s); ex.day = 24; expireMessages(ex, R(2), () => undefined); assert(ex.employees.length === 1 && ex.comms.inbox.length === 0, 'Frist abgelaufen: schlechteste Reaktion (geht)');
+    const calm = full({ day: 20 }); calm.employees = [calm.employees[0], { ...emps0[0], exhaustion: 10, morale: 80, loyalty: 80 }]; for (let k = 0; k < 40; k++) weeklyPoach(calm, R(k)); assert(calm.comms.inbox.length === 0, 'zufriedene Mitarbeiter werden nicht abgeworben');
+    const early = full({ day: 5 }); early.employees = [early.employees[0], e]; for (let k = 0; k < 40; k++) weeklyPoach(early, R(k)); assert(early.comms.inbox.length === 0, 'keine Abwerbung in der Frühphase');
+  }
+  { // B2B: Aushilfe, Sammelbestellung, Gerätemiete, Aushilfe anfragen
+    const s = full({ day: 20 }); const e = { ...emps0[0], id: 'hz', exhaustion: 10, monthlyEarningsGross: 0 }; s.employees = [s.employees[0], e]; s.machines = [{ ...MACHINE_CATALOG[0], id: 'mm', condition: 80 } as never];
+    const kinds = new Set<string>(); const first: Record<string, Message> = {};
+    for (let k = 0; k < 400 && kinds.size < 3; k++) { const t = cloneData(s); b2bTick(t, R(k)); for (const m of t.comms.inbox) if (!kinds.has(m.kind) && m.kind !== 'PEER') { kinds.add(m.kind); first[m.kind] = m; (s.comms.inbox as Message[]).push(m); } }
+    assert(kinds.has('SUB_REQ') && kinds.has('JOINT_BUY') && kinds.has('MACHINE_RENT'), `B2B-Anfragen: Aushilfe, Sammelbestellung, Gerätemiete (${[...kinds].join(',')})`);
+    const sub = resolveMessage(s, first.SUB_REQ.id, 'help', R(1)); const inv = sub.state.invoices.find((i) => i.cat === 'B2B');
+    assert(sub.ok && inv && inv.amountNet === Number(first.SUB_REQ.data!.pay) && sub.state.employees[1].exhaustion > 10 && relOf(sub.state, first.SUB_REQ.firmId!) > relOf(s, first.SUB_REQ.firmId!), 'Aushilfe: Rechnung, Erschöpfung, Beziehung +');
+    const jb = resolveMessage(s, first.JOINT_BUY.id, 'join', R(1)); assert(jb.ok && jb.state.cash === s.cash - Number(first.JOINT_BUY.data!.cost) && jb.state.chemicals.reduce((a, c) => a + c.litersRemaining, 0) === s.chemicals.reduce((a, c) => a + c.litersRemaining, 0) + 30, 'Sammelbestellung: +30 L, Kasse −Preis');
+    const mr = resolveMessage(s, first.MACHINE_RENT.id, 'rent', R(1)); assert(mr.ok && mr.state.machines[0].condition === 72 && mr.state.invoices.some((i) => i.cat === 'B2B'), 'Gerätemiete: Verschleiß −8, Rechnung');
+    // Zahlungseingang landet im Journal (Kategorie Firmen-Kooperation), Invariante bleibt
+    let t = cloneData(sub.state); const startCash = t.cash; t.ledger = []; t.invoices = t.invoices.map((i) => ({ ...i, dueDay: t.day + 1 })); const rr = R(8); for (let i = 0; i < 6; i++) t = advanceShift(t, rr);
+    assert(t.ledger.some((x) => x.cat === 'REV_B2B' && x.amount > 0) && Math.abs(t.ledger.reduce((a, x) => a + x.amount, 0) - (t.cash - startCash)) < 1, 'B2B-Einnahme im Journal, Ledger-Invariante');
+    const tired = full({ day: 20 }); tired.employees = [tired.employees[0], { ...emps0[0], exhaustion: 70 }];
+    const aid = requestAid(tired); assert(aid.ok && aid.state.employees[1].exhaustion === 50 && aid.state.cash === tired.cash - AID_COST && aid.state.ledger.some((x) => x.cat === 'B2B_COST'), 'Aushilfe anfragen: Erschöpfung −20, Kosten gebucht');
+    assert(!requestAid(aid.state).ok && !requestAid(full({ day: 20 })).ok, 'Aushilfe: Abklingzeit / nur bei ausgelastetem Team');
+  }
+
+  // ---- Gewerkschaften ----
+  {
+    const s = full({ day: 40 }); const e = { ...emps0[0], id: 'uz', exhaustion: 20, hourlyGross: 14 }; s.employees = [s.employees[0], e]; s.contracts = [mk(s, 1, 'uz')];
+    const calm = strikeRisk(s).risk; const hot = full({ day: 40 }); hot.employees = [hot.employees[0], { ...e, exhaustion: 95 }]; hot.teamClimate = 10; hot.union.pressure = 90;
+    assert(strikeRisk(hot).risk > calm + 30 && strikeRisk(hot).risk <= 100 && strikeRisk(s).parts.length === 5, `Streik-Risiko steigt mit Druck/Überlastung (${calm} → ${strikeRisk(hot).risk})`);
+    const msgU = (kind: Message['kind'], extra: Partial<Message> = {}): Message => ({ id: 'u1', day: 40, channel: 'UNION', kind, icon: '✊', from: 'Gewerkschaft', title: 'x', text: '', actions: [{ id: 'accept', label: 'a' }], read: false, ...extra });
+    const withMsg = (m: Message, st: GameData = s) => { const t = cloneData(st); t.comms.inbox.push(m); return t; };
+    // Tarif
+    let t = withMsg(msgU('TARIFF', { data: { step: 0.5 } })); let r1 = resolveMessage(t, 'u1', 'accept', R(1));
+    assert(r1.ok && r1.state.employees[1].hourlyGross === 14.5 && r1.state.employees[0].hourlyGross === 0 && r1.state.union.tariffSteps === 1 && r1.state.union.wageBonus === 0.5 && r1.state.employees[1].morale > e.morale, 'Tarif übernehmen: +0,50 €/h für Angestellte (nicht für den Inhaber), Moral +');
+    t = withMsg(msgU('TARIFF', { data: { step: 0.5 }, actions: [{ id: 'negotiate', label: 'n' }, { id: 'decline', label: 'd' }] }));
+    const ok1 = resolveMessage(t, 'u1', 'negotiate', () => 0), bad1 = resolveMessage(t, 'u1', 'negotiate', () => 0.999); assert(ok1.state.employees[1].hourlyGross === 14.25 && bad1.state.employees[1].hourlyGross === 14 && bad1.state.union.pressure > s.union.pressure, 'Haustarif: Erfolg = halber Aufschlag, Misserfolg = Druck');
+    const dec = resolveMessage(t, 'u1', 'decline', R(1)); assert(dec.state.union.pressure === s.union.pressure + 12 && dec.state.union.relation === s.union.relation - 8, 'Ablehnen: Druck +12, Beziehung −8');
+    // Überstunden
+    const ov = full({ day: 40 }); ov.employees = [ov.employees[0], { ...e, exhaustion: 90 }];
+    t = withMsg(msgU('OVERTIME', { actions: [{ id: 'relief', label: 'r' }, { id: 'bonus', label: 'b' }, { id: 'dismiss', label: 'd' }] }), ov);
+    assert(resolveMessage(t, 'u1', 'relief', R(1)).state.employees[1].exhaustion === 75, 'Überstunden: Entlastung −15');
+    const bo = resolveMessage(t, 'u1', 'bonus', R(1)); assert(bo.state.cash === ov.cash - BONUS_PER_HEAD && bo.state.ledger.some((x) => x.cat === 'UNION' && x.amount === -BONUS_PER_HEAD), 'Überstunden-Zuschlag gebucht (Kategorie Gewerkschaft)');
+    // Auskunft
+    t = withMsg(msgU('DOCS', { actions: [{ id: 'open', label: 'o' }, { id: 'delay', label: 'd' }] }));
+    const clean = resolveMessage(t, 'u1', 'open', R(1)); assert(clean.state.union.relation === s.union.relation + 6, 'Auskunft: sauberer Betrieb → Beziehung +6');
+    const dirty = resolveMessage(withMsg(msgU('DOCS', { actions: [{ id: 'open', label: 'o' }] }), ov.employees[1].exhaustion >= 90 ? { ...ov, employees: [ov.employees[0], { ...e, exhaustion: 95 }] } : ov), 'u1', 'open', R(1)); assert(dirty.state.union.relation === s.union.relation - 6 && dirty.message.includes('Mängel'), 'Auskunft: Mängel → Beziehung −6, Ruf −1');
+    // Streik
+    t = withMsg(msgU('STRIKE', { expiresDay: 42, actions: [{ id: 'negotiate', label: 'n' }, { id: 'mediate', label: 'm' }, { id: 'sitout', label: 's' }] }));
+    const avert = resolveMessage(t, 'u1', 'negotiate', R(1)); assert(avert.state.union.strikeDay === null && avert.state.employees[1].hourlyGross === 14.4, 'Streik abwenden: +0,40 €/h');
+    const sit = resolveMessage(t, 'u1', 'sitout', R(1)); assert(sit.state.union.strikeDay === 42 && sit.state.union.strikes === 1, 'Aussitzen: Streiktag gesetzt');
+    const stk = { ...sit.state, day: 42, shift: 'FRUEH' as const }; const out = advanceShift(stk, R(3));
+    assert(out.shiftResults.length === 0 && out.log.some((l) => /Warnstreik/.test(l.text)) && out.contracts[0].satisfaction < stk.contracts[0].satisfaction - 9 && out.reputation < stk.reputation, 'Streiktag: Einsätze fallen aus, Zufriedenheit und Ruf leiden');
+    assert(calendarEvents(sit.state, 40, 45).some((x) => x.kind === 'UNION' && x.day === 42 && /Warnstreik/.test(x.label)), 'Kalender: Streiktag');
+    assert(dayCard(sit.state, 42).risks.some((x) => x.level === 'HOCH' && /Warnstreik/.test(x.text)), 'Tageskarte: Streik-Risiko');
+    assert(nextActions({ ...sit.state, day: 41 }).some((a) => a.id === 'strike' && a.tone === 'red'), '„Was jetzt?“: Streik morgen');
+    const after = cloneData({ ...sit.state, day: 43 }); unionTick(after, R(1), () => undefined); assert(after.union.strikeDay === null, 'Streiktag endet');
+    const me = resolveMessage(t, 'u1', 'mediate', R(1)); assert(me.ok && me.state.cash === s.cash - MEDIATION_FEE, 'Schlichtung kostet Gebühr');
+    // Stadt: Insolvenz → Fachkraft
+    t = withMsg(msgU('CITY', { data: { firm: 'Pleite GmbH' }, actions: [{ id: 'invite', label: 'i' }, { id: 'skip', label: 's' }] }));
+    const inv = resolveMessage(t, 'u1', 'invite', R(1)); assert(inv.state.applicants.some((a) => a.fromFirm === 'Pleite GmbH') && inv.state.union.relation > s.union.relation, 'Insolvenz: Fachkraft eingeladen');
+    // Frist: Standard-Reaktion
+    t = withMsg(msgU('TARIFF', { expiresDay: 40, data: { step: 0.5 } })); expireMessages(t, R(1), () => undefined); assert(t.comms.inbox.length === 0 && t.union.pressure > s.union.pressure && t.comms.history.length === 1, 'Fristablauf: Standard-Reaktion (Tarif abgelehnt)');
+    // Erzeugung: bei hohem Druck kommt ein Streik-Hinweis (nur in Stufe 3 und ab Tag 12)
+    const gen = (g: Partial<GameData>) => { for (let k = 0; k < 200; k++) { const x = full({ day: 40, ...g }); x.employees = hot.employees; x.teamClimate = 10; x.union.pressure = 100; unionTick(x, R(k), () => undefined); if (x.comms.inbox.some((m) => m.kind === 'STRIKE')) return x; } return null; };
+    const gs = gen({}); assert(gs && gs.comms.inbox.find((m) => m.kind === 'STRIKE')!.expiresDay === 42, 'Hohes Streikrisiko → Warnstreik-Hinweis mit 2 Tagen Frist');
+    assert(gen({ guidance: 'AUTO', day: 2 }) === null && gen({ day: 5 }) === null, 'Gewerkschaft: nicht in der Frühphase (Stufe/Tag)');
+    // Neu eingestellte Kräfte erhalten den geltenden Zuschlag
+    useGameStore.setState({ ...full({ day: 40 }), union: { ...initialUnion(), wageBonus: 0.5 }, applicants: [generateApplicant(R(4), 40)] }); const ap = useGameStore.getState().applicants[0]; useGameStore.getState().hireApplicant(ap.id);
+    assert(useGameStore.getState().employees.some((x) => x.name === ap.name && Math.abs(x.hourlyGross - (ap.desiredHourlyGross + 0.5)) < 0.011), 'Einstellung: Haustarif-Zuschlag wird übernommen'); useGameStore.getState().resetGame();
+  }
+
+  // ---- Kalender & Führung: nur bei Aktualität ----
+  {
+    const s = full({ day: 10 }); const snap = JSON.stringify(s);
+    s.offers = [{ ...mkOffer(2), hotFrom: 'Pleite GmbH', expiresInDays: 3 }]; s.applicants = [{ ...generateApplicant(R(1), 10), fromFirm: 'Pleite GmbH', createdDay: -4 }];
+    s.comms.inbox.push({ id: 'k1', day: 10, channel: 'B2B', kind: 'SUB_REQ', icon: '🧹', from: 'F', title: 'Hilfe', text: '', actions: [{ id: 'help', label: 'h' }], expiresDay: 11, read: false });
+    const ev = calendarEvents(s, 8, 20);
+    assert(ev.some((e) => e.kind === 'MARKET' && e.day === 13 && /Heißer Auftrag/.test(e.label)) && ev.some((e) => e.kind === 'MARKET' && /Fachkraft/.test(e.label)) && ev.some((e) => e.kind === 'COMMS' && e.day === 11 && e.tone === 'red'), 'Kalender: heiße Aufträge, Fachkräfte, Fristen von Nachrichten');
+    assert(JSON.stringify(s) !== snap && JSON.stringify(cloneData(s)) === JSON.stringify(s) && (() => { const a = JSON.stringify(s); calendarEvents(s, 0, 40); dayCard(s, 12); return JSON.stringify(s) === a; })(), 'Kalender/Tageskarte verändern den Zustand nicht');
+    const na = nextActions(s).find((a) => a.id === 'comms'); assert(na && na.tone === 'red' && na.tab === 'comms', '„Was jetzt?“: dringende Nachricht');
+    const calm = full({ day: 10 }); assert(!nextActions(calm).some((a) => a.id === 'comms' || a.id === 'strike'), '„Was jetzt?“: ohne Nachrichten keine Meldung');
+    s.contracts = [mk(s, 1, s.employees[1].id)]; assert(guideNext(s).urgent?.id === 'comms', 'guideNext zeigt Dringendes zuerst');
+  }
+
+  // ---- Migration & Invarianten über viele Tage ----
+  {
+    const mig = migrateData({ day: 5, cash: 100 } as Partial<GameData>);
+    assert(Array.isArray(mig.world.firms) && Array.isArray(mig.comms.inbox) && Array.isArray(mig.training) && mig.union.relation === 50 && mig.crew.bonds && mig.guidance === 'AUTO', 'Migration alter Spielstände ergänzt v1.7-Felder');
+    const part = migrateData({ union: { relation: 70 }, world: { firms: [] }, employees: [{ ...emps0[0], certificates: undefined as never }] } as unknown as Partial<GameData>); assert(part.union.relation === 70 && part.union.pressure === 20 && part.employees[0].certificates.includes('BASIS') && part.world.lastAid === -99, 'Teil-Stände werden mit Standardwerten vervollständigt');
+    let s = full({ day: 0, guidance: 'VOLL' }); const a = { ...emps0[0], id: 'i1' }, b = { ...emps0[1], id: 'i2' }, c2 = { ...emps0[2], id: 'i3' }; s.employees = [s.employees[0], a, b, c2];
+    s.contracts = [mk(s, 1, 'i1'), mk(s, 2, 'i2', 'TAG'), mk(s, 3, 'i3', 'SPAET'), mk(s, 4, 'founder')]; s.machines = []; s.ledger = []; const start = s.cash; const rr = R(2024); let maxAsk = 0, maxInfo = 0, msgs = 0, booked = 0;
+    for (let i = 0; i < 3 * 300; i++) {
+      s = advanceShift(s, rr);
+      for (const m of [...s.comms.inbox]) { msgs++; const act = autoAction(m); if (m.actions.length && act) { const res = resolveMessage(s, m.id, act, rr); if (res.ok) s = res.state; } }
+      if (i % 30 === 0 && booked < 4) { const e = s.employees.find((x) => x.id !== 'founder' && !x.certificates.includes('KUNDEN')); if (e) { const r = bookCourse(s, e.id, 'KUNDEN', s.day + 3); if (r.ok) { s = r.state; booked++; } } }
+      for (const c of s.contracts) if (!s.employees.some((e) => e.id === c.assignedEmployeeId) && c.assignedEmployeeId) c.assignedEmployeeId = s.employees[0].id;
+      maxAsk = Math.max(maxAsk, openAsks(s).length); maxInfo = Math.max(maxInfo, s.comms.inbox.filter((m) => !m.actions.length).length);
+      if (s.gameOver) break;
+    }
+    const allFinite = [s.cash, s.reputation, s.teamClimate, s.union.relation, s.union.pressure, s.union.wageBonus, ...s.employees.flatMap((e) => [e.morale, e.exhaustion, e.loyalty, e.hourlyGross])].every(Number.isFinite);
+    assert(allFinite && !/NaN/.test(JSON.stringify(s)), 'keine NaN nach 300 Tagen');
+    assert(Math.abs(s.ledger.reduce((x, e) => x + e.amount, 0) - (s.cash - start)) < 2, `Ledger-Invariante über 300 Tage mit Kursen, B2B, Tarif, Streik (Δ ${(s.ledger.reduce((x, e) => x + e.amount, 0) - (s.cash - start)).toFixed(2)})`);
+    assert(maxAsk <= MAX_OPEN_ASKS && maxInfo <= MAX_INFO && s.comms.history.length <= 40 && s.world.firms.length <= 12, `Begrenzungen eingehalten (Anfragen ≤ ${maxAsk}, Hinweise ≤ ${maxInfo}, ${msgs} Nachrichten verarbeitet)`);
+    assert(s.employees.every((e) => e.employmentType !== 'MINIJOB' || e.monthlyEarningsGross <= MINIJOB_LIMIT + 400), 'Minijob-Grenze nicht dauerhaft gesprengt');
+    ok(`Markt, Nachrichten, Team, Weiterbildung, Gewerkschaft, Kalender, Führung, Migration (${s.world.founded} Firmen gegründet, ${s.union.strikes} Streik(s), ${s.union.tariffSteps} Tarifstufe(n), ${booked} Kurse)`);
+  }
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

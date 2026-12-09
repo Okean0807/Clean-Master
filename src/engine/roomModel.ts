@@ -48,13 +48,16 @@ export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: Ch
   const emp = p.emp;
   let cross = emp ? clampN((55 - emp.stats.sorgfalt) / 200 + emp.exhaustion / 500 + (emp.traits.includes('SCHLAMPIG') ? 0.1 : 0), 0, 0.35) : 0.05;
   if (emp?.traits.includes('PERFEKTIONIST')) cross *= 0.3;
+  if (emp?.certificates.includes('RKI')) cross *= 0.6; // v1.7 Weiterbildung Hygiene
+  const phSafe = emp?.certificates.includes('CHEMIE') ? 0.6 : 1; // v1.7 Weiterbildung Chemie & pH
+  const machineSafe = !!emp?.certificates.includes('MASCHINEN');
   const hasRed = tpl.some((t) => t.color === 'ROT');
   return tpl.map((t) => {
     const share = t.share / total;
     const surface = t.surface ?? p.offer.surface;
     const compat = PH_COMPAT[surface][p.phGroup];
-    let dmg = compat === 'DAMAGE' ? 0.45 * dmgMod : compat === 'RISK' ? 0.1 * dmgMod : (surface === 'MARMOR_NATURSTEIN' || surface === 'PARKETT') ? 0.03 * dmgMod : 0;
-    if (aggressive && (surface === 'PARKETT' || surface === 'MARMOR_NATURSTEIN')) dmg += 0.1 + (100 - p.machine!.condition) / 500;
+    let dmg = compat === 'DAMAGE' ? 0.45 * dmgMod * phSafe : compat === 'RISK' ? 0.1 * dmgMod * phSafe : (surface === 'MARMOR_NATURSTEIN' || surface === 'PARKETT') ? 0.03 * dmgMod : 0;
+    if (aggressive && (surface === 'PARKETT' || surface === 'MARMOR_NATURSTEIN')) dmg += (0.1 + (100 - p.machine!.condition) / 500) * (machineSafe ? 0.5 : 1);
     if (!t.surface) dmg = Math.min(0.95, dmg / mainShare * share); // Hauptflächen teilen sich das Risiko eines Einsatzes
     const crossChance = t.color === 'GRUEN' && hasRed ? cross : 0;
     let flag: string | undefined;

@@ -10,6 +10,11 @@ import { book } from './ledger';
 import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
 import { autoPolicy, resolveEvent } from './events';
 import { mulberry32, type Rng } from './rng';
+import { initialWorld } from './worldTypes';
+import { autoAction, resolveMessage } from './comms';
+import { initialComms } from './commsCore';
+import { initialUnion } from './union';
+import { initialCrew } from './crew';
 
 export interface EconomyResult {
   seed: number;
@@ -44,7 +49,7 @@ export function newEconomyState(seed: number): { s: GameData; r: Rng } {
     applicants: Array.from({ length: 5 }, () => generateApplicant(r, 0)),
     offers: Array.from({ length: 6 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), guidance: 'AUTO', marketing: [], officeStaff: [],
     fleet: [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -58,6 +63,8 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   const premiseMax = HQ_PREMISES[s.hq!.premiseType].maxContracts;
   // Ereignisse: Standard-Strategie des Bots (Beschwerde → Entgegenkommen, Kontrolle → kooperieren)
   for (const e of [...s.events]) Object.assign(s, resolveEvent(s, e.id, autoPolicy(e), r).state);
+  // v1.7: Nachrichten (Team, Firmen, Gewerkschaft) – der Bot wählt jeweils die gute Standard-Aktion
+  for (const m of [...(s.comms?.inbox ?? [])]) { const act = autoAction(m); if (m.actions.length && act) Object.assign(s, resolveMessage(s, m.id, act, r).state); }
   // Chemie nachkaufen (bedarfsorientiert, nie Notkauf nötig)
   for (const c of s.contracts) {
     const need = chemLitersNeeded(s, c.offer, c.selectedBrand);
@@ -110,7 +117,9 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   const projectedHours = crew.reduce((a, e) => a + e.monthlyHoursWorked, 0) / monthFrac / crew.length;
   if (state.missedForCapacity >= 3 && projectedHours > 90 && s.cash > 4000 && s.employees.length < 8 && s.applicants.length) {
     const best = [...s.applicants].sort((a, b) => avgStat(b) / b.desiredHourlyGross - avgStat(a) / a.desiredHourlyGross)[0];
-    s.employees.push(applicantToEmployee(best, 'TEILZEIT'));
+    const hired = applicantToEmployee(best, 'TEILZEIT');
+    hired.id = `emp_bot${s.employees.length}_${s.day}_${Math.floor(r() * 1e6)}`;
+    s.employees.push(hired);
     s.applicants = s.applicants.filter((a) => a.id !== best.id);
     state.missedForCapacity = 0;
   }

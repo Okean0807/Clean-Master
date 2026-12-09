@@ -7,6 +7,10 @@ import type { GameData } from '../types/state';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
+import { markRead, resolveMessage } from '../engine/comms';
+import { bookCourse, cancelCourse, type CourseId } from '../engine/training';
+import { requestAid } from '../engine/world';
+import { useSettingsStore } from './useSettingsStore';
 import { advanceShift, buildNeeds, firmSubCut, SHIFTS } from '../engine/simulation';
 import { planTour } from '../engine/routing';
 import { shiftGear } from '../engine/guide';
@@ -18,12 +22,16 @@ import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../en
 import { startingCash } from '../engine/scenarios';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
 import { chance, clamp, uid } from '../engine/rng';
+import { initialWorld } from '../engine/worldTypes';
+import { initialComms } from '../engine/commsCore';
+import { initialUnion } from '../engine/union';
+import { initialCrew } from '../engine/crew';
 
 export const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
-  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [],
+  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), guidance: 'AUTO',
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
 });
 
@@ -48,6 +56,11 @@ interface GameActions {
   resetGame: () => void;
   advanceShifts: (n: number) => void;
   resolveEvent: (eventId: string, optionId: string) => ActionResult;
+  resolveMessage: (id: string, actionId: string) => ActionResult;
+  markCommsRead: () => void;
+  bookCourse: (empId: string, courseId: CourseId, startDay: number) => ActionResult;
+  cancelCourse: (id: string) => ActionResult;
+  requestAid: () => ActionResult;
   hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>) => ActionResult;
   rejectApplicant: (id: string) => void;
   fireEmployee: (id: string) => void;
@@ -125,7 +138,7 @@ export const useGameStore = create<GameStore>()(
       resetGame: () => set({ ...initialData() }),
 
       advanceShifts: (n) => {
-        let s = get() as GameData;
+        let s = { ...(get() as GameData), guidance: useSettingsStore.getState().guidance }; // Einsteiger-Stufe in den Zustand spiegeln (steuert Nachrichten)
         for (let i = 0; i < n && !s.gameOver; i++) {
           const before = { ev: s.events.length, poach: s.poaching.length, zus: s.zusatz.length, log: s.log.length ? s.log[0] : null, won: !!s.victory };
           s = advanceShift(s);
@@ -133,6 +146,28 @@ export const useGameStore = create<GameStore>()(
           if (n > 1 && (s.events.length > before.ev || s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || (s.log[0] !== before.log && s.log[0]?.type === 'DANGER'))) break;
         }
         set(s);
+      },
+
+      resolveMessage: (id, actionId) => {
+        const res = resolveMessage(get() as GameData, id, actionId, Math.random);
+        if (res.ok) set(res.state);
+        return res.ok ? ok(res.message) : fail(res.message);
+      },
+      markCommsRead: () => { const s = get() as GameData; const n = markRead(s); if (n !== s) set({ comms: n.comms }); },
+      bookCourse: (empId, courseId, startDay) => {
+        const res = bookCourse(get() as GameData, empId, courseId, startDay);
+        if (res.ok) set(res.state);
+        return res.ok ? ok(res.message) : fail(res.message);
+      },
+      cancelCourse: (id) => {
+        const res = cancelCourse(get() as GameData, id);
+        if (res.ok) set(res.state);
+        return res.ok ? ok(res.message) : fail(res.message);
+      },
+      requestAid: () => {
+        const res = requestAid(get() as GameData);
+        if (res.ok) set(res.state);
+        return res.ok ? ok(res.message) : fail(res.message);
       },
 
       resolveEvent: (eventId, optionId) => {
@@ -147,6 +182,7 @@ export const useGameStore = create<GameStore>()(
         if (!a) return fail('Bewerber nicht mehr verfügbar.');
         if (s.employees.length >= 12) return fail('Maximal 12 Mitarbeiter in dieser Version.');
         const emp = applicantToEmployee(a, type);
+        if (s.union?.wageBonus) emp.hourlyGross = Math.round((emp.hourlyGross + s.union.wageBonus) * 100) / 100; // v1.7: geltender Haustarif-Zuschlag
         set({ employees: [...s.employees, emp], applicants: s.applicants.filter((x) => x.id !== id), log: [{ day: s.day, type: 'SUCCESS' as const, text: `${emp.name} eingestellt (${emp.employmentType}).` }, ...s.log].slice(0, 120) });
         return ok(`${emp.name} eingestellt.`);
       },

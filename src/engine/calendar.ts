@@ -9,11 +9,13 @@ import { AUTHORITY_LABEL } from './events';
 import { conflicts } from './routing';
 import { COMPACT_KG, needsKey, holderKey } from './loadout';
 import { chemLitersNeeded } from './simulation';
+import { COURSES, trainingOf } from './training';
+import { BOND, pairKey } from './crew';
 
-export type CalKind = 'INCOME' | 'MONTH_END' | 'URGENT' | 'TENDER' | 'INSPECTION' | 'STAFF' | 'SHIFTS';
+export type CalKind = 'INCOME' | 'MONTH_END' | 'URGENT' | 'TENDER' | 'INSPECTION' | 'STAFF' | 'SHIFTS' | 'TRAINING' | 'MARKET' | 'UNION' | 'COMMS';
 export type CalTone = 'green' | 'red' | 'amber' | 'sky' | 'violet' | 'slate';
 export interface CalEvent { id: string; day: number; kind: CalKind; icon: string; label: string; amount?: number; tone: CalTone; tab?: TabId }
-export const KIND_LABEL: Record<CalKind, string> = { INCOME: 'Zahlungseingang', MONTH_END: 'Monatsabschluss', URGENT: 'Frist / dringend', TENDER: 'Ausschreibung', INSPECTION: 'Behörde', STAFF: 'Personal', SHIFTS: 'Einsätze' };
+export const KIND_LABEL: Record<CalKind, string> = { INCOME: 'Zahlungseingang', MONTH_END: 'Monatsabschluss', URGENT: 'Frist / dringend', TENDER: 'Ausschreibung', INSPECTION: 'Behörde', STAFF: 'Personal', SHIFTS: 'Einsätze', TRAINING: 'Weiterbildung', MARKET: 'Markt', UNION: 'Gewerkschaft', COMMS: 'Nachricht' };
 
 /** Verträge, die an diesem Tag stattfinden (einmalige nur heute; Partner-Einsätze zählen nicht als eigene Fahrt). */
 export function visitsOn(s: Pick<GameData, 'contracts' | 'day'>, day: number): ActiveContract[] {
@@ -37,7 +39,17 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
     if (!inR(d)) continue;
     if (o.isUrgentNotdienst) out.push({ id: `nd_${o.id}`, day: d, kind: 'URGENT', icon: '🚨', label: `Notdienst-Anfrage läuft ab: ${o.clientName}`, tone: 'red', tab: 'jobs' });
     else if (isPublicTender(o)) out.push({ id: `td_${o.id}`, day: d, kind: 'TENDER', icon: '🏛', label: `Ausschreibung endet: ${o.clientName}`, tone: 'violet', tab: 'jobs' });
+    else if (o.hotFrom) out.push({ id: `hot_${o.id}`, day: d, kind: 'MARKET', icon: '🔥', label: `Heißer Auftrag verfällt: ${o.clientName} (frei von ${o.hotFrom})`, tone: 'amber', tab: 'jobs' });
   }
+  // v1.7 Markt: freie Fachkräfte, Kurse, Nachrichten mit Frist, Streik, Schichttausch
+  for (const a of s.applicants) if (a.fromFirm && inR(a.createdDay + 21)) out.push({ id: `sp_${a.id}`, day: a.createdDay + 21, kind: 'MARKET', icon: '🧑‍🔧', label: `Fachkraft aus ${a.fromFirm} nur noch kurz verfügbar: ${first(a.name)}`, tone: 'sky', tab: 'staff' });
+  for (const t of s.training ?? []) {
+    const c = COURSES[t.courseId]; const e = s.employees.find((x) => x.id === t.empId);
+    for (let d = Math.max(from, t.startDay); d <= Math.min(to, t.endDay); d++) out.push({ id: `trn_${t.id}_${d}`, day: d, kind: 'TRAINING', icon: c.icon, label: `Kurs „${c.label}“: ${e ? first(e.name) : '–'} (Tag ${d - t.startDay + 1}/${c.days}, ganztägig)`, tone: 'violet', tab: 'train' });
+  }
+  for (const m of s.comms?.inbox ?? []) if (m.actions.length && m.expiresDay !== undefined && inR(m.expiresDay)) out.push({ id: `msg_${m.id}`, day: m.expiresDay, kind: m.channel === 'UNION' ? 'UNION' : 'COMMS', icon: m.icon, label: `Frist: ${m.title}`, tone: m.expiresDay - s.day <= 1 ? 'red' : m.channel === 'UNION' ? 'amber' : 'sky', tab: 'comms' });
+  if (s.union?.strikeDay != null && inR(s.union.strikeDay)) out.push({ id: 'strike', day: s.union.strikeDay, kind: 'UNION', icon: '🚩', label: 'Warnstreik: das Team bleibt zu Hause', tone: 'red', tab: 'comms' });
+  for (const w of s.crew?.swaps ?? []) if (inR(w.day)) { const c = s.contracts.find((x) => x.id === w.contractId); out.push({ id: `swp_${w.id}`, day: w.day, kind: 'STAFF', icon: '🔁', label: `Schichttausch: ${first(s.employees.find((e) => e.id === w.empId)?.name ?? '–')} → ${first(s.employees.find((e) => e.id === w.subId)?.name ?? '–')}${c ? ` (${c.offer.clientName})` : ''}`, tone: 'sky', tab: 'cal' }); }
   if (s.tender && inR(s.day)) out.push({ id: 'tender_now', day: s.day, kind: 'TENDER', icon: '🏛', label: `Ausschreibung läuft (Runde ${s.tender.round}/3)`, tone: 'violet', tab: 'jobs' });
   for (const i of s.inspections) if (inR(i.dueDay)) out.push({ id: `in_${i.id}`, day: i.dueDay, kind: 'INSPECTION', icon: '🔍', label: `${i.followUp ? 'Nachkontrolle' : 'Kontrolle'}: ${AUTHORITY_LABEL[i.authority]}${i.prepared ? ' (vorbereitet)' : ''}`, tone: i.prepared ? 'sky' : 'amber', tab: 'events' });
   // Einsätze und Personal-Hinweise (reine Lebensumstände, keine Wertung)
@@ -71,7 +83,8 @@ export function dayCard(s: GameData, day: number): DayCard {
     return { day, past, today: false, visits: [], staff: [], income: l.filter((e) => e.amount > 0).reduce((a, e) => a + e.amount, 0), expense: -l.filter((e) => e.amount < 0).reduce((a, e) => a + e.amount, 0), billing: 0, risks: [], events };
   }
   const vs = visitsOn(s, day);
-  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === c.assignedEmployeeId)?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift] }));
+  const swapOf = (c: ActiveContract) => (s.crew?.swaps ?? []).find((w) => w.day === day && w.contractId === c.id);
+  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === (swapOf(c)?.subId ?? c.assignedEmployeeId))?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift] }));
   const staff = [...new Set(visits.map((v) => v.empName))];
   const income = events.filter((e) => e.kind === 'INCOME').reduce((a, e) => a + (e.amount ?? 0), 0);
   const billing = vs.reduce((a, c) => a + c.estimatedHoursPerVisit * c.agreedHourlyRateNet, 0);
@@ -94,6 +107,17 @@ export function dayCard(s: GameData, day: number): DayCard {
   if (vs.length && s.fleet.length === 0) risks.push({ level: 'INFO', text: 'Kein Fahrzeug: Wegezeiten sind ×1,7 länger', tab: 'office' });
   if (vs.length && s.fleet.some((v) => v.condition < 25)) risks.push({ level: 'WARN', text: 'Fahrzeug stark verschlissen – Pannenrisiko', tab: 'plan' });
   for (const sh of ['FRUEH', 'TAG', 'SPAET'] as const) { const bad = conflicts(vs.filter((c) => c.offer.requiredShift === sh)); bad.forEach((id) => risks.push({ level: 'HOCH', text: `${first(s.employees.find((e) => e.id === id)?.name ?? '–')} ist in der ${SHIFT_LABEL[sh]} doppelt verplant`, tab: 'plan' })); }
+  // v1.7: Streik, Kurse, Paare im Team
+  if (vs.length && s.union?.strikeDay === day) risks.push({ level: 'HOCH', text: 'Warnstreik: Alle Einsätze mit Angestellten fallen aus', tab: 'comms' });
+  for (const c of vs) { const e = s.employees.find((x) => x.id === (swapOf(c)?.subId ?? c.assignedEmployeeId)); const t = e && trainingOf(s, e.id, day); if (e && t) risks.push({ level: 'HOCH', text: `${first(e.name)} ist im Kurs „${COURSES[t.courseId].label}“ – ${c.offer.title} fällt aus`, tab: 'train' }); }
+  for (const sh of ['FRUEH', 'TAG', 'SPAET'] as const) {
+    const ids = [...new Set(vs.filter((c) => c.offer.requiredShift === sh).map((c) => swapOf(c)?.subId ?? c.assignedEmployeeId).filter(Boolean))];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const b = s.crew?.bonds?.[pairKey(ids[i], ids[j])] ?? 0; const n = (id: string) => first(s.employees.find((e) => e.id === id)?.name ?? '–');
+      if (b <= BOND.bad) risks.push({ level: 'WARN', text: `${n(ids[i])} & ${n(ids[j])} (Konflikt) arbeiten beide in der ${SHIFT_LABEL[sh]} – lieber trennen`, tab: 'staff' });
+      else if (b >= BOND.good) risks.push({ level: 'INFO', text: `${n(ids[i])} & ${n(ids[j])} sind in der ${SHIFT_LABEL[sh]} ein eingespieltes Duo (ca. 3 % schneller)`, tab: 'staff' });
+    }
+  }
   const closing = events.find((e) => e.kind === 'MONTH_END');
   if (closing && s.cash + income + billing < -(closing.amount ?? 0)) risks.push({ level: 'HOCH', text: `Zum Monatsabschluss (≈ ${Math.round(-(closing.amount ?? 0))} €) reicht die Kasse voraussichtlich nicht`, tab: 'books' });
   for (const e of s.employees.filter((x) => x.childrenCount > 0 && vs.some((c) => c.assignedEmployeeId === x.id))) risks.push({ level: 'INFO', text: `${first(e.name)}: Kinderbetreuung – seltene Ausfälle möglich (Lebensumstand, keine Wertung)`, tab: 'staff' });

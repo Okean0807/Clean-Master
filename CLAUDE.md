@@ -77,6 +77,15 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Visuals (`components/Visuals.tsx`, `Hint.tsx`):** `RoomScene` (SVG je ServiceType), `ReqIcons`, `PhScale`, `NoiseGauge`, `SectorChip`, `Avatar` (Stimmung aus Erschöpfung/Moral, nur enthüllte Negativ-Eigenschaften als Plakette), `BackpackSvg`/`VehicleSvg`; `Hint` = „?“-Karte am Bildschirmrand. `LoadoutPanel`: Schicht-Check mit fehlenden Teilen, „Doch einpacken“/„Alles ergänzen“ (`topUpLoad`, `missingItems`).
 - Stufe 1 blendet Detail-Kennzahlen, Personal/Lager/Büro/Buchhaltung/Markt aus; Planung zeigt nur „Rucksack & Fahrzeug“ (manuelles Packen/Routen ab Stufe 3). `Badge` bricht lange Texte um (Mobile-Overflow).
 
+## v1.7 — Lebendige Stadt, Kommunikation, Weiterbildung, Gewerkschaft
+- **Welt (`engine/world.ts`, `worldTypes.ts`):** `GameData.world` mit `WorldFirm` (Profile DUMPING/GROSSOBJEKTE/SPEZIAL/UNZUVERLAESSIG; Status AKTIV/KRISE/INSOLVENT; Gesundheit als Random Walk), Beziehung `world.rel` → Haltung (≤−25 KONKURRENT, ≥35 PARTNER). `worldTick` täglich, `updateRelations` monatlich, `weeklyPoach`/`b2bTick` wöchentlich. Krisen → heiße Aufträge (`hotFrom`, 4 Tage) und freie Spezialisten (`fromFirm`). Weltfirmen nehmen an Ausschreibungen teil; `liveCompetitor` fällt auf Weltfirmen zurück.
+- **Nachrichten (`commsCore.ts`, `comms.ts`, `CommsView`):** `GameData.comms.inbox`; Info vs. Anfragen mit `actions`, `expiresDay`, `defaultAction` (schlechteste Wahl bei Ablauf), `autoAction` (Bot). Limits MAX_OPEN_ASKS=5, MAX_INFO=10, Verlauf 40. Kanäle TEAM/MARKT/B2B/GEWERKSCHAFT, gesteuert über `engine/stage.ts` (`GameData.guidance`): Stufe 1 keine, Stufe 2 nur Infos TEAM/MARKT, Stufe 3 alles, Gewerkschaft ab Tag 12.
+- **Crew (`crew.ts`):** Bindungen aus deterministischem Hash der IDs; ≥40 → Dauer ×0,97 + Moral; ≤−40 → ×1,04, Moral −1,2; Konflikte (Mediation 120 €), Schichttausch (`crew.swaps`, `activeSwap`), Weiterbildungswünsche.
+- **Weiterbildung (`training.ts`, `WeiterbildungView`, `Certs.tsx`):** Kurse CHEMIE/HYGIENE/HOEHE/MASCHINEN/KUNDEN/PSA, 1–3 Tage, Kosten + 6 bezahlte Std./Tag, Ledger `TRAINING`, Storno 50 %; Zertifikate/Wertesteigerung wirken in `runVisit`, Ausschreibungen, Passports, Kalender, Avatar. Mitarbeiter im Kurs fallen aus.
+- **Gewerkschaft (`union.ts`):** Beziehung, Druck, Tarifstufen (`wageBonus`), `strikeRisk`; Nachrichten TARIFF/OVERTIME/DOCS/STRIKE/CITY; Streiktag = Angestellte fehlen (Zufriedenheit −10, Treue −6, Ruf −0,3). Ledger `UNION`, `B2B_COST`, `REV_B2B`.
+- Kalender/`dayCard`/`nextActions` zeigen neue Termine ohne Mutation. `migrateData` (SAVE_VERSION 1.7) ergänzt `world`, `comms`, `crew`, `union`, Training. `cloneData` in `engine/clone.ts`.
+- Bot: Mitarbeiter-IDs im Wirtschaftsbot aus dem Seed-RNG → Ergebnisse deterministisch (n=24: Marge 9,9 %). Ledger-Invariante auch über 300 Tage getestet.
+
 ## Roadmap (offen)
 1. Gerät/Tuchwechsel und Raum-Reihenfolge als Spieler-Entscheidung statt Zufall/Priorität. Mehrere Fahrzeuge gleichzeitig mit festen Fahrern/Crews.
 2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Gegenangebote auch bei Ausschreibungen/Vertragsverlängerung.

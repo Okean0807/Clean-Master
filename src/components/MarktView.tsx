@@ -3,6 +3,8 @@ import { COMPETITORS } from '../data/catalog';
 import { checkBuyout } from '../engine/tenderEngine';
 import { useGameStore } from '../store/useGameStore';
 import { Badge, Btn, Card, PageHeader, Term, eur } from './ui';
+import { firmViews } from '../engine/world';
+import { STANCE_LABEL } from '../engine/worldTypes';
 
 const TIER = { DUMPING: 'Dumping', SUB_PARTNER: 'Subunternehmer', FAMILIENBETRIEB: 'Familienbetrieb', SPEZIALIST: 'Spezialist', KONZERN: 'Konzern' } as const;
 const TIER_TONE = { DUMPING: 'red', SUB_PARTNER: 'sky', FAMILIENBETRIEB: 'green', SPEZIALIST: 'violet', KONZERN: 'amber' } as const;
@@ -11,9 +13,27 @@ const trend = (a: number, b: number) => (a > b ? <span className="text-emerald-4
 export default function MarktView() {
   const s = useGameStore();
   const firms = liveCompetitors(s);
+  const views = firmViews(s);
+  const stanceOfId = (id: string) => views.find((v) => v.id === id);
+  const wf = views.filter((v) => v.kind === 'WORLD');
+  const hot = s.offers.filter((o) => o.hotFrom).length;
   return (
     <div>
       <PageHeader title="🏆 Konkurrenz & Übernahmen (M&A)" hint="Hier siehst du die Konkurrenz und kannst Firmen kaufen. Für Fortgeschrittene.">Übernommene Firmen scheiden aus Ausschreibungen aus, liefern 50 % ihres Monatsgewinns und arbeiten als <Term k="Subunternehmer" /> für nur 10 % Abzug. Dumping-Firmen zu kaufen schadet dem Ruf.</PageHeader>
+      {wf.length > 0 && (
+        <Card className="mb-4" title="🏙 Lebendige Stadt" subtitle={`Neue Firmen kommen und gehen${hot ? ` · ${hot} heiße Anfrage(n) im Aufträge-Tab (🔥)` : ''}`}>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {wf.map((v) => (
+              <div key={v.id} className={`subcard p-2.5 text-sm ${v.status === 'INSOLVENT' ? 'opacity-50' : ''}`}>
+                <div className="flex flex-wrap items-center gap-1.5"><b>{v.icon} {v.name}</b></div>
+                <div className="mt-1 flex flex-wrap gap-1"><Badge tone="slate">{v.label}</Badge><Badge tone={STANCE_LABEL[v.stance].tone}>{STANCE_LABEL[v.stance].icon} {STANCE_LABEL[v.stance].label}</Badge>{v.status === 'KRISE' && <Badge tone="amber">⚠ in der Krise</Badge>}{v.status === 'INSOLVENT' && <Badge tone="red">insolvent</Badge>}</div>
+                <div className="mt-1 text-xs text-slate-400">{v.text}</div>
+                <div className="mt-1 text-xs text-slate-300">Ruf {v.reputation} · Preis ×{v.priceMultiplier.toFixed(2)} · {v.employees} MA · seit Tag {(v.since ?? 0) + 1}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {firms.map((f) => {
           const base = COMPETITORS.find((x) => x.id === f.id)!;
@@ -26,6 +46,7 @@ export default function MarktView() {
               title={<span className="flex flex-wrap items-center gap-1.5">{f.name}<Badge tone={TIER_TONE[f.tier]}>{TIER[f.tier]}</Badge></span>} subtitle={f.specialty}>
               <div className="mb-2 flex flex-wrap gap-1">
                 {owned && <Badge tone="green">in Besitz</Badge>}
+                {!owned && !f.acquiredBy && stanceOfId(f.id) && <Badge tone={STANCE_LABEL[stanceOfId(f.id)!.stance].tone} title={`Beziehung ${stanceOfId(f.id)!.rel}`}>{STANCE_LABEL[stanceOfId(f.id)!.stance].icon} {STANCE_LABEL[stanceOfId(f.id)!.stance].label}</Badge>}
                 {buyer && <Badge>von {buyer.name} übernommen</Badge>}
                 {!f.acquiredBy && live?.mood === 'AGGRESSIV' && <Badge tone="red" title="Preissenkung und aggressives Abwerben">Preiskampf</Badge>}
                 {!f.acquiredBy && (live?.grudge ?? 0) > 0 && <Badge tone="amber" title="Groll gegen dich – wirbt häufiger deine Kunden ab">Groll {live!.grudge}</Badge>}

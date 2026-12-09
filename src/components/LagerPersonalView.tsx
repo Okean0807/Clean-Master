@@ -4,6 +4,7 @@ import { NEGATIVE_TRAITS, TRAIT_LABEL } from '../engine/applicantGenerator';
 import { Bar, Badge, Btn, Card, Empty, PageHeader, Term, eur, pct } from './ui';
 import type { EmployeeStats, EmploymentType } from '../types/game';
 import { ECON } from '../engine/simulation';
+import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
 import Hint from './Hint';
 
@@ -35,7 +36,7 @@ export default function LagerPersonalView() {
                   <div className="mt-2 flex flex-wrap gap-1">
                     <Badge>🗣 Deutsch {a.languageLevel}</Badge><Badge tone={a.hasDrivingLicense ? 'green' : 'slate'}>{a.hasDrivingLicense ? '🚗 Führerschein' : 'kein Führerschein'}</Badge>
                     {a.hasFamily && <Badge tone="slate" title={a.familyNote}>👪 {a.childrenCount > 0 ? `${a.childrenCount} Kind(er)` : 'Familie'}</Badge>}
-                    {a.certificates.map((c) => <Badge key={c} tone="sky">🎓 {c}</Badge>)}
+                    <CertBadges certs={a.certificates} />{a.fromFirm && <Badge tone="amber" title="Fachkraft aus einer Firma in Schwierigkeiten – nur kurz verfügbar">🧑‍🔧 frei von {a.fromFirm}</Badge>}
                     {a.visibleTraits.filter((tr) => !NEGATIVE_TRAITS.has(tr)).map((tr) => <Badge key={tr} tone="green">✓ {TRAIT_LABEL[tr]}</Badge>)}
                   </div>
                   <div className="mt-1 text-xs text-slate-500">{a.familyNote} · ✉ {a.coverLetterHint}</div>
@@ -76,7 +77,8 @@ export default function LagerPersonalView() {
                   {e.revealedTraits.map((t) => <Badge key={t} tone={NEGATIVE_TRAITS.has(t) ? 'red' : 'green'}>{TRAIT_LABEL[t]}</Badge>)}
                   {e.traits.length > e.revealedTraits.length && <Badge title="Zeigt sich mit der Zeit im Betrieb">❓ verborgene Eigenschaft</Badge>}
                   {e.childrenCount > 0 && <Badge tone="slate" title="Lebensumstand – keine Auswirkung auf Qualität oder Tempo">👪 {e.childrenCount} Kind(er)</Badge>}
-                  {e.certificates.map((c) => <Badge key={c} tone="sky">🎓 {c}</Badge>)}
+                  <CertBadges certs={e.certificates} />
+                  {(s.training ?? []).filter((t) => t.empId === e.id).map((t) => <Badge key={t.id} tone="violet">{t.startDay <= s.day ? `📚 im Kurs bis Tag ${t.endDay + 1}` : `📅 Kurs ab Tag ${t.startDay + 1}`}</Badge>)}
                   {e.warningsCount > 0 && <Badge tone="red">Abmahnungen {e.warningsCount}</Badge>}
                 </div>
                 <details className="mt-2 text-xs"><summary className="cursor-pointer text-sky-400">Fähigkeiten anzeigen</summary>

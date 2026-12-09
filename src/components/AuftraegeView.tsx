@@ -8,6 +8,7 @@ import { ECON, chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelM
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { ChemPassportView } from './Passport';
 import { ReqIcons, RoomScene } from './Visuals';
+import { CERT_LABEL, hasCert, relevantCerts } from '../engine/training';
 import Hint from './Hint';
 import { TIME, timeBudgetHours } from '../engine/roomModel';
 import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counterOffers';
@@ -78,6 +79,8 @@ function OfferRow({ offer }: { offer: JobOffer }) {
         {offer.requiresHeightCert && <Badge tone="amber">Höhenschein</Badge>}
         {offer.maxNoiseDb !== undefined && <Badge tone="amber">≤ {offer.maxNoiseDb} dB</Badge>}
         {pub && <Badge tone="sky">🏛 Ausschreibung · 3 Runden</Badge>}
+        {offer.hotFrom && <Badge tone="amber" title={`Frei geworden bei ${offer.hotFrom} – weniger Konkurrenz (Zuschlag-Chance +12 %)`}>🔥 heiß · frei von {offer.hotFrom}</Badge>}
+        {relevantCerts(offer).map((c) => <Badge key={c} tone={hasCert(emp, c) ? 'green' : 'slate'} title={hasCert(emp, c) ? 'Zugewiesene Person hat das Zertifikat' : 'Hilft bei diesem Auftrag – Kurs im Tab Weiterbildung'}>{CERT_LABEL[c].icon} {CERT_LABEL[c].label}{hasCert(emp, c) ? ' ✓' : ''}</Badge>)}
         {sub && <Badge tone="violet">Konzern-Subauftrag · Festpreis</Badge>}
         <Badge>{offer.areaM2} m²</Badge><Badge>{SHIFT_LABEL[offer.requiredShift]}</Badge>
         <Badge>{offer.frequencyPerWeek === 0 ? 'einmalig' : `${offer.frequencyPerWeek}×/Woche (${wd})`}</Badge>
