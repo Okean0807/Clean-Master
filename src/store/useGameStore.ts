@@ -1,6 +1,10 @@
 import { initialSuppliers, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
 import { UPGRADES, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
 import { worksOnFire } from '../engine/betriebsrat';
+import { cloneData } from '../engine/clone';
+import { PROTOCOLS, CLOTH_REBUY, type ProtocolId } from '../engine/protocol';
+import { answerRenewal as answerRenewalEngine, type RenewalAction, type RenewalCounter } from '../engine/renewals';
+import { doWorksAction, type WorksActionId } from '../engine/betriebsrat';
 import { sellFirm as sellFirmEngine } from '../engine/valuation';
 import { answerTenderCounter, type TenderCounterChoice } from '../engine/tenderCounter';
 import { optionLoyalty, optionPriceFactor, withOptions } from '../engine/serviceOptions';
@@ -40,7 +44,7 @@ export const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
-  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, guidance: 'AUTO',
+  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], guidance: 'AUTO',
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
 });
 
@@ -113,6 +117,10 @@ interface GameActions {
   answerTenderCounter: (choice: TenderCounterChoice) => ActionResult;
   sellFirm: (buyerId: string) => ActionResult;
   setFounderFace: (face: FaceSpec) => void;
+  setProtocol: (contractId: string, p: ProtocolId) => ActionResult;
+  setClothPlan: (contractId: string, plan: 'WASCHEN' | 'NACHKAUFEN' | null) => ActionResult;
+  answerRenewal: (renId: string, action: RenewalAction, counter?: RenewalCounter) => ActionResult;
+  worksAction: (id: WorksActionId) => ActionResult;
 }
 export type GameStore = GameData & GameActions;
 
@@ -499,6 +507,25 @@ export const useGameStore = create<GameStore>()(
         set(res.state); return ok(res.message);
       },
       setFounderFace: (face) => set({ founderFace: face }),
+      setProtocol: (contractId, p) => {
+        const s = get(); const c = s.contracts.find((x) => x.id === contractId); if (!c) return fail('Vertrag nicht gefunden.');
+        if (!(p in PROTOCOLS)) return fail('Unbekanntes Protokoll.');
+        set({ contracts: s.contracts.map((x) => (x.id === contractId ? { ...x, hygieneMiss: 0, offer: { ...x.offer, protocol: p === 'STANDARD' ? undefined : p } } : x)) });
+        return ok(`Protokoll „${PROTOCOLS[p].label}“ für ${c.offer.clientName}.`);
+      },
+      setClothPlan: (contractId, plan) => {
+        const s = get(); if (!s.contracts.some((x) => x.id === contractId)) return fail('Vertrag nicht gefunden.');
+        set({ contracts: s.contracts.map((x) => (x.id === contractId ? { ...x, clothPlan: plan ?? undefined } : x)) });
+        return ok(plan === 'NACHKAUFEN' ? `Reservetücher (+${CLOTH_REBUY} € je Farbe) werden gekauft.` : plan === 'WASCHEN' ? 'Tücher werden zwischendurch ausgewaschen (+10 min je Farbe).' : 'Entscheidung zurückgenommen.');
+      },
+      answerRenewal: (renId, action, counter) => {
+        const d = cloneData(get() as GameData); const res = answerRenewalEngine(d, renId, action, counter, Math.random);
+        set(d); return res.ok ? ok(res.message) : fail(res.message);
+      },
+      worksAction: (id) => {
+        const d = cloneData(get() as GameData); const res = doWorksAction(d, id); if (!res.ok) return fail(res.message);
+        set(d); return ok(res.message);
+      },
       dismissOffice: (id) => set((s) => ({ officeStaff: s.officeStaff.filter((o) => o.id !== id) })),
       acquireVehicle: (offer, type) => {
         const s = get();

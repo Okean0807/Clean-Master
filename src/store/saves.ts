@@ -15,7 +15,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.8';
+export const SAVE_VERSION = '1.9';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -62,6 +62,7 @@ export function migrateData(raw: Partial<GameData>): GameData {
   if (!Array.isArray(d.history)) d.history = [];
   if (!d.sold) d.sold = null;
   if (!d.founderFace) d.founderFace = null;
+  if (!Array.isArray(d.renewals)) d.renewals = []; // v1.9
   for (const v of d.fleet) { if (!Array.isArray(v.upgrades)) v.upgrades = []; if (!v.plate) v.plate = plateOf(v.id); if (typeof v.boughtDay !== 'number') v.boughtDay = d.day; }
   return d;
 }

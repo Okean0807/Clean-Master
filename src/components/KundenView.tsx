@@ -3,6 +3,10 @@ import { useGameStore } from '../store/useGameStore';
 import { contactOf, quoteOf } from '../engine/people';
 import { crewOfEmployee } from '../engine/fleetOps';
 import { assignVehicles } from '../engine/fleetOps';
+import RenewalCard from './RenewalCard';
+import ProtocolPanel from './ProtocolPanel';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { stageOf } from '../engine/stage';
 import { Avatar, ReqIcons, RoomScene } from './Visuals';
 import { Badge, Bar, Card, Empty, PageHeader, StatusBadge, eur, pct } from './ui';
 import { SERVICE_OPTIONS } from '../engine/serviceOptions';
@@ -12,6 +16,7 @@ export default function KundenView() {
   const s = useGameStore() as unknown as GameData;
   const names = Array.from(new Set([...s.contracts.map((c) => c.offer.clientName), ...Object.keys(s.customers)])).sort();
   const [sel, setSel] = useState<string | null>(null);
+  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const cur = names.includes(sel ?? '') ? (sel as string) : names[0] ?? null;
   const contracts = s.contracts.filter((c) => c.offer.clientName === cur);
   const rec = cur ? s.customers[cur] : undefined;
@@ -32,7 +37,7 @@ export default function KundenView() {
             {names.map((n) => { const r = s.customers[n]; const active = s.contracts.some((c) => c.offer.clientName === n); const c = contactOf(n, s.contracts.find((x) => x.offer.clientName === n)?.offer.segment ?? r?.segment ?? 'GEWERBE'); return (
               <button key={n} role="listitem" onClick={() => setSel(n)} className={`subcard flex min-w-[12rem] items-center gap-2 p-2 text-left lg:min-w-0 ${n === cur ? 'ring-2 ring-accent-500' : ''}`}>
                 <Avatar name={c.name} face={c.face} age={c.age} neutral size={34} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{n}</span><span className="block truncate text-xs text-slate-400">{active ? 'aktiv' : 'beendet'}{r ? ` · ${r.jobsDone} Einsätze` : ''}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{n}</span><span className="block truncate text-xs text-slate-400">{(s.renewals ?? []).some((x) => x.clientName === n) ? '📄 Verlängerung · ' : ''}{active ? 'aktiv' : 'beendet'}{r ? ` · ${r.jobsDone} Einsätze` : ''}</span></span>
               </button>); })}
           </div>
           {cur && contact && (
@@ -54,6 +59,8 @@ export default function KundenView() {
                     <div className="flex items-start gap-3"><RoomScene type={c.offer.serviceType} size={72} /><div className="space-y-1"><ReqIcons offer={c.offer} ph={c.selectedPh} />{(c.offer.options ?? []).length > 0 && <div className="flex flex-wrap gap-1">{(c.offer.options ?? []).map((o) => <Badge key={o} tone="violet">{SERVICE_OPTIONS[o as keyof typeof SERVICE_OPTIONS]?.label ?? o}</Badge>)}</div>}</div></div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div><div className="text-xs text-slate-400">Satz netto</div>{eur(c.agreedHourlyRateNet)}/h</div><div><div className="text-xs text-slate-400">Umsatz/Woche</div>{eur(rev)}</div><div><div className="text-xs text-slate-400">Lohn/Woche</div>{eur(wage)}</div><div><div className="text-xs text-slate-400">Marge (grob)</div><span className={rev - wage < 0 ? 'text-rose-300' : ''}>{rev ? Math.round(((rev - wage) / rev) * 100) : 0} %</span></div></div>
                     <div className="mt-2 flex flex-wrap gap-1"><Badge>👷 {e?.name ?? '—'}</Badge>{cr && <Badge tone="green">👥 {cr.name}</Badge>}{veh && <Badge tone="sky">🚐 {veh.modelName.slice(0, 20)}</Badge>}</div>
+                    <RenewalCard c={c} />
+                    {stage >= 3 && !c.subcontractedToPartner && <ProtocolPanel contractId={c.id} />}
                   </Card>);
               })}
               {!contracts.length && <Card><Empty icon="📁">Kein aktiver Vertrag mit diesem Kunden.</Empty></Card>}

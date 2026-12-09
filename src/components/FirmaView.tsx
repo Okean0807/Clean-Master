@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
-import { eligibility, validMembers, worksMonthlyCost, WORKS } from '../engine/betriebsrat';
+import { eligibility, validMembers, worksMonthlyCost, worksActions, activeAgreements, meetingActive, WORKS } from '../engine/betriebsrat';
 import { SALE_MIN_DAY, histOf, saleOffers, valueFirm } from '../engine/valuation';
+import { stageOf } from '../engine/stage';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { Avatar } from './Visuals';
 import { CertBadges } from './Certs';
 import FaceEditor from './FaceEditor';
@@ -21,6 +23,8 @@ export default function FirmaView() {
   const s = useGameStore() as unknown as GameData & ReturnType<typeof useGameStore.getState>;
   const setTab = useUiStore((u) => u.setTab);
   const [edit, setEdit] = useState(false);
+  const [brMsg, setBrMsg] = useState('');
+  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const setup = s.setup; const name = setup?.founderName ?? 'Gründer';
   const face = normalizeFace(s.founderFace, name, 34);
@@ -50,14 +54,26 @@ export default function FirmaView() {
           <div className="mt-2 text-xs text-slate-400">Aktive Zertifikate:</div><div className="mt-1 flex flex-wrap gap-1">{certs.length ? <CertBadges certs={certs} /> : <span className="text-sm text-slate-500">noch keine</span>}</div>
           <div className="mt-3"><Btn size="sm" tone="ghost" onClick={() => setTab('fleet')}>🚐 Zum Fuhrpark</Btn></div>
         </Card>
-        <Card title="🗳 Betriebsrat" subtitle="Ab 5 Wahlberechtigten (davon 3 wählbar) kann die Belegschaft einen Betriebsrat gründen.">
-          <div className="mb-2 flex flex-wrap gap-1"><Badge tone={w.status === 'AKTIV' ? 'green' : w.status === 'KEINER' ? 'slate' : 'amber'}>{w.status === 'AKTIV' ? 'Betriebsrat aktiv' : w.status === 'WAHL' ? `Wahl am Tag ${w.electionDay}` : w.status === 'INITIATIVE' ? 'Initiative läuft' : 'Kein Betriebsrat'}</Badge><Badge tone={el.ok ? 'green' : 'amber'}>{el.voters} Wahlber. · {el.eligible} wählbar</Badge></div>
-          {!el.ok && <ul className="mb-2 list-disc pl-5 text-xs text-slate-400">{el.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
-          {w.status === 'AKTIV' && <div className="text-sm"><div className="flex flex-wrap gap-2">{members.map((id) => { const e = s.employees.find((x) => x.id === id); return e ? <span key={id} className="flex items-center gap-1 text-xs"><Avatar name={e.name} size={24} age={e.age} exhaustion={e.exhaustion} morale={e.morale} />{e.name.split(' ')[0]}</span> : null; })}</div>
-            <p className="mt-2 text-xs text-slate-400">Kosten {eur(worksMonthlyCost(s))}/Monat (Freistellung {WORKS.hoursPerMember} Std. je Mitglied + Sachkosten). Wirkt auf Kündigungen (×{WORKS.quitFactor}), Streikrisiko und Überstunden; Kündigungen kosten Abfindung.</p></div>}
-          {w.history.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-slate-400">{w.history.slice(-4).reverse().map((h, i) => <li key={i}>Tag {h.day}: {h.text}</li>)}</ul>}
-          <div className="mt-2"><Btn size="sm" tone="ghost" onClick={() => setTab('comms')}>📨 Nachrichten</Btn></div>
-        </Card>
+        {stage >= 3 && <Card title="🗳 Betriebsrat" subtitle="Ab 5 Wahlberechtigten (davon 3 wählbar) kann die Belegschaft einen Betriebsrat gründen." className="lg:col-span-2">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <Badge tone={w.status === 'AKTIV' ? 'green' : w.status === 'KEINER' && !el.ok ? 'slate' : 'amber'}>{w.status === 'AKTIV' ? 'Betriebsrat aktiv' : w.status === 'WAHL' ? `Wahl am Tag ${(w.electionDay ?? 0) + 1} – Vorbereitung` : w.status === 'INITIATIVE' ? 'Initiative läuft' : el.ok ? 'Bedingungen erfüllt' : 'Nicht erforderlich'}</Badge>
+            <Badge tone={el.voters >= WORKS.voterMin ? 'green' : 'amber'}>👥 {el.voters}/{WORKS.voterMin} Wahlberechtigte</Badge><Badge tone={el.eligible >= WORKS.eligibleMin ? 'green' : 'amber'}>🧑‍💼 {el.eligible}/{WORKS.eligibleMin} Wählbare</Badge>
+            {w.status === 'AKTIV' && <Badge tone="sky">💶 {eur(worksMonthlyCost(s))}/Monat</Badge>}{meetingActive(s) && <Badge tone="green">Sitzung wirkt bis Tag {w.meetingUntil}</Badge>}
+          </div>
+          {!el.ok && w.status === 'KEINER' && <ul className="mb-2 list-disc pl-5 text-xs text-slate-400">{el.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+          {w.status === 'WAHL' && <div className="mb-2 rounded-lg bg-sky-950/40 p-2 text-xs text-sky-200">🗳 Der Wahltermin steht im Kalender (Tag {(w.electionDay ?? 0) + 1}). {w.supported ? 'Du unterstützt die Wahl.' : 'Du kannst den Wahlvorstand unterstützen.'}</div>}
+          {w.status === 'AKTIV' && <div className="mb-2"><div className="text-xs text-slate-400">Mitglieder</div><div className="mt-1 flex flex-wrap gap-3">{members.map((id) => { const e = s.employees.find((x) => x.id === id); return e ? <span key={id} className="flex items-center gap-1.5 text-xs"><Avatar name={e.name} size={32} age={e.age} exhaustion={e.exhaustion} morale={e.morale} />{e.name}</span> : null; })}</div></div>}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {worksActions(s).map((a) => (
+              <div key={a.id} className="subcard p-2.5 text-sm"><div className="font-medium">{a.label}</div><div className="text-xs text-slate-400">{a.hint}</div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2"><Btn size="sm" disabled={!a.enabled} onClick={() => { const r = s.worksAction(a.id); setBrMsg(r.message); }}>{a.cost ? `${eur(a.cost)} · ` : ''}Durchführen</Btn>{!a.enabled && a.reason && <span className="text-[0.6875rem] text-amber-300">{a.reason}</span>}</div></div>
+            ))}
+          </div>
+          {brMsg && <div role="status" className="mt-2 text-xs text-emerald-300">{brMsg}</div>}
+          {activeAgreements(s).length > 0 && <div className="mt-3"><div className="text-xs text-slate-400">Aktive Vereinbarungen</div><ul className="mt-1 space-y-0.5 text-sm">{activeAgreements(s).map((a, i) => <li key={i}>📝 {a.text} <span className="text-xs text-slate-500">(seit Tag {a.day}, bis Tag {a.until})</span></li>)}</ul></div>}
+          <div className="mt-3"><div className="text-xs text-slate-400">Entscheidungs-Historie</div>{w.history.length ? <ul className="mt-1 space-y-0.5 text-xs text-slate-300">{w.history.slice(0, 8).map((h, i) => <li key={i}><span className="text-slate-500">Tag {h.day}:</span> {h.text}</li>)}</ul> : <div className="text-xs text-slate-500">Noch keine Beschlüsse.</div>}</div>
+          <div className="mt-2 text-xs text-slate-500">Wirkung: Kündigungen ×{WORKS.quitFactor}, Streikrisiko sinkt, Kündigungen kosten Abfindung. <button className="text-sky-400 underline" onClick={() => setTab('comms')}>📨 Nachrichten</button></div>
+        </Card>}
         <Card title="💰 Firmenwert & Verkauf" subtitle="Strategischer Exit – beendet das Spiel mit Endbilanz." className="lg:col-span-2">
           <div className="grid gap-4 md:grid-cols-2">
             <div>

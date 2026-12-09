@@ -14,8 +14,14 @@ import { hashStr } from './people';
 export interface WorksState {
   status: 'KEINER' | 'INITIATIVE' | 'WAHL' | 'AKTIV'; electionDay: number | null; members: string[]; startedDay: number | null;
   lastCheck: number; lastDemand: number; lastOvertime: number; obstructed: number; supported: boolean; spent: number; history: { day: number; text: string }[];
+  /** v1.9: direkte Steuerung */
+  meetingUntil?: number; lastMeeting?: number; agreements?: Agreement[];
 }
+export type AgreementId = 'OVERTIME' | 'SCHEDULE';
+export interface Agreement { id: AgreementId; day: number; until: number; text: string }
 export const initialWorks = (): WorksState => ({ status: 'KEINER', electionDay: null, members: [], startedDay: null, lastCheck: 0, lastDemand: 0, lastOvertime: -99, obstructed: 0, supported: false, spent: 0, history: [] });
+export const WORKS_ACT = { supportCost: 100, meetingHours: 2, meetingCooldown: 14, meetingDays: 14, agreementDays: 42, overtimeCost: 80, scheduleCost: 60, meetingStrike: -6, agreementStrike: -4 } as const;
+export const AGREEMENT_LABEL: Record<AgreementId, string> = { OVERTIME: 'Überstundenregelung', SCHEDULE: 'Dienstplan-Absprache' };
 export const WORKS = { voterMin: 5, eligibleMin: 3, minVoterShifts: 6, minTenureShifts: 36, minAge: 18, electionDays: 14, electionCost: 250, sachkosten: 40, hoursPerMember: 6, fine: 1200, quitFactor: 0.5, strikeBonus: -12, loyaltyDrift: 0.15, firingFactor: 40 } as const;
 const worksOf = (s: Pick<GameData, 'works'>): WorksState => s.works ?? initialWorks();
 const crewOf = (s: Pick<GameData, 'employees'>) => s.employees.filter((e) => e.employmentType !== 'INHABER');
@@ -62,7 +68,7 @@ export function worksTick(s: GameData, r: Rng, log: Log) {
     if (!channelOpen(s, 'UNION') || stageOf(s.day, s.guidance ?? 'AUTO') < 3) return;
     const has = (k: Message['kind']) => s.comms.inbox.some((m) => m.kind === k);
     const chair = s.employees.find((e) => e.id === w.members[0])!;
-    if (s.day % 7 === 3 && s.day - w.lastOvertime >= 14 && !has('BR_OVERTIME') && crewOf(s).some((e) => e.exhaustion >= 85)) {
+    if (s.day % 7 === 3 && s.day - w.lastOvertime >= 14 && !has('BR_OVERTIME') && !agreementActive(s, 'OVERTIME') && crewOf(s).some((e) => e.exhaustion >= 85)) {
       const m = postMessage(s, r, { channel: 'UNION', kind: 'BR_OVERTIME', icon: '🗳', from: `Betriebsrat (${chair.name})`, title: 'Überstunden: Zustimmung nötig (§87 BetrVG)', text: 'Mehrere Beschäftigte sind seit Tagen am Limit. Der Betriebsrat verlangt, dass du die Mehrarbeit regelst.', actions: [A('allow', 'Zuschlag zahlen', '−90 €, Team −2 Moral', 'neutral'), A('rest', 'Erholung gewähren', 'Erschöpfung −12, Moral +2', 'good')], expiresDay: s.day + 3, go: 'staff' });
       if (m) w.lastOvertime = s.day;
     } else if (s.day - w.lastDemand >= 30 && !has('BR_DEMAND')) {
@@ -130,3 +136,47 @@ export function resolveWorks(s: GameData, m: Message, action: string, r: Rng): {
 }
 export const worksDefault = (k: Message['kind']) => ({ BR_INIT: 'neutral', BR_OVERTIME: 'rest', BR_DEMAND: 'refuse' } as Partial<Record<Message['kind'], string>>)[k] ?? null;
 export const worksAuto = (k: Message['kind']) => ({ BR_INIT: 'neutral', BR_OVERTIME: 'rest', BR_DEMAND: 'bargain' } as Partial<Record<Message['kind'], string>>)[k] ?? null;
+
+// ---------- v1.9: direkte Steuerung auf der Firmenseite ----------
+export const agreementActive = (s: Pick<GameData, 'works' | 'day'>, id: AgreementId) => (worksOf(s).agreements ?? []).some((a) => a.id === id && a.until > s.day);
+export const activeAgreements = (s: Pick<GameData, 'works' | 'day'>) => (worksOf(s).agreements ?? []).filter((a) => a.until > s.day);
+export const meetingActive = (s: Pick<GameData, 'works' | 'day'>) => (worksOf(s).meetingUntil ?? -1) > s.day;
+export const meetingCost = (s: Pick<GameData, 'works' | 'employees'>) => Math.round(validMembers(s).reduce((a, id) => a + WORKS_ACT.meetingHours * (s.employees.find((e) => e.id === id)?.hourlyGross ?? 0) * 1.21, 0));
+export type WorksActionId = 'START' | 'SUPPORT' | 'MEETING' | 'AGREE_OVERTIME' | 'AGREE_SCHEDULE';
+export interface WorksActionInfo { id: WorksActionId; label: string; hint: string; cost: number; enabled: boolean; reason: string }
+/** Verfügbare Aktionen je Phase (für die Firmenseite). */
+export function worksActions(s: GameData): WorksActionInfo[] {
+  const w = worksOf(s); const el = eligibility(s); const out: WorksActionInfo[] = [];
+  if (w.status === 'KEINER' || w.status === 'INITIATIVE') out.push({ id: 'START', label: 'Wahl initiieren', hint: `Wahl in ${WORKS.electionDays} Tagen, Gewerkschaft +8, Moral +4`, cost: WORKS.electionCost, enabled: el.ok && s.cash >= WORKS.electionCost, reason: !el.ok ? el.reasons.join(' · ') : s.cash < WORKS.electionCost ? 'Zu wenig Kasse.' : '' });
+  if (w.status === 'WAHL') out.push({ id: 'SUPPORT', label: 'Wahlvorstand unterstützen', hint: 'Moral +3, Gewerkschaft +3 (einmalig)', cost: WORKS_ACT.supportCost, enabled: !w.supported && s.cash >= WORKS_ACT.supportCost, reason: w.supported ? 'Bereits unterstützt.' : s.cash < WORKS_ACT.supportCost ? 'Zu wenig Kasse.' : '' });
+  if (w.status === 'AKTIV') {
+    const cd = (w.lastMeeting ?? -99) + WORKS_ACT.meetingCooldown - s.day; const mc = meetingCost(s);
+    out.push({ id: 'MEETING', label: 'Außerordentliche Sitzung', hint: `Streikrisiko ${WORKS_ACT.meetingStrike} für ${WORKS_ACT.meetingDays} Tage, Klima +2`, cost: mc, enabled: cd <= 0 && s.cash >= mc, reason: cd > 0 ? `Wieder in ${cd} Tagen.` : s.cash < mc ? 'Zu wenig Kasse.' : '' });
+    out.push({ id: 'AGREE_OVERTIME', label: 'Überstunden abstimmen', hint: `${WORKS_ACT.agreementDays} Tage: keine Überstunden-Anfragen, Streikrisiko ${WORKS_ACT.agreementStrike}`, cost: WORKS_ACT.overtimeCost, enabled: !agreementActive(s, 'OVERTIME') && s.cash >= WORKS_ACT.overtimeCost, reason: agreementActive(s, 'OVERTIME') ? 'Regelung läuft bereits.' : s.cash < WORKS_ACT.overtimeCost ? 'Zu wenig Kasse.' : '' });
+    out.push({ id: 'AGREE_SCHEDULE', label: 'Dienstplan absprechen', hint: `${WORKS_ACT.agreementDays} Tage: Treue +3, Streikrisiko ${WORKS_ACT.agreementStrike}`, cost: WORKS_ACT.scheduleCost, enabled: !agreementActive(s, 'SCHEDULE') && s.cash >= WORKS_ACT.scheduleCost, reason: agreementActive(s, 'SCHEDULE') ? 'Absprache läuft bereits.' : s.cash < WORKS_ACT.scheduleCost ? 'Zu wenig Kasse.' : '' });
+  }
+  return out;
+}
+export function doWorksAction(s: GameData, id: WorksActionId): { ok: boolean; message: string } {
+  const w = s.works = worksOf(s); const info = worksActions(s).find((a) => a.id === id);
+  if (!info) return { ok: false, message: 'Aktion in dieser Phase nicht verfügbar.' };
+  if (!info.enabled) return { ok: false, message: info.reason || 'Nicht möglich.' };
+  const crew = crewOf(s);
+  if (id === 'START') {
+    pay(s, WORKS.electionCost, 'Wahlkosten Betriebsrat (§20 BetrVG)'); w.status = 'WAHL'; w.electionDay = s.day + WORKS.electionDays; w.supported = true;
+    if (s.union) s.union.relation = clamp(s.union.relation + 8, 0, 100); for (const e of crew) e.morale = clamp(e.morale + 4, 0, 100);
+    s.comms.inbox = s.comms.inbox.filter((m) => m.kind !== 'BR_INIT'); note(s, `Wahl selbst initiiert – Termin Tag ${w.electionDay + 1}.`);
+    return { ok: true, message: `Wahl am Tag ${w.electionDay + 1} (Kosten ${WORKS.electionCost} €).` };
+  }
+  if (id === 'SUPPORT') { pay(s, WORKS_ACT.supportCost, 'Unterstützung Wahlvorstand'); w.supported = true; for (const e of crew) e.morale = clamp(e.morale + 3, 0, 100); if (s.union) s.union.relation = clamp(s.union.relation + 3, 0, 100); note(s, 'Wahlvorstand unterstützt.'); return { ok: true, message: 'Wahlvorstand unterstützt: Moral +3.' }; }
+  if (id === 'MEETING') {
+    pay(s, info.cost, 'Betriebsratssitzung (Freistellung)'); w.lastMeeting = s.day; w.meetingUntil = s.day + WORKS_ACT.meetingDays; s.teamClimate = clamp((s.teamClimate ?? 50) + 2, 0, 100);
+    for (const e of crew) e.morale = clamp(e.morale + 2, 0, 100); note(s, 'Außerordentliche Sitzung: Konflikte vorab geklärt.'); return { ok: true, message: `Sitzung abgehalten (−${info.cost} €): Streikrisiko sinkt ${WORKS_ACT.meetingDays} Tage.` };
+  }
+  const ag: AgreementId = id === 'AGREE_OVERTIME' ? 'OVERTIME' : 'SCHEDULE'; const cost = info.cost;
+  pay(s, cost, `Betriebsvereinbarung: ${AGREEMENT_LABEL[ag]}`);
+  w.agreements = [...(w.agreements ?? []).filter((a) => a.until > s.day), { id: ag, day: s.day, until: s.day + WORKS_ACT.agreementDays, text: AGREEMENT_LABEL[ag] }];
+  if (ag === 'SCHEDULE') for (const e of crew) e.loyalty = clamp(e.loyalty + 3, 0, 100);
+  note(s, `Vereinbarung: ${AGREEMENT_LABEL[ag]} (bis Tag ${s.day + WORKS_ACT.agreementDays}).`);
+  return { ok: true, message: `${AGREEMENT_LABEL[ag]} vereinbart (−${cost} €, ${WORKS_ACT.agreementDays} Tage).` };
+}

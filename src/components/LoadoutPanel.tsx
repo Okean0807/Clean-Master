@@ -9,6 +9,7 @@ import type { ClothColor, FleetVehicle } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty } from './ui';
 import { Avatar, BackpackSvg, RoomScene, VehicleSvg } from './Visuals';
 import Hint from './Hint';
+import ProtocolPanel from './ProtocolPanel';
 
 const requiredFor = (g: StopGear, ms: Parameters<typeof itemsFor>[1]) => (g.needs ? itemsFor(g.needs, ms).map((x) => x.item) : []);
 const itemLabel = (it: LoadItem, machines: { id: string; name: string }[]) => {
@@ -76,6 +77,7 @@ function Holder({ id, title, sub, cap, kind, vehicle, missing = 0 }: { id: strin
 /** Schicht-Check: pro Stopp Szene, Person, benötigte Teile – Fehlendes rot gestrichelt mit „Doch einpacken“. */
 function ShiftCheck() {
   const s = useGameStore();
+  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const gears = shiftGear(s);
   const [msg, setMsg] = useState('');
   if (!gears.length) return <Empty icon="🧳">In der nächsten Schicht ({SHIFT_LABEL[s.shift]}) steht kein Einsatz an.</Empty>;
@@ -111,6 +113,7 @@ function ShiftCheck() {
               </div>
             )}
             {!!g.check?.issues.length && <ul className="mt-1 list-disc pl-5 text-xs text-amber-200">{g.check.issues.map((x) => <li key={x}>{x}{x.includes('Schlüssel') ? ' → Einsatz scheitert (55 %) oder 45 min Verzug' : x.includes('PSA') ? ' → Einsatz verweigert' : x.includes('Gerät') ? ' → Handarbeit, langsamer' : x.includes('Tücher') ? ' → Kreuzkontaminationsgefahr' : x.includes('Chemie') ? ' → schlechtere Qualität, mehr Zeit' : ' → Zeitverlust, Schadensrisiko'}</li>)}</ul>}
+            {(stage >= 3 || !!g.check?.clothsMissing.length) && <ProtocolPanel contractId={g.contract.id} missing={g.check?.clothsMissing ?? []} showProtocol={stage >= 3} />}
           </li>
         ))}
       </ul>

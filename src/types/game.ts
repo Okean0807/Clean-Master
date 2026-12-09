@@ -319,6 +319,8 @@ export interface JobOffer {
   hotFrom?: string;
   /** v1.8: gewählte Leistungsoptionen des Angebots (Checkliste). */
   options?: string[];
+  /** v1.9: Reinigungsprotokoll (Tuch-/Zonenwechsel); undefined = STANDARD. */
+  protocol?: 'STRIKT' | 'STANDARD' | 'SCHNELL';
   expiresInDays: number;
 }
 
@@ -343,6 +345,14 @@ export interface ActiveContract {
   weeksActive: number;
   cleanVisitsStreak: number;
   hasKey: boolean;
+  /** v1.9: Vertragsende (Tag) – danach Verlängerung/Auslauf. */
+  endDay?: number;
+  /** v1.9: Entscheidung bei fehlenden Tüchern für den nächsten Einsatz. */
+  clothPlan?: 'WASCHEN' | 'NACHKAUFEN';
+  /** v1.9: Verlängerung abgelehnt/gescheitert → läuft zum Vertragsende aus. */
+  ending?: boolean;
+  /** v1.9: Hygiene-Vorfälle im Schnellmodus (Gesundheitsamt). */
+  hygieneMiss?: number;
 }
 
 export interface ZusatzauftragOffer {

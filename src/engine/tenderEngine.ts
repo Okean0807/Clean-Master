@@ -232,7 +232,7 @@ export function makeContract(s: GameData, offer: JobOffer, i: Pick<TenderInput, 
     subcontractedToPartner: !!i.partnerId, partnerCutPercent: i.partnerId ? firmSubCut(s, i.partnerId) : 0, partnerId: i.partnerId,
     satisfaction: 70, clientLoyalty: 40 + (s.customers[offer.clientName] ? 20 : 0) + (i.loyaltyBonus ?? 0) + optionLoyalty(offer.options),
     customerStatus: s.customers[offer.clientName]?.status ?? 'NEUKUNDE', weeksActive: 0, cleanVisitsStreak: 0,
-    hasKey: !!s.hq?.installedUpgrades.includes('SCHLUESSELTRESOR'),
+    endDay: s.day + 90, hasKey: !!s.hq?.installedUpgrades.includes('SCHLUESSELTRESOR'),
   };
 }
 

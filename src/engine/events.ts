@@ -4,6 +4,7 @@
  * Unbeantwortete Ereignisse laufen ab und lösen die schlechteste Standard-Reaktion aus.
  * Alles rein: `resolveEvent` und `expireEvents` arbeiten auf einer Kopie.
  */
+import { HYGIENE_FINE, protocolOf, sensitivity } from './protocol';
 import type { ActiveContract, DailyLogEntry } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -66,6 +67,9 @@ export function inspectionViolations(s: GameData, a: Authority): { violations: s
   } else {
     for (const c of s.contracts) {
       if (c.offer.requiresRki && !c.subcontractedToPartner && !CHEMICAL_BY_ID[c.selectedBrand]?.disinfectionRki) { v.push(`${c.offer.clientName}: kein RKI-gelistetes Desinfektionsmittel`); fine += 800; }
+    }
+    for (const c of s.contracts) {
+      if (protocolOf(c.offer) === 'SCHNELL' && sensitivity(c.offer) >= 1 && (c.hygieneMiss ?? 0) > 0) { v.push(`${c.offer.clientName}: verkürztes Hygieneprotokoll (Tuch-/Zonenwechsel)`); fine += HYGIENE_FINE; }
     }
     const liters = s.chemicals.reduce((a, x) => a + x.litersRemaining, 0);
     if (liters > 120 && !s.hq?.installedUpgrades.includes('GEFAHRSTOFF_DOSIER')) { v.push(`Gefahrstofflager (${Math.round(liters)} L) ohne Dosier-/Lagersystem`); fine += 450; }

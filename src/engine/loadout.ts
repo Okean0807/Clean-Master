@@ -48,7 +48,7 @@ export const chemRef = (brand: string, ph: string) => `${brand}|${ph}`;
 export const needsKey = (c: ActiveContract) => c.offer.segment !== 'PRIVAT' || c.offer.requiredShift !== 'TAG';
 export const needsPsa = (c: ActiveContract) => c.offer.requiresRki || c.offer.serviceType === 'NOTDIENST_BIO' || c.offer.requiresHeightCert === true;
 
-export interface VisitNeeds { contractId: string; chemRef: string; chemLiters: number; colors: ClothColor[]; key: boolean; psa: boolean; machineId: string | null }
+export interface VisitNeeds { contractId: string; chemRef: string; chemLiters: number; colors: ClothColor[]; key: boolean; psa: boolean; machineId: string | null; /** v1.9: Tücher je Farbe (Strikt = 2). */ clothQty?: number }
 
 function add(l: Loadout, it: LoadItem) { const ex = l.find((x) => x.kind === it.kind && x.ref === it.ref); if (ex) ex.qty += it.qty; else l.push({ ...it }); }
 
@@ -96,7 +96,7 @@ export function checkGear(n: VisitNeeds, body: Loadout, car: Loadout): GearCheck
   if (n.psa && carried('PSA', 'set', body, car) < 1) { g.psaMissing = true; g.issues.push('PSA fehlt'); }
   if (carried('TOOL', 'kit', body, car) < 1) { g.toolMissing = true; g.issues.push('Kleinwerkzeug fehlt'); }
   if (n.machineId && carried('MACHINE', n.machineId, body, car) < 1) { g.machineMissing = true; g.issues.push('Gerät nicht eingeladen'); }
-  for (const c of n.colors) if (carried('CLOTH', c, body, car) < 1) g.clothsMissing.push(c);
+  for (const c of n.colors) if (carried('CLOTH', c, body, car) < (n.clothQty ?? 1)) g.clothsMissing.push(c);
   if (g.clothsMissing.length) g.issues.push(`Tücher fehlen (${g.clothsMissing.join(', ')})`);
   if (n.chemLiters > 0) { g.chemShare = Math.min(1, carried('CHEM', n.chemRef, body, car) / n.chemLiters); if (g.chemShare < 1) g.issues.push(g.chemShare <= 0 ? 'Chemie nicht eingeladen' : `Chemie reicht nur zu ${Math.round(g.chemShare * 100)} %`); }
   return g;
@@ -106,7 +106,7 @@ export function checkGear(n: VisitNeeds, body: Loadout, car: Loadout): GearCheck
 export function consume(l: Loadout, n: VisitNeeds, used: { chem: number }): Loadout {
   const out = l.map((x) => ({ ...x }));
   const take = (kind: LoadKind, ref: string, q: number) => { const it = out.find((x) => x.kind === kind && x.ref === ref); if (it) it.qty = Math.max(0, Math.round((it.qty - q) * 100) / 100); };
-  take('CHEM', n.chemRef, used.chem); n.colors.forEach((c) => take('CLOTH', c, 1));
+  take('CHEM', n.chemRef, used.chem); n.colors.forEach((c) => take('CLOTH', c, n.clothQty ?? 1));
   return out.filter((x) => x.qty > 0);
 }
 
@@ -114,7 +114,7 @@ export function consume(l: Loadout, n: VisitNeeds, used: { chem: number }): Load
 export function missingItems(n: VisitNeeds, body: Loadout, car: Loadout, ms: MachineItem[]): LoadItem[] {
   const out: LoadItem[] = [];
   for (const { item } of itemsFor(n, ms)) {
-    const need = item.kind === 'CHEM' ? n.chemLiters : item.kind === 'CLOTH' ? 1 : 1;
+    const need = item.kind === 'CHEM' ? n.chemLiters : item.kind === 'CLOTH' ? (n.clothQty ?? 1) : 1;
     if (carried(item.kind, item.ref, body, car) < need - 1e-9) out.push(item);
   }
   return out;

@@ -39,6 +39,7 @@ export interface RoomEval {
   flag?: string;
 }
 
+import { PROTOCOLS, protocolOf, sensitivity } from './protocol';
 export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: ChemicalBrand; machine?: MachineItem; emp?: Employee }): RoomEval[] {
   const tpl = roomTemplates(p.offer);
   const total = tpl.reduce((a, t) => a + t.share, 0);
@@ -52,6 +53,8 @@ export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: Ch
   const phSafe = emp?.certificates.includes('CHEMIE') ? 0.6 : 1; // v1.7 Weiterbildung Chemie & pH
   const machineSafe = !!emp?.certificates.includes('MASCHINEN');
   const hasRed = tpl.some((t) => t.color === 'ROT');
+  const prot = protocolOf(p.offer); const sens = sensitivity(p.offer); // v1.9: Reinigungsprotokoll
+  cross = prot === 'STRIKT' ? 0 : prot === 'SCHNELL' ? clampN(cross * PROTOCOLS.SCHNELL.crossMult + 0.03 * sens, 0, 0.5) : cross;
   return tpl.map((t) => {
     const share = t.share / total;
     const surface = t.surface ?? p.offer.surface;
@@ -59,7 +62,7 @@ export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: Ch
     let dmg = compat === 'DAMAGE' ? 0.45 * dmgMod * phSafe : compat === 'RISK' ? 0.1 * dmgMod * phSafe : (surface === 'MARMOR_NATURSTEIN' || surface === 'PARKETT') ? 0.03 * dmgMod : 0;
     if (aggressive && (surface === 'PARKETT' || surface === 'MARMOR_NATURSTEIN')) dmg += (0.1 + (100 - p.machine!.condition) / 500) * (machineSafe ? 0.5 : 1);
     if (!t.surface) dmg = Math.min(0.95, dmg / mainShare * share); // Hauptflächen teilen sich das Risiko eines Einsatzes
-    const crossChance = t.color === 'GRUEN' && hasRed ? cross : 0;
+    const crossChance = t.color === 'GRUEN' && hasRed ? cross : (prot === 'SCHNELL' && sens >= 0.5 && hasRed && t.color === 'BLAU' ? cross * 0.5 : 0);
     let flag: string | undefined;
     if (compat === 'DAMAGE') flag = `pH ${p.phGroup} beschädigt ${surface}!`;
     else if (compat === 'RISK') flag = `pH ${p.phGroup} riskant für ${surface}`;

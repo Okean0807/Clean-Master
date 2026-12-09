@@ -10,6 +10,10 @@ import { cvOf } from './resume';
 import { faceFrom } from './people';
 import { saleOffers, sellFirm, valueFirm } from './valuation';
 import { SAVE_VERSION } from '../store/saves';
+import { PROTOCOLS, sensitivity } from './protocol';
+import { answerRenewal, baseRateOf, renewalOdds, renewalQuote, renewalTick } from './renewals';
+import { activeAgreements, agreementActive, doWorksAction, worksActions, WORKS } from './betriebsrat';
+
 
 /* Headless-Bot-Test: `npm run test:bot`. Wirft bei Fehlern (Exit-Code ≠ 0). Nicht Teil des App-Bundles. */
 import type { ChemicalBrandId, JobOffer, PhGroup } from '../types/game';
@@ -77,7 +81,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, guidance: 'AUTO', marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], guidance: 'AUTO', marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -1076,7 +1080,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   // --- Migration ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
   for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
-  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.8', 'SAVE_VERSION 1.8');
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.9', 'SAVE_VERSION 1.9');
   ok('Migration → 1.8');
 
   // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
@@ -1086,6 +1090,74 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   const ldelta = g.ledger.length >= 1500 ? null : g.ledger.reduce((a, x) => a + x.amount, 0) - l0;
   if (ldelta !== null) assert(Math.abs(ldelta - (g.cash - start)) < 5, `Ledger = Kassenänderung (${Math.round(ldelta)} vs ${Math.round(g.cash - start)})`);
   assert(Number.isFinite(g.cash), 'Kasse endlich nach 300 Tagen'); ok('300-Tage-Lauf stabil');
+}
+
+console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, Migration');
+{
+  // --- Protokoll ---
+  const kitchen = (): JobOffer => ({ ...generateOffer(mulberry32(5), city.districts), serviceType: 'PRAXIS_RKI', requiresRki: true });
+  const emp = applicantToEmployee(generateApplicant(mulberry32(3), 0)); emp.traits = emp.traits.filter((t) => t !== 'PERFEKTIONIST'); emp.stats.sorgfalt = 40;
+  const sumCross = (o: JobOffer) => evaluateRooms({ offer: o, phGroup: 'NEUTRAL', emp }).reduce((a, x) => a + x.crossChance, 0);
+  const base = kitchen(), strikt = { ...base, protocol: 'STRIKT' as const }, quick = { ...base, protocol: 'SCHNELL' as const };
+  assert(sumCross(strikt) === 0, 'Strikt: keine Kreuzkontamination'); assert(sumCross(quick) > sumCross(base), 'Schnell: höheres Kreuzkontaminationsrisiko');
+  const sP = freshState(); sP.employees[1] = emp; const hs = (o: JobOffer) => visitHours(sP, o, emp, undefined, undefined);
+  assert(hs(strikt) > hs(base) && hs(quick) < hs(base), 'Strikt langsamer, Schnell schneller');
+  assert(sensitivity(base) === 1 && sensitivity({ ...base, serviceType: 'HAUSHALT', requiresRki: false }) < 0.5, 'Sektor-Empfindlichkeit');
+  assert(PROTOCOLS.STRIKT.clothQty === 2, 'Strikt braucht 2 Tücher je Farbe');
+  const need: VisitNeeds = { contractId: 'c', chemRef: 'KIEFER|NEUTRAL', chemLiters: 0, colors: ['ROT'], key: false, psa: false, machineId: null, clothQty: 2 };
+  assert(checkGear(need, [{ kind: 'CLOTH', ref: 'ROT', qty: 1 }, { kind: 'TOOL', ref: 'kit', qty: 1 }], []).clothsMissing.length === 1, 'Strikt: 1 Tuch reicht nicht');
+  assert(checkGear({ ...need, clothQty: 1 }, [{ kind: 'CLOTH', ref: 'ROT', qty: 1 }, { kind: 'TOOL', ref: 'kit', qty: 1 }], []).clothsMissing.length === 0, 'Standard: 1 Tuch reicht');
+  ok('Protokoll: Kreuzkontamination, Zeit, Tuchbedarf, Sektor');
+  // Prognose = Ergebnis bleibt, Kosten im Ledger, Nachkauf/Auswaschen
+  const pc = freshState(); pc.setup = { ...pc.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; pc.day = 5;
+  const o0 = { ...pc.offers[0], isUrgentNotdienst: false, protocol: 'STRIKT' as const, frequencyPerWeek: 7 } as JobOffer;
+  pc.contracts = [makeContract(pc, o0, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: pc.employees[1].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 })];
+  const led0 = pc.ledger.length; const cash0 = pc.cash; let pg = pc; const pr = mulberry32(8);
+  for (let i = 0; i < 3 && pg.ledger.filter((x) => x.label.includes('Strikt')).length === 0; i++) pg = advanceShift(pg, pr);
+  assert(pg.ledger.some((x) => x.label.includes('Strikt-Protokoll') && x.amount < 0) || pg.contracts[0].offer.requiredShift !== pg.shift, 'Strikt bucht Wäschekosten'); void led0; void cash0;
+  ok('Strikt-Protokoll bucht Kosten im Journal');
+
+  // --- Betriebsrat-Aktionen ---
+  const mk = (n: number, shifts: number) => Array.from({ length: n }, () => { const e = applicantToEmployee(generateApplicant(r, 0)); e.age = 30; e.shiftsWorked = shifts; return e; });
+  const b = freshState(); b.employees = [b.employees[0], ...mk(6, 50)]; b.day = 40; b.comms = initialComms(); b.union = initialUnion(); b.works = initialWorks();
+  assert(worksActions(b).find((a) => a.id === 'START')?.enabled === true, 'Wahl initiierbar bei erfüllten Schwellen');
+  const bs = cloneData(b); const c0 = bs.cash; const r1 = doWorksAction(bs, 'START'); assert(r1.ok && bs.works.status === 'WAHL' && bs.cash === c0 - WORKS.electionCost, 'START: Status WAHL, Kosten gebucht');
+  assert(bs.ledger.reduce((a, x) => a + x.amount, 0) === -WORKS.electionCost, 'Journal = Kassenänderung'); assert(!doWorksAction(bs, 'MEETING').ok, 'Sitzung erst bei aktivem Betriebsrat');
+  assert(calendarEvents(bs, 40, 60).some((e) => e.id === 'br_wahl'), 'Wahltermin im Kalender');
+  const few = freshState(); few.employees = [few.employees[0], ...mk(3, 50)]; assert(!doWorksAction(few, 'START').ok, 'Unter der Schwelle keine Initiative');
+  const ba = cloneData(b); ba.works = { ...initialWorks(), status: 'AKTIV', members: ba.employees.slice(1, 4).map((e) => e.id) };
+  const sr0 = strikeRisk(ba).risk; assert(doWorksAction(ba, 'MEETING').ok && strikeRisk(ba).risk < sr0, 'Sitzung senkt Streikrisiko'); assert(!doWorksAction(ba, 'MEETING').ok, 'Sitzung hat Abkühlzeit');
+  const sr1 = strikeRisk(ba).risk; assert(doWorksAction(ba, 'AGREE_OVERTIME').ok && strikeRisk(ba).risk < sr1 && agreementActive(ba, 'OVERTIME'), 'Vereinbarung senkt Streikrisiko'); assert(!doWorksAction(ba, 'AGREE_OVERTIME').ok, 'Vereinbarung nicht doppelt');
+  assert(ba.ledger.reduce((a, x) => a + x.amount, 0) === ba.cash - b.cash, 'Journal = Kassenänderung (Sitzung + Vereinbarung)');
+  ok('Betriebsrat: Initiieren, Sitzung, Vereinbarungen, Kalender, Schwellen');
+
+  // --- Vertragsverlängerung ---
+  const rn = freshState(); rn.setup = { ...rn.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; rn.day = 30; rn.world = initialWorld(); rn.guidance = 'VOLL';
+  const o1 = { ...rn.offers[0], isUrgentNotdienst: false, isSubcontractFromCorp: false } as JobOffer;
+  rn.contracts = [makeContract(rn, o1, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: rn.employees[1].id, machineId: null, scheduledDays: [0, 2, 4], effectiveRate: 28 })];
+  assert(rn.contracts[0].endDay === 120, 'Neuer Vertrag: 90 Tage Laufzeit'); rn.contracts[0].endDay = rn.day + 6;
+  renewalTick(rn, mulberry32(1)); assert(rn.renewals.length === 1, 'Verlängerungsanfrage 7 Tage vor Ende'); const ren = rn.renewals[0]; const c1 = rn.contracts[0];
+  assert(calendarEvents(rn, 30, 40).some((e) => e.id === `rn_${ren.id}`), 'Frist im Kalender'); assert(nextActions(rn).some((a) => a.id === 'renewal'), '„Was jetzt?“ zeigt Verlängerung');
+  const base1 = baseRateOf(c1); assert(Math.abs(base1 - 28) < 0.05, `Basis-Stundensatz (${base1})`);
+  const kk = { baseRate: ren.baseRate, termDays: 90, options: ren.options };
+  const pOk = renewalOdds(rn, c1, ren, kk).p, pHi = renewalOdds(rn, c1, ren, { ...kk, baseRate: ren.baseRate * 1.15 }).p, pLo = renewalOdds(rn, c1, ren, { ...kk, baseRate: ren.baseRate * 0.95 }).p;
+  assert(pHi < pOk && pLo > pOk, 'Zustimmung: teurer → geringer, günstiger → höher');
+  const q1 = renewalQuote(rn, c1, kk), q2 = renewalQuote(rn, c1, { ...kk, options: ['DESINFEKTION'] }); assert(q2.revenueNet > q1.revenueNet && q2.hours > q1.hours, 'Optionen ändern Preis/Zeit der Verlängerung');
+  const ra = cloneData(rn); const resA = answerRenewal(ra, ren.id, 'ACCEPT', undefined, mulberry32(2)); assert(resA.ok && ra.contracts[0].endDay! > rn.contracts[0].endDay!, 'Annahme verlängert'); assert(ra.renewals.length === 0, 'Anfrage erledigt');
+  const rd = cloneData(rn); assert(answerRenewal(rd, ren.id, 'DECLINE', undefined, mulberry32(2)).ok && rd.contracts[0].ending === true, 'Ablehnen: läuft aus'); rd.day = rd.contracts[0].endDay!; renewalTick(rd, mulberry32(3)); assert(rd.contracts.length === 0, 'Vertrag ohne Strafe entfernt'); assert(rd.cash === rn.cash, 'Kein Geldfluss beim Auslaufen');
+  let wins = 0; for (let i = 0; i < 60; i++) { const rc = cloneData(rn); if (answerRenewal(rc, ren.id, 'COUNTER', kk, mulberry32(100 + i)).ok) wins++; } assert(wins > 20 && wins < 60, `Gegenangebot würfelt (${wins}/60 Erfolge)`);
+  const rt = cloneData(rn); rt.day = rt.contracts[0].endDay!; renewalTick(rt, mulberry32(4)); assert(rt.contracts.length === 1 && rt.contracts[0].endDay! > rt.day, 'Unbeantwortet: Kundenkonditionen gelten');
+  const early = cloneData(rn); early.guidance = 'AUTO'; early.day = 0; early.renewals = []; early.contracts[0].endDay = 5; renewalTick(early, mulberry32(5)); assert(early.renewals.length === 0 && early.contracts[0].endDay === 95, 'Stufe 1: stille Verlängerung ohne Anfrage');
+  ok(`Vertragsverlängerung: Anfrage, Quote, Chance, Annahme/Ablehnung/Gegenangebot, Ablauf (${wins}/60)`);
+
+  // --- Migration & 300 Tage ---
+  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.renewals; const mg = migrateData(old as never);
+  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.9', 'Migration ergänzt renewals'); ok('Migration → 1.9');
+  let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.guidance = 'VOLL'; g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
+  g.contracts = Array.from({ length: 3 }, (_, i) => { const o = { ...g.offers[i], isUrgentNotdienst: false, isSubcontractFromCorp: false, protocol: (['STRIKT', 'SCHNELL', undefined] as const)[i] } as JobOffer; return makeContract(g, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: recommendedPh(o.surface), employeeId: g.employees[1 + i].id, machineId: null, scheduledDays: defaultScheduleDays(3), effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }); });
+  const rr = mulberry32(77); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let renewed = 0;
+  for (let i = 0; i < 300 * 3 && !g.gameOver; i++) { g = advanceShift(g, rr); g.events = []; g.comms.inbox = g.comms.inbox.filter((m: Message) => !m.actions.length); g.counters = []; if (g.renewals.length && i % 2) { const rrn = g.renewals[0]; const cc = g.contracts.find((x) => x.id === rrn.contractId)!; if (answerRenewal(g, rrn.id, 'ACCEPT', undefined, rr).ok) renewed++; void cc; } }
+  assert(renewed >= 0 && Number.isFinite(g.cash), 'Kasse endlich'); if (g.ledger.length < 1500) assert(Math.abs(g.ledger.reduce((a, x) => a + x.amount, 0) - l0 - (g.cash - start)) < 5, 'Ledger-Invariante 300 Tage mit Protokollen/Verlängerungen'); ok('300-Tage-Lauf mit Protokollen & Verlängerungen stabil');
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

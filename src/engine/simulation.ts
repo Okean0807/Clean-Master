@@ -15,7 +15,9 @@ import { worksMonthlyCost, WORKS } from './betriebsrat';
 import { pushHistory } from './valuation';
 import { backpackCap, vehicleCap, autoPack, checkGear, consume, chemRef, needsKey, needsPsa, holderKey, COMPACT_KG, type VisitNeeds, type Loadout } from './loadout';
 import { TRAIT_LABEL } from './applicantGenerator';
-import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
+import { renewalTick } from './renewals';
+import { PROTOCOLS, CLOTH_REBUY, CLOTH_WASH_H, QUICK_INCIDENT, protocolHours, protocolOf, sensitivity } from './protocol';
+import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, roomTemplates, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
 import { cloneData } from './clone';
 import { commsDaily, commsWeekly } from './comms';
@@ -115,6 +117,7 @@ export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day'
   if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
   if (machine && hasCert(emp, 'MASCHINEN')) hours = Math.round(hours * 0.95 * 10) / 10;
   hours = Math.round(hours * crewTempo(s, emp.id) * 10) / 10; // v1.7: eingespielte Paare schneller, Konflikt-Paare langsamer
+  if (o.protocol && o.protocol !== 'STANDARD') hours = protocolHours(hours, o, new Set(roomTemplates(o).map((x) => x.color)).size); // v1.9: Reinigungsprotokoll
   return hours;
 }
 /** Normaldauer: normal müder Mitarbeiter (Erschöpfung 40), intaktes Gerät, volle Chemie – Grundlage des Zeitbudgets (nur vorübergehende Störungen führen zu Zeitmangel). */
@@ -240,7 +243,7 @@ export function revealTraits(s: Pick<GameData, 'teamClimate' | 'employees' | 'lo
 export function buildNeeds(s: GameData, c: ActiveContract, emp: Employee, machineId: string | null): VisitNeeds {
   const o = c.offer; const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const colors = [...new Set(evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, emp }).map((x) => x.color))];
-  return { contractId: c.id, chemRef: chemRef(c.selectedBrand, c.selectedPh), chemLiters: chemLitersNeeded(s, o, c.selectedBrand), colors, key: needsKey(c), psa: needsPsa(c), machineId };
+  return { contractId: c.id, chemRef: chemRef(c.selectedBrand, c.selectedPh), chemLiters: chemLitersNeeded(s, o, c.selectedBrand), colors, key: needsKey(c), psa: needsPsa(c), machineId, clothQty: PROTOCOLS[protocolOf(o)].clothQty };
 }
 
 function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: VisitCtx) {
@@ -289,6 +292,15 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (gear.keyMissing && chance(r, 0.55)) { refuse('Schlüssel fehlt, niemand öffnet', 0.5); return; }
   if (gear.psaMissing) { refuse('Ohne PSA/Schutzausrüstung darf nicht gearbeitet werden', 0.3); return; }
   let gearHours = 0; let gearDamage = 0;
+  // v1.9: Entscheidung bei fehlenden Tüchern (Reservetücher kaufen oder auswaschen)
+  if (gear.clothsMissing.length && c.clothPlan) {
+    const n = gear.clothsMissing.length;
+    if (c.clothPlan === 'NACHKAUFEN') { const cost = n * CLOTH_REBUY; s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost, `Reservetücher (${o.clientName})`); addLog(s, 'INFO', `🧺 ${o.title}: ${n} Reservetuch/-tücher gekauft (−${cost} €).`); }
+    else { gearHours += CLOTH_WASH_H * n; addLog(s, 'INFO', `🧺 ${o.title}: Tücher zwischendurch ausgewaschen (+${Math.round(CLOTH_WASH_H * n * 60)} min).`); }
+    gear.clothsMissing = [];
+  }
+  c.clothPlan = undefined;
+  if (protocolOf(o) === 'STRIKT') { const cost = PROTOCOLS.STRIKT.extraCost; s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost, `Tuchwäsche Strikt-Protokoll (${o.clientName})`); }
   if (gear.keyMissing) { gearHours += 0.75; addLog(s, 'WARNING', `🎒 ${o.title}: Schlüssel vergessen – 45 min verloren, bis er gebracht wird.`); }
   if (gear.toolMissing) { gearHours += 0.3; gearDamage += 0.05; addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`); }
   if (gear.machineMissing && machine) { addLog(s, 'WARNING', `🎒 ${o.title}: ${machine.name} nicht eingeladen – Einsatz von Hand.`); ctx.busyMachines.delete(machine.id); machine = undefined; }
@@ -343,6 +355,14 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     return { name: re.name, color: re.color, surface: re.surface, quality: Math.round(clamp(q, 5, 100)), damaged, crossContaminated };
   });
   const quality = overallQuality(roomEvals.map((re, i) => ({ share: re.share, quality: roomResults[i].quality })));
+  // v1.9: Ökonomisches Protokoll in empfindlichen Sektoren → Hygiene-Vorfälle (Beschwerde, Prüfrisiko)
+  let hygieneIncident = false;
+  if (protocolOf(o) === 'SCHNELL') {
+    const sens = sensitivity(o); const crossed = roomResults.some((x) => x.crossContaminated);
+    const traitMul = emp.traits.includes('SCHLAMPIG') ? 1.6 : emp.traits.includes('PERFEKTIONIST') ? 0.4 : 1;
+    const incChance = Math.min(0.9, (QUICK_INCIDENT * sens * traitMul * (hasCert(emp, 'RKI') ? 0.6 : 1)) + (crossed ? 0.25 * sens : 0));
+    if (sens >= 0.5 && chance(r, incChance)) { hygieneIncident = true; c.hygieneMiss = (c.hygieneMiss ?? 0) + 1; addLog(s, 'WARNING', `🧼 ${o.title}: Ökonomisches Protokoll – Hygiene-Mangel bemerkt (Zonenwechsel ohne Tuchwechsel).`); }
+  }
   const skippedNames = roomResults.filter((x) => x.skipped).map((x) => x.name);
   const workedHours = Math.round((hours - plan.missedMinutes / 60) * 10) / 10;
   s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: emp.name, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100) });
@@ -366,6 +386,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     if (veh) s.loadouts[holderKey('veh', veh.id)] = consume(car, { ...needs, colors: [] }, { chem: used - fromBody });
   }
   addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
+  if (hygieneIncident) { c.satisfaction = Math.round(clamp(c.satisfaction - 6, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - 4, 0, 100); if (chance(r, 0.35 * sensitivity(o))) createComplaint(s, c, quality, r, (tt, x) => addLog(s, tt, x), 'Hygiene-Mängel (verkürzte Tuch-/Zonenwechsel)'); }
   afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
 }
 
@@ -423,6 +444,7 @@ function nextDay(s: GameData, r: Rng) {
   const lapsed = (s.counters ?? []).filter((x) => x.expiresDay <= s.day);
   if (lapsed.length) { s.counters = s.counters.filter((x) => x.expiresDay > s.day); lapsed.forEach((x) => addLog(s, 'WARNING', `🤝 ${x.clientName} springt ab: Du hast nicht auf sein Gegenangebot geantwortet.`)); }
   s.weather = randomWeather(r, s.day);
+  renewalTick(s, r); // v1.9: Vertragsende/Verlängerung
   for (const e of s.employees) {
     e.exhaustion = clamp(e.exhaustion - 18, 0, 100);
     if (e.exhaustion > 70) e.morale = clamp(e.morale - 2, 0, 100);

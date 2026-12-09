@@ -94,8 +94,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Personen (`people.ts`, `resume.ts`):** `FaceSpec`, `faceFrom`, `contactOf`, `cvOf` (deterministisch, negative Eigenschaften nur indirekt); `founderFace`.
 - Staffelung: Tabs `firm`/`fleet`/`clients` ab Stufe 2, komplexer Angebot-Rechner ab Stufe 3. `migrateData` → `SAVE_VERSION 1.8`. Test-Sektion 3h in botTest.ts.
 
+## v1.9 — Protokoll (Tuch-/Zonenwechsel), Betriebsrat-Steuerung, Vertragsverlängerung
+- **Protokoll (`engine/protocol.ts`, `ProtocolPanel`):** `JobOffer.protocol` STRIKT/STANDARD(undefined)/SCHNELL; wirkt in `evaluateRooms` (Kreuzkontamination), `visitHours` (Zeit), `buildNeeds.clothQty`/`checkGear`/`consume` (Tücher), `runVisit` (Wäschekosten, Hygiene-Vorfälle, `hygieneMiss` → Gesundheitsamt in `inspectionViolations`). `ActiveContract.clothPlan` (WASCHEN/NACHKAUFEN) für fehlende Tücher. Visualizer teilt Pfad über `evaluateRooms`/`visitHours`.
+- **Betriebsrat (`betriebsrat.ts`):** `worksActions(s)`/`doWorksAction(s,id)` (START, SUPPORT, MEETING, AGREE_OVERTIME, AGREE_SCHEDULE), `WorksState.meetingUntil/lastMeeting/agreements`; `union.strikeRisk` liest sie. Store: `worksAction`. UI nur ab Stufe 3 in `FirmaView`.
+- **Verlängerung (`engine/renewals.ts`, `RenewalCard`):** `ActiveContract.endDay/ending`, `GameData.renewals`; `renewalTick` (täglich in `nextDay`), `clientTerms`, `renewalQuote` (nutzt `quote`), `renewalOdds`, `answerRenewal`. Unbeantwortet: Kundenkonditionen; Stufe 1 stille Verlängerung. Kalender/`nextActions` zeigen Fristen. Store: `answerRenewal`, `setProtocol`, `setClothPlan`.
+- `migrateData` → `SAVE_VERSION 1.9`. Test-Sektion 3i in botTest.ts.
+
 ## Roadmap (offen)
-1. Gerät/Tuchwechsel und Raum-Reihenfolge als Spieler-Entscheidung statt Zufall/Priorität. Mehrere Fahrzeuge gleichzeitig mit festen Fahrern/Crews.
-2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Gegenangebote auch bei Ausschreibungen/Vertragsverlängerung.
+1. Raum-Reihenfolge innerhalb eines Einsatzes als Spieler-Entscheidung (Tuchwechsel: erledigt in v1.9, Crews/Fahrzeuge: v1.8).
+2. Gegenangebote bei Verlängerung öffentlicher Ausschreibungen.
 3. Balancing (Umsatz stark seed-abhängig, tendenziell großzügig), Kleinunternehmer-Umsatzgrenze.
 4. Konkurrenz-Dynamik (Firmen wachsen/kaufen sich gegenseitig), Verkauf der eigenen Firma, Chemie-Rabatte bei Großabnahme.

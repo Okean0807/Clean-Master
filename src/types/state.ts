@@ -1,3 +1,4 @@
+import type { Renewal } from '../engine/renewals';
 import type {
   ActiveContract, ActiveTenderSession, ChemicalStock, MachineItem, Applicant, CustomerRecord, DailyLogEntry, Employee, FleetVehicle, FounderLifeState,
   FounderSetup, HeadquartersState, JobOffer, MarketingCampaign, OfficeEmployee, PendingInvoice,
@@ -84,6 +85,7 @@ export interface GameData {
   history: HistoryEntry[]; // v1.8: Entwicklung je Monat (Firma-Seite)
   sold: SaleState | null; // v1.8: Firma verkauft (Exit)
   founderFace: FaceSpec | null; // v1.8: angepasstes Gesicht des Gründers
+  renewals: Renewal[]; // v1.9: offene Vertragsverlängerungen
   guidance: GuidanceId; // v1.7: Spielhilfe-Stufe (aus den Einstellungen gespiegelt) – steuert, was Nachrichten freigeschaltet ist
   shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht
   log: DailyLogEntry[];
