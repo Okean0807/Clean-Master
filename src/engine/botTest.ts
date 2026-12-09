@@ -852,7 +852,7 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
   { const s = pairState(idGood!); const [a, b] = [s.employees[1], s.employees[2]]; const t0 = visitHours(s, s.contracts[0].offer, a, undefined, undefined);
     for (let i = 0; i < 15; i++) updateBonds(s, [a.id, b.id]);
     assert(bondOf(s, a.id, b.id) >= BOND.good, 'gute Chemie → eingespieltes Paar nach wenigen Schichten');
-    const t1 = visitHours(s, s.contracts[0].offer, a, undefined, undefined); assert(t1 < t0 && Math.abs(t1 / t0 - BOND.tempoGood) < 0.04, `eingespieltes Paar arbeitet ~3 % schneller (${t0} → ${t1})`);
+    const t1 = visitHours(s, s.contracts[0].offer, a, undefined, undefined); assert(t1 < t0 && Math.abs(t1 - t0 * BOND.tempoGood) <= 0.16, `eingespieltes Paar arbeitet ~3 % schneller (${t0} → ${t1})`);
     s.shift = 'TAG'; assert(visitHours(s, s.contracts[0].offer, a, undefined, undefined) === t0 || crewTempo(s, a.id) === 1, 'Tempo-Bonus nur in derselben Schicht');
     s.shift = 'FRUEH'; const mo = a.morale; updateBonds(s, [a.id, b.id]); assert(a.morale > mo, 'Moral-Bonus für eingespielte Paare');
     teamTick(s, R(3), () => undefined); assert(s.comms.inbox.some((m) => m.kind === 'PAIR_GOOD'), 'Meldung „Gut eingespieltes Duo“');
