@@ -1,15 +1,34 @@
 import type { ReactNode } from 'react';
 import { GLOSSARY } from '../data/catalog';
+import type { CustomerStatus, PricingPackageId } from '../types/game';
 
 export const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+export type Tone = 'slate' | 'green' | 'red' | 'amber' | 'sky' | 'violet';
 
-export function Card({ title, children, right }: { title?: ReactNode; children: ReactNode; right?: ReactNode }) {
+const TONE_BADGE: Record<Tone, string> = {
+  slate: 'bg-slate-800 text-slate-300 ring-slate-700',
+  green: 'bg-emerald-950 text-emerald-300 ring-emerald-800',
+  red: 'bg-rose-950 text-rose-300 ring-rose-800',
+  amber: 'bg-amber-950 text-amber-300 ring-amber-800',
+  sky: 'bg-sky-950 text-sky-300 ring-sky-800',
+  violet: 'bg-violet-950 text-violet-300 ring-violet-800',
+};
+const TONE_TEXT: Record<Tone, string> = { slate: 'text-slate-100', green: 'text-emerald-400', red: 'text-rose-400', amber: 'text-amber-400', sky: 'text-sky-400', violet: 'text-violet-400' };
+const TONE_BAR: Record<Tone, string> = { slate: 'bg-slate-500', green: 'bg-emerald-500', red: 'bg-rose-500', amber: 'bg-amber-500', sky: 'bg-sky-500', violet: 'bg-violet-500' };
+const TONE_EDGE: Record<Tone, string> = { slate: 'border-l-slate-600', green: 'border-l-emerald-500', red: 'border-l-rose-500', amber: 'border-l-amber-500', sky: 'border-l-sky-500', violet: 'border-l-violet-500' };
+export const toneEdge = (t: Tone) => TONE_EDGE[t];
+export const toneText = (t: Tone) => TONE_TEXT[t];
+
+export function Card({ title, children, right, subtitle, tone, className = '' }: { title?: ReactNode; children: ReactNode; right?: ReactNode; subtitle?: ReactNode; tone?: Tone; className?: string }) {
   return (
-    <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+    <section className={`card p-3 sm:p-4 ${tone ? `border-l-4 ${TONE_EDGE[tone]}` : ''} ${className}`}>
       {(title || right) && (
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold text-slate-100">{title}</h2>
-          {right}
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold leading-tight text-slate-100">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
+          </div>
+          {right && <div className="shrink-0">{right}</div>}
         </div>
       )}
       {children}
@@ -17,29 +36,84 @@ export function Card({ title, children, right }: { title?: ReactNode; children: 
   );
 }
 
-export function Btn({ children, onClick, disabled, tone = 'primary', className = '' }: { children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'ghost' | 'danger'; className?: string }) {
-  const tones = { primary: 'bg-emerald-600 hover:bg-emerald-500 text-white', ghost: 'bg-slate-800 hover:bg-slate-700 text-slate-200', danger: 'bg-rose-700 hover:bg-rose-600 text-white' };
+export function Btn({ children, onClick, disabled, tone = 'primary', className = '', size = 'md', title }: { children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'ghost' | 'danger' | 'warn'; className?: string; size?: 'sm' | 'md' | 'lg'; title?: string }) {
+  const tones = { primary: 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-950', ghost: 'bg-slate-800 hover:bg-slate-700 text-slate-200 ring-1 ring-slate-700', danger: 'bg-rose-700 hover:bg-rose-600 text-white', warn: 'bg-amber-600 hover:bg-amber-500 text-white' };
+  const sizes = { sm: 'min-h-[34px] px-2.5 text-xs', md: 'min-h-[40px] px-3.5 text-sm', lg: 'min-h-[48px] px-5 text-base' };
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className={`rounded px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${className}`}>
+    <button type="button" title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${sizes[size]} ${className}`}>
       {children}
     </button>
   );
 }
 
-export function Bar({ value, tone = 'emerald' }: { value: number; tone?: 'emerald' | 'amber' | 'rose' | 'sky' }) {
-  const colors = { emerald: 'bg-emerald-500', amber: 'bg-amber-500', rose: 'bg-rose-500', sky: 'bg-sky-500' };
+export function Bar({ value, tone = 'emerald', label, right, height = 'h-2' }: { value: number; tone?: 'emerald' | 'amber' | 'rose' | 'sky' | Tone; label?: ReactNode; right?: ReactNode; height?: string }) {
+  const t: Tone = tone === 'emerald' ? 'green' : tone === 'rose' ? 'red' : (tone as Tone);
   return (
-    <div className="h-2 w-full overflow-hidden rounded bg-slate-800">
-      <div className={`h-full ${colors[tone]}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+    <div className="w-full">
+      {(label || right) && <div className="mb-1 flex justify-between text-xs text-slate-400"><span>{label}</span><span>{right}</span></div>}
+      <div className={`${height} w-full overflow-hidden rounded-full bg-slate-800`}>
+        <div className={`h-full rounded-full transition-all duration-500 ${TONE_BAR[t]}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      </div>
     </div>
   );
 }
 
 export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
-  return <abbr title={GLOSSARY[k] ?? ''} className="cursor-help underline decoration-dotted">{k}</abbr>;
+  return <abbr title={GLOSSARY[k] ?? ''} className="cursor-help underline decoration-dotted underline-offset-2">{k}</abbr>;
 }
 
-export const Badge = ({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'green' | 'red' | 'amber' | 'sky' }) => {
-  const t = { slate: 'bg-slate-800 text-slate-300', green: 'bg-emerald-900 text-emerald-300', red: 'bg-rose-900 text-rose-300', amber: 'bg-amber-900 text-amber-300', sky: 'bg-sky-900 text-sky-300' };
-  return <span className={`rounded px-1.5 py-0.5 text-xs ${t[tone]}`}>{children}</span>;
-};
+export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => (
+  <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>
+);
+
+/** Kennzahl-Kachel: Wert groß, Einordnung klein, Farbe nach Status. */
+export function Stat({ label, value, sub, tone = 'slate', icon, children, hint, className = '' }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; icon?: string; children?: ReactNode; hint?: string; className?: string }) {
+  return (
+    <div className={`subcard p-2.5 sm:p-3 ${className}`} title={hint}>
+      <div className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-slate-400">{icon && <span aria-hidden>{icon}</span>}{label}</div>
+      <div className={`mt-0.5 text-xl font-bold leading-tight sm:text-2xl ${TONE_TEXT[tone]}`}>{value}</div>
+      {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
+      {children && <div className="mt-2">{children}</div>}
+    </div>
+  );
+}
+
+export function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+  return <label className={`block ${className}`}><span className="label">{label}</span>{children}</label>;
+}
+
+export function Empty({ icon = '📭', children }: { icon?: string; children: ReactNode }) {
+  return <div className="rounded-lg border border-dashed border-slate-700 p-4 text-center text-sm text-slate-400"><div className="mb-1 text-2xl" aria-hidden>{icon}</div>{children}</div>;
+}
+
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h1 className="text-lg font-bold sm:text-xl">{title}</h1>{children && <p className="max-w-xl text-xs text-slate-400">{children}</p>}</div>;
+}
+
+// ---------- Domänen-Badges ----------
+export function StatusBadge({ status }: { status: CustomerStatus }) {
+  return status === 'VIP_PARTNER' ? <Badge tone="violet" title="VIP-Partner: bleibt bei Zufriedenheit ≥ 75 % vor Abwerbung geschützt">⭐ VIP-Partner</Badge>
+    : status === 'STAMMKUNDE' ? <Badge tone="green" title="Stammkunde: stellt Zusatzaufträge in Aussicht">Stammkunde</Badge>
+    : <Badge tone="sky" title="Neukunde: noch kaum Bindung">Neukunde</Badge>;
+}
+const PKG_TONE: Record<PricingPackageId, Tone> = { BASIS: 'slate', SKONTO: 'sky', FESTPREIS_KOMPLETT: 'violet', RAHMENVERTRAG: 'green', NOTDIENST_EXPRESS: 'red' };
+export const PKG_SHORT: Record<PricingPackageId, string> = { BASIS: 'Basis', SKONTO: 'Skonto', FESTPREIS_KOMPLETT: 'Festpreis', RAHMENVERTRAG: 'Rahmenvertrag', NOTDIENST_EXPRESS: 'Express' };
+export const PackageBadge = ({ id }: { id: PricingPackageId }) => <Badge tone={PKG_TONE[id]}>{PKG_SHORT[id]}</Badge>;
+export const RiskBadge = ({ level }: { level: 'NIEDRIG' | 'MITTEL' | 'HOCH' }) => <Badge tone={level === 'HOCH' ? 'red' : level === 'MITTEL' ? 'amber' : 'green'}>Risiko {level.toLowerCase()}</Badge>;
+export const pct = (v: number, good: number, warn: number): Tone => (v >= good ? 'green' : v >= warn ? 'amber' : 'red');
+
+/** Wirkungs-Chips aus Hinweistexten („Kasse −120 €, Moral +8“): Geld 💶, Ruf ⭐, Team 👥, Zeit ⏱ – grün/rot nach Vorzeichen. */
+export function Impact({ text }: { text: string }) {
+  const parts = text.split(/,\s*|;\s*/).filter(Boolean);
+  const icon = (p: string) => (/€|Kasse|Bußgeld|Rechnung|Preis|Nachlass|Prämie/i.test(p) ? '💶' : /Ruf|Reputation/i.test(p) ? '⭐' : /Klima|Moral|Treue|Team|Erschöpf|Stress/i.test(p) ? '👥' : /Zeit|Tag|Woche|Nachkontrolle/i.test(p) ? '⏱' : /Kunde|Zufriedenheit/i.test(p) ? '🤝' : '•');
+  return (
+    <span className="flex flex-wrap gap-1">
+      {parts.map((p, i) => {
+        const neg = /[−-]\s?\d|sinkt|sinken|riskant|kostet|Risiko|höher|doppelt|schlecht/i.test(p) && !/Erschöpfung stark −|Erschöpfung −|Bußgeld .*−|Stress −/i.test(p);
+        const pos = /\+\s?\d|steigt|steigen|halbiert|günstiger|Auflagen erfüllt/i.test(p) || /Erschöpfung (stark )?−|Bußgeld.*(−\d|halbiert)/i.test(p);
+        const tone: Tone = pos && !neg ? 'green' : neg && !pos ? 'red' : 'slate';
+        return <Badge key={i} tone={tone}>{icon(p)} {p}</Badge>;
+      })}
+    </span>
+  );
+}

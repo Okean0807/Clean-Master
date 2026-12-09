@@ -47,6 +47,13 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - Konkurrenz: `reactToPlayer` (Niedrigpreise <92 % Markt, Tender-Siege/-Niederlagen → Groll, Preissenkung, Preiskampf), `pickRival` gewichtet Abwerbung nach Groll; `aiTakeover` (stärkerer Betrieb kauft schwächeren, max. 3/Spiel, `acquiredBy`; Partnerverträge werden umgehängt/gelöst). Immer `liveCompetitors(s)` nutzen und `!acquiredBy` filtern.
 - Deploy: `main` = Arbeitsbranch (fast-forward), Vercel-Production-Branch `main`.
 
+## v1.3 — UI-Redesign & UX (keine Logikänderung)
+- **Design-System:** `index.css` (`.field`, `.label`, `.card`, `.subcard`, `.pb-safe`), `components/ui.tsx` (Tone-basierte `Card`, `Btn`, `Badge`, `Stat`, `Bar`, `StatusBadge` Neukunde/Stammkunde/VIP-Partner, `PackageBadge`, `RiskBadge`, `Impact`-Chips 💶⭐👥⏱🤝). Mobile-first: keine breiten Tabellen, Karten-Raster.
+- **Navigation:** Sticky-Header (Kasse, Tag/Schicht), Desktop-Nav + mobile Bottom-Nav (`aria-label` „Hauptnavigation“ / „Hauptnavigation mobil“), Ereignis-Badge (rot bei Ablauf ≤1 Tag). `store/useUiStore.ts` (nicht persistiert) hält den aktiven Tab, damit Hinweise navigieren können.
+- **`engine/insights.ts`:** `runway(s)` (Tage Liquidität, OK/WARN/KRITISCH) und `nextActions(s)` (priorisierte „Nächster Schritt“-Karte im Dashboard). Rein, im Bot-Test geprüft.
+- Alle Ansichten (Wizard, Dashboard, Aufträge, Lager/Personal, Büro, Ereignisse, Markt, ShiftLiveCard) überarbeitet; Optionen zeigen Auswirkungen auf Geld/Zeit/Ruf.
+- UI-Test: Playwright mobil 390×844 + Desktop 1400×1000 ohne Overflow/NaN/Konsolenfehler.
+
 ## Roadmap (offen)
 1. Raum-Zeitbudget (Rooms ohne Zeit → SKIPPED_TIME_OUT), Gerät/Tuchwechsel als Spieler-Entscheidung statt Zufall.
 2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Preisverhandlungen/Gegenangebote.

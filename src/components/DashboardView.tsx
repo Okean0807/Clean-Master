@@ -1,88 +1,121 @@
 import { useGameStore } from '../store/useGameStore';
+import { useUiStore } from '../store/useUiStore';
 import { SHIFT_LABEL, DAYS_PER_MONTH, weekday } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import { scenarioGoal } from '../engine/scenarios';
+import { nextActions, runway } from '../engine/insights';
 import ShiftLiveCard from './ShiftLiveCard';
-import { Bar, Btn, Card, Term, eur } from './ui';
+import { Bar, Btn, Card, Empty, StatusBadge, Stat, Term, eur, pct, type Tone } from './ui';
 
 const WEATHER = { SONNE: '☀️ Sonne', REGEN: '🌧 Regen', SCHNEE_FROST: '❄️ Schnee/Frost', STURM_GLAETTE: '🌪 Sturm/Glätte' } as const;
 const LOGCOLOR = { INFO: 'text-slate-300', SUCCESS: 'text-emerald-400', WARNING: 'text-amber-400', DANGER: 'text-rose-400' } as const;
+const ACTION_BG: Record<'red' | 'amber' | 'sky' | 'green', string> = { red: 'border-rose-800 bg-rose-950/60', amber: 'border-amber-800 bg-amber-950/50', sky: 'border-sky-800 bg-sky-950/50', green: 'border-emerald-800 bg-emerald-950/40' };
 
 export default function DashboardView() {
   const s = useGameStore();
+  const setTab = useUiStore((u) => u.setTab);
   const monthDay = s.day % DAYS_PER_MONTH;
   const pending = s.invoices.reduce((a, i) => a + i.amountNet + i.vatAmount, 0);
-  const customers = Object.values(s.customers);
+  const customers = Object.values(s.customers).sort((a, b) => b.jobsDone - a.jobsDone);
   const goal = scenarioGoal(s);
+  const rw = runway(s);
+  const actions = nextActions(s);
+  const rwTone: Tone = rw.level === 'OK' ? 'green' : rw.level === 'WARN' ? 'amber' : 'red';
+  const climate = Math.round(s.teamClimate);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-2">
-        <Card title={`Tag ${s.day + 1} · ${WEEKDAY_NAMES[weekday(s.day)]} · ${SHIFT_LABEL[s.shift]}`} right={<span className="text-sm text-slate-400">{WEATHER[s.weather]} · Monatsabschluss in {DAYS_PER_MONTH - monthDay} Tagen</span>}>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Btn onClick={() => s.advanceShifts(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
-            <Btn onClick={() => s.advanceShifts(3)} disabled={!!s.gameOver} tone="ghost">⏩ 1 Tag</Btn>
-            <Btn onClick={() => s.advanceShifts(21)} disabled={!!s.gameOver} tone="ghost">⏭ 1 Woche</Btn>
-            <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost">🌴 Auszeit (1 Tag)</Btn>
-          </div>
-          {s.gameOver && <div className="rounded border border-rose-700 bg-rose-950 p-3 text-rose-200">Game Over – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Kpi label="Kasse" value={eur(s.cash)} bad={s.cash < 0} />
-            <Kpi label="Offene Rechnungen" value={eur(pending)} />
-            <Kpi label="Schulden" value={eur(s.debt)} />
-            <Kpi label="Reputation" value={`${Math.round(s.reputation)} %`} />
-          </div>
-        </Card>
+    <div className="space-y-4">
+      {s.gameOver && <div className="rounded-xl border border-rose-700 bg-rose-950 p-4 text-rose-200">Game Over – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
 
-        {!s.gameOver && <ShiftLiveCard />}
-
-        {s.events.length > 0 && <div className="rounded border border-amber-700 bg-amber-950 p-3 text-sm text-amber-200">⚖️ {s.events.length} offene Entscheidung(en) im Tab „Ereignisse“ – unbeantwortet laufen sie mit der schlechtesten Reaktion ab.</div>}
-
-        {goal && (
-          <Card title={`🎯 Szenario-Ziel: ${goal.title}`} right={goal.done ? <span className="text-sm text-emerald-400">erreicht ✔</span> : undefined}>
-            <p className="mb-2 text-sm text-slate-300">{goal.description}</p>
-            <Bar value={goal.progress * 100} tone={goal.done ? 'emerald' : 'sky'} />
-            {s.victory && <p className="mt-2 text-sm text-emerald-400">🏆 {s.victory} Du kannst weiterspielen.</p>}
-          </Card>
-        )}
-
-        <Card title="Gründer-Privatleben">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="text-sm"><div className="mb-1 flex justify-between"><span><Term k="Privatentnahme" /></span><b>{eur(s.founder.monthlyPersonalDraw)}</b></div>
-              <input type="range" min={1100} max={2400} step={50} value={s.founder.monthlyPersonalDraw} onChange={(e) => s.setDraw(+e.target.value)} className="w-full" />
-              <div className="text-xs text-slate-500">Unter 1.500 € steigt der Stress.</div></div>
-            <div className="text-sm"><div className="mb-1">Stress {Math.round(s.founder.stressLevel)} %</div><Bar value={s.founder.stressLevel} tone={s.founder.stressLevel > 70 ? 'rose' : 'amber'} /></div>
-            <div className="text-sm"><div className="mb-1">Familie {Math.round(s.founder.familyHappiness)} %</div><Bar value={s.founder.familyHappiness} tone="sky" /></div>
-          </div>
-        </Card>
-
-        {s.lastReport && (
-          <Card title={<>Letzter <Term k="Monatsabschluss" /> (Monat {s.lastReport.month})</>}>
-            <table className="w-full text-sm"><tbody>
-              {s.lastReport.lines.map((l) => <tr key={l.label} className="border-t border-slate-800"><td className="py-0.5">{l.label}</td><td className={`text-right ${l.amount < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{eur(l.amount)}</td></tr>)}
-              <tr className="border-t-2 border-slate-600 font-semibold"><td>Ergebnis</td><td className="text-right">{eur(s.lastReport.profit)}</td></tr>
-            </tbody></table>
-          </Card>
-        )}
-
-        <Card title={`Kundenstamm (${customers.length})`}>
-          {customers.length === 0 ? <p className="text-sm text-slate-500">Noch keine Kunden bedient.</p> : (
-            <table className="w-full text-sm"><thead><tr className="text-left text-slate-400"><th>Kunde</th><th>Status</th><th>Aufträge</th><th>Ø Qualität</th></tr></thead><tbody>
-              {customers.sort((a, b) => b.jobsDone - a.jobsDone).map((c) => <tr key={c.name} className="border-t border-slate-800"><td>{c.name}</td><td>{c.status === 'VIP_PARTNER' ? '⭐ VIP-Partner' : c.status === 'STAMMKUNDE' ? 'Stammkunde' : 'Neukunde'}</td><td>{c.jobsDone}</td><td>{c.avgQuality}%</td></tr>)}
-            </tbody></table>
-          )}
-        </Card>
+      {/* Kennzahlen */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : s.cash < 2000 ? 'amber' : 'green'} sub={`offene Rechnungen ${eur(pending)}${s.debt ? ` · Schulden ${eur(s.debt)}` : ''}`} />
+        <Stat icon="🛟" label="Runway" value={`${rw.days} Tage`} tone={rwTone} hint="So lange reicht die Kasse bei laufenden Fixkosten ohne neue Einnahmen (offene Rechnungen zu 80 % gezählt)." sub={`Kosten ca. ${eur(rw.costs)}/Monat`}>
+          <Bar value={Math.min(100, (rw.days / 90) * 100)} tone={rwTone} />
+        </Stat>
+        <Stat icon="📅" label="Tag & Schicht" value={`Tag ${s.day + 1}`} sub={`${WEEKDAY_NAMES[weekday(s.day)]} · ${SHIFT_LABEL[s.shift]} · ${WEATHER[s.weather]}`}>
+          <Bar value={(monthDay / DAYS_PER_MONTH) * 100} tone="sky" label={<><Term k="Monatsabschluss" /></>} right={`in ${DAYS_PER_MONTH - monthDay} T`} height="h-1.5" />
+        </Stat>
+        <Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} sub={s.reputation >= 70 ? 'Top-Ruf: bessere Zuschläge' : s.reputation >= 40 ? 'solide – weiter liefern' : 'schwach – Qualität sichern'}>
+          <Bar value={s.reputation} tone={pct(s.reputation, 70, 40)} />
+        </Stat>
+        <Stat className="col-span-2 md:col-span-1" icon="👥" label="Klima im Team" value={`${climate} %`} tone={pct(climate, 60, 40)} sub={climate >= 60 ? 'gut: Qualität +' : climate >= 40 ? 'neutral' : 'schlecht: Qualität −, Kündigungen'}>
+          <Bar value={climate} tone={pct(climate, 60, 40)} />
+        </Stat>
       </div>
 
-      <Card title="Ereignisprotokoll">
-        <ul className="max-h-[70vh] space-y-1 overflow-y-auto text-sm">
-          {s.log.map((l, i) => <li key={i} className={LOGCOLOR[l.type]}><span className="mr-1 text-slate-600">T{l.day + 1}</span>{l.text}</li>)}
-        </ul>
+      {/* Nächster Schritt + Zeitsteuerung */}
+      <Card title="👉 Nächster Schritt" subtitle="Das Wichtigste jetzt – danach lässt du die Zeit weiterlaufen.">
+        <div className="space-y-2">
+          {actions.slice(0, 3).map((a) => (
+            <div key={a.id} className={`flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${ACTION_BG[a.tone]}`}>
+              <div className="flex gap-2.5"><span className="text-xl leading-none" aria-hidden>{a.icon}</span><div><div className="text-sm font-semibold">{a.title}</div><div className="text-xs text-slate-300">{a.text}</div></div></div>
+              {a.tab && <Btn size="sm" tone={a.tone === 'red' ? 'danger' : 'primary'} onClick={() => setTab(a.tab!)} className="shrink-0 self-start sm:self-center">{a.cta ?? 'Öffnen'} →</Btn>}
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => s.advanceShifts(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
+          <Btn onClick={() => s.advanceShifts(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
+          <Btn onClick={() => s.advanceShifts(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
+          <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
+        </div>
+        <p className="mt-2 text-[11px] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>
       </Card>
+
+      {!s.gameOver && <ShiftLiveCard />}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          {goal && (
+            <Card title={`🎯 Szenario-Ziel: ${goal.title}`} tone={goal.done ? 'green' : 'sky'} right={goal.done ? <span className="text-sm text-emerald-400">erreicht ✔</span> : <span className="text-xs text-slate-400">{Math.round(goal.progress * 100)} %</span>}>
+              <p className="mb-2 text-sm text-slate-300">{goal.description}</p>
+              <Bar value={goal.progress * 100} tone={goal.done ? 'green' : 'sky'} />
+              {s.victory && <p className="mt-2 text-sm text-emerald-400">🏆 {s.victory} Du kannst weiterspielen.</p>}
+            </Card>
+          )}
+
+          <Card title="🏠 Gründer-Privatleben" subtitle="Mehr Entnahme = weniger Stress, aber weniger Kasse.">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <div className="mb-1 flex justify-between text-sm"><span><Term k="Privatentnahme" /></span><b>{eur(s.founder.monthlyPersonalDraw)}</b></div>
+                <input aria-label="Privatentnahme" type="range" min={1100} max={2400} step={50} value={s.founder.monthlyPersonalDraw} onChange={(e) => s.setDraw(+e.target.value)} className="h-8 w-full accent-emerald-500" />
+                <div className="text-xs text-slate-500">Unter 1.500 € steigt der Stress, über 2.000 € sinkt er.</div>
+              </div>
+              <Bar label="Stress" right={`${Math.round(s.founder.stressLevel)} %`} value={s.founder.stressLevel} tone={s.founder.stressLevel > 70 ? 'red' : s.founder.stressLevel > 40 ? 'amber' : 'green'} />
+              <Bar label="Familie" right={`${Math.round(s.founder.familyHappiness)} %`} value={s.founder.familyHappiness} tone="sky" />
+            </div>
+          </Card>
+
+          {s.lastReport && (
+            <Card title={<>Letzter <Term k="Monatsabschluss" /> · Monat {s.lastReport.month}</>} right={<span className={`text-sm font-bold ${s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{s.lastReport.profit >= 0 ? '+' : ''}{eur(s.lastReport.profit)}</span>}>
+              <ul className="divide-y divide-slate-800 text-sm">
+                {s.lastReport.lines.map((l) => <li key={l.label} className="flex justify-between gap-3 py-1"><span className="text-slate-300">{l.label}</span><span className={`shrink-0 tabular-nums ${l.amount < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{eur(l.amount)}</span></li>)}
+                <li className="flex justify-between gap-3 py-1.5 font-semibold"><span>Ergebnis</span><span className="tabular-nums">{eur(s.lastReport.profit)}</span></li>
+              </ul>
+            </Card>
+          )}
+
+          <Card title={`Kundenstamm (${customers.length})`} subtitle="Zufriedene Kunden werden Stamm- und VIP-Kunden und bringen Zusatzaufträge.">
+            {customers.length === 0 ? <Empty icon="🤝">Noch keine Kunden bedient.</Empty> : (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {customers.map((c) => (
+                  <li key={c.name} className="subcard flex items-center justify-between gap-2 p-2.5 text-sm">
+                    <div className="min-w-0"><div className="truncate font-medium">{c.name}</div><div className="text-xs text-slate-400">{c.jobsDone} Aufträge · Ø Qualität {c.avgQuality}%</div></div>
+                    <StatusBadge status={c.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <Card title="Ereignisprotokoll" className="h-fit">
+          <ul className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-1 text-[13px] leading-snug">
+            {s.log.map((l, i) => <li key={i} className={LOGCOLOR[l.type]}><span className="mr-1 text-slate-600">T{l.day + 1}</span>{l.text}</li>)}
+          </ul>
+        </Card>
+      </div>
     </div>
   );
-}
-
-function Kpi({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
-  return <div className="rounded bg-slate-950 p-2"><div className="text-xs text-slate-400">{label}</div><div className={`text-lg font-semibold ${bad ? 'text-rose-400' : ''}`}>{value}</div></div>;
 }

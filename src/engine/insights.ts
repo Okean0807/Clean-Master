@@ -1,0 +1,48 @@
+/** Spielhilfen für die Oberfläche: Runway und „Nächster Schritt“. Rein, keine Mutation. */
+import type { GameData } from '../types/state';
+import { ECON, DAYS_PER_MONTH } from './simulation';
+import { chemLitersNeeded } from './simulation';
+import { HQ_PREMISES } from '../data/catalog';
+import type { TabId } from '../store/useUiStore';
+
+/** Geschätzte monatliche Fixkosten (aus letztem Monatsabschluss, sonst Schätzung). */
+export function monthlyCosts(s: GameData): number {
+  if (s.lastReport) {
+    const out = s.lastReport.lines.filter((l) => l.amount < 0 && !/Umsatzsteuer|Steuern/.test(l.label)).reduce((a, l) => a - l.amount, 0);
+    if (out > 0) return out;
+  }
+  const wages = s.employees.reduce((a, e) => a + ECON.guaranteedHours[e.employmentType] * e.hourlyGross, 0) * (1 + ECON.socialRate + ECON.leaveRate);
+  const rent = s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent : 0;
+  return Math.round(wages + rent + ECON.insuranceFixed + ECON.bookkeepingFixed + s.founder.monthlyPersonalDraw);
+}
+
+export interface Runway { days: number; costs: number; level: 'OK' | 'WARN' | 'KRITISCH' }
+/** Wie viele Tage reicht die Kasse bei laufenden Kosten und ohne neue Einnahmen? (offene Rechnungen zählen mit) */
+export function runway(s: GameData): Runway {
+  const costs = Math.max(1, monthlyCosts(s));
+  const pending = s.invoices.reduce((a, i) => a + i.amountNet + i.vatAmount, 0);
+  const days = Math.max(0, Math.round(((s.cash + pending * 0.8) / costs) * DAYS_PER_MONTH));
+  return { days, costs, level: days >= 60 ? 'OK' : days >= 25 ? 'WARN' : 'KRITISCH' };
+}
+
+export interface NextAction { id: string; tone: 'red' | 'amber' | 'sky' | 'green'; icon: string; title: string; text: string; tab?: TabId; cta?: string }
+
+/** Priorisierte Handlungsempfehlungen (höchste Dringlichkeit zuerst). */
+export function nextActions(s: GameData): NextAction[] {
+  const a: NextAction[] = [];
+  const urgent = s.events.filter((e) => e.expiresDay - s.day <= 1);
+  if (s.events.length) a.push({ id: 'events', tone: urgent.length ? 'red' : 'amber', icon: '⚖️', title: `${s.events.length} offene Entscheidung${s.events.length > 1 ? 'en' : ''}`, text: urgent.length ? 'Mindestens eine läuft heute/morgen ab – sonst greift die schlechteste Reaktion.' : 'Beschwerden, Kontrollen oder Gespräche warten auf dich.', tab: 'events', cta: 'Entscheiden' });
+  if (s.poaching.length) a.push({ id: 'poach', tone: 'red', icon: '🎯', title: 'Kunde wird abgeworben', text: `${s.poaching[0].competitorName} wirbt ${s.poaching[0].clientName} ab – Preis anpassen oder gehen lassen.`, tab: 'jobs', cta: 'Reagieren' });
+  const noEmp = s.contracts.filter((c) => !c.subcontractedToPartner && !c.assignedEmployeeId);
+  if (noEmp.length) a.push({ id: 'noemp', tone: 'red', icon: '🧑‍🔧', title: `${noEmp.length} Vertrag/Verträge ohne Mitarbeiter`, text: 'Einsätze fallen aus und Kunden werden unzufrieden. Stelle jemanden ein.', tab: 'staff', cta: 'Personal' });
+  const r = runway(s);
+  if (r.level === 'KRITISCH') a.push({ id: 'cash', tone: 'red', icon: '💸', title: `Kasse reicht nur ca. ${r.days} Tage`, text: 'Neue Aufträge annehmen, Privatentnahme senken oder Werbung/Kosten prüfen.', tab: 'jobs', cta: 'Aufträge' });
+  const low = s.contracts.filter((c) => !c.subcontractedToPartner && (s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0) < chemLitersNeeded(s, c.offer, c.selectedBrand) * 2);
+  if (low.length) a.push({ id: 'chem', tone: 'amber', icon: '🧴', title: 'Chemie wird knapp', text: `Für ${low.length} Vertrag/Verträge reicht der Vorrat nur noch für 1–2 Einsätze (leer = Qualität −30 %).`, tab: 'store', cta: 'Lager' });
+  if (s.machines.some((m) => m.brokenDown || m.condition < 25)) a.push({ id: 'mach', tone: 'amber', icon: '🔧', title: 'Gerät defekt oder verschlissen', text: 'Reparieren, bevor es Qualität und Zeit kostet.', tab: 'store', cta: 'Geräte' });
+  if (s.contracts.length === 0) a.push({ id: 'first', tone: 'sky', icon: '📋', title: s.employees.length > 0 ? 'Hole deinen ersten Auftrag' : 'Starte mit Aufträgen', text: 'Wähle in „Aufträge“ eine Anfrage nahe deines Standorts, weise dich selbst zu und gib ein Angebot ab.', tab: 'jobs', cta: 'Zu den Anfragen' });
+  else if (s.offers.length > 0 && s.employees.some((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id)) ) a.push({ id: 'free', tone: 'sky', icon: '🆓', title: 'Freie Kapazität', text: 'Ein Mitarbeiter hat keinen Vertrag – jede ungenutzte Garantiestunde kostet Lohn.', tab: 'jobs', cta: 'Anfragen ansehen' });
+  if (s.founder.stressLevel > 70) a.push({ id: 'stress', tone: 'amber', icon: '😮‍💨', title: 'Dein Stress ist hoch', text: 'Eine Auszeit senkt den Stress um 15 %; ab 100 % droht der Burnout.', tab: 'dash', cta: 'Zur Übersicht' });
+  if (!a.length) a.push({ id: 'go', tone: 'green', icon: '▶️', title: 'Alles im grünen Bereich', text: 'Lass die Schicht laufen. Beobachte Kasse, Reputation und neue Anfragen.' });
+  return a;
+}

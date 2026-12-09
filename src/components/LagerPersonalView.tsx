@@ -1,51 +1,92 @@
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { NEGATIVE_TRAITS, TRAIT_LABEL } from '../engine/applicantGenerator';
-import { Bar, Badge, Btn, Card, Term, eur } from './ui';
+import { Bar, Badge, Btn, Card, Empty, PageHeader, Term, eur, pct } from './ui';
 import type { EmployeeStats, EmploymentType } from '../types/game';
 import { ECON } from '../engine/simulation';
 
 const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfalt: 'Sorgfalt', belastbarkeit: 'Belastbarkeit', zuverlaessigkeit: 'Zuverlässigkeit', chemieKompetenz: 'Chemie', kundenumgang: 'Kundenumgang', technikAffinitaet: 'Technik', stressresistenz: 'Stressresistenz' };
+const TYPE_LABEL: Record<EmploymentType, string> = { INHABER: 'Inhaber', MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: '★ Vorarbeiter' };
+const initials = (n: string) => n.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
 export default function LagerPersonalView() {
   const s = useGameStore();
   const [types, setTypes] = useState<Record<string, Exclude<EmploymentType, 'INHABER' | 'VORARBEITER'>>>({});
+  const crew = s.employees;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title={`Bewerbungen (${s.applicants.length}) – nur Lebenslauf, kein Gespräch`}>
-        <p className="mb-2 text-xs text-slate-500">Familie vs. Flexibilität: Eltern sind sorgfältig, fallen aber bei kranken Kindern aus; Ungebundene sind flexibel, aber öfter unzuverlässig. Versteckte Eigenschaften zeigen sich erst im Betrieb.</p>
-        <div className="space-y-2">
-          {s.applicants.map((a) => (
-            <div key={a.id} className="rounded border border-slate-800 bg-slate-950 p-2 text-sm">
-              <div className="flex justify-between"><b>{a.name}, {a.age}</b><span>{a.desiredType} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
-              <div className="text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary} Deutsch: {a.languageLevel}. {a.hasDrivingLicense ? 'Führerschein' : 'kein Führerschein'}.</div>
-              <div className="text-xs text-slate-400">👪 {a.familyNote} · ✉ {a.coverLetterHint}</div>
-              <div className="mt-1 flex flex-wrap gap-1">{a.certificates.map((c) => <Badge key={c} tone="sky">{c}</Badge>)}{a.visibleTraits.map((t) => <Badge key={t} tone={NEGATIVE_TRAITS.has(t) ? 'red' : 'green'}>{TRAIT_LABEL[t]}</Badge>)}</div>
-              <div className="mt-2 flex flex-wrap items-center gap-2"><select className="rounded border border-slate-700 bg-slate-900 p-1 text-xs" value={types[a.id] ?? (a.desiredType === 'VORARBEITER' ? 'VOLLZEIT' : a.desiredType)} onChange={(e) => setTypes({ ...types, [a.id]: e.target.value as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' })}><option value="MINIJOB">Minijob (keine Garantie)</option><option value="TEILZEIT">Teilzeit ({ECON.guaranteedHours.TEILZEIT} h garantiert)</option><option value="VOLLZEIT">Vollzeit ({ECON.guaranteedHours.VOLLZEIT} h garantiert)</option></select><Btn onClick={() => { const r = s.hireApplicant(a.id, types[a.id]); if (!r.ok) alert(r.message); }}>Einstellen</Btn><Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn></div>
-            </div>
-          ))}
-          {s.applicants.length === 0 && <p className="text-sm text-slate-500">Neue Bewerbungen kommen jede Woche.</p>}
-        </div>
-      </Card>
-      <Card title={`Team (${s.employees.length})`}>
-        <div className="space-y-2">
-          {s.employees.map((e) => (
-            <div key={e.id} className="rounded border border-slate-800 bg-slate-950 p-2 text-sm">
-              <div className="flex justify-between"><b>{e.name}</b><span>{e.employmentType === 'INHABER' ? 'Inhaber' : e.employmentType === 'VORARBEITER' ? '★ Vorarbeiter' : e.employmentType} · {e.hourlyGross ? `${e.hourlyGross.toFixed(2)} €/h` : '–'}</span></div>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1 py-1 text-xs">
-                {(Object.keys(STAT_LABEL) as (keyof EmployeeStats)[]).map((k) => <div key={k}>{STAT_LABEL[k]} {e.stats[k]}<Bar value={e.stats[k]} tone="sky" /></div>)}
+    <div>
+      <PageHeader title="👷 Personal">Eingestellte Kräfte kosten Garantiestunden, auch ohne Auslastung. Weise sie Verträgen zu (Tab „Aufträge“) und achte auf Erschöpfung und Moral.</PageHeader>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={`Bewerbungen (${s.applicants.length})`} subtitle="Nur Lebenslauf, kein Gespräch – versteckte Eigenschaften zeigen sich erst im Betrieb.">
+          <p className="mb-3 rounded-lg bg-slate-950 p-2 text-xs text-slate-400">👪 <b>Familie vs. Flexibilität:</b> Eltern sind sorgfältig, fallen aber bei kranken Kindern aus; Ungebundene sind flexibel, aber öfter unzuverlässig.</p>
+          <div className="space-y-2.5">
+            {s.applicants.map((a) => {
+              const t = types[a.id] ?? (a.desiredType === 'VORARBEITER' ? 'VOLLZEIT' : a.desiredType);
+              return (
+                <div key={a.id} className="subcard p-3 text-sm">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-slate-300">{initials(a.name)}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{a.name}, {a.age}</b><span className="text-xs text-slate-300">wünscht {TYPE_LABEL[a.desiredType]} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
+                      <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <Badge>🗣 Deutsch {a.languageLevel}</Badge><Badge tone={a.hasDrivingLicense ? 'green' : 'slate'}>{a.hasDrivingLicense ? '🚗 Führerschein' : 'kein Führerschein'}</Badge>
+                    {a.hasFamily && <Badge tone="amber" title={a.familyNote}>👪 {a.childrenCount > 0 ? `${a.childrenCount} Kind(er)` : 'Familie'}</Badge>}
+                    {a.certificates.map((c) => <Badge key={c} tone="sky">🎓 {c}</Badge>)}
+                    {a.visibleTraits.map((tr) => <Badge key={tr} tone={NEGATIVE_TRAITS.has(tr) ? 'red' : 'green'}>{TRAIT_LABEL[tr]}</Badge>)}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">{a.familyNote} · ✉ {a.coverLetterHint}</div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+                    <select aria-label="Anstellungsart" className="field" value={t} onChange={(e) => setTypes({ ...types, [a.id]: e.target.value as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' })}>
+                      <option value="MINIJOB">Minijob – keine Garantie, max. 603 €</option>
+                      <option value="TEILZEIT">Teilzeit – {ECON.guaranteedHours.TEILZEIT} h/Monat garantiert</option>
+                      <option value="VOLLZEIT">Vollzeit – {ECON.guaranteedHours.VOLLZEIT} h/Monat garantiert</option>
+                    </select>
+                    <Btn onClick={() => { const r = s.hireApplicant(a.id, types[a.id]); if (!r.ok) alert(r.message); }}>Einstellen</Btn>
+                    <Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn>
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-500">💶 ≈ {eur(a.desiredHourlyGross * ECON.guaranteedHours[t] * (t === 'MINIJOB' ? 0 : 1 + ECON.socialRate + ECON.leaveRate))} Fixkosten/Monat durch Garantiestunden</div>
+                </div>
+              );
+            })}
+            {s.applicants.length === 0 && <Empty icon="📬">Neue Bewerbungen kommen jede Woche.</Empty>}
+          </div>
+        </Card>
+
+        <Card title={`Team (${crew.length})`}>
+          <div className="space-y-2.5">
+            {crew.map((e) => (
+              <div key={e.id} className="subcard p-3 text-sm">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-950 text-sm font-bold text-emerald-300">{initials(e.name)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{e.name}</b><span className="text-xs text-slate-300">{TYPE_LABEL[e.employmentType]}{e.hourlyGross ? ` · ${e.hourlyGross.toFixed(2)} €/h` : ''}</span></div>
+                    <div className="text-xs text-slate-400">{e.shiftsWorked} Schichten · Monat {eur(e.monthlyEarningsGross)} brutto</div>
+                  </div>
+                </div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                  <Bar label="Erschöpfung" right={`${Math.round(e.exhaustion)}%`} value={e.exhaustion} tone={e.exhaustion > 70 ? 'red' : e.exhaustion > 40 ? 'amber' : 'green'} />
+                  <Bar label="Moral" right={`${Math.round(e.morale)}%`} value={e.morale} tone={pct(e.morale, 60, 35)} />
+                  <Bar label="Treue" right={`${Math.round(e.loyalty)}%`} value={e.loyalty} tone={pct(e.loyalty, 60, 30)} />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {e.revealedTraits.map((t) => <Badge key={t} tone={NEGATIVE_TRAITS.has(t) ? 'red' : 'green'}>{TRAIT_LABEL[t]}</Badge>)}
+                  {e.traits.length > e.revealedTraits.length && <Badge title="Zeigt sich mit der Zeit im Betrieb">❓ verborgene Eigenschaft</Badge>}
+                  {e.childrenCount > 0 && <Badge tone="amber">👪 {e.childrenCount} Kind(er)</Badge>}
+                  {e.certificates.map((c) => <Badge key={c} tone="sky">🎓 {c}</Badge>)}
+                  {e.warningsCount > 0 && <Badge tone="red">Abmahnungen {e.warningsCount}</Badge>}
+                </div>
+                <details className="mt-2 text-xs"><summary className="cursor-pointer text-sky-400">Fähigkeiten anzeigen</summary>
+                  <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">{(Object.keys(STAT_LABEL) as (keyof EmployeeStats)[]).map((k) => <Bar key={k} label={STAT_LABEL[k]} right={e.stats[k]} value={e.stats[k]} tone="sky" height="h-1.5" />)}</div>
+                </details>
+                {e.id !== 'founder' && <div className="mt-3 flex flex-wrap gap-2"><Btn size="sm" tone="ghost" onClick={() => { const r = s.promoteEmployee(e.id); alert(r.message); }}>Zum <Term k="Vorarbeiter" /> befördern</Btn><Btn size="sm" tone="danger" onClick={() => confirm(`${e.name} kündigen?`) && s.fireEmployee(e.id)}>Kündigen</Btn></div>}
               </div>
-              <div className="flex flex-wrap items-center gap-1 text-xs">
-                Erschöpfung {Math.round(e.exhaustion)}% · Moral {Math.round(e.morale)}% · Schichten {e.shiftsWorked} · Monat {eur(e.monthlyEarningsGross)}
-                {e.revealedTraits.map((t) => <Badge key={t} tone={NEGATIVE_TRAITS.has(t) ? 'red' : 'green'}>{TRAIT_LABEL[t]}</Badge>)}
-                {e.traits.length > e.revealedTraits.length && <Badge>? verborgen</Badge>}
-                {e.childrenCount > 0 && <Badge tone="amber">👪 {e.childrenCount} Kind(er)</Badge>}
-              </div>
-              {e.id !== 'founder' && <div className="mt-2 flex gap-2"><Btn tone="ghost" onClick={() => { const r = s.promoteEmployee(e.id); alert(r.message); }}>Zum <Term k="Vorarbeiter" /> befördern</Btn><Btn tone="danger" onClick={() => confirm(`${e.name} kündigen?`) && s.fireEmployee(e.id)}>Kündigen</Btn></div>}
-            </div>
-          ))}
-        </div>
-      </Card>
+            ))}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

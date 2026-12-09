@@ -2,35 +2,51 @@ import { liveCompetitors } from '../engine/competitors';
 import { COMPETITORS } from '../data/catalog';
 import { checkBuyout } from '../engine/tenderEngine';
 import { useGameStore } from '../store/useGameStore';
-import { Badge, Btn, Card, Term, eur } from './ui';
+import { Badge, Btn, Card, PageHeader, Term, eur } from './ui';
 
 const TIER = { DUMPING: 'Dumping', SUB_PARTNER: 'Subunternehmer', FAMILIENBETRIEB: 'Familienbetrieb', SPEZIALIST: 'Spezialist', KONZERN: 'Konzern' } as const;
+const TIER_TONE = { DUMPING: 'red', SUB_PARTNER: 'sky', FAMILIENBETRIEB: 'green', SPEZIALIST: 'violet', KONZERN: 'amber' } as const;
+const trend = (a: number, b: number) => (a > b ? <span className="text-emerald-400"> ▲</span> : a < b ? <span className="text-rose-400"> ▼</span> : null);
 
 export default function MarktView() {
   const s = useGameStore();
+  const firms = liveCompetitors(s);
   return (
-    <Card title="Konkurrenz & Übernahmen (M&A)">
-      <p className="mb-3 text-xs text-slate-500">Übernommene Firmen scheiden aus Ausschreibungen aus, liefern 50 % ihres Monatsgewinns und arbeiten als <Term k="Subunternehmer" /> für nur 10 % Abzug. Dumping-Firmen zu kaufen schadet dem Ruf.</p>
-      <div className="overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr className="text-left text-slate-400"><th>Firma</th><th>Typ</th><th>Spezialgebiet</th><th>MA</th><th>Ruf</th><th>Preis ×</th><th>Gewinn/M</th><th>Sub-Abzug</th><th /></tr></thead>
-        <tbody>
-          {liveCompetitors(s).map((f) => {
-            const base = COMPETITORS.find((x) => x.id === f.id)!;
-            const mood = s.market[f.id]?.mood;
-            const grudge = s.market[f.id]?.grudge ?? 0;
-            const arrow = (a: number, b: number) => (a > b ? ' ▲' : a < b ? ' ▼' : '');
-            const owned = s.ownedFirms.includes(f.id);
-            const chk = checkBuyout(s, f.id);
-            return (
-              <tr key={f.id} className={`border-t border-slate-800 ${f.acquiredBy ? 'opacity-50' : ''}`}>
-                <td className="py-1.5 font-medium">{f.name}</td><td>{TIER[f.tier]}</td><td>{f.specialty}</td><td>{f.employeesCount}</td><td>{f.reputation}{arrow(f.reputation, base.reputation)}</td><td>{f.priceMultiplier}{arrow(f.priceMultiplier, base.priceMultiplier)}{!f.acquiredBy && mood === 'AGGRESSIV' && <span className="ml-1"><Badge tone="red">Preiskampf</Badge></span>}{!f.acquiredBy && grudge > 0 && <span className="ml-1"><Badge tone="amber">Groll {grudge}</Badge></span>}</td><td>{eur(f.monthlyProfit)}</td>
-                <td>{f.canActAsSubcontractor ? `${owned ? 10 : f.subcontractorCutPercent} %` : '–'}</td>
-                <td className="text-right">{f.acquiredBy ? <Badge tone="slate">von {liveCompetitors(s).find((x) => x.id === f.acquiredBy)?.name} übernommen</Badge> : owned ? <Badge tone="green">in Besitz</Badge> : <Btn disabled={!chk.ok} onClick={() => { const r = s.buyFirm(f.id); if (!r.ok) alert(r.message); }}>{eur(f.buyoutPrice)}</Btn>}{!owned && !f.acquiredBy && !chk.ok && <div className="text-xs text-slate-500">{chk.reason}</div>}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table></div>
-    </Card>
+    <div>
+      <PageHeader title="🏆 Konkurrenz & Übernahmen (M&A)">Übernommene Firmen scheiden aus Ausschreibungen aus, liefern 50 % ihres Monatsgewinns und arbeiten als <Term k="Subunternehmer" /> für nur 10 % Abzug. Dumping-Firmen zu kaufen schadet dem Ruf.</PageHeader>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {firms.map((f) => {
+          const base = COMPETITORS.find((x) => x.id === f.id)!;
+          const live = s.market[f.id];
+          const owned = s.ownedFirms.includes(f.id);
+          const buyer = f.acquiredBy ? firms.find((x) => x.id === f.acquiredBy) : undefined;
+          const chk = checkBuyout(s, f.id);
+          return (
+            <Card key={f.id} className={f.acquiredBy ? 'opacity-60' : ''} tone={owned ? 'green' : undefined}
+              title={<span className="flex flex-wrap items-center gap-1.5">{f.name}<Badge tone={TIER_TONE[f.tier]}>{TIER[f.tier]}</Badge></span>} subtitle={f.specialty}>
+              <div className="mb-2 flex flex-wrap gap-1">
+                {owned && <Badge tone="green">in Besitz</Badge>}
+                {buyer && <Badge>von {buyer.name} übernommen</Badge>}
+                {!f.acquiredBy && live?.mood === 'AGGRESSIV' && <Badge tone="red" title="Preissenkung und aggressives Abwerben">Preiskampf</Badge>}
+                {!f.acquiredBy && (live?.grudge ?? 0) > 0 && <Badge tone="amber" title="Groll gegen dich – wirbt häufiger deine Kunden ab">Groll {live!.grudge}</Badge>}
+              </div>
+              <dl className="grid grid-cols-3 gap-2 text-center">
+                <div className="subcard p-1.5"><dt className="text-[10px] uppercase text-slate-400">Ruf</dt><dd className={`text-base font-bold ${f.reputation >= 70 ? 'text-emerald-400' : f.reputation >= 45 ? 'text-slate-100' : 'text-rose-400'}`}>{f.reputation}{trend(f.reputation, base.reputation)}</dd></div>
+                <div className="subcard p-1.5"><dt className="text-[10px] uppercase text-slate-400">Preis ×</dt><dd className="text-base font-bold">{f.priceMultiplier.toFixed(2)}{trend(base.priceMultiplier, f.priceMultiplier)}</dd></div>
+                <div className="subcard p-1.5"><dt className="text-[10px] uppercase text-slate-400">Mitarbeiter</dt><dd className="text-base font-bold">{f.employeesCount}</dd></div>
+              </dl>
+              <div className="mt-2 flex flex-wrap justify-between gap-1 text-xs text-slate-400"><span>Gewinn {eur(f.monthlyProfit)}/Monat</span><span>{f.contractsCount} Objekte</span><span>{f.canActAsSubcontractor ? `Sub-Abzug ${owned ? 10 : f.subcontractorCutPercent} %` : 'kein Subunternehmer'}</span></div>
+              {!owned && !f.acquiredBy && (
+                <div className="mt-3">
+                  <Btn className="w-full" disabled={!chk.ok} onClick={() => { const r = s.buyFirm(f.id); if (!r.ok) alert(r.message); }}>Übernehmen · {eur(f.buyoutPrice)}</Btn>
+                  {!chk.ok && <div className="mt-1 text-xs text-slate-500">{chk.reason}</div>}
+                  {chk.ok && <div className="mt-1 text-xs text-slate-500">Rendite ≈ {Math.round(((f.monthlyProfit * 0.5 * 12) / f.buyoutPrice) * 100)} % pro Jahr</div>}
+                </div>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+    </div>
   );
 }

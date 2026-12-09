@@ -16,6 +16,7 @@ import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
 import { createComplaint, inspectionViolations, resolveEvent, expireEvents, maybeInspection, runDueInspections } from './events';
 import { buildShiftPreviews, CLOTH } from './shiftVisualizer';
 import { liveCompetitors, updateCompetitors, reactToPlayer } from './competitors';
+import { nextActions, runway } from './insights';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -399,6 +400,20 @@ console.log('3d) Schicht-Visualizer, Ereignisse, Konkurrenz-Dynamik');
     }
     assert(takeovers > 0, `AI-Übernahmen treten auf (${takeovers} in 40 Märkten)`);
     ok(`Konkurrenz: Reaktion auf Preise/Tender, Groll, AI-M&A (${takeovers} Übernahmen)`);
+  }
+
+  // --- UI-Hilfen: Runway & „Nächster Schritt“ ---
+  {
+    const st = freshState();
+    const rw = runway(st);
+    assert(rw.days > 0 && rw.costs > 0 && ['OK', 'WARN', 'KRITISCH'].includes(rw.level), `Runway berechenbar (${rw.days} Tage)`);
+    st.cash = 100; assert(runway(st).level === 'KRITISCH', 'Wenig Kasse → Runway kritisch');
+    st.cash = 100000; assert(runway(st).level === 'OK', 'Viel Kasse → Runway OK');
+    assert(nextActions(st).some((a) => a.id === 'first' || a.id === 'go' || a.id === 'free'), 'Ohne Verträge: Empfehlung „erster Auftrag“');
+    st.events.push({ id: 'x', kind: 'COMPLAINT', title: 't', text: '', createdDay: st.day, expiresDay: st.day + 1, options: [] });
+    const na = nextActions(st);
+    assert(na[0].id === 'events' && na[0].tone === 'red' && na[0].tab === 'events', 'Dringendes Ereignis steht an erster Stelle');
+    ok('UI-Hilfen: Runway-Stufen, priorisierte Handlungsempfehlungen');
   }
 
   // --- 120-Tage-Lauf mit Auto-Strategie: Ereignisse treten auf und blockieren nichts ---
