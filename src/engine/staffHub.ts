@@ -14,6 +14,7 @@ import { SKILLS, SKILL_INFO, jobSkills, skillFx, skillLevel, isSpec, revealApt, 
 import { raiseCheck, wageGap } from './career';
 import { absentOf, ABSENCE_LABEL } from './absence';
 import { ECON } from './simulation';
+import { siteFx, SITE_INFO } from './dynamics';
 import { clamp } from './rng';
 import { TRAIT_LABEL } from './applicantGenerator';
 
@@ -57,6 +58,10 @@ export function fitFor(s: GameData, emp: Employee, o: JobOffer, ctx: { contractI
     if (seen && sk && sk.apt[id] === 2 && L < 5) { score += 3 * w; reasons.push(`🎯 hohes Talent in ${SKILL_INFO[id].label.split(' ')[0]}`); }
     if (seen && sk && sk.apt[id] === 0 && L >= 3) warns.push(`Geringe Neigung in ${SKILL_INFO[id].label.split(' ')[0]} – Obergrenze Stufe 3.`);
   }
+  // v1.26: Frust/Aufblühen und Objekt-Eigenheiten
+  { const main = jobSkills(o)[0]; if (main && main[1] === 1 && emp.skills?.apt[main[0]] === 2 && (emp.frustration ?? 0) >= 15) { score += 5; reasons.push(`🌱 Talent im Profilfeld – ${emp.name.split(' ')[0]} würde aufblühen`); } if ((emp.frustration ?? 0) >= 60) { score -= 4; warns.push('Frustriert (unterfordert) – Qualität −1.'); }
+    const site = siteFx(s, { id: ctx.contractId ?? o.id, offer: o, selectedBrand: s.contracts.find((x) => x.id === ctx.contractId)?.selectedBrand ?? 'NEUTRAL_ALLROUND', hasKey: s.contracts.find((x) => x.id === ctx.contractId)?.hasKey ?? true } as unknown as import('../types/game').ActiveContract, emp);
+    for (const n of site.notes.slice(0, 2)) { score -= 4; warns.push(n); } for (const t of site.ok) reasons.push(`${SITE_INFO[t].icon} erfüllt: ${SITE_INFO[t].label}`); }
   if (emp.exhaustion >= 70) { score -= 18; warns.push(`Stark erschöpft (${Math.round(emp.exhaustion)} %).`); } else if (emp.exhaustion >= 45) { score -= 7; warns.push(`Müde (${Math.round(emp.exhaustion)} %).`); } else reasons.push(`😊 Ausgeruht (${Math.round(emp.exhaustion)} %)`);
   if (emp.morale < 40) { score -= 5; warns.push('Stimmung am Boden.'); }
   // Belegung: gleiche Schicht an gleichen Tagen bei einem anderen Vertrag

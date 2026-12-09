@@ -140,9 +140,16 @@ export const complaintFactor = (s: Pick<GameData, 'employees'>, emp?: Employee):
 /** XP für einen abgeschlossenen Einsatz. Keine Zufallsziehung. */
 export function awardVisitXp(s: GameData, emp: Employee, o: JobOffer, quality: number, ctx: { machine: boolean; gearOk: boolean; satisfaction: number }): void {
   const f = quality < 40 ? 0.4 : quality < 60 ? 0.7 : quality < 80 ? 1 : 1.2;
-  for (const [id, w] of jobSkills(o)) gainXp(s, emp, id, 7 * f * w);
+  for (const [id, w] of jobSkills(o)) { gainXp(s, emp, id, 7 * f * w); if (w >= 0.5) { emp.lastUse = { ...emp.lastUse, [id]: s.day }; if (w === 1) profileHit(s, emp, id); } }
   if (ctx.gearOk) gainXp(s, emp, 'LOGISTICS', ctx.machine ? 2 : 1);
   gainXp(s, emp, 'COMM', ctx.satisfaction >= 80 ? 2 : 1);
+}
+/** v1.26: Talent im Profilfeld gefordert → schneller lernen, Anlage früh erkennbar, Frust sinkt („blüht auf“). */
+export function profileHit(s: GameData, emp: Employee, id: SkillId): void {
+  const sk = ensureSkills(emp); if (sk.apt[id] !== 2 || (emp.frustration ?? 0) < 15) return;
+  gainXp(s, emp, id, 3); emp.frustration = Math.max(0, (emp.frustration ?? 0) - 12); emp.bloomed = (emp.bloomed ?? 0) + 1;
+  const early = !sk.seen.includes(id) && sk.xp[id] / ceilXp(sk.apt[id]) >= 0.1; if (early) sk.seen.push(id);
+  noteTo(s)('SUCCESS', `🌱 ${emp.name} blüht auf: ${SKILL_INFO[id].label} liegt ${emp.id === 'founder' ? 'dir' : 'der Person'} sichtbar${early ? ' – Anlage erkannt' : ''}.`);
 }
 export const COURSE_SKILL: Record<string, SkillId> = { CHEMIE: 'DEEP', HYGIENE: 'HYGIENE', HOEHE: 'GLASS', MASCHINEN: 'LOGISTICS', KUNDEN: 'COMM', PSA: 'HYGIENE' };
 export const COURSE_XP = 60;

@@ -4,12 +4,17 @@ import { readiness } from './guide';
 import { runway } from './insights';
 import { shiftGear } from './guide';
 import { vehStatus } from './vehGear';
+import { siteFx, SITE_INFO } from './dynamics';
+import { bondedNow, runsNow } from './crew';
+import { activeChallenge } from './challenges';
 
-export type FixId = 'PACK' | 'SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET';
+export type FixId = 'PACK' | 'SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET' | 'GO_EVENTS' | 'GO_JOBS';
 export interface StartRisk { id: string; icon: string; text: string; fix?: { id: FixId; label: string; arg?: string } }
 
 export function startRisks(s: GameData): StartRisk[] {
   const rd = readiness(s); const out: StartRisk[] = [];
+  // v1.26: Fristen laufen ab (Eilauftrag, Kunde droht mit Kündigung) – unabhängig von Einsätzen
+  for (const e of s.events) if (e.kind === 'LIFE' && e.expiresDay - s.day <= 1 && (e.lifeKind === 'URGENT' || e.lifeKind === 'GRUMBLE')) out.push({ id: `L:${e.id}`, icon: e.lifeKind === 'URGENT' ? '🔥' : '😠', text: e.lifeKind === 'URGENT' ? `${e.title} läuft bald ab – entscheiden, bevor der Auftrag an die Konkurrenz geht.` : `${e.clientName} droht mit Kündigung – die Frist läuft heute/morgen ab.`, fix: { id: 'GO_EVENTS', label: 'Entscheiden' } });
   if (!rd.stops) return out; // keine Einsätze → kein Risiko
   for (const i of rd.issues.filter((x) => x.sev === 'KRITISCH')) {
     const key = /Schlüssel|PSA|Gerät|Tücher/.test(i.text);
@@ -21,6 +26,11 @@ export function startRisks(s: GameData): StartRisk[] {
   // v1.21: fest zugeordnetes Fahrzeug-Inventar reicht im Lager nicht (Auto-Auffüllung nur, wenn noch Bestand da ist)
   { const used = new Set(shiftGear(s).map((g) => g.vehicleId).filter((x): x is string => !!x));
     for (const vid of used) { const sh = vehStatus(s, vid).filter((x) => !x.ok); const v = s.fleet.find((x) => x.id === vid); if (sh.length && v) out.push({ id: `VG:${vid}`, icon: '🧰', text: `${v.modelName}: Inventar fehlt im Lager (${sh.map((x) => `${x.short}× ${x.item.ref === 'set' ? 'PSA' : x.item.ref}`).join(', ')}) – Einsätze laufen ohne die Zeit-/Ermüdungsvorteile.`, fix: { id: 'GO_FLEET', label: 'Zum Fuhrpark' } }); } }
+  // v1.26: Objekt-Eigenheiten und Konflikt-Paare dieser Schicht
+  { let n = 0; const now = s.contracts.filter((c) => !c.subcontractedToPartner && runsNow(s, c));
+    for (const c of now) { const emp = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!emp || n >= 2) continue; const sf = siteFx(s, c, emp, s.shift); if (sf.notes.length) { n += 1; out.push({ id: `S:${c.id}`, icon: SITE_INFO[sf.notes[0].includes('Zutritt') ? 'ZUGANG' : sf.notes[0].includes('Reinigungszeit') ? 'ZEITFENSTER' : sf.notes[0].includes('Geruch') || sf.notes[0].includes('Duft') ? 'GERUCH' : 'DETAIL'].icon, text: `${c.offer.clientName}: ${sf.notes[0].replace(/^\S+\s/, '')} (${emp.name}) – Beschwerderisiko steigt.`, fix: { id: 'GO_STAFF', label: 'Wer passt?' } }); } }
+    const pair = now.map((c) => c.assignedEmployeeId).find((id) => id && bondedNow(s, id, (b) => b <= -40)); if (pair) { const e = s.employees.find((x) => x.id === pair); out.push({ id: `P:${pair}`, icon: '⚡', text: `${e?.name ?? 'Ein Mitarbeiter'} arbeitet heute mit einem Konflikt-Partner – langsamer und schlechtere Qualität.`, fix: { id: 'GO_STAFF', label: 'Team prüfen' } }); } }
+  { const ch = activeChallenge(s); if (ch?.id === 'MATERIAL' && ch.cap && ch.chem >= ch.cap * 0.85) out.push({ id: 'CH:mat', icon: '🧴', text: `Materialsparwoche: ${ch.chem.toFixed(1)} von ${ch.cap} L Chemie verbraucht – das Limit ist fast erreicht.`, fix: { id: 'GO_JOBS', label: 'Aufträge prüfen' } }); }
   const rw = runway(s);
   if (s.cash < 0) out.push({ id: 'C:neg', icon: '💸', text: `Kasse im Minus (${Math.round(s.cash)} €) – bald werden Löhne nicht mehr gedeckt.`, fix: { id: 'GO_BOOKS', label: 'Zur Buchhaltung' } });
   else if (rw.level === 'KRITISCH' && rw.days < 10) out.push({ id: 'C:low', icon: '💸', text: `Geld reicht nur noch ca. ${rw.days} Tage – Kassenloch droht.`, fix: { id: 'GO_BOOKS', label: 'Zur Buchhaltung' } });

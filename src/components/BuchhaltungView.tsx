@@ -4,6 +4,7 @@ import { BossBudget } from './ModeCard';
 import { useMemo, useState } from 'react';
 import SteuerCard from './SteuerCard';
 import { useGameStore } from '../store/useGameStore';
+import { SearchBar } from './Dynamics';
 import { LEDGER_CATS, PERIOD_LABEL, filterLedger, summarizeLedger, type LedgerPeriod } from '../engine/ledger';
 import { runway } from '../engine/insights';
 import { SHIFT_LABEL } from '../engine/simulation';
@@ -18,7 +19,7 @@ export default function BuchhaltungView() {
   const s = useGameStore();
   const [period, setPeriod] = useState<LedgerPeriod>('WEEK');
   const [limit, setLimit] = useState(40);
-  const [catFilter, setCatFilter] = useState<'ALL' | 'IN' | 'OUT'>('ALL');
+  const [catFilter, setCatFilter] = useState<'ALL' | 'IN' | 'OUT'>('ALL'); const [q, setQ] = useState('');
   const entries = useMemo(() => filterLedger(s, period), [s.ledger, s.day, s.shift, period]);
   const sum = useMemo(() => summarizeLedger(entries), [entries]);
   const rw = runway(s);
@@ -27,7 +28,8 @@ export default function BuchhaltungView() {
   const expenseCats = sum.byCat.filter((x) => x.amount < 0);
   const maxIn = Math.max(1, ...incomeCats.map((x) => x.amount));
   const maxOut = Math.max(1, ...expenseCats.map((x) => -x.amount));
-  const list = [...entries].reverse().filter((e) => catFilter === 'ALL' || (catFilter === 'IN') === e.amount > 0);
+  const needle = q.trim().toLowerCase();
+  const list = [...entries].reverse().filter((e) => (catFilter === 'ALL' || (catFilter === 'IN') === e.amount > 0) && (!needle || `${e.label} ${LEDGER_CATS[e.cat].label}`.toLowerCase().includes(needle)));
 
   if (s.boss) return <BossBudget />;
   return (
@@ -75,6 +77,7 @@ export default function BuchhaltungView() {
 
       <Card title="📜 Journal" right={
         <div className="flex gap-1" role="group" aria-label="Filter">{([['ALL', 'Alle'], ['IN', 'Einnahmen'], ['OUT', 'Ausgaben']] as const).map(([k, l]) => <button key={k} onClick={() => setCatFilter(k)} className={`min-h-[36px] rounded-lg px-2.5 text-xs ring-1 ${catFilter === k ? 'bg-sky-700 text-white ring-sky-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{l}</button>)}</div>}>
+        <div className="mb-2"><SearchBar value={q} onChange={setQ} placeholder="Buchungen suchen (Text, Kategorie)" testid="ledger-search" count={list.length} total={entries.length} /></div>
         {list.length === 0 && <Empty icon="📭">Noch keine Buchungen. Spiele eine Schicht oder kaufe etwas ein.</Empty>}
         <ul className="divide-y divide-slate-800">
           {list.slice(0, limit).map((e, i) => (

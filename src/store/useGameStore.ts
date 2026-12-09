@@ -40,11 +40,15 @@ import type { GameData } from '../types/state';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
+import { acceptChallenge as acceptChallengeEngine, skipChallenge as skipChallengeEngine } from '../engine/challenges';
+import { askPeerAid } from '../engine/peers';
+import { summarize } from '../engine/summary';
+import type { StyleId } from '../engine/style';
 import { markRead, resolveMessage } from '../engine/comms';
 import { bookCourse, cancelCourse, type CourseId } from '../engine/training';
 import { requestAid } from '../engine/world';
 import { useSettingsStore } from './useSettingsStore';
-import { advanceShift, buildNeeds, firmSubCut, SHIFTS } from '../engine/simulation';
+import { advanceShift, buildNeeds, firmSubCut, SHIFTS, chemLitersNeeded } from '../engine/simulation';
 import { planTour } from '../engine/routing';
 import { shiftGear } from '../engine/guide';
 import { autoPack, backpackCap, fits, holderKey, missingItems, VEHICLE_CAP, type LoadItem, type Loadout } from '../engine/loadout';
@@ -87,7 +91,8 @@ const fail = (message: string): ActionResult => ({ ok: false, message });
 
 interface GameActions {
   startGame: (setup: FounderSetup, modeId?: ModeId) => void;
-  finishMode: (choice: FinishChoice) => ActionResult;
+  finishMode: (choice: FinishChoice, style?: StyleId) => ActionResult;
+  acceptChallenge: () => ActionResult; skipChallenge: () => ActionResult; askPeer: (peerId: string) => ActionResult; // v1.26
   buyBundle: (id: string) => ActionResult;
   acquireFirm: (id: string) => ActionResult;
   resetGame: () => void;
@@ -210,8 +215,8 @@ export const useGameStore = create<GameStore>()(
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
       },
-      finishMode: (choice) => {
-        const before = get() as GameData; const d = cloneData(before); const res = finishModeEngine(d, choice);
+      finishMode: (choice, style) => {
+        const before = get() as GameData; const d = cloneData(before); const res = finishModeEngine(d, choice, Math.random, style);
         if (res.ok) {
           set(d); const f = d.career?.final; if (f && f.choice !== 'FREE') { pushHall({ company: f.company, grade: f.grade, score: f.score, day: f.day, choice: f.choice, kind: 'KARRIERE' }); announceHall(); }
           const m0 = before.mode; if (m0 && m0.status === 'WON' && m0.id !== 'OBJEKTLEITER' && !m0.acknowledged) { // v1.21: Hardcore-Szenario gewonnen → Eintrag
@@ -239,12 +244,14 @@ export const useGameStore = create<GameStore>()(
 
       advanceShifts: (n) => {
         let s = { ...(get() as GameData), guidance: useSettingsStore.getState().guidance }; // Einsteiger-Stufe in den Zustand spiegeln (steuert Nachrichten)
+        const start = s; let done = 0;
         for (let i = 0; i < n && !s.gameOver; i++) {
           const before = { ev: s.events.length, poach: s.poaching.length, zus: s.zusatz.length, log: s.log.length ? s.log[0] : null, won: !!s.victory };
-          s = advanceShift(s);
+          s = advanceShift(s); done += 1;
           // Automatisch anhalten, wenn der Spieler reagieren muss (nur bei Mehrfach-Vorlauf)
           if (n > 1 && (s.events.length > before.ev || s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || (s.log[0] !== before.log && s.log[0]?.type === 'DANGER'))) break;
         }
+        if (done) s = { ...s, summary: summarize(start, s, done) }; // v1.26: Bilanz des Vorlaufs
         set(s);
       },
 
@@ -270,6 +277,9 @@ export const useGameStore = create<GameStore>()(
         return res.ok ? ok(res.message) : fail(res.message);
       },
 
+      acceptChallenge: () => { const d = cloneData(get() as GameData); const res = acceptChallengeEngine(d, (c) => chemLitersNeeded(d, c.offer, c.selectedBrand)); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      skipChallenge: () => { const d = cloneData(get() as GameData); const res = skipChallengeEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      askPeer: (peerId) => { const d = cloneData(get() as GameData); const res = askPeerAid(d, peerId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       resolveEvent: (eventId, optionId) => {
         const res = resolveEvent(get() as GameData, eventId, optionId, Math.random);
         if (res.ok) set(res.state);

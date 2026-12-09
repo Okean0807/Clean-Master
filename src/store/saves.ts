@@ -5,7 +5,7 @@
 import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, type VehGearItem } from '../engine/vehGear';
 import { SKILLS, skillsForEmployee, ceilXp, skillPremium } from '../engine/skills';
 import { ROLE_LIST } from '../engine/career';
-import type { SkillState } from '../types/game';
+import type { Employee, SkillState } from '../types/game';
 import { legacyGoals } from '../engine/goals';
 import { initialTax, legacyTax } from '../engine/tax';
 import { initialGear, ensureLadders } from '../engine/gear';
@@ -23,7 +23,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.25';
+export const SAVE_VERSION = '1.26';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -116,6 +116,15 @@ export function migrateData(raw: Partial<GameData>): GameData {
   for (const e of d.employees) { const m = e.mentorId ? d.employees.find((x) => x.id === e.mentorId) : undefined; if (m && m.mentorId === e.id) e.mentorId = undefined; }
   // v1.17: Betrugsversuche (alte Stände: leer; ungültige Einträge entfernt)
   if (d.fraud && typeof d.fraud === 'object') { const fr = d.fraud; fr.cases = Array.isArray(fr.cases) ? fr.cases.filter((c) => c && typeof c.id === 'string' && Number.isFinite(c.amount) && (c.status === 'OPEN' || c.status === 'DONE')).map((c) => ({ ...c, clues: Array.isArray(c.clues) ? c.clues : [] })) : []; for (const k of ['victims', 'saved', 'lost', 'reported'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; fr.trained = !!fr.trained; fr.insured = !!fr.insured; if (!fr.insured) fr.nextPremium = undefined; else if (!Number.isFinite(fr.nextPremium)) fr.nextPremium = d.day + 30; for (const k of ['refunded', 'premiums'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; if (!Number.isFinite(fr.lastCase)) fr.lastCase = -99; } else d.fraud = undefined;
+  // v1.26: Dynamik – Kundenleben, Herausforderungen, Chronik, Stil, Frust, Nachbar-Leiter (alle optional; keine Nachzahlung)
+  { const L = d.life; if (L && typeof L === 'object') { const n = (v: unknown, def: number) => (Number.isFinite(v) ? (v as number) : def); L.last = L.last && typeof L.last === 'object' ? Object.fromEntries(Object.entries(L.last).filter(([, v]) => Number.isFinite(v))) : {}; L.strikes = L.strikes && typeof L.strikes === 'object' ? Object.fromEntries(Object.entries(L.strikes).filter(([, v]) => Number.isFinite(v))) : {}; L.lastUrgent = n(L.lastUrgent, -99); for (const k of ['urgentDone', 'urgentFail', 'kept', 'lost', 'expanded', 'seq'] as const) L[k] = n(L[k], 0); } else d.life = undefined;
+    const C = d.challenge; if (C && typeof C === 'object') { C.history = Array.isArray(C.history) ? C.history.filter((h) => h && ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL'].includes(h.id)).slice(-12) : []; C.lastEnd = Number.isFinite(C.lastEnd) ? C.lastEnd : 0; C.won = Number.isFinite(C.won) ? C.won : 0; C.lost = Number.isFinite(C.lost) ? C.lost : 0; if (C.current && !(['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL'].includes(C.current.id) && ['OFFER', 'RUN'].includes(C.current.status) && Number.isFinite(C.current.end) && Number.isFinite(C.current.offerUntil))) C.current = undefined; } else d.challenge = undefined;
+    d.chronicle = Array.isArray(d.chronicle) ? d.chronicle.filter((x) => x && Number.isFinite(x.day) && typeof x.text === 'string' && ['GOOD', 'BAD', 'RISK', 'NEUTRAL'].includes(x.tone)).slice(-80) : undefined;
+    d.summary = undefined; // wird beim nächsten Vorlauf neu berechnet
+    if (d.style && !['MARGE', 'TEAM'].includes(d.style.id)) d.style = undefined;
+    d.events = (d.events ?? []).filter((e) => e.kind !== 'LIFE' || ['EXPAND', 'RATE', 'GRUMBLE', 'URGENT'].includes(e.lifeKind as string));
+    for (const e of d.employees) { if (e.frustration !== undefined) e.frustration = Number.isFinite(e.frustration) ? Math.min(100, Math.max(0, e.frustration)) : undefined; if (!e.lastUse || typeof e.lastUse !== 'object') e.lastUse = Object.fromEntries(SKILLS.map((id) => [id, d.day])) as Employee['lastUse']; if (e.bloomed !== undefined && !Number.isFinite(e.bloomed)) e.bloomed = undefined; }
+    if (d.boss) { d.boss.peers = Array.isArray(d.boss.peers) ? d.boss.peers.filter((p) => p && typeof p.id === 'string' && Number.isFinite(p.rel)).slice(0, 4) : undefined; if (!Number.isFinite(d.boss.aidDay)) d.boss.aidDay = undefined; if (!Number.isFinite(d.boss.lastPeer)) d.boss.lastPeer = undefined; } }
   // v1.18: eigene Raum-Reihenfolge nur als String-Liste behalten
   d.contracts = (d.contracts ?? []).map((c) => (c.roomOrder !== undefined && !(Array.isArray(c.roomOrder) && c.roomOrder.every((n) => typeof n === 'string')) ? { ...c, roomOrder: undefined } : c));
   if (!Array.isArray(d.kits)) d.kits = []; d.kits = d.kits.filter((k) => k && Array.isArray(k.machineIds)).map((k) => ({ ...k, vehicleId: k.vehicleId && d.fleet.some((v) => v.id === k.vehicleId) ? k.vehicleId : null, crewId: k.crewId && (d.crews ?? []).some((c) => c.id === k.crewId) ? k.crewId : null }));

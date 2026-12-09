@@ -4,6 +4,7 @@ import { stageOf, tabVisible } from '../engine/guide';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
+import { SearchBar, FrustChip } from './Dynamics';
 import { useStaffUi, type StaffFilter } from '../store/useStaffUi';
 import { Avatar } from './Visuals';
 import { SkillChips } from './SkillPanel';
@@ -101,7 +102,7 @@ export default function MitarbeiterView() {
   const { task, setTask, filter, setFilter, open, setOpen } = useStaffUi();
   const tasks = useMemo(() => hubTasks(s), [s.contracts, s.offers]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = tasks.find((t) => t.id === task) ?? null;
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState(''); const [q, setQ] = useState('');
   const rec = cur ? recommend(s, cur.offer, { contractId: cur.contractId }) : null;
   const ranked = cur ? rankFor(s, cur.offer, { contractId: cur.contractId }) : s.employees.filter((e) => e.employmentType !== 'INHABER').map((emp) => ({ emp, fit: null as Fit | null }));
   const fits = new Map(ranked.map((r) => [r.emp.id, r.fit]));
@@ -110,7 +111,8 @@ export default function MitarbeiterView() {
     if (filter === 'FIT') return !!f && !f.blocked && f.score >= 55;
     if (filter === 'FREE') return !workingNow(s, e.id) && !(f?.busy);
     if (filter === 'TIRED') return e.exhaustion >= 45;
-    if (filter === 'WISH') return !!e.raiseWish || !!e.leaveWish || (e.grievance ?? 0) >= 3;
+    if (filter === 'WISH' && !(!!e.raiseWish || !!e.leaveWish || (e.grievance ?? 0) >= 3)) return false;
+    const needle = q.trim().toLowerCase(); if (needle && !`${e.name} ${e.role ?? ''} ${e.employmentType} ${e.traits.filter((t) => e.revealedTraits.includes(t)).join(' ')}`.toLowerCase().includes(needle)) return false;
     return true;
   });
   const founder = s.employees.find((e) => e.id === 'founder');
@@ -135,7 +137,8 @@ export default function MitarbeiterView() {
           </div>
         )}
         {msg && <p className="mt-2 text-xs text-emerald-300" role="status">{msg}</p>}
-        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter">
+        <div className="mt-3"><SearchBar value={q} onChange={setQ} placeholder="Mitarbeiter suchen (Name, Rolle, Vertrag)" testid="staff-search" count={list.length} total={ranked.length} /></div>
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter">
           {FILTERS.map((f) => <button key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={`rounded-full px-3 py-1 text-xs ring-1 ${filter === f.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{f.label}</button>)}
         </div>
       </Card>
@@ -156,6 +159,7 @@ export default function MitarbeiterView() {
                 </div>
               </div>
               <SkillChips emp={e} />
+              <FrustChip emp={e} day={s.day} />
               {f && (f.reasons.length > 0 || f.warns.length > 0) && (
                 <ul className="mt-2 space-y-0.5 text-xs" data-testid="fit-reasons">
                   {f.reasons.slice(0, 4).map((r) => <li key={r} className="text-emerald-300">{r}</li>)}

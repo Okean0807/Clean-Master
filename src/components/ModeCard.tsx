@@ -7,6 +7,8 @@ import { readHall, exportHallCode, importHallCode, filterHall, trimHall, hallKey
 import { cachedFor, fetchOnline, readConfig, saveConfig } from '../store/hallOnline';
 import type { GameData } from '../types/state';
 import { Badge, Bar, Btn, Card, eur } from './ui';
+import { StylePicker, RetroCard } from './Dynamics';
+import type { StyleId } from '../engine/style';
 
 /** Fortschritt zum Ziel des aktiven Szenarios (Dashboard). */
 export function ModeCard() {
@@ -33,9 +35,10 @@ export function ModeCard() {
 /** Abschlussbildschirm bei Sieg/Niederlage eines Szenarios. */
 export function ModeEndDialog() {
   const s = useGameStore() as unknown as GameData & ReturnType<typeof useGameStore.getState>;
+  const [style, setStyle] = useState<StyleId | null>(null);
   const m = s.mode; if (!m || (m.status !== 'WON' && m.status !== 'LOST') || m.acknowledged) return null;
   const info = MODE_INFO[m.id]; const won = m.status === 'WON'; const boss = s.boss;
-  const go = (c: FinishChoice) => { const r = s.finishMode(c); useUiStore.getState().flash?.(r.message); };
+  const needStyle = won && !!boss; const go = (c: FinishChoice) => { const r = s.finishMode(c, (c === 'PROMOTION' || c === 'OWN') ? style ?? undefined : undefined); useUiStore.getState().flash?.(r.message); };
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={won ? 'Szenario gewonnen' : 'Szenario verloren'} data-testid="mode-end">
       <div className={`max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 ${won ? 'border-emerald-600 bg-emerald-950' : 'border-rose-700 bg-rose-950'}`}>
@@ -45,9 +48,11 @@ export function ModeEndDialog() {
         <p className="mt-1 text-xs text-slate-300">Tag {m.endDay ?? s.day} · Ruf {Math.round(s.reputation)} % · Kasse {eur(s.cash)}{boss ? ` · Vertrauen ${Math.round(boss.trust)} % · Prämien ${eur(boss.bonus)}` : ''}</p>
         <div className="mt-4 flex flex-col gap-2">
           {won && boss && <CareerSummary s={s} />}
-          {won && boss && bossLevel(s) < 5 && <Btn size="lg" onClick={() => go('PROMOTION')} data-testid="promote">📈 Beförderung zum {LEVELS[(bossLevel(s) + 1) as 2 | 3 | 4 | 5].title} annehmen</Btn>}
+          {needStyle && <StylePicker value={style} onChange={setStyle} />}
+          <RetroCard defaultOpen={!won} />
+          {won && boss && bossLevel(s) < 5 && <Btn size="lg" disabled={!style} onClick={() => go('PROMOTION')} data-testid="promote">📈 Beförderung zum {LEVELS[(bossLevel(s) + 1) as 2 | 3 | 4 | 5].title} annehmen</Btn>}
           {won && boss && bossLevel(s) === 4 && <Btn size="lg" onClick={() => go('REGION')} data-testid="end-region">👑 Region dauerhaft leiten (Prämien laufen weiter)</Btn>}
-          {won && boss && <Btn size="lg" tone="ghost" onClick={() => go('OWN')} data-testid="end-own">🚀 Eigene Firma eröffnen ({eur(boss.bonus + OWN_START[bossLevel(s)])} Startkapital{OWN_START[bossLevel(s)] ? `, davon ${eur(OWN_START[bossLevel(s)])} Startpaket` : ''})</Btn>}
+          {won && boss && <Btn size="lg" tone="ghost" disabled={!style} onClick={() => go('OWN')} data-testid="end-own">🚀 Eigene Firma eröffnen ({eur(boss.bonus + OWN_START[bossLevel(s)])} Startkapital{OWN_START[bossLevel(s)] ? `, davon ${eur(OWN_START[bossLevel(s)])} Startpaket` : ''})</Btn>}
           {won && boss && bossLevel(s) === 4 && <Btn size="lg" tone="ghost" onClick={() => go('HALL')} data-testid="end-hall">🏛 Hall of Fame: Karriere abschließen (Prämien auszahlen)</Btn>}
           {won && boss && bossLevel(s) >= 5 && <>
             <Btn size="lg" onClick={() => go('BOARD')} data-testid="end-board">🏢 Vorstandssitz übernehmen (Wochenprämie 200 €, Prüfung läuft weiter)</Btn>

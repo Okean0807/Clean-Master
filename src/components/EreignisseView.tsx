@@ -2,7 +2,7 @@ import { useGameStore } from '../store/useGameStore';
 import { AUTHORITY_LABEL, type PendingEvent } from '../engine/events';
 import { Badge, Bar, Btn, Card, Empty, Impact, PageHeader, RiskBadge, pct, toneEdge, type Tone } from './ui';
 
-const KIND = { COMPLAINT: { icon: '📣', label: 'Kundenbeschwerde', tone: 'amber' as Tone }, INSPECTION: { icon: '🏛', label: 'Behörde', tone: 'red' as Tone }, DIALOGUE: { icon: '💬', label: 'Team-Gespräch', tone: 'sky' as Tone }, BOSS: { icon: '🧑‍💼', label: 'Chef & Zentrale', tone: 'violet' as Tone }, EPISODE: { icon: '🧽', label: 'Unterwegs', tone: 'green' as Tone } };
+const KIND = { COMPLAINT: { icon: '📣', label: 'Kundenbeschwerde', tone: 'amber' as Tone }, INSPECTION: { icon: '🏛', label: 'Behörde', tone: 'red' as Tone }, DIALOGUE: { icon: '💬', label: 'Team-Gespräch', tone: 'sky' as Tone }, BOSS: { icon: '🧑‍💼', label: 'Chef & Zentrale', tone: 'violet' as Tone }, EPISODE: { icon: '🧽', label: 'Unterwegs', tone: 'green' as Tone }, LIFE: { icon: '🤝', label: 'Kunden & Eilaufträge', tone: 'sky' as Tone } };
 const NEGATIVE = new Set(['REJECT', 'STALL', 'PUSH', 'REFUSE', 'IGNORE', 'BLAME']);
 
 export default function EreignisseView() {

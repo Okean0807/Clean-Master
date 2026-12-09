@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SearchBar, SiteChips } from './Dynamics';
 import { marginPlain } from '../engine/plain';
 import type { ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
 import { liveCompetitors } from '../engine/competitors';
@@ -249,6 +250,10 @@ function TenderPanel() {
 export default function AuftraegeView() {
   const s = useGameStore();
   const [counterRes, setCounterRes] = useState<{ ok: boolean; message: string } | null>(null);
+  const [cq, setCq] = useState(''); const [cf, setCf] = useState<'ALL' | 'RISK' | 'OPEN' | 'VIP'>('ALL');
+  const needle = cq.trim().toLowerCase();
+  const shownContracts = s.contracts.filter((c) => (!needle || `${c.offer.title} ${c.offer.clientName} ${SERVICES[c.offer.serviceType].label}`.toLowerCase().includes(needle))
+    && (cf === 'ALL' || (cf === 'RISK' && (c.satisfaction < 60 || c.clientLoyalty < 40)) || (cf === 'OPEN' && !c.subcontractedToPartner && !s.employees.some((e) => e.id === c.assignedEmployeeId)) || (cf === 'VIP' && c.customerStatus !== 'NEUKUNDE')));
   return (
     <div className="space-y-4">
       <PageHeader title="📋 Aufträge" hint="Hier nimmst du Kundenanfragen an. Wähle eine Anfrage, weise jemanden zu und gib ein Angebot ab.">So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
@@ -286,8 +291,9 @@ export default function AuftraegeView() {
       )}
       <Card title={`Laufende Verträge (${s.contracts.length})`}>
         {s.contracts.length === 0 && <Empty icon="📋">Noch keine Verträge – nimm unten deine erste Anfrage an.</Empty>}
+        {s.contracts.length > 3 && <div className="mb-2 space-y-1.5"><SearchBar value={cq} onChange={setCq} placeholder="Objekte suchen (Kunde, Leistung)" testid="contract-search" count={shownContracts.length} total={s.contracts.length} /><div className="flex flex-wrap gap-1.5" role="group" aria-label="Objektfilter">{([['ALL', 'Alle'], ['RISK', 'Risiko'], ['OPEN', 'Unbesetzt'], ['VIP', 'VIP/Stamm']] as const).map(([id, l]) => <button key={id} type="button" aria-pressed={cf === id} data-testid={`contract-filter-${id}`} onClick={() => setCf(id)} className={`rounded-full px-3 py-1 text-xs ring-1 ${cf === id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{l}</button>)}</div></div>}
         <div className="grid gap-2 lg:grid-cols-2">
-          {s.contracts.map((c) => {
+          {shownContracts.map((c) => {
             const e = s.employees.find((x) => x.id === c.assignedEmployeeId);
             const who = c.subcontractedToPartner ? `Partner ${liveCompetitors(s).find((f) => f.id === c.partnerId)?.name ?? ''}` : e?.name;
             return (
@@ -295,7 +301,7 @@ export default function AuftraegeView() {
                 <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{c.offer.title}</span><span className="text-slate-300">{c.agreedHourlyRateNet.toFixed(2)} €/h</span></div>
                 <div className="mt-0.5 text-xs text-slate-400">{SERVICES[c.offer.serviceType].label} · {SHIFT_LABEL[c.offer.requiredShift]} · {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'} · {who ?? <span className="text-rose-400">kein Mitarbeiter!</span>}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <Badge tone={pct(c.satisfaction, 70, 50)} title="Zufriedenheit des Kunden">😊 {c.satisfaction}%</Badge><StatusBadge status={c.customerStatus} /><PackageBadge id={c.pricingPackage} />
+                  <Badge tone={pct(c.satisfaction, 70, 50)} title="Zufriedenheit des Kunden">😊 {c.satisfaction}%</Badge><StatusBadge status={c.customerStatus} /><PackageBadge id={c.pricingPackage} /><SiteChips offer={c.offer} />
                   {!who && <Badge tone="red">⚠ besetzen</Badge>}
                   {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <Btn size="sm" tone="ghost" className="ml-auto" data-testid={`who-fits-${c.id}`} onClick={() => goStaff(`c:${c.id}`)}>👥 Wer passt?</Btn>}
                   <Btn size="sm" tone="ghost" className={stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 ? '' : 'ml-auto'} onClick={() => confirm(`Vertrag „${c.offer.title}“ kündigen? Das kostet 0,5 Ruf.`) && s.cancelContract(c.id)}>Kündigen</Btn>

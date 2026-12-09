@@ -14,6 +14,8 @@ import { releaseWork } from './world';
 import { CONCERN, CONCERN_KINDS, concernEvent, concernRows, concernWeekly, resolveConcernEvent, type ConcernKind } from './concern';
 import { inspectionViolations, MAX_PENDING_EVENTS } from './events';
 import { book } from './ledger';
+import { styleMods, type StyleId } from './style';
+import { peersKpi, peersWeekly, peerEventTick, ensurePeers } from './peers';
 import { chance, clamp, pick, uid, type Rng } from './rng';
 import type { WorldFirm } from './worldTypes';
 
@@ -38,6 +40,7 @@ export interface BossKpi { label: string; delta: number }
 export interface BossState {
   company: string; companyId: string; bossName: string; trust: number; budget: number; lastReview: number; reviews: number; bonus: number;
   lastEvent: number; lastOrder: number; promoted?: boolean; level?: BossLevel; levelStart?: number; focus?: string[]; region?: boolean; seat?: boolean; board?: number; branches?: number; kept?: number; kpi: BossKpi[]; note: string;
+  /** v1.26 Nachbar-Leiter, letzte Hilfeanfrage (Tag) und letztes Nachbar-Ereignis */ peers?: import('./peers').Peer[]; aidDay?: number; lastPeer?: number;
 }
 /** v1.16 Karriere-Bilanz (Endspiel, Hall of Fame). */
 export interface CareerEntry { level: BossLevel; title: string; day: number; trust: number; rep: number; contracts: number; crew: number; bonus: number; won: boolean }
@@ -123,7 +126,7 @@ function initBoss(s: GameData, r: Rng): void {
 }
 
 // ---------- Bereichsbudget ----------
-export const bossLimit = (s: Pick<GameData, 'boss'>): number => (s.boss ? Math.round(s.boss.budget * (s.boss.trust < 35 ? 0.75 : s.boss.trust >= 80 ? 1.15 : 1) * LEVELS[bossLevel(s)].budgetK) : Infinity);
+export const bossLimit = (s: Pick<GameData, 'boss'> & Partial<Pick<GameData, 'style'>>): number => (s.boss ? Math.round(s.boss.budget * (s.boss.trust < 35 ? 0.75 : s.boss.trust >= 80 ? 1.15 : 1) * LEVELS[bossLevel(s)].budgetK * styleMods(s).budget) : Infinity);
 export const bossSpent = (s: Pick<GameData, 'monthSupplies'>): number => s.monthSupplies;
 export const bossLeft = (s: Pick<GameData, 'boss' | 'monthSupplies'>): number => (s.boss ? Math.max(0, bossLimit(s) - s.monthSupplies) : Infinity);
 export const bossAllows = (s: Pick<GameData, 'boss' | 'monthSupplies'>, cost: number): { ok: boolean; message: string } =>
@@ -200,7 +203,7 @@ export function modeTick(s: GameData, r: Rng, log: Log): void {
 
 // ---------- Objektleiter ----------
 function bossTick(s: GameData, r: Rng, log: Log): void {
-  const b = s.boss!; const LV = LEVELS[bossLevel(s)]; const cut = (d: number, label: string, list: BossKpi[]) => { if (d) list.push({ label, delta: Math.round(d * 10) / 10 }); };
+  const b = s.boss!; ensurePeers(s); const LV = LEVELS[bossLevel(s)]; const cut = (d: number, label: string, list: BossKpi[]) => { if (d) list.push({ label, delta: Math.round(d * 10) / 10 }); };
   if (s.day - b.lastReview >= 7) {
     b.lastReview = s.day; b.reviews += 1; const kpi: BossKpi[] = [];
     const sat = s.contracts.length ? s.contracts.reduce((a, c) => a + c.satisfaction, 0) / s.contracts.length : 50;
@@ -213,6 +216,9 @@ function bossTick(s: GameData, r: Rng, log: Log): void {
     if (LV.contracts) cut(s.contracts.length >= LV.contracts ? 1 : s.contracts.length < LV.contracts - 2 ? -1.5 : 0, `Portfolio ${s.contracts.length}/${LV.contracts} Objekte`, kpi); // v1.15: Karriere-KPI
     if (bossLevel(s) >= 5) concernWeekly(s, (d, label) => cut(d, label, kpi)); // v1.21: Vorstands-Kennzahlen
     { const f = s.employees.find((e) => e.id === 'founder'); cut(hasRole(s, 'FOREMAN') ? 1 : 0, 'Stellvertretung (Brigadier) entlastet die Leitung', kpi); cut(f && (isSpec(f, 'COMM') || isSpec(f, 'LOGISTICS')) ? 1 : 0, 'Führungserfahrung (Spezialisierung)', kpi); } // v1.20
+    ensurePeers(s); peersWeekly(s); { const pk = peersKpi(s); cut(pk.delta, pk.label, kpi); } // v1.26
+    if (s.style?.id === 'MARGE' && s.monthSupplies <= bossLimit(s) * 0.9) cut(0.5, 'Kostendisziplin (Marge-Stil)', kpi);
+    if (s.style?.id === 'TEAM' && sat >= 75) cut(0.5, 'Zufriedene Kunden (Team-Stil)', kpi);
     const crew = crewOf(s); const tired = crew.filter((e) => e.exhaustion >= 85).length; cut(-Math.min(2, tired), tired ? `${tired} überlastete Kraft/Kräfte` : '', kpi);
     const total = Math.round(kpi.reduce((a, k) => a + k.delta, 0) * 10) / 10;
     b.trust = clamp(Math.round((b.trust + total) * 10) / 10, 0, 100); b.kpi = kpi.filter((k) => k.label);
@@ -222,6 +228,7 @@ function bossTick(s: GameData, r: Rng, log: Log): void {
     if (b.trust < 35) b.note += ' Budget gekürzt (−25 %).';
     log(total >= 0 ? 'INFO' : 'WARNING', `🧑‍💼 Wochenprüfung: Vertrauen ${Math.round(b.trust)} % (${total >= 0 ? '+' : ''}${total}).`);
   }
+  peerEventTick(s, log); // v1.26
   if (s.day - b.lastOrder >= LV.orderEvery) { b.lastOrder = s.day; const n = releaseWork(s, r, b.company, LV.orders, 0); if (n) { steerToFocus(s, n); log('INFO', `📋 ${b.company}: neuer Auftrag von oben im Aufträge-Tab (🔥).`); } }
   if (s.day - b.lastEvent >= 4 && s.day - (s.mode?.startDay ?? 0) >= 3 && s.events.length < MAX_PENDING_EVENTS && chance(r, 0.18)) { b.lastEvent = s.day; if (bossLevel(s) >= 5 && chance(r, 0.6) && concernEvent(s, r, pick(r, CONCERN_KINDS), log)) { /* Konzern-Ereignis */ } else bossEvent(s, r, log); }
 }
@@ -284,13 +291,14 @@ function recordCareer(s: GameData, won: boolean): void {
   s.career.entries.push({ level: lv, title: LEVELS[lv].title, day: s.day, trust: Math.round(b.trust), rep: Math.round(s.reputation), contracts: s.contracts.length, crew, bonus: Math.round(b.bonus), won });
 }
 /** Sieg/Niederlage abschließen: weiterspielen (freie Spielweise), Beförderung oder eigene Firma (Objektleiter). Mutiert. */
-export function finishMode(s: GameData, choice: FinishChoice, r: Rng = Math.random): { ok: boolean; message: string } {
+export function finishMode(s: GameData, choice: FinishChoice, r: Rng = Math.random, style?: StyleId): { ok: boolean; message: string } {
   const m = s.mode; if (!m) return { ok: false, message: 'Kein Szenario aktiv.' };
   if (m.status !== 'WON' && m.status !== 'LOST') return { ok: false, message: 'Das Szenario läuft noch.' };
   const won = m.status === 'WON';
   if ((choice === 'REGION' || choice === 'HALL') && !(s.boss && won && bossLevel(s) >= 4)) return { ok: false, message: 'Region leiten und Hall of Fame gibt es erst nach gewonnenem Endspiel als Regionalleiter.' };
   if ((choice === 'BOARD' || choice === 'BUYOUT' || choice === 'LEGEND') && !(s.boss && won && bossLevel(s) >= 5)) return { ok: false, message: 'Vorstandssitz, Beteiligungs-Kauf und Branchenlegende gibt es erst nach gewonnener Konzern-Stufe.' };
   m.acknowledged = true;
+  if (style && won && (choice === 'PROMOTION' || choice === 'OWN')) s.style = { id: style, since: s.day, at: choice }; // v1.26: Karriere-Weggabelung
   if (s.boss) recordCareer(s, won);
   if ((choice === 'BOARD' || choice === 'BUYOUT' || choice === 'LEGEND') && s.boss && won && bossLevel(s) >= 5) { // v1.21: Finale der Karrierestufe 5
     const b = s.boss; const legendBonus = choice === 'LEGEND' ? 100 : 0; const score = careerScore(s.career?.entries ?? [], b.bonus, b.trust, s.reputation) + legendBonus; const grade = careerGrade(score);
@@ -318,10 +326,11 @@ export function finishMode(s: GameData, choice: FinishChoice, r: Rng = Math.rand
     return { ok: true, message: `Befördert zum ${L.title}: Budget ×${L.budgetK}, ${n} neue Aufträge von oben. Ziel: ${L.contracts} Objekte${L.districts ? `, ${L.districts} Stadtteile` : ''}, Vertrauen ≥ ${L.trust} %.` };
   }
   if (choice === 'OWN' && s.boss && won) {
-    const lvl = bossLevel(s); const extra = OWN_START[lvl]; const bonus = Math.round(s.boss.bonus) + extra; const company = s.boss.company; s.boss = undefined;
+    const lvl = bossLevel(s); const extra = Math.round(OWN_START[lvl] * styleMods(s).ownStart); const bonus = Math.round(s.boss.bonus) + extra; const company = s.boss.company; s.boss = undefined;
     if (s.career) { const sc = careerScore(s.career.entries, bonus, 70, s.reputation); s.career.final = { choice: 'OWN', day: s.day, score: sc, grade: careerGrade(sc), company }; }
     if (bonus > 0) { s.cash += bonus; book(s, 'BONUS', bonus, `Abfindung & Prämien (${company})${extra ? ` inkl. Startpaket ${extra} €` : ''}`); }
     m.status = 'FREE'; s.debt = 0; s.founder.monthlyPersonalDraw = Math.max(1100, s.founder.monthlyPersonalDraw);
+    if (s.style) { for (const e of s.employees) if (e.employmentType !== 'INHABER') { if (s.style.id === 'MARGE') e.morale = Math.max(0, e.morale - 6); else e.loyalty = Math.min(100, e.loyalty + 8); } if (s.style.id === 'TEAM') s.reputation = Math.min(100, s.reputation + 2); } // v1.26
     return { ok: true, message: `Eigene Firma eröffnet – ${bonus.toLocaleString('de-DE')} € Prämien als Startkapital.` };
   }
   m.status = 'FREE'; s.gameOver = null;

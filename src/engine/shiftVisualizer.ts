@@ -8,6 +8,7 @@ import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '.
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { baseQuality, chemLitersNeeded, traitMod, travelMinutes, visitBudgetHours, visitHours, weekday } from './simulation';
+import { seasonFx } from './season';
 import { skillFx } from './skills';
 import { TIME, effOrder, liveHours, evaluateRooms, overallQuality, planRoomTimes } from './roomModel';
 
@@ -30,7 +31,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const district = s.setup?.districts.find((d) => d.id === o.districtId)?.name ?? '–';
   const partner = c.subcontractedToPartner || !emp;
-  const need = chemLitersNeeded(s, o, c.selectedBrand);
+  const need = chemLitersNeeded(s, o, c.selectedBrand) * seasonFx(s, o.serviceType).chem; // wie in runVisit (Saison)
   const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0;
   const chemShare = need > 0 ? Math.min(1, stock / need) : 1;
   let hours = partner || !emp ? c.estimatedHoursPerVisit : visitHours(s, o, emp, machine, brand);

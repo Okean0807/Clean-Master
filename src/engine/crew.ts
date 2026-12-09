@@ -27,13 +27,13 @@ export function runsNow(s: Pick<GameData, 'day' | 'shift'>, c: ActiveContract): 
   return !c.subcontractedToPartner && c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 ? true : c.scheduledDays.includes(s.day % 7));
 }
 export const workingNow = (s: Pick<GameData, 'contracts' | 'day' | 'shift'>, empId: string) => s.contracts.some((c) => c.assignedEmployeeId === empId && runsNow(s, c));
-const bonded = (s: Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, empId: string, test: (b: number) => boolean) =>
+export const bondedNow = (s: Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, empId: string, test: (b: number) => boolean) =>
   s.employees.some((o) => o.id !== empId && test(bondOf(s, empId, o.id)) && workingNow(s, o.id));
 /** Tempo-Faktor der Dauer (<1 = schneller): eingespielter Partner in derselben Schicht → ×0.97, Konflikt-Partner → ×1.04. */
 export function crewTempo(s: Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, empId: string): number {
   if (!s.crew || !workingNow(s, empId)) return 1;
-  if (bonded(s, empId, (b) => b <= BOND.bad)) return BOND.tempoBad;
-  return bonded(s, empId, (b) => b >= BOND.good) ? BOND.tempoGood : 1;
+  if (bondedNow(s, empId, (b) => b <= BOND.bad)) return BOND.tempoBad;
+  return bondedNow(s, empId, (b) => b >= BOND.good) ? BOND.tempoGood : 1;
 }
 
 /** Nach einer Schicht: Bindungen und Moral aller Beteiligten anpassen. */

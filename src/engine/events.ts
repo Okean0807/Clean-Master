@@ -13,8 +13,12 @@ import { MINIJOB_LIMIT } from './tenderEngine';
 import { resolveBossEvent, modeMods } from './hardcore';
 import { book } from './ledger';
 import { chance, clamp, pick, uid, type Rng } from './rng';
+import { resolveLife } from './clientLife';
+import { challengeNote } from './challenges';
+import { noteChronicle } from './retro';
+import { resolvePeerEvent, PEER_KINDS } from './peers';
 
-export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE' | 'BOSS';
+export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE' | 'BOSS' | 'LIFE';
 export type EpisodeId = 'CLIENT_WISH' | 'CHEM_DOUBT' | 'TEMPO';
 export type Authority = 'ZOLL_SCHWARZARBEIT' | 'ORDNUNGSAMT' | 'GESUNDHEITSAMT_RKI';
 export type DialogueTrigger = 'EKEL_ANGST' | 'UEBERLASTUNG' | 'TEAM_KONFLIKT' | 'FAMILIE_NOTFALL';
@@ -36,7 +40,8 @@ export interface PendingEvent {
   /** v1.10: Episode während der Schicht (Kundenwunsch, Chemie-Zweifel, Tempo vs. Sorgfalt). */
   episode?: EpisodeId;
   /** v1.14: Objektleiter-Ereignis. */
-  bossEvent?: 'TRANSFER' | 'AUDIT' | 'TRAINING' | 'NORM' | 'BRANCH' | 'BOARD' | 'POACH';
+  bossEvent?: 'TRANSFER' | 'AUDIT' | 'TRAINING' | 'NORM' | 'BRANCH' | 'BOARD' | 'POACH' | 'PEER_HELP' | 'PEER_ENVY';
+  /** v1.26: Vertragsleben (Erweiterung, Preisverhandlung, Mahnung, Eilauftrag) */ lifeKind?: import('./clientLife').LifeKind; hours?: number; peerId?: string;
   severity?: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
   /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
   amount?: number;
@@ -93,6 +98,7 @@ export function createComplaint(s: GameData, c: ActiveContract, quality: number,
   const severity = quality < 30 ? 'KRITISCH' : rec && rec.jobsDone >= 3 && rec.avgQuality < 65 ? 'WIEDERHOLT' : 'LEICHT';
   const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
   const redo = Math.round(c.estimatedHoursPerVisit * c.agreedHourlyRateNet * 0.5 * modeMods(s).complaint);
+  challengeNote(s, 'COMPLAINT'); // v1.26
   const reason = cause ?? (quality < 30 ? 'grobe Mängel und sichtbare Schäden' : 'unsaubere Arbeit und Beanstandungen');
   s.events.push({
     id: uid('ev', r), kind: 'COMPLAINT', title: `Beschwerde: ${c.offer.clientName}`, severity, contractId: c.id, employeeId: emp?.id, clientName: c.offer.clientName, amount: redo,
@@ -269,6 +275,10 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
     if (!clean && ev.followUp) { rep(-2); parts.push('wiederholter Verstoß'); }
     if (clean && ev.followUp) { rep(1); parts.push('Auflagen erfüllt'); }
     if (!clean && ev.authority === 'ZOLL_SCHWARZARBEIT') s.founder.stressLevel = clamp(s.founder.stressLevel + 6, 0, 100);
+  } else if (ev.kind === 'LIFE') {
+    resolveLife(s, ev, c, optionId, expired, { cash, rep, parts }); // v1.26
+  } else if (ev.kind === 'BOSS' && PEER_KINDS.includes(ev.bossEvent as string)) {
+    resolvePeerEvent(s, ev, optionId, expired, { cash, parts }); // v1.26: Nachbar-Leiter
   } else if (ev.kind === 'BOSS') {
     resolveBossEvent(s, ev.bossEvent ?? 'NORM', optionId, emp, r, parts, cash, expired);
   } else if (ev.kind === 'EPISODE') {
@@ -302,6 +312,7 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
     }
   }
   const effect = parts.join(', ') || 'keine Folgen';
+  if (!(ev.kind === 'INSPECTION' && ev.phase === 'NOTICE')) { const bad = parts.some((p) => /^−|Ruf −|Zufriedenheit −|Moral −/.test(p)); const good = !bad && parts.some((p) => /^\+|Ruf \+|Zufriedenheit \+|Moral \+/.test(p)); noteChronicle(s, expired ? 'BAD' : bad ? 'RISK' : good ? 'GOOD' : 'NEUTRAL', `${ev.title}: ${expired ? 'nicht reagiert' : choice}`, 0); }
   addHistory(s, ev, expired ? 'Keine Reaktion (abgelaufen)' : choice, effect);
   s.log = [{ day: s.day, type: (expired ? 'DANGER' : 'INFO') as DailyLogEntry['type'], text: `${ev.title}: ${expired ? 'nicht rechtzeitig reagiert' : choice} → ${effect}.` }, ...s.log].slice(0, 120);
   return { state: s, ok: true, message: effect };
@@ -318,6 +329,7 @@ export function expireEvents(s: GameData, r: Rng): void {
 export function autoPolicy(e: PendingEvent): string {
   if (e.kind === 'COMPLAINT') return e.severity === 'LEICHT' ? 'DISCOUNT' : 'REDO';
   if (e.kind === 'EPISODE') return e.options[0].id;
+  if (e.kind === 'LIFE') return e.lifeKind === 'URGENT' ? 'DECLINE' : e.lifeKind === 'GRUMBLE' ? 'FIX' : e.lifeKind === 'RATE' ? 'COUNTER' : 'ACCEPT';
   if (e.kind === 'INSPECTION') return e.phase === 'NOTICE' ? (e.risk === 'NIEDRIG' ? 'WAIT' : 'PREPARE') : 'COOPERATE';
   return e.options[0].id;
 }

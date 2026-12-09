@@ -11,6 +11,7 @@ import { NextActionBanner, StageNote, TrafficLights } from './NextActionBanner';
 import { stageOf } from '../engine/guide';
 import { useSettingsStore } from '../store/useSettingsStore';
 import Hint from './Hint';
+import { SummaryCard, SeasonCard, ChallengeCard, RetroCard } from './Dynamics';
 import { Bar, Btn, Card, Empty, StatusBadge, Stat, Term, eur, pct, type Tone } from './ui';
 
 const WEATHER = { SONNE: '☀️ Sonne', REGEN: '🌧 Regen', SCHNEE_FROST: '❄️ Schnee/Frost', STURM_GLAETTE: '🌪 Sturm/Glätte' } as const;
@@ -46,7 +47,12 @@ export default function DashboardView() {
       <NextActionBanner />
       <div data-tour="lights"><TrafficLights /></div>
       <div data-tour="goals"><GoalsCard /></div>
+      <SummaryCard />
+      <ChallengeCard />
+      {s.gameOver && <RetroCard defaultOpen />}
       {stage < 2 && <Card title="⏱ Zeit steuern">{controls}<div className="mt-2"><StageNote stage={stage} /></div></Card>}
+
+      {stage >= 2 && <SeasonCard stage={stage} />}
 
       {/* Kennzahlen */}
       {stage >= 2 && <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">

@@ -1,4 +1,6 @@
 import { BossPanel } from './ModeCard';
+import { PeerCard, RetroCard } from './Dynamics';
+import { STYLE_INFO } from '../engine/style';
 import { useState } from 'react';
 import SteuerCard from './SteuerCard';
 import { useGameStore } from '../store/useGameStore';
@@ -32,7 +34,8 @@ export default function FirmaView() {
     <div>
       <PageHeader title="🏢 Meine Firma" hint="Profil, Privatleben des Gründers, Team-Überblick und Betriebsrat. Geld und Verkauf findest du in Finanzen.">{setup?.companyName ?? 'Reinigungsbetrieb'} · Tag {s.day}</PageHeader>
       {s.sold && <Card tone="green" title="🏁 Firma verkauft">{s.sold.text}</Card>}
-      {s.boss && <div className="mb-4"><BossPanel /></div>}
+      {s.boss && <div className="mb-4 space-y-4"><BossPanel /><PeerCard /></div>}
+      <div className="mb-4 space-y-2">{s.style && !s.boss && <p className="text-xs"><Badge tone="violet" title={STYLE_INFO[s.style.id].short}>{STYLE_INFO[s.style.id].icon} Führungsstil: {STYLE_INFO[s.style.id].label}</Badge></p>}<RetroCard /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="👤 Profil" right={<Btn size="sm" tone="ghost" onClick={() => setEdit(!edit)}>{edit ? 'Fertig' : 'Aussehen ändern'}</Btn>}>
           {edit ? <FaceEditor name={name} face={s.founderFace} onChange={s.setFounderFace} /> : (

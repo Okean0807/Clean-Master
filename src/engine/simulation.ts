@@ -31,6 +31,10 @@ import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
 import { modeMods, modeTick, bossAllows } from './hardcore';
 import { fraudTick } from './fraud';
+import { dynQ, siteFx, siteRoll, dynamicsWeekly } from './dynamics';
+import { seasonFx } from './season';
+import { clientLifeTick } from './clientLife';
+import { challengeTick, challengeMods, challengeNote } from './challenges';
 import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
 import { careerTick } from './career';
 import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear } from './gear';
@@ -112,12 +116,13 @@ export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: s
 };
 
 /** Deterministischer Teil der Einsatzqualität (ohne Zufall) – Grundlage für Simulation und Visualizer-Prognose. */
-export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'employees'>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
+export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'employees'> & Partial<Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'style'>>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
   let q = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod - emp.exhaustion * 0.15;
   if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) q += 4;
   q += (s.teamClimate - 50) * 0.08;
   q += gearProfile(s).qBonus; // v1.15: Mikrofaser-Dichte/PSA
   q += skillFx(s, emp, o).q; // v1.20: Erfahrung/Spezialisierung/Mentor
+  q += dynQ(s, emp); // v1.26: Reibung/Synergie, Frust, Führungsstil
   if (o.requiresEco && !brand?.ecoCertified) q -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) q -= 30;
   if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) q -= 10;
@@ -126,7 +131,7 @@ export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'e
 }
 
 /** Tatsächliche Einsatzdauer (h) ohne Chemie-Engpass: Tempo, Erschöpfung, Eigenschaften, Marke, Gerät. Gemeinsam für Simulation und Visualizer. */
-export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
+export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'> & Partial<Pick<GameData, 'weather'>>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
   let hours = Math.round(estimateHours(o, emp, machine) * traitMod(emp, o.requiredShift).t * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
   if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
   if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
@@ -134,6 +139,7 @@ export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day'
   hours = Math.round(hours * hoursFactor(s, o.serviceType) * 10) / 10; // v1.15: Inventar (Mopp/Eimer/Wagen/Abzieher)
   hours = Math.round(hours * crewTempo(s, emp.id) * 10) / 10; // v1.7: eingespielte Paare schneller, Konflikt-Paare langsamer
   hours = Math.round(hours * skillFx(s, emp, o).hours * 10) / 10; // v1.20: Erfahrung/Spezialisierung
+  hours = Math.round(hours * seasonFx(s, o.serviceType).hours * 10) / 10; // v1.26: Saison/Wetter
   if (o.protocol && o.protocol !== 'STANDARD') hours = protocolHours(hours, o, new Set(roomTemplates(o).map((x) => x.color)).size); // v1.9: Reinigungsprotokoll
   return hours;
 }
@@ -184,7 +190,7 @@ interface VisitCtx {
 function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng) {
   const o = c.offer;
   const deduction = quality < 45 ? (quality < 30 ? 0.5 : 0.25) : 0;
-  const amount = Math.round(amountGross * (1 - deduction) * 100) / 100;
+  const amount = Math.round(amountGross * (1 - deduction) * challengeMods(s).pay * 100) / 100; // v1.26: Prüfwelle/Kadermangel/Materialwoche zahlen mehr
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
   let term = PRICING_PACKAGES[c.pricingPackage].termDays;
   if (o.segment !== 'PRIVAT') term -= Math.round(officeBonus(s, 'BUCHHALTUNG') * 20);
@@ -205,8 +211,13 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, tim
   s.reputation = clamp(s.reputation + (repDelta > 0 ? repDelta * Math.max(0, 1 - s.reputation / ECON.repGainDamping) * 1.6 : repDelta), 0, 100);
   const rec = upsertCustomer(s, c, quality);
   if (timeout) { c.satisfaction = Math.round(clamp(c.satisfaction - timeout.skippedShare * 12, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - Math.round(timeout.skippedShare * 12), 0, 100); }
-  const timeoutComplaint = !!timeout && chance(r, timeout.complaintRisk);
-  if ((quality < 50 && chance(r, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1) * complaintFactor(s, emp))) || timeoutComplaint) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined);
+  const sf = siteFx(s, c, emp, s.shift); // v1.26: Objekt-Eigenheiten (deterministisch)
+  if (sf.sat > 0) c.satisfaction = Math.round(clamp(c.satisfaction - sf.sat, 0, 100));
+  const cm = challengeMods(s).complaint; // v1.26: Prüfwelle
+  const timeoutComplaint = !!timeout && chance(r, Math.min(0.95, timeout.complaintRisk * cm));
+  let mainComplaint = false;
+  if ((quality < 50 && chance(r, Math.min(0.95, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1) * complaintFactor(s, emp) * cm * Math.min(1.6, sf.complaint)))) || timeoutComplaint) { mainComplaint = true; createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined); }
+  if (!mainComplaint && sf.sat > 0 && quality < 75 && siteRoll(c, s.day, s.shift) < 0.12 * sf.complaint * cm) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), sf.notes[0]?.replace(/^\S+\s/, ''));
   if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
     const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
     const area = randInt(r, 4, 20) * 5;
@@ -280,7 +291,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (machineNote) addLog(s, 'WARNING', `${o.title}: ${machineNote} – Einsatz von Hand.`);
 
   const fx = skillFx(s, emp, o); // v1.20
-  const need = chemLitersNeeded(s, o, c.selectedBrand) * fx.chem;
+  const need = chemLitersNeeded(s, o, c.selectedBrand) * fx.chem * seasonFx(s, o.serviceType).chem; // v1.26: Saison
   const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh);
   const have = stock?.litersRemaining ?? 0;
 
@@ -334,6 +345,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   // ---- Chemie: Lager UND Gepäck müssen reichen ----
   const avail = Math.min(have, need * gear.chemShare);
+  challengeNote(s, 'CHEM', avail); // v1.26: Materialwoche zählt den Verbrauch
   if (avail >= need) {
     stock!.litersRemaining = Math.round((have - need) * 100) / 100;
     if (stock!.litersRemaining < need * 3) addLog(s, 'WARNING', `Lager knapp: ${brand?.name} (${c.selectedPh}) nur noch ${stock!.litersRemaining.toFixed(1)} L.`);
@@ -397,7 +409,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
   emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * fx.fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
   wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', gear.gearMissing); // v1.15: Inventar-Verschleiß
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
@@ -513,6 +525,9 @@ function nextDay(s: GameData, r: Rng) {
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)
   gearTick(s, (t, x) => addLog(s, t, x), stageOf(s.day, s.guidance)); // v1.15: Inventar-Markt (wöchentlich) + v1.16 Rückrufe
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter
+  clientLifeTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.26: Kundenstimmung, Verlängerung/Erweiterung, Eilaufträge (isolierter Zufall)
+  challengeTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.26: Wochen-Herausforderungen
+  if (s.day % 7 === 0) dynamicsWeekly(s, (t, x) => addLog(s, t, x)); // v1.26: Frust/Synergie
 }
 
 function nextWeek(s: GameData, r: Rng) {

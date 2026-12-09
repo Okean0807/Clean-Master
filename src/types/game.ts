@@ -214,6 +214,7 @@ export interface Employee {
   warningsCount: number;
   /** v1.10: angestauter Unmut (Überlastung, Stimmung, Treue) – Grundlage des Betriebsrat-Wunsches. */
   grievance?: number;
+  /** v1.26 RPG: Frust durch ungenutztes Talent (0–100) und zuletzt genutzte Bereiche (Tag) */ frustration?: number; lastUse?: Partial<Record<SkillId, number>>; bloomed?: number;
   /** v1.20 */ skills?: SkillState;
   /** v1.20 Position (unabhängig vom Vertragstyp) */ role?: StaffRole;
   /** v1.20 Gehaltswunsch: seit Tag, neuer Lohn */ raiseWish?: { day: number; to: number };

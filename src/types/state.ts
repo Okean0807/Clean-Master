@@ -100,6 +100,11 @@ export interface GameData {
   gameOver: string | null;
   mode?: ModeState; // v1.14: Hardcore-Szenario / Objektleiter
   fraud?: import('../engine/fraud').FraudState; // v1.17: Betrugsversuche
+  life?: import('../engine/clientLife').LifeState; // v1.26: Kundenleben, Eilaufträge
+  challenge?: import('../engine/challenges').ChallengeState; // v1.26: Herausforderungs-Wochen
+  chronicle?: import('../engine/retro').ChronicleEntry[]; // v1.26: Chronik für den Rückblick
+  summary?: import('../engine/summary').ShiftSummary; // v1.26: Bilanz des letzten Vorlaufs
+  style?: import('../engine/style').StyleState; // v1.26: Führungsstil
   career?: import('../engine/hardcore').Career; // v1.16: Karriere-Bilanz
   boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
