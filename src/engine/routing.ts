@@ -7,7 +7,7 @@ import { assignVehicles, crewOfEmployee, type FleetCrew } from './fleetOps';
 export type RouteMode = 'AUTO' | 'MANUAL';
 export const ROUTE = {
   /** Kraftstoff-Kosten pro Fahrminute (Rest der Fixkosten bleibt als Grundbetrag). */
-  fuelPerMin: 0.09,
+  fuelPerMin: 0.14,
   fixedFuelShare: 0.35,
   /** Fahrzeugverschleiß (Zustandspunkte) pro Fahrminute. */
   wearPerMin: 0.006,

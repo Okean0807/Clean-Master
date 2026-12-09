@@ -1,4 +1,4 @@
-import { initialSuppliers, chemOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
+import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
 import { initialTax } from '../engine/tax';
 import { UPGRADES, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
@@ -87,7 +87,7 @@ interface GameActions {
   advanceTender: (update: Partial<TenderInput>) => ActionResult;
   abortTender: () => void;
   buyChemicals: (brandId: ChemicalBrandId, phGroup: PhGroup, packs10L: number) => ActionResult;
-  buyMachine: (catalogId: string) => ActionResult;
+  buyMachine: (catalogId: string, qty?: number) => ActionResult;
   repairMachine: (id: string) => ActionResult;
   sellMachine: (id: string) => ActionResult;
   buyFirm: (id: string) => ActionResult;
@@ -317,15 +317,17 @@ export const useGameStore = create<GameStore>()(
         });
         return ok(`${liters} L ${brand.name} (${phGroup}) für ${cost} € gekauft${od.saved > 0 ? ` – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %)` : ''}.`);
       },
-      buyMachine: (catalogId) => {
-        const s = get();
+      buyMachine: (catalogId, qty = 1) => {
+        const s = get(); const n = Math.max(1, Math.floor(qty));
         const m = machineById(s, catalogId);
         if (!m) return fail('Unbekanntes Gerät.');
         if (isShort(s, catalogId)) return fail(`${m.name} ist derzeit nicht lieferbar (Lieferengpass).`);
-        const price = machinePrice(s, catalogId);
+        const od = machineOrder(s as GameData, catalogId, n); const price = od.total;
+        if (!od.fitsSlots) return fail(`Zu wenig Stellplätze: ${od.freeSlots} frei (Lager ${od.slots}). Bestelle weniger oder verkaufe alte Geräte.`);
         if (s.cash < price) return fail('Nicht genug Geld.');
-        set({ cash: s.cash - price, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price) , machines: [...s.machines, { ...m, id: uid('mach'), condition: 100, brokenDown: false }] });
-        return ok(`${m.name} gekauft.`);
+        const fresh = Array.from({ length: n }, () => ({ ...m, id: uid('mach'), condition: 100, brokenDown: false }));
+        set({ cash: s.cash - price, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price, n > 1 ? `${n}× ${m.name} (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined), machines: [...s.machines, ...fresh] });
+        return ok(n > 1 ? `${n}× ${m.name} für ${price} € gekauft – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %).` : `${m.name} gekauft.`);
       },
       repairMachine: (id) => {
         const s = get();

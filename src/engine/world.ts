@@ -4,7 +4,7 @@
  * Spieler (Konkurrent · Neutral · Partner), die B2B-Angebote, Abwerbung und Reaktionen steuert.
  * Reine Funktionen auf einer Kopie; Katalog-Konkurrenz bleibt über `liveCompetitors` erreichbar.
  */
-import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance } from './growth';
+import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance, MERGER, canBuy, canBeTarget, applyMerger } from './growth';
 import type { CompetitorFirm, Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -52,7 +52,7 @@ export interface FirmView {
 /** Einheitliche Sicht auf alle Firmen am Markt (für Anzeige und Entscheidungen). */
 export function firmViews(s: GameData): FirmView[] {
   const cat = liveCompetitors(s).map((f): FirmView => ({ id: f.id, name: f.name, kind: 'CATALOG', label: ({ DUMPING: 'Dumping', SUB_PARTNER: 'Subunternehmer', FAMILIENBETRIEB: 'Familienbetrieb', SPEZIALIST: 'Spezialist', KONZERN: 'Konzern' })[f.tier], icon: ({ DUMPING: '💸', SUB_PARTNER: '🤝', FAMILIENBETRIEB: '🏠', SPEZIALIST: '🔬', KONZERN: '🏢' })[f.tier], reputation: f.reputation, priceMultiplier: f.priceMultiplier, employees: f.employeesCount, status: 'AKTIV', rel: relOf(s, f.id), stance: stanceFor(s, f.id), owned: s.ownedFirms.includes(f.id), acquiredBy: f.acquiredBy, text: f.specialty }));
-  const wld = (s.world?.firms ?? []).map((f): FirmView => ({ id: f.id, name: f.name, kind: 'WORLD', label: PROFILE[f.profile].label, icon: PROFILE[f.profile].icon, reputation: f.reputation, priceMultiplier: f.priceMultiplier, employees: f.employees, status: f.status, rel: relOf(s, f.id), stance: stanceFor(s, f.id), owned: false, text: PROFILE[f.profile].text, since: f.foundedDay }));
+  const wld = (s.world?.firms ?? []).map((f): FirmView => ({ id: f.id, name: f.name, kind: 'WORLD', label: PROFILE[f.profile].label, icon: PROFILE[f.profile].icon, reputation: f.reputation, priceMultiplier: f.priceMultiplier, employees: f.employees, status: f.status, rel: relOf(s, f.id), stance: stanceFor(s, f.id), owned: false, acquiredBy: f.acquiredBy, text: PROFILE[f.profile].text, since: f.foundedDay }));
   return [...cat, ...wld];
 }
 
@@ -138,6 +138,24 @@ export function growthTick(s: GameData, r: Rng, log: Log) {
     } else news(s, r, info.icon, `${f.name} expandiert in ${d}`, `${f.name} ist jetzt ${info.label} (${f.employees} MA, ${fleetOf(f)} Fahrzeuge) – mehr Konkurrenz um Aufträge, Tender und Personal in ${d}.`, 'market', f.id);
     log('INFO', `${info.icon} ${f.name} ist jetzt ${info.label} (${f.employees} MA).`);
   }
+}
+
+/** Monatlich (v1.13): starke Firmen übernehmen geschwächte (Alternative zur Insolvenz). Bündelt Marktanteil/Personal/Fuhrpark, gibt Chancen für den Spieler frei. */
+export function mergerTick(s: GameData, r: Rng, log: Log) {
+  if (!s.setup || !s.world || s.day < MERGER.minDay) return;
+  const w = s.world; if ((w.mergers ?? 0) >= MERGER.maxPerGame || s.day - (w.lastMerger ?? -999) < MERGER.cooldown) return;
+  const targets = w.firms.filter(canBeTarget); if (!targets.length) return;
+  const target = targets.sort((a, b) => a.health - b.health)[0];
+  if (!chance(r, target.status === 'KRISE' ? MERGER.pCrisis : MERGER.pSmall)) return;
+  const buyers = w.firms.filter((f) => f.id !== target.id && canBuy(f)).sort((a, b) => Number(b.districtId === target.districtId) - Number(a.districtId === target.districtId) || b.health - a.health);
+  const buyer = buyers[0]; if (!buyer) return;
+  const dName = s.setup.districts.find((x) => x.id === buyer.districtId)?.name ?? 'der Stadt'; const rel = relOf(s, target.id);
+  const { taken, released } = applyMerger(buyer, target, s.day); w.mergers = (w.mergers ?? 0) + 1; w.lastMerger = s.day;
+  if (rel > (w.rel[buyer.id] ?? -999)) w.rel[buyer.id] = Math.round((rel + relOf(s, buyer.id)) / 2);
+  const hot = releaseWork(s, r, `${target.name} (Umstrukturierung)`, 1 + (released > 1 ? 1 : 0), released > 0 && chance(r, 0.6) ? 1 : 0);
+  const partner = relOf(s, buyer.id) >= 0;
+  news(s, r, '🤝', `${buyer.name} übernimmt ${target.name}`, `${buyer.name} (jetzt ${buyer.employees} MA, ${fleetOf(buyer)} Fahrzeuge) übernimmt ${taken} MA von ${target.name}; ${released} Stellen entfallen. Starker Konkurrent in ${dName} – bei Tendern und Personal. Chance: ${hot ? `${hot} unzufriedene Kunden/Objekte im Aufträge-Tab (🔥)${released ? ' und freie Fachkräfte' : ''}` : 'Kunden wechseln'}.${partner ? ' Gute Beziehung: Subauftrag/Partnerschaft sind denkbar.' : ''}`, hot ? 'jobs' : 'market', buyer.id);
+  log('INFO', `🤝 ${buyer.name} übernimmt ${target.name}.`);
 }
 
 /** Monatlich: Beziehungen driften zum Standard, Groll kühlt sie ab, Partnerverträge wärmen sie. */

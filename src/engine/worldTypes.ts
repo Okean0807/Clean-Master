@@ -18,6 +18,8 @@ export interface WorldFirm {
   endDay?: number;
   /** v1.12: Wachstum (optional, ältere Stände ohne Felder). */
   fleet?: number; growth?: number; lastGrowth?: number; lastShrink?: number;
+  /** v1.13: Übernahme – Käufer-ID (Ziel bleibt als INSOLVENT+acquiredBy 45 Tage gelistet), Anzahl übernommener Firmen, Tag. */
+  acquiredBy?: string; absorbed?: number; mergedDay?: number;
 }
 export interface WorldState {
   firms: WorldFirm[];
@@ -27,6 +29,8 @@ export interface WorldState {
   lastAid: number; // Tag der letzten Aushilfe-Anfrage (Abklingzeit)
   /** v1.8: Tag des letzten Partner-Abwerbeversuchs eines Rivalen (Abklingzeit). */
   lastRival?: number;
+  /** v1.13: Zahl der Übernahmen im Spiel und Tag der letzten (Abklingzeit). */
+  mergers?: number; lastMerger?: number;
 }
 export const initialWorld = (): WorldState => ({ firms: [], rel: {}, founded: 0, lastAid: -99 });
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { PhGroup } from '../types/game';
 import { CHEMICAL_CATALOG } from '../data/catalog';
-import { allMachines, chemGenOf, chemOrder, BULK_TIERS, isShort, machinePrice, suppliersOf } from '../engine/suppliers';
+import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf } from '../engine/suppliers';
 import { useGameStore } from '../store/useGameStore';
 import { ChemPassportView, MachinePassportView } from './Passport';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
@@ -14,6 +14,7 @@ export default function LagerView() {
   const s = useGameStore();
   const [ph, setPh] = useState<PhGroup>('NEUTRAL');
   const [packs, setPacks] = useState(1);
+  const [qty, setQty] = useState(1);
   const cap = chemOrder(s, 'KIEFER', 1);
   const hasTransporter = s.fleet.some((v) => v.canCarryHeavyMachines);
   return (
@@ -86,16 +87,30 @@ export default function LagerView() {
         </Card>
 
         <Card title="🏪 Gerätehandel" right={!hasTransporter && <Badge tone="amber">🚚 Kein Transporter mit Rampe</Badge>}>
+          <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="machine-bulk-info">
+            <label className="text-slate-300">Stückzahl: <select aria-label="Stückzahl Geräte" className="field !w-auto" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n}×{n > 1 ? ` (−${Math.round((MACHINE_TIERS.filter((t) => n >= t.qty).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
+            <span className="text-slate-400">Mengenrabatt: {MACHINE_TIERS.map((t) => `ab ${t.qty} Stück −${Math.round(t.pct * 100)} %`).join(' · ')}</span>
+            <span className="text-slate-300">Stellplätze {machineOrder(s, allMachines(s)[0].id, 1).used}/{machineOrder(s, allMachines(s)[0].id, 1).slots}</span>
+          </div>
           <ul className="space-y-1.5">
-            {allMachines(s).map((m) => (
+            {allMachines(s).map((m) => { const mo = machineOrder(s, m.id, qty); return (
               <li key={m.id} className="subcard p-2 text-sm">
                 <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1"><div className="truncate font-medium">{m.name}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
-                <Btn size="sm" tone="ghost" onClick={() => say(s.buyMachine(m.id))}>{eur(machinePrice(s, m.id))}{isShort(s, m.id) ? ' ⚠' : ''}</Btn>
+                <Btn size="sm" tone="ghost" disabled={!mo.fitsSlots || mo.short} title={!mo.fitsSlots ? `Nur ${mo.freeSlots} Stellplätze frei` : undefined} onClick={() => say(s.buyMachine(m.id, qty))}>{qty > 1 ? `${qty}× ` : ''}{eur(mo.total)}{mo.short ? ' ⚠' : ''}</Btn>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="machine-bulk-line">
+                  <span className="text-slate-400">Einzel {eur(mo.unitBase)}{mo.pct > 0 && <> → <b className="text-emerald-300">{eur(mo.unit)}/Stück</b> (−{Math.round(mo.pct * 100)} %)</>}</span>
+                  {mo.saved > 0 && <span className="text-emerald-300">Ersparnis {eur(mo.saved)}</span>}
+                  {mo.next && <span className="text-slate-500">ab {mo.next.qty} Stück: −{Math.round(mo.next.pct * 100)} %</span>}
+                  {s.setup?.taxStatus === 'REGELBESTEUERUNG' && <span className="text-slate-500">nach Vorsteuer ≈ {eur(mo.netAfterVat)}</span>}
+                  {!mo.fitsSlots && <span className="text-amber-300">Lager voll – nur {mo.freeSlots} Platz/Plätze frei</span>}
+                  {mo.fitsSlots && !mo.affordable && <span className="text-rose-300">zu wenig Kasse</span>}
+                  {mo.needsTransporter && !mo.hasTransporter && <span className="text-amber-300">🚚 braucht Transporter mit Rampe</span>}
                 </div>
                 <MachinePassportView machine={m} />
               </li>
-            ))}
+            ); })}
           </ul>
           <p className="mt-2 text-xs text-slate-500">Scheuersauger/Hochdruck auf Parkett & Marmor erhöhen das Schadensrisiko. Laute Geräte (&gt; 78 dB) außerhalb der Tagschicht können Ärger mit dem Ordnungsamt bringen.</p>
         </Card>

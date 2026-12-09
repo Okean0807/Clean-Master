@@ -154,3 +154,23 @@ export function chemOrder(s: GameData, brandId: string, packs: number): ChemOrde
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? total * 0.19 / 1.19 : 0;
   return { packs: n, liters: n * 10, unitBase, unit, pct, total, saved, netAfterVat: Math.round((total - vat) * 100) / 100, next: nt ? { packs: nt.packs, pct: nt.pct, unit: Math.round(unitBase * (1 - nt.pct) * 100) / 100 } : null, stock, cap, room, fitsStorage: n * 10 <= room + 1e-6, affordable: s.cash >= total, short: isShort(s, brandId) };
 }
+
+// ---------- v1.13: Mengenrabatt Geräte ----------
+export const MACHINE_TIERS = [{ qty: 2, pct: 0.05 }, { qty: 3, pct: 0.08 }, { qty: 5, pct: 0.12 }] as const;
+export const machineBulkPct = (qty: number): number => MACHINE_TIERS.reduce((a, t) => (qty >= t.qty ? t.pct : a), 0);
+export const nextMachineTier = (qty: number) => MACHINE_TIERS.find((t) => t.qty > qty) ?? null;
+/** Stellplätze für Geräte (Standort + Schwerlastregale). */
+export const MACHINE_SLOTS: Record<string, number> = { HOMEOFFICE_GARAGE: 3, GEWERBE_BOX: 8, LAGERHALLE_BUERO: 24 };
+export const machineSlots = (s: Pick<GameData, 'setup'>): number => (MACHINE_SLOTS[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 3) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 2 : 0);
+export interface MachineOrder {
+  id: string; qty: number; unitBase: number; unit: number; pct: number; total: number; saved: number; netAfterVat: number;
+  next: { qty: number; pct: number; unit: number } | null; slots: number; used: number; freeSlots: number; fitsSlots: boolean; affordable: boolean; short: boolean; needsTransporter: boolean; hasTransporter: boolean;
+}
+/** Bestellung von `qty` Geräten desselben Modells: Stufenrabatt auf den aktuellen Herstellerpreis (Index, Engpass, Exklusivvertrag). */
+export function machineOrder(s: GameData, id: string, qty: number): MachineOrder {
+  const n = Math.max(1, Math.floor(qty)); const unitBase = machinePrice(s, id); const pct = machineBulkPct(n);
+  const unit = Math.round(unitBase * (1 - pct)); const total = unit * n; const saved = unitBase * n - total;
+  const nt = nextMachineTier(n); const m = machineById(s, id); const used = s.machines.length; const slots = machineSlots(s); const freeSlots = Math.max(0, slots - used);
+  const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? total * 0.19 / 1.19 : 0;
+  return { id, qty: n, unitBase, unit, pct, total, saved, netAfterVat: Math.round(total - vat), next: nt ? { qty: nt.qty, pct: nt.pct, unit: Math.round(unitBase * (1 - nt.pct)) } : null, slots, used, freeSlots, fitsSlots: n <= freeSlots, affordable: s.cash >= total, short: isShort(s, id), needsTransporter: !!m?.requiresTransporter, hasTransporter: s.fleet.some((v) => v.canCarryHeavyMachines) };
+}

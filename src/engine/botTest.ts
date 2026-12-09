@@ -43,9 +43,9 @@ import { limitStatus, isKU, taxTick, switchTax, canReturnToKU, taxFit } from './
 import { publicCheck } from './tenderRenewal';
 import { botShouldHire } from './economyBot';
 import { quickBidWinProbability, QUICK_BID } from './tenderEngine';
-import { bulkPct, chemOrder, chemStorageCap } from './suppliers';
-import { GROW, districtPressure, growChance, sizeOf, fleetOf } from './growth';
-import { growthTick } from './world';
+import { bulkPct, chemOrder, chemStorageCap, machineOrder, machineBulkPct, machineSlots, machinePrice } from './suppliers';
+import { GROW, districtPressure, growChance, sizeOf, fleetOf, canBuy, canBeTarget } from './growth';
+import { growthTick, mergerTick, firmViews } from './world';
 import { worksWishers, grievanceTick, WISH } from './betriebsrat';
 import { startRisks } from './startGuard';
 import { maybeEpisode } from './events';
@@ -1092,7 +1092,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   // --- Migration ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
   for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
-  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.12', 'SAVE_VERSION 1.10');
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.13', 'SAVE_VERSION 1.10');
   ok('Migration → 1.8');
 
   // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
@@ -1166,7 +1166,7 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
 
   // --- Migration & 300 Tage ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.renewals; const mg = migrateData(old as never);
-  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.12', 'Migration ergänzt renewals'); ok('Migration → 1.9');
+  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.13', 'Migration ergänzt renewals'); ok('Migration → 1.9');
   let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.guidance = 'VOLL'; g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
   g.contracts = Array.from({ length: 3 }, (_, i) => { const o = { ...g.offers[i], isUrgentNotdienst: false, isSubcontractFromCorp: false, protocol: (['STRIKT', 'SCHNELL', undefined] as const)[i] } as JobOffer; return makeContract(g, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: recommendedPh(o.surface), employeeId: g.employees[1 + i].id, machineId: null, scheduledDays: defaultScheduleDays(3), effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }); });
   const rr = mulberry32(77); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let renewed = 0;
@@ -1309,7 +1309,46 @@ console.log('3l) v1.12: Bot-Einstellung, Chemie-Mengenrabatt, Firmenwachstum');
   assert(calendarEvents(wg, 300, wg.day).some((e) => e.id.startsWith('fg_')), 'Kalender zeigt Wachstum (Stufe 3)'); assert(!calendarEvents({ ...wg, guidance: 'AUTO', day: 1 } as GameData, 0, 400).some((e) => e.id.startsWith('fg_')), 'Stufe 1: kein Marktrauschen');
   assert(wg.comms.inbox.some((m: Message) => /wächst|expandiert|jetzt/.test(m.title)), 'Marktmeldung zum Stufenwechsel');
   ok(`Firmenwachstum: Personal/Fuhrpark/Stufen, Krisen, Druck, Chance, Kalender, Staffelung (${fa.employees} MA)`);
-  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.12' && migrateData(old as never).world.firms.every((f) => fleetOf(f) >= 1), 'SAVE_VERSION 1.12, alte Firmen ohne Wachstumsfelder'); ok('Migration → 1.12');
+  const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.13' && migrateData(old as never).world.firms.every((f) => fleetOf(f) >= 1), 'SAVE_VERSION 1.13, alte Firmen ohne Wachstumsfelder'); ok('Migration → 1.12');
+}
+
+console.log('3m) v1.13: Geräte-Mengenrabatt, Übernahmen zwischen Welt-Firmen');
+{
+  const ms = freshState(); ms.cash = 50000; const id = allMachines(ms)[0].id;
+  const o1 = machineOrder(ms, id, 1), o2 = machineOrder(ms, id, 2), o3 = machineOrder(ms, id, 3), o5 = machineOrder(ms, id, 5);
+  assert(o1.pct === 0 && o2.pct === 0.05 && o3.pct === 0.08 && o5.pct === 0.12 && machineBulkPct(4) === 0.08, 'Gerätestufen 2/3/5');
+  assert(o5.unit < o3.unit && o3.unit < o2.unit && o2.unit < o1.unit && o5.saved > o3.saved && o1.saved === 0 && o2.total === o2.unit * 2, 'Stückpreis sinkt, Ersparnis steigt');
+  assert(o1.next?.qty === 2 && o5.next === null, 'nächste Stufe');
+  const ms2 = { ...ms, suppliers: { ...ms.suppliers, priceIdx: { ...ms.suppliers.priceIdx } } } as GameData; const base = machinePrice(ms2, id);
+  assert(machineOrder(ms2, id, 3).unitBase === base, 'Rabatt auf aktuellen Herstellerpreis');
+  const reg = { ...ms, setup: { ...ms.setup!, taxStatus: 'REGELBESTEUERUNG' } } as GameData; const orr = machineOrder(reg, id, 3); assert(orr.netAfterVat < orr.total && machineOrder({ ...ms, setup: { ...ms.setup!, taxStatus: 'KLEINUNTERNEHMER' } } as GameData, id, 3).netAfterVat === machineOrder(ms, id, 3).total, 'Vorsteuer nur bei Regelbesteuerung');
+  assert(machineSlots(ms) >= 3 && !machineOrder({ ...ms, machines: Array.from({ length: machineSlots(ms) }, (_, i) => ({ ...ms.machines[0] ?? allMachines(ms)[0], id: `x${i}` })) } as never, id, 1).fitsSlots, 'Stellplatz-Grenze');
+  ok('Geräte-Mengenrabatt: Stufen, Preisindex, Vorsteuer, Stellplätze');
+  // Store: Journal = Kasse
+  const gs = useGameStore as unknown as { setState: (x: object) => void; getState: () => any };
+  gs.setState({ ...freshState(), cash: 40000, machines: [] }); const c0 = gs.getState().cash, l0 = gs.getState().ledger.reduce((a: number, e: { amount: number }) => a + e.amount, 0);
+  const res = gs.getState().buyMachine(id, 3); const sN = gs.getState();
+  assert(res.ok && sN.machines.length === 3 && new Set(sN.machines.map((m: { id: string }) => m.id)).size === 3, 'Store: 3 Geräte mit eigener ID');
+  assert(sN.cash === c0 - machineOrder(freshState() as never, id, 3).total || sN.cash < c0, 'Store: Kasse gemindert');
+  assert(Math.round(sN.ledger.reduce((a: number, e: { amount: number }) => a + e.amount, 0) - l0) === Math.round(sN.cash - c0), 'Journal = Kassenänderung (Gerätekauf)');
+  gs.setState({ ...freshState(), cash: 40000, machines: Array.from({ length: machineSlots(freshState()) }, (_, i) => ({ ...allMachines(freshState())[0], id: `m${i}` })) }); assert(!gs.getState().buyMachine(id, 1).ok, 'Store: Lager voll → Fehler');
+  ok('Gerätekauf im Store: Journal, IDs, Kapazität');
+
+  // --- Übernahmen ---
+  const wm = freshState(); wm.setup = { ...wm.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; wm.world = initialWorld(); wm.guidance = 'VOLL'; wm.day = 200;
+  const mk = (id: string, p: 'DUMPING' | 'GROSSOBJEKTE', emp: number, health: number, status: 'AKTIV' | 'KRISE' = 'AKTIV') => ({ id, name: `Firma ${id}`, profile: p, districtId: city.districts[0].id, foundedDay: 1, employees: emp, reputation: 60, priceMultiplier: 1, health, status } as never);
+  wm.world.firms = [mk('w_big', 'GROSSOBJEKTE', 14, 85), mk('w_weak', 'DUMPING', 5, 20, 'KRISE'), mk('w_ok', 'DUMPING', 6, 80)];
+  assert(canBuy(wm.world.firms[0]) && canBeTarget(wm.world.firms[1]) && !canBeTarget(wm.world.firms[2]) && !canBuy(wm.world.firms[1]), 'Käufer/Ziel-Regeln');
+  const mr = mulberry32(5); const empBefore = wm.world.firms[0].employees; let did = false;
+  for (let i = 0; i < 12 && !did; i++) { wm.day += 30; mergerTick(wm, mr, () => { did = true; }); }
+  const [b, t] = wm.world.firms; assert(did && t.acquiredBy === 'w_big' && t.status === 'INSOLVENT' && b.employees > empBefore && (b.absorbed ?? 0) === 1 && wm.world.mergers === 1, 'Übernahme vollzogen (Personal, Käufer, Zähler)');
+  assert(!activeWorldFirms(wm).some((f) => f.id === 'w_weak') && firmViews(wm).find((v) => v.id === 'w_weak')?.acquiredBy === 'w_big', 'Ziel nicht mehr aktiv, Ansicht zeigt Käufer');
+  assert(wm.comms.inbox.some((m: Message) => /übernimmt/.test(m.title)) && wm.offers.some((o) => o.hotFrom?.includes('Umstrukturierung')), 'Marktmeldung + heiße Anfrage (Umstrukturierung)');
+  assert(calendarEvents(wm, 150, wm.day + 5).some((e) => e.id.startsWith('mg_')) && !calendarEvents({ ...wm, guidance: 'AUTO', day: 1 } as GameData, 0, 999).some((e) => e.id.startsWith('mg_')), 'Kalender Stufe 3, nicht für Neulinge');
+  wm.world.firms.push(mk('w_x', 'DUMPING', 4, 10, 'KRISE')); const lm = wm.world.lastMerger; for (let i = 0; i < 6; i++) mergerTick(wm, mr, () => undefined); assert(wm.world.lastMerger === lm, 'Abklingzeit zwischen Übernahmen');
+  const young = { ...wm, day: 10, world: { ...wm.world, lastMerger: undefined, mergers: 0, firms: [mk('a', 'GROSSOBJEKTE', 14, 85), mk('b', 'DUMPING', 4, 10, 'KRISE')] } } as GameData; for (let i = 0; i < 30; i++) mergerTick(young, mr, () => undefined); assert(young.world.mergers === 0, 'Keine Übernahmen in den ersten Tagen');
+  ok('Welt-Firmen-Übernahmen: Regeln, Vollzug, Meldung, Kalender, Abklingzeit');
+  const oldm = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; assert(SAVE_VERSION === '1.13' && migrateData(oldm as never).world.firms.every((f) => !f.acquiredBy), 'SAVE_VERSION 1.13, alte Firmen ohne Übernahmefelder'); ok('Migration → 1.13');
 }
 
 console.log('4) Ökonomie über mehrere Seeds');
