@@ -8,6 +8,7 @@ import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, 
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
 import { advanceShift, firmSubCut, SHIFTS } from '../engine/simulation';
+import { maybeCounter, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
 import { startingCash } from '../engine/scenarios';
@@ -18,7 +19,7 @@ const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
-  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], teamClimate: 60, shiftResults: [],
+  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], teamClimate: 60, shiftResults: [],
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
 });
 
@@ -48,6 +49,7 @@ interface GameActions {
   fireEmployee: (id: string) => void;
   promoteEmployee: (id: string) => ActionResult;
   submitBid: (b: BidInput) => ActionResult;
+  resolveCounter: (id: string, choice: CounterChoice) => ActionResult;
   startTender: (b: BidInput) => ActionResult;
   advanceTender: (update: Partial<TenderInput>) => ActionResult;
   abortTender: () => void;
@@ -172,12 +174,21 @@ export const useGameStore = create<GameStore>()(
           set({ offers: remaining, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
           return fail(`Absage: ${offer.clientName} hat ein günstigeres/besseres Angebot erhalten.`);
         }
-        const contract = makeContract(s, offer, { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, effectiveRate: rate });
-        const react = { market: JSON.parse(JSON.stringify(s.market ?? {})) as GameData['market'], ownedFirms: s.ownedFirms };
-        const reactLog: GameData['log'] = [];
-        if (!offer.isSubcontractFromCorp && !partner) reactToPlayer(react, { kind: 'QUICK_WIN', rate, market }, (type, text) => reactLog.push({ day: s.day, type, text }));
-        set({ contracts: [...s.contracts, contract], offers: remaining, market: react.market, log: [...reactLog, { day: s.day, type: 'SUCCESS' as const, text: `Zuschlag: ${offer.title} zu ${rate.toFixed(2)} €/h${partner ? ` (Partner ${partner.name})` : ''}.` }, ...s.log].slice(0, 120) });
+        const assignment = { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId };
+        // v1.4: Kunde kann nachverhandeln (Gegenangebot) – Entscheidung im Aufträge-Tab
+        const counter = maybeCounter(s, offer, assignment, rate, market, Math.random);
+        if (counter) {
+          set({ offers: remaining, counters: [...(s.counters ?? []), counter], log: [{ day: s.day, type: 'INFO' as const, text: `🤝 ${offer.clientName} macht ein Gegenangebot (${counter.kind === 'PRICE' ? `−${counter.discountPct} % Preis` : counter.kind === 'DEEP_CLEAN' ? 'Gratis-Grundreinigung' : 'Gratis-Qualitätskontrolle'}).` }, ...s.log].slice(0, 120) });
+          return ok(`🤝 ${offer.clientName} will nachverhandeln – antworte im Bereich „Gegenangebote“.`);
+        }
+        set(signQuickBid(s, offer, assignment, { rate }));
         return ok(`Zuschlag! ${offer.title}`);
+      },
+      resolveCounter: (id, choice) => {
+        const res = resolveCounter(get(), id, choice, Math.random);
+        if ('error' in res) return fail(res.error);
+        set(res.state);
+        return res.signed ? ok(res.message) : fail(res.message);
       },
 
       startTender: (b) => {

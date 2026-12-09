@@ -4,7 +4,10 @@ import { liveCompetitors } from '../engine/competitors';
 import { CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
 import { DUMPING_FLOOR, isPublicTender, quickBidWinProbability, tenderWeights } from '../engine/tenderEngine';
 import { useGameStore } from '../store/useGameStore';
-import { ECON, chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelMinutes } from '../engine/simulation';
+import { ECON, chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelMinutes, visitHours } from '../engine/simulation';
+import { CHEMICAL_BY_ID } from '../data/catalog';
+import { TIME, timeBudgetHours } from '../engine/roomModel';
+import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counterOffers';
 import { DISTRICT_LABEL } from '../engine/cityGenerator';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import { Badge, Btn, Card, Empty, Field, PackageBadge, PageHeader, StatusBadge, Term, eur, pct, type Tone } from './ui';
@@ -48,6 +51,10 @@ function OfferRow({ offer }: { offer: JobOffer }) {
   const ready = !!empId || !!partnerId;
   const chemShort = !partnerId && stock < need;
   const priceDelta = Math.round((rate / market - 1) * 100);
+  const realHours = !partnerId && emp ? visitHours(s, offer, emp, machine, CHEMICAL_BY_ID[brand]) * (!chemShort || need <= 0 ? 1 : 1 + 0.3 * (1 - stock / need)) : null;
+  const normalH = !partnerId && emp ? visitHours(s, offer, { ...emp, exhaustion: TIME.baselineExhaustion }, machine, CHEMICAL_BY_ID[brand]) : hours;
+  const budgetH = timeBudgetHours(normalH);
+  const timeTight = realHours !== null && realHours > budgetH + 1e-9;
   const wd = [0, 2, 4, 1, 3, 5].slice(0, offer.frequencyPerWeek).sort().map((d) => WEEKDAY_NAMES[d]).join(' ');
 
   return (
@@ -100,7 +107,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
           <Field label={`Stundensatz netto (Markt ${market.toFixed(2)} €)`}><div className="flex items-center gap-2"><input disabled={sub} type="number" step="0.5" value={rate} onChange={(e) => setRate(+e.target.value)} className="field" /><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></div></Field>
           <div className="flex items-end">
             {pub ? <Btn className="w-full" disabled={!ready || !!s.tender} onClick={() => { const r = s.startTender(input); if (!r.ok) setMsg(r.message); }}>🏛 Ausschreibung starten</Btn>
-              : <Btn className="w-full" disabled={!ready} onClick={() => { const r = s.submitBid(input); if (!r.ok) setMsg(r.message); }}>{sub ? 'Sub-Auftrag annehmen' : 'Angebot abgeben'}</Btn>}
+              : <Btn className="w-full" disabled={!ready} onClick={() => { const r = s.submitBid(input); if (!r.ok) setMsg(r.message); else if (r.message.includes('nachverhandeln')) window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{sub ? 'Sub-Auftrag annehmen' : 'Angebot abgeben'}</Btn>}
           </div>
         </div>
         {pub && (
@@ -114,15 +121,43 @@ function OfferRow({ offer }: { offer: JobOffer }) {
         {/* Wirkung der Wahl */}
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">💶 Marge/Einsatz</div><div className={`text-base font-bold ${!ready ? 'text-slate-500' : margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{ready ? `${margin >= 0 ? '+' : ''}${eur(margin)}` : '–'}</div><div className="text-[11px] text-slate-500">Erlös {eur(revenue)} − Lohn {eur(wage)}</div></div>
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">⏱ Zeit</div><div className="text-base font-bold">{hours} h</div><div className="text-[11px] text-slate-500">+ {travel} min Anfahrt</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">⏱ Zeit</div><div className={`text-base font-bold ${timeTight ? 'text-rose-400' : ''}`}>{hours} h</div><div className="text-[11px] text-slate-500">+ {travel} min Anfahrt · Budget {budgetH.toFixed(1)} h (+{Math.round(TIME.tolerance * 100)} %)</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">🧴 Chemie</div><div className={`text-base font-bold ${chemShort ? 'text-rose-400' : ''}`}>{partnerId ? '–' : `${need} L`}</div><div className="text-[11px] text-slate-500">{partnerId ? 'Partner liefert' : `Lager ${stock.toFixed(1)} L${chemShort ? ' – reicht nicht' : ''}`}</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">{winP !== null ? '🎯 Zuschlag-Chance' : '⭐ Qualität/pH'}</div>
             {winP !== null ? <div className={`text-base font-bold ${winP >= 0.6 ? 'text-emerald-400' : winP >= 0.35 ? 'text-amber-400' : 'text-rose-400'}`}>{Math.round(winP * 100)} %</div> : <div className="text-base font-bold"><Badge tone={COMPAT_TONE[compat]}>pH {COMPAT_LABEL[compat]}</Badge></div>}
             <div className="text-[11px] text-slate-500">{winP !== null ? 'abhängig von Preis, Ruf, Vertrieb' : pub ? 'Punkte aus Preis, Qualität, Eco' : 'Festpreis – keine Konkurrenz'}</div></div>
         </div>
+        {timeTight && <div className="mt-2 text-xs text-rose-300">⏱ Mit {emp?.name} (Erschöpfung {Math.round(emp?.exhaustion ?? 0)} %{chemShort ? ', knappe Chemie' : ''}) braucht der Einsatz ca. {realHours?.toFixed(1)} h, das Budget beträgt aber nur {budgetH.toFixed(1)} h – Nebenräume würden übersprungen (Qualität ↓, Beschwerderisiko).</div>}
         {(compat === 'DAMAGE' || compat === 'RISK') && <div className="mt-2 text-xs text-amber-400">⚠ pH {ph} ist für {offer.surface} {compat === 'DAMAGE' ? 'schädlich – hohes Schadensrisiko!' : 'riskant – Qualität −8, Schadensrisiko steigt.'}</div>}
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500"><PackageBadge id={pkg} /> {pk.description}</div>
         {msg && <div className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 p-2 text-xs text-amber-300">{msg}</div>}
+      </div>
+    </div>
+  );
+}
+
+function CounterCard({ co, onResult }: { co: CounterOffer; onResult: (r: { ok: boolean; message: string }) => void }) {
+  const s = useGameStore();
+  const left = Math.max(0, co.expiresDay - s.day);
+  const tone: Tone = left <= 1 ? 'red' : 'amber';
+  return (
+    <div className="subcard p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-1.5"><b>{co.clientName}</b><Badge tone="violet">{KIND_LABEL[co.kind]}</Badge><Badge tone={tone}>⏳ noch {left} T</Badge><Badge title="Verhandlungsbereitschaft des Kunden (Ruf, Stammkunde, Vertrieb)">Flexibilität {Math.round(co.flex * 100)} %</Badge></div>
+      <div className="mt-0.5 text-xs text-slate-400">{co.offer.title}</div>
+      <p className="mt-2 text-slate-200">{co.text}</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        {counterOptions(co).map((o) => (
+          <div key={o.choice} className="rounded-lg bg-slate-900 p-2">
+            <div className="text-xs font-semibold">{o.label}</div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              <Badge tone={o.successPct >= 90 ? 'green' : o.successPct >= 60 ? 'amber' : 'red'} title="Chance, dass der Kunde unterschreibt">🎯 {o.successPct} %</Badge>
+              <Badge tone={o.marginDeltaPct < 0 || o.terms.cost > 0 ? 'amber' : 'green'}>💶 {o.terms.label}</Badge>
+              <Badge>{o.terms.rate.toFixed(2)} €/h</Badge>
+            </div>
+            <div className="mt-1 text-[11px] text-slate-500">{o.hint}</div>
+            <Btn size="sm" tone={o.choice === 'REJECT' ? 'ghost' : 'primary'} className="mt-2 w-full" onClick={() => onResult(s.resolveCounter(co.id, o.choice))}>{o.label}</Btn>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -162,10 +197,21 @@ function TenderPanel() {
 
 export default function AuftraegeView() {
   const s = useGameStore();
+  const [counterRes, setCounterRes] = useState<{ ok: boolean; message: string } | null>(null);
   return (
     <div className="space-y-4">
       <PageHeader title="📋 Aufträge">So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
       <TenderPanel />
+      {counterRes && (
+        <div role="status" className={`flex items-start justify-between gap-2 rounded-lg border p-2.5 text-sm ${counterRes.ok ? 'border-emerald-800 bg-emerald-950/40 text-emerald-200' : 'border-rose-800 bg-rose-950/40 text-rose-200'}`}>
+          <span>{counterRes.ok ? '✅' : '❌'} {counterRes.message}</span><button className="text-xs text-slate-400 underline" onClick={() => setCounterRes(null)}>schließen</button>
+        </div>
+      )}
+      {(s.counters ?? []).length > 0 && (
+        <Card tone="violet" title={`🤝 Gegenangebote (${s.counters.length})`} subtitle="Der Kunde verhandelt nach. Ohne Antwort springt er nach 3 Tagen ab.">
+          <div className="space-y-2.5">{s.counters.map((co) => <CounterCard key={co.id} co={co} onResult={setCounterRes} />)}</div>
+        </Card>
+      )}
       {s.poaching.length > 0 && (
         <Card tone="red" title="🎯 Abwerbeversuche" subtitle="Reagiere schnell – sonst wechselt der Kunde und dein Ruf sinkt.">
           {s.poaching.map((p) => (

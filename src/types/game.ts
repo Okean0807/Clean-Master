@@ -506,6 +506,11 @@ export interface LiveShiftPreview {
   totalMinutesBudget: number;
   /** Erwartete Gesamtqualität ohne Zwischenfall (Normalverlauf). */
   forecastQuality?: number;
+  /** v1.4 Zeitbudget: benötigte Zeit vs. Budget (h), nicht schaffbare Minuten, Beschwerdechance (%) bei Zeitmangel. */
+  neededHours?: number;
+  budgetHours?: number;
+  missedMinutes?: number;
+  complaintRiskPct?: number;
   rooms: ObjectRoom[];
 }
 

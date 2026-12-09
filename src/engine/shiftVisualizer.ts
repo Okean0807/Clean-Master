@@ -6,8 +6,8 @@
 import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
-import { baseQuality, chemLitersNeeded, estimateHours, traitMod, travelMinutes, weekday } from './simulation';
-import { evaluateRooms, overallQuality } from './roomModel';
+import { baseQuality, chemLitersNeeded, traitMod, travelMinutes, visitBudgetHours, visitHours, weekday } from './simulation';
+import { TIME, evaluateRooms, overallQuality, planRoomTimes } from './roomModel';
 
 export const CLOTH: Record<ClothColor, { label: string; area: string; css: string }> = {
   ROT: { label: 'Rot', area: 'WC / Urinal', css: 'bg-rose-500' },
@@ -28,27 +28,33 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const district = s.setup?.districts.find((d) => d.id === o.districtId)?.name ?? '–';
   const partner = c.subcontractedToPartner || !emp;
-  const hours = partner ? c.estimatedHoursPerVisit : estimateHours(o, emp, machine);
-  const travel = travelMinutes(s, o.districtId);
-  const total = Math.round(hours * 60 + travel);
   const need = chemLitersNeeded(s, o, c.selectedBrand);
   const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0;
+  const chemShare = need > 0 ? Math.min(1, stock / need) : 1;
+  let hours = partner || !emp ? c.estimatedHoursPerVisit : visitHours(s, o, emp, machine, brand);
+  if (!partner && need > 0 && chemShare < 1) hours = Math.round(hours * (1 + 0.3 * (1 - chemShare)) * 10) / 10; // wie in runVisit
+  const travel = travelMinutes(s, o.districtId);
+  const budgetHours = emp && !partner ? visitBudgetHours(s, c, emp) : hours;
+  const total = Math.round(Math.min(hours, partner ? hours : budgetHours) * 60 + travel);
   const chemPenalty = partner || need <= 0 ? 0 : 30 * (1 - Math.min(1, stock / need));
   const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp });
   const base = emp && !partner ? baseQuality(s, o, emp, brand, traitMod(emp, o.requiredShift).q) : 60;
+  const plan = partner ? planRoomTimes(evals, 0, 1) : planRoomTimes(evals, hours, budgetHours);
   const rooms: ObjectRoom[] = evals.map((re, i) => {
-    const flag = chemPenalty > 0 && !re.flag ? 'Chemie reicht nicht' : re.flag;
-    const risk = 1 - (1 - re.damageChance) * (1 - re.crossChance);
+    const skip = plan.skipped[i];
+    const flag = skip ? 'Zeit reicht nicht – wird übersprungen' : chemPenalty > 0 && !re.flag ? 'Chemie reicht nicht' : re.flag;
+    const risk = skip ? 0 : 1 - (1 - re.damageChance) * (1 - re.crossChance);
     return {
       id: `${c.id}_r${i}`, name: re.name, areaM2: Math.round(o.areaM2 * re.share), surface: re.surface, clothColor: re.color, progress: 0,
-      quality: Math.round(Math.min(100, Math.max(5, base + re.qAdj - chemPenalty))), status: 'PENDING', warningFlag: flag,
-      minutes: Math.max(1, Math.round(hours * 60 * re.share)), riskPct: Math.round(risk * 100),
+      quality: skip ? TIME.skippedQuality : Math.round(Math.min(100, Math.max(5, base + re.qAdj - chemPenalty))), status: skip ? 'SKIPPED_TIME_OUT' : 'PENDING', warningFlag: flag,
+      minutes: skip ? 0 : plan.minutes[i], riskPct: Math.round(risk * 100),
     };
   });
   const forecast = overallQuality(evals.map((re, i) => ({ share: re.share, quality: rooms[i].quality })));
   return {
     contractId: c.id, contractTitle: o.title, clientName: o.clientName, districtName: district, employeeName: c.subcontractedToPartner ? 'Subunternehmer' : emp?.name ?? 'kein Mitarbeiter',
     hasChemieSkeptiker: !!emp?.traits.includes('CHEMIESKEPTIKER'), brandName: brand?.name ?? c.selectedBrand, phGroup: c.selectedPh, totalMinutesBudget: total, forecastQuality: forecast, rooms,
+    neededHours: hours, budgetHours, missedMinutes: plan.missedMinutes, complaintRiskPct: Math.round(plan.complaintRisk * 100),
   };
 }
 

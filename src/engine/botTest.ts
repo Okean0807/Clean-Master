@@ -17,6 +17,8 @@ import { createComplaint, inspectionViolations, resolveEvent, expireEvents, mayb
 import { buildShiftPreviews, CLOTH } from './shiftVisualizer';
 import { liveCompetitors, updateCompetitors, reactToPlayer } from './competitors';
 import { nextActions, runway } from './insights';
+import { planRoomTimes, timeBudgetHours, TIME } from './roomModel';
+import { counterOptions, counterTerms, maybeCounter, resolveCounter } from './counterOffers';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -37,7 +39,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], teamClimate: 60, shiftResults: [], marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], teamClimate: 60, shiftResults: [], marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -204,7 +206,12 @@ console.log('3c) Store-Integration (wie die UI) & Szenarien');
     }
     st().buyChemicals('KIEFER', 'NEUTRAL', 2);
     if (week === 4) assert(st().buyMachine('m_vermop').ok, 'Gerät kaufbar');
-    st().advanceShifts(21);
+    // Auto-Stopp bei Ereignissen: Spieler antwortet (Gegenangebote annehmen, Ereignisse mit erster Option), dann weiter bis zur Wochengrenze
+    for (let guard = 0; guard < 60 && st().day < (week + 1) * 7 && !st().gameOver; guard++) {
+      for (const co of [...st().counters]) st().resolveCounter(co.id, 'ACCEPT');
+      for (const ev of [...st().events]) st().resolveEvent(ev.id, ev.options[0].id);
+      st().advanceShifts(21);
+    }
     const bad = hasBadNumber({ ...st(), setup: null });
     assert(!bad, `Keine NaN/Infinity im Zustand (${bad})`);
     if (st().gameOver) break;
@@ -414,6 +421,94 @@ console.log('3d) Schicht-Visualizer, Ereignisse, Konkurrenz-Dynamik');
     const na = nextActions(st);
     assert(na[0].id === 'events' && na[0].tone === 'red' && na[0].tab === 'events', 'Dringendes Ereignis steht an erster Stelle');
     ok('UI-Hilfen: Runway-Stufen, priorisierte Handlungsempfehlungen');
+  }
+
+  // --- v1.4: Zeitbudget je Raum (SKIPPED_TIME_OUT) ---
+  {
+    const rooms = [{ share: 0.45, prio: 1 }, { share: 0.2, prio: 3 }, { share: 0.15, prio: 1 }, { share: 0.1, prio: 2 }, { share: 0.1, prio: 2 }];
+    assert(planRoomTimes(rooms, 4, 4).skipped.every((x) => !x), 'Zeit reicht → nichts übersprungen');
+    const pl = planRoomTimes(rooms, 4, 3);
+    assert(!pl.skipped[0] && !pl.skipped[2] && !pl.skipped[3] && pl.skipped[4] && pl.skipped[1], 'Pflichträume zuerst; Flur (Prio 3) und Küche fallen weg');
+    assert(pl.missedMinutes === 72 && pl.complaintRisk > 0, `fehlende Minuten ${pl.missedMinutes} = 72, Beschwerderisiko ${pl.complaintRisk}`);
+    assert(timeBudgetHours(2) === Math.round(2 * (1 + TIME.tolerance) * 100) / 100 && timeBudgetHours(100) <= TIME.maxHours, 'Budget = Normaldauer + Toleranz (technisch gedeckelt)');
+    const mk = (exh: number, litres = 50) => {
+      const st = freshState(); st.cash = 25000;
+      const e = applicantToEmployee(generateApplicant(mulberry32(5), 0), 'TEILZEIT'); e.exhaustion = exh; st.employees.push(e);
+      const of = { ...generateOffer(mulberry32(8), st.setup!.districts), requiredShift: 'FRUEH' as const, frequencyPerWeek: 1, surface: 'STANDARD_PVC' as const, serviceType: 'UNTERHALT' as const, areaM2: 200, pollution: 'MITTEL' as const, requiresRki: false, requiresEco: false };
+      const k = makeContract(st, of, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0], effectiveRate: 30 });
+      st.contracts.push(k); st.shift = 'FRUEH'; st.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: litres }] as GameData['chemicals'];
+      return st;
+    };
+    const fit = mk(0); const fitRes = advanceShift(fit, () => 0.5).shiftResults[0];
+    assert(!fitRes.rooms.some((x) => x.skipped) && (fitRes.missedMinutes ?? 0) === 0, 'Ausgeruht: alle Räume geschafft');
+    const tired = mk(85, 0.2);
+    const pre = buildShiftPreviews(tired)[0];
+    assert((pre.missedMinutes ?? 0) > 0 && pre.rooms.some((x) => x.status === 'SKIPPED_TIME_OUT'), 'Visualizer kündigt übersprungene Räume an');
+    const out = advanceShift(tired, () => 0.5);
+    const res = out.shiftResults[0];
+    const skippedPre = pre.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join();
+    const skippedRes = res.rooms.filter((x) => x.skipped).map((x) => x.name).join();
+    assert(skippedPre === skippedRes && skippedRes.includes('Flur'), `Prognose und Simulation überspringen dieselben Räume (${skippedRes})`);
+    assert(res.quality === pre.forecastQuality && res.quality < fitRes.quality, `Prognose ${pre.forecastQuality} % = Ergebnis ${res.quality} % < ausgeruht ${fitRes.quality} %`);
+    assert(res.rooms.filter((x) => x.skipped).every((x) => x.quality === TIME.skippedQuality), 'Übersprungener Raum zählt als ungereinigt');
+    assert(out.log.some((l) => l.text.includes('Zeit reicht nicht')), 'Schicht-Log nennt nicht gereinigte Zonen');
+    const comp = advanceShift(mk(85, 0.2), () => 0);
+    assert(comp.events.some((e) => e.kind === 'COMPLAINT' && e.text.includes('Zeitmangel')), 'Zeitmangel kann eine Beschwerde auslösen');
+    assert(out.contracts[0].satisfaction < advanceShift(fit, () => 0.5).contracts[0].satisfaction, 'Zeitmangel senkt die Kundenzufriedenheit');
+    ok('Zeitbudget: Prioritäten, SKIPPED_TIME_OUT, Prognose = Ergebnis, Beschwerde, Zufriedenheit');
+  }
+
+  // --- v1.4: Gegenangebote ---
+  {
+    const st = freshState(); st.cash = 25000;
+    const e = applicantToEmployee(generateApplicant(mulberry32(5), 0), 'TEILZEIT'); st.employees.push(e);
+    const of = { ...generateOffer(mulberry32(8), st.setup!.districts), segment: 'KLEINGEWERBE' as const, serviceType: 'UNTERHALT' as const, areaM2: 150, requiresRki: false, requiresEco: false, isUrgentNotdienst: false, isSubcontractFromCorp: false, frequencyPerWeek: 0 };
+    st.offers = [of];
+    const asg = { pricingPackage: 'BASIS' as const, brandId: 'KIEFER' as const, phGroup: 'NEUTRAL' as const, employeeId: e.id, machineId: null, scheduledDays: [] as number[] };
+    const mkt = marketRate(of, st.setup!.districts.find((d) => d.id === of.districtId));
+    const rate = Math.round(mkt * 1.1 * 100) / 100;
+    assert(maybeCounter(st, of, asg, rate, mkt, () => 0.999) === null, 'Ohne Würfelglück kein Gegenangebot');
+    assert(maybeCounter(st, { ...of, isUrgentNotdienst: true }, asg, rate, mkt, () => 0) === null && maybeCounter(st, { ...of, isSubcontractFromCorp: true }, asg, rate, mkt, () => 0) === null, 'Notdienst und Konzern-Subauftrag verhandeln nicht');
+    const co = maybeCounter(st, of, asg, rate, mkt, () => 0)!;
+    assert(!!co && co.kind === 'PRICE' && co.discountPct >= 5 && co.discountPct <= 8, `Preis-Gegenangebot −${co.discountPct} %`);
+    const opts = counterOptions(co);
+    assert(opts.length === 3 && opts[0].successPct === 100 && opts[1].successPct > opts[2].successPct, 'Optionen: Annehmen 100 % > Kompromiss > Ablehnen');
+    assert(counterTerms(co, 'COMPROMISE').rate > counterTerms(co, 'ACCEPT').rate && counterTerms(co, 'REJECT').rate === rate, 'Kompromiss liegt zwischen Forderung und Originalpreis');
+    const stc: GameData = { ...st, offers: [], counters: [co] };
+    const acc = resolveCounter(stc, co.id, 'ACCEPT', () => 0.999) as { state: GameData; signed: boolean };
+    assert(acc.signed && acc.state.contracts.length === 1 && acc.state.contracts[0].agreedHourlyRateNet === counterTerms(co, 'ACCEPT').rate && acc.state.counters.length === 0, 'Annehmen: Vertrag zum Gegenangebot, sicher');
+    const cmp = resolveCounter(stc, co.id, 'COMPROMISE', () => 0) as { state: GameData; signed: boolean };
+    assert(cmp.signed && cmp.state.contracts[0].agreedHourlyRateNet === counterTerms(co, 'COMPROMISE').rate, 'Kompromiss gelingt: halber Nachlass');
+    const lost = resolveCounter(stc, co.id, 'REJECT', () => 0.999) as { state: GameData; signed: boolean };
+    assert(!lost.signed && lost.state.contracts.length === 0 && lost.state.counters.length === 0, 'Ablehnen kann den Auftrag kosten');
+    assert(stc.contracts.length === 0 && stc.counters.length === 1, 'Engine mutiert den Eingabezustand nicht');
+    // Dienstleistungs-Gegenangebot: Einmalkosten statt Preis
+    const svc = { ...co, kind: 'DEEP_CLEAN' as const, cost: 120, discountPct: 0 };
+    const paid = resolveCounter({ ...stc, counters: [svc] }, svc.id, 'ACCEPT', () => 0.5) as { state: GameData; signed: boolean };
+    assert(paid.state.cash === stc.cash - 120 && paid.state.contracts[0].agreedHourlyRateNet === rate && paid.state.contracts[0].clientLoyalty > 40, 'Gratis-Grundreinigung kostet Kasse, steigert Treue');
+    // Ablauf
+    let late: GameData = { ...stc, counters: [co] }; for (let i = 0; i < 3 * 4; i++) late = advanceShift(late, () => 0.5);
+    assert(late.counters.length === 0 && late.contracts.length === 0 && late.log.some((l) => l.text.includes('Gegenangebot')), 'Unbeantwortetes Gegenangebot verfällt nach 3 Tagen');
+    assert(nextActions(stc).some((a) => a.id === 'counter'), '„Nächster Schritt“ nennt das Gegenangebot');
+    ok('Gegenangebote: Würfel, Optionen, Annehmen/Kompromiss/Ablehnen, Einmalkosten, Ablauf');
+  }
+
+  // --- Store: Schnell-Angebot → Gegenangebot → Entscheidung ---
+  {
+    const g = () => useGameStore.getState();
+    const realRandom = Math.random;
+    const stt = freshState(); stt.cash = 25000;
+    const e = applicantToEmployee(generateApplicant(mulberry32(5), 0), 'TEILZEIT'); stt.employees.push(e);
+    const of = { ...generateOffer(mulberry32(9), stt.setup!.districts), segment: 'KLEINGEWERBE' as const, serviceType: 'UNTERHALT' as const, areaM2: 120, requiresRki: false, requiresEco: false, isUrgentNotdienst: false, isSubcontractFromCorp: false, frequencyPerWeek: 0 };
+    useGameStore.setState({ ...stt, offers: [of], counters: [] });
+    const mkt = marketRate(of, stt.setup!.districts.find((d) => d.id === of.districtId));
+    Math.random = () => 0;
+    const r1 = g().submitBid({ offerId: of.id, employeeId: e.id, pricingPackage: 'BASIS', hourlyRateNet: Math.round(mkt * 1.1 * 100) / 100, brandId: 'KIEFER', phGroup: 'NEUTRAL', machineId: null, qualityBonus: false, freeDeepClean: false });
+    Math.random = realRandom;
+    assert(r1.ok && g().counters.length === 1 && g().contracts.length === 0 && !g().offers.some((x) => x.id === of.id), 'Store: Angebot erzeugt Gegenangebot, Anfrage ist reserviert');
+    const r2 = g().resolveCounter(g().counters[0].id, 'ACCEPT');
+    assert(r2.ok && g().contracts.length === 1 && g().counters.length === 0, 'Store: Annehmen unterschreibt den Vertrag');
+    ok('Store: submitBid → Gegenangebot → resolveCounter');
   }
 
   // --- 120-Tage-Lauf mit Auto-Strategie: Ereignisse treten auf und blockieren nichts ---

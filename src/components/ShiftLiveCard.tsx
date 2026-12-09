@@ -46,10 +46,21 @@ export default function ShiftLiveCard() {
             <div key={p.contractId} className="subcard p-2.5">
               <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                 <b>{p.clientName}</b><span className="text-xs text-slate-400">{p.contractTitle} · {p.districtName} · {p.employeeName}</span>
-                <span className="ml-auto flex flex-wrap items-center gap-1.5 text-xs"><Badge>{p.brandName} · pH {p.phGroup}</Badge><Badge>{p.totalMinutesBudget} min</Badge><Badge tone={pct(p.forecastQuality ?? 0, 70, 50)}>Prognose {p.forecastQuality} %</Badge></span>
+                <span className="ml-auto flex flex-wrap items-center gap-1.5 text-xs"><Badge>{p.brandName} · pH {p.phGroup}</Badge><Badge>{p.totalMinutesBudget} min</Badge>{(p.missedMinutes ?? 0) > 0 && <Badge tone="red">⏱ Zeit knapp</Badge>}<Badge tone={pct(p.forecastQuality ?? 0, 70, 50)}>Prognose {p.forecastQuality} %</Badge></span>
               </div>
+              {(p.missedMinutes ?? 0) > 0 && (
+                <div className="mb-2 rounded-lg border border-rose-800 bg-rose-950/30 p-2 text-xs text-rose-200" role="alert">
+                  ⏱ <b>Zeitmangel:</b> {p.neededHours?.toFixed(1)} h nötig, nur {p.budgetHours?.toFixed(1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
                 {p.rooms.map((rm) => {
+                  if (rm.status === 'SKIPPED_TIME_OUT') return (
+                    <div key={rm.id} className="rounded-lg border border-dashed border-rose-700 bg-rose-950/20 p-1.5 text-xs opacity-90">
+                      <div className="flex items-center gap-1"><i className={`inline-block h-2.5 w-2.5 shrink-0 rounded ${CLOTH[rm.clothColor].css}`} /><span className="truncate font-medium line-through">{rm.name}</span><span className="ml-auto shrink-0 text-slate-500">{rm.areaM2} m²</span></div>
+                      <div className="mt-1 flex items-center justify-between"><Badge tone="red">⏱ übersprungen</Badge><span className="text-rose-400">{rm.quality} %</span></div>
+                    </div>
+                  );
                   const m = roomMinutes(rm);
                   const prog = Math.max(0, Math.min(1, t / m)); t = Math.max(0, t - m);
                   const risk = rm.riskPct ?? 0;
@@ -75,10 +86,11 @@ export default function ShiftLiveCard() {
             const fc = lastForecast.find((x) => x.contractId === res.contractId);
             return (
               <div key={res.contractId} className="mb-2 text-xs last:mb-0">
-                <div className="flex flex-wrap items-center gap-2"><b>{res.clientName}</b><span className="text-slate-400">{res.employeeName}</span><Badge tone={pct(res.quality, 70, 50)}>Qualität {res.quality} %</Badge>{fc && <span className="text-slate-500">Prognose {fc.forecastQuality} %</span>}</div>
+                <div className="flex flex-wrap items-center gap-2"><b>{res.clientName}</b><span className="text-slate-400">{res.employeeName}</span><Badge tone={pct(res.quality, 70, 50)}>Qualität {res.quality} %</Badge>{fc && <span className="text-slate-500">Prognose {fc.forecastQuality} %</span>}{(res.missedMinutes ?? 0) > 0 && <Badge tone="red">⏱ {res.missedMinutes} min nicht geschafft</Badge>}</div>
+                {(res.missedMinutes ?? 0) > 0 && <div className="mt-1 text-rose-300">Zeit: {res.neededHours?.toFixed(1)} h nötig / {res.budgetHours?.toFixed(1)} h Budget · Beschwerdechance {res.complaintRisk} % · Zufriedenheit & Treue sinken.</div>}
                 <div className="mt-1 flex flex-wrap gap-1">{res.rooms.map((rm, i) => (
-                  <span key={rm.name} className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${rm.damaged || rm.crossContaminated ? 'border-rose-700 text-rose-300' : 'border-slate-800 text-slate-300'}`}>
-                    <i className={`inline-block h-2 w-2 rounded ${CLOTH[rm.color].css}`} />{rm.name} {rm.quality} %{fc && <span className="text-slate-500">/ {fc.rooms[i]?.quality} %</span>}{rm.damaged && ' · Schaden'}{rm.crossContaminated && ' · Kreuzkontamination'}
+                  <span key={rm.name} className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${rm.skipped ? 'border-dashed border-rose-700 text-rose-300' : rm.damaged || rm.crossContaminated ? 'border-rose-700 text-rose-300' : 'border-slate-800 text-slate-300'}`}>
+                    <i className={`inline-block h-2 w-2 rounded ${CLOTH[rm.color].css}`} />{rm.name} {rm.quality} %{fc && <span className="text-slate-500">/ {fc.rooms[i]?.quality} %</span>}{rm.skipped && ' · ⏱ nicht gereinigt'}{rm.damaged && ' · Schaden'}{rm.crossContaminated && ' · Kreuzkontamination'}
                   </span>))}</div>
               </div>
             );

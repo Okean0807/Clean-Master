@@ -25,6 +25,7 @@ export default function App() {
   const setup = useGameStore((s) => s.setup);
   const resetGame = useGameStore((s) => s.resetGame);
   const pendingEvents = useGameStore((s) => s.events.length);
+  const pendingCounters = useGameStore((s) => (s.counters ?? []).length);
   const urgentEvents = useGameStore((s) => s.events.filter((e) => e.expiresDay - s.day <= 1).length);
   const cash = useGameStore((s) => s.cash);
   const day = useGameStore((s) => s.day);
@@ -32,7 +33,7 @@ export default function App() {
   const tab = useUiStore((s) => s.tab);
   const setTab = useUiStore((s) => s.setTab);
   if (!setup) return <StartWizard />;
-  const badge = (id: TabId) => (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[10px] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : null);
+  const badge = (id: TabId) => id === 'jobs' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[10px] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[10px] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : null);
   return (
     <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4">
       <header className="sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
@@ -64,6 +65,7 @@ export default function App() {
           {TABS.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)} className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[10px] ${tab === t.id ? 'text-emerald-400' : 'text-slate-400'}`} aria-current={tab === t.id ? 'page' : undefined}>
               <span className="text-lg leading-none" aria-hidden>{t.icon}</span>{t.short}
+              {t.id === 'jobs' && pendingCounters > 0 && <span className="absolute right-2 top-1 rounded-full bg-violet-600 px-1.5 text-[10px] font-bold text-white">{pendingCounters}</span>}
               {t.id === 'events' && pendingEvents > 0 && <span className={`absolute right-2 top-1 rounded-full px-1.5 text-[10px] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span>}
             </button>
           ))}

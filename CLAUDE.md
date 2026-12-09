@@ -54,8 +54,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - Alle Ansichten (Wizard, Dashboard, Aufträge, Lager/Personal, Büro, Ereignisse, Markt, ShiftLiveCard) überarbeitet; Optionen zeigen Auswirkungen auf Geld/Zeit/Ruf.
 - UI-Test: Playwright mobil 390×844 + Desktop 1400×1000 ohne Overflow/NaN/Konsolenfehler.
 
+## v1.4 — Zeitbudget je Raum & Gegenangebote
+- **Zeitbudget (`roomModel.ts`: `TIME`, `timeBudgetHours`, `planRoomTimes`):** Budget = Normaldauer (Mitarbeiter mit Erschöpfung 40, intaktes Gerät, volle Chemie; `simulation.normalVisitHours`) + 20 % Toleranz. Räume haben `prio` (1 Pflicht/Hygiene, 3 verzichtbar); reicht die Zeit nicht, werden Räume nach Priorität `SKIPPED_TIME_OUT` (Qualität 10 %, kein Schaden/Kreuzkontamination). Folgen: weniger Qualität, nur geleistete Stunden werden abgerechnet (bei Festpreis volle Rechnung), Zufriedenheit/Treue ↓, Beschwerdechance (`complaintBase + Anteil × complaintFactor`, Ursache „Zeitmangel“ in `createComplaint`). **Keine Schichtlängen-Deckelung** (würde große Objekte und das Balancing sprengen, getestet: Marge 6 % → −3 %).
+- `simulation.visitHours()` ist gemeinsame Quelle für `runVisit` und Visualizer (Prognose = Ergebnis gilt weiter, auch bei Zeitmangel). `ShiftResult` hat `budgetHours/neededHours/missedMinutes/complaintRisk`; `LiveShiftPreview` Entsprechungen. UI: ShiftLiveCard zeigt Alarmkarte, gestrichelte „übersprungen“-Räume, Ergebnis mit Zeitbilanz; Angebotsformular warnt bei Zeitmangel (Erschöpfung/Chemie).
+- **Gegenangebote (`engine/counterOffers.ts`):** `GameData.counters`. Nach erfolgreichem Schnell-Angebot (`submitBid`) kann der Kunde nachverhandeln (`maybeCounter`): −5…8 % Preis, Gratis-Grundreinigung oder Gratis-Qualitätskontrolle. Antworten `ACCEPT` (100 %), `COMPROMISE` (halbe Forderung, ~70–85 %), `REJECT` (~25–60 %); Erfolg/Verlust über `resolveCounter` (rein), `signQuickBid` unterschreibt den Vertrag. Flexibilität aus Ruf, Kundenstatus, Vertrieb. Verfall nach 3 Tagen (`nextDay`). Keine Gegenangebote bei Notdienst, Konzern-Subauftrag und öffentlicher Ausschreibung. Store: `resolveCounter`. UI: Karte „🤝 Gegenangebote“ in Aufträge, Badge am Tab, „Nächster Schritt“.
+- Tests: Zeitbudget (Prioritäten, Prognose = Ergebnis, Beschwerde), Gegenangebote (Würfel, Optionen, Verfall, Store). Der Store-Integrationstest beantwortet Ereignisse/Gegenangebote, damit der Auto-Stopp ihn nicht stoppt.
+
 ## Roadmap (offen)
-1. Raum-Zeitbudget (Rooms ohne Zeit → SKIPPED_TIME_OUT), Gerät/Tuchwechsel als Spieler-Entscheidung statt Zufall.
-2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Preisverhandlungen/Gegenangebote.
+1. Gerät/Tuchwechsel und Raum-Reihenfolge als Spieler-Entscheidung statt Zufall/Priorität.
+2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Gegenangebote auch bei Ausschreibungen/Vertragsverlängerung.
 3. Balancing (Umsatz stark seed-abhängig, tendenziell großzügig), Kleinunternehmer-Umsatzgrenze.
 4. Konkurrenz-Dynamik (Firmen wachsen/kaufen sich gegenseitig), Verkauf der eigenen Firma, Chemie-Rabatte bei Großabnahme.

@@ -75,13 +75,13 @@ export function inspectionViolations(s: GameData, a: Authority): { violations: s
 // ---------- Erzeugung ----------
 const hasPending = (s: GameData, f: (e: PendingEvent) => boolean) => (s.events ?? []).some(f);
 
-export function createComplaint(s: GameData, c: ActiveContract, quality: number, r: Rng, log: Logger): void {
+export function createComplaint(s: GameData, c: ActiveContract, quality: number, r: Rng, log: Logger, cause?: string): void {
   if ((s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'COMPLAINT' && e.contractId === c.id)) return;
   const rec = s.customers[c.offer.clientName];
   const severity = quality < 30 ? 'KRITISCH' : rec && rec.jobsDone >= 3 && rec.avgQuality < 65 ? 'WIEDERHOLT' : 'LEICHT';
   const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
   const redo = Math.round(c.estimatedHoursPerVisit * c.agreedHourlyRateNet * 0.5);
-  const reason = quality < 30 ? 'grobe Mängel und sichtbare Schäden' : 'unsaubere Arbeit und Beanstandungen';
+  const reason = cause ?? (quality < 30 ? 'grobe Mängel und sichtbare Schäden' : 'unsaubere Arbeit und Beanstandungen');
   s.events.push({
     id: uid('ev', r), kind: 'COMPLAINT', title: `Beschwerde: ${c.offer.clientName}`, severity, contractId: c.id, employeeId: emp?.id, clientName: c.offer.clientName, amount: redo,
     text: `${c.offer.clientName} beschwert sich über „${c.offer.title}“ – ${reason} (Qualität ${quality} %).${severity === 'WIEDERHOLT' ? ' Es ist nicht die erste Beschwerde.' : ''}`,

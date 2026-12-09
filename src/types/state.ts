@@ -7,6 +7,7 @@ import type {
 import type { ShiftResult } from '../engine/roomModel';
 import type { MarketState } from '../engine/competitors';
 import type { EventHistoryEntry, PendingEvent, ScheduledInspection } from '../engine/events';
+import type { CounterOffer } from '../engine/counterOffers';
 
 export interface MonthReport {
   month: number;
@@ -49,6 +50,7 @@ export interface GameData {
   events: PendingEvent[]; // offene Entscheidungen (Beschwerden, Kontrollen, Gespräche)
   eventHistory: EventHistoryEntry[];
   inspections: ScheduledInspection[]; // angekündigte Prüftermine und Nachkontrollen
+  counters: CounterOffer[]; // v1.4: offene Gegenangebote von Kunden (Verhandlung nach Schnell-Angebot)
   teamClimate: number; // 0–100, Betriebsklima
   shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht
   log: DailyLogEntry[];

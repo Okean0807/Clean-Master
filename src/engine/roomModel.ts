@@ -7,22 +7,22 @@
 import type { ChemicalBrand, ClothColor, Employee, JobOffer, MachineItem, PhGroup, SurfaceType } from '../types/game';
 import { PH_COMPAT, type PhCompat } from '../data/catalog';
 
-export interface RoomTpl { name: string; share: number; color: ClothColor; surface?: SurfaceType } // ohne surface = Hauptoberfläche des Auftrags
+export interface RoomTpl { name: string; share: number; color: ClothColor; surface?: SurfaceType; prio?: 1 | 2 | 3 } // ohne surface = Hauptoberfläche des Auftrags
 
 export const DAMAGE_PENALTY = 45; // Qualitätsabzug im betroffenen Raum bei Oberflächenschaden
 export const CROSS_PENALTY = 25; // … bei Kreuzkontamination
 
 export function roomTemplates(o: Pick<JobOffer, 'serviceType'>): RoomTpl[] {
   const t = o.serviceType;
-  if (t === 'GLAS' || t === 'FASSADE_SOLAR') return [{ name: 'Fensterfront Nord', share: 0.4, color: 'BLAU' }, { name: 'Fensterfront Süd', share: 0.4, color: 'BLAU' }, { name: 'Eingangsportal', share: 0.2, color: 'BLAU' }];
-  if (t === 'WINTERDIENST') return [{ name: 'Zufahrt', share: 0.5, color: 'BLAU' }, { name: 'Gehweg', share: 0.5, color: 'BLAU' }];
-  if (t === 'PRAXIS_RKI' || t === 'NOTDIENST_BIO') return [{ name: 'Behandlungsraum', share: 0.4, color: 'BLAU' }, { name: 'Wartebereich', share: 0.2, color: 'BLAU' }, { name: 'WC', share: 0.15, color: 'ROT', surface: 'SANITAER_FLIESEN' }, { name: 'Waschbecken', share: 0.1, color: 'GELB', surface: 'SANITAER_FLIESEN' }, { name: 'Teeküche', share: 0.15, color: 'GRUEN', surface: 'SANITAER_FLIESEN' }];
+  if (t === 'GLAS' || t === 'FASSADE_SOLAR') return [{ name: 'Fensterfront Nord', share: 0.4, color: 'BLAU', prio: 1 }, { name: 'Fensterfront Süd', share: 0.4, color: 'BLAU', prio: 2 }, { name: 'Eingangsportal', share: 0.2, color: 'BLAU', prio: 3 }];
+  if (t === 'WINTERDIENST') return [{ name: 'Zufahrt', share: 0.5, color: 'BLAU', prio: 1 }, { name: 'Gehweg', share: 0.5, color: 'BLAU', prio: 2 }];
+  if (t === 'PRAXIS_RKI' || t === 'NOTDIENST_BIO') return [{ name: 'Behandlungsraum', share: 0.4, color: 'BLAU', prio: 1 }, { name: 'Wartebereich', share: 0.2, color: 'BLAU', prio: 3 }, { name: 'WC', share: 0.15, color: 'ROT', surface: 'SANITAER_FLIESEN', prio: 1 }, { name: 'Waschbecken', share: 0.1, color: 'GELB', surface: 'SANITAER_FLIESEN', prio: 1 }, { name: 'Teeküche', share: 0.15, color: 'GRUEN', surface: 'SANITAER_FLIESEN', prio: 2 }];
   return [
-    { name: 'Hauptfläche', share: 0.45, color: 'BLAU' },
-    { name: 'Flur / Treppenhaus', share: 0.2, color: 'BLAU' },
-    { name: 'WC', share: 0.15, color: 'ROT', surface: 'SANITAER_FLIESEN' },
-    { name: 'Waschbecken', share: 0.1, color: 'GELB', surface: 'SANITAER_FLIESEN' },
-    { name: 'Teeküche', share: 0.1, color: 'GRUEN', surface: 'SANITAER_FLIESEN' },
+    { name: 'Hauptfläche', share: 0.45, color: 'BLAU', prio: 1 },
+    { name: 'Flur / Treppenhaus', share: 0.2, color: 'BLAU', prio: 3 },
+    { name: 'WC', share: 0.15, color: 'ROT', surface: 'SANITAER_FLIESEN', prio: 1 },
+    { name: 'Waschbecken', share: 0.1, color: 'GELB', surface: 'SANITAER_FLIESEN', prio: 2 },
+    { name: 'Teeküche', share: 0.1, color: 'GRUEN', surface: 'SANITAER_FLIESEN', prio: 2 },
   ];
 }
 
@@ -32,6 +32,7 @@ export interface RoomEval {
   color: ClothColor;
   surface: SurfaceType;
   compat: PhCompat;
+  prio: 1 | 2 | 3; // 1 = Pflicht (Hygiene/Hauptfläche), 3 = zuerst verzichtbar
   qAdj: number; // BEST +4, RISK −8
   damageChance: number;
   crossChance: number;
@@ -60,12 +61,53 @@ export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: Ch
     if (compat === 'DAMAGE') flag = `pH ${p.phGroup} beschädigt ${surface}!`;
     else if (compat === 'RISK') flag = `pH ${p.phGroup} riskant für ${surface}`;
     else if (crossChance >= 0.08) flag = `Tuchwechsel-Risiko (Rot → Grün) ${Math.round(crossChance * 100)} %`;
-    return { name: t.name, share, color: t.color, surface, compat, qAdj: compat === 'BEST' ? 4 : compat === 'RISK' ? -8 : 0, damageChance: Math.min(0.95, dmg), crossChance, flag };
+    return { name: t.name, share, color: t.color, surface, compat, prio: t.prio ?? 2, qAdj: compat === 'BEST' ? 4 : compat === 'RISK' ? -8 : 0, damageChance: Math.min(0.95, dmg), crossChance, flag };
   });
 }
 
-export interface RoomResult { name: string; color: ClothColor; surface: SurfaceType; quality: number; damaged: boolean; crossContaminated: boolean }
-export interface ShiftResult { contractId: string; clientName: string; title: string; employeeName: string; quality: number; rooms: RoomResult[] }
+export interface RoomResult { name: string; color: ClothColor; surface: SurfaceType; quality: number; damaged: boolean; crossContaminated: boolean; skipped?: boolean }
+export interface ShiftResult {
+  contractId: string; clientName: string; title: string; employeeName: string; quality: number; rooms: RoomResult[];
+  /** Zeitbudget des Einsatzes (h), benötigte Zeit (h) und nicht geschaffte Minuten. */
+  budgetHours?: number; neededHours?: number; missedMinutes?: number; complaintRisk?: number;
+}
+
+// ---- v1.4: Zeitbudget je Einsatz ----
+export const TIME = {
+  tolerance: 0.2, // Kunde toleriert 20 % Überzug auf die Normaldauer
+  baselineExhaustion: 40, // Das Budget geht von einem „normal müden“ Mitarbeiter aus; erst darüber hinaus fehlt Zeit
+  maxHours: 24, // technische Obergrenze (keine Schichtlängen-Deckelung: große Objekte bleiben spielbar, das Balancing hängt daran)
+  skippedQuality: 10, // übersprungener Raum gilt als ungereinigt
+  complaintBase: 0.03, // Beschwerdechance bei Zeitmangel: base + übersprungener Anteil × factor
+  complaintFactor: 0.5,
+};
+
+/** Zeitbudget (h) = Normaldauer + Toleranz (technisch gedeckelt). */
+export function timeBudgetHours(normalHours: number): number {
+  return Math.round(Math.min(normalHours * (1 + TIME.tolerance), TIME.maxHours) * 100) / 100;
+}
+
+export interface RoomTimePlan { skipped: boolean[]; minutes: number[]; missedMinutes: number; skippedShare: number; complaintRisk: number }
+
+/**
+ * Verteilt das Zeitbudget nach Priorität (1 = Pflicht zuerst, Gleichstand: Reihenfolge der Vorlage).
+ * Ein Raum, dessen Zeit nicht mehr komplett ins Budget passt, wird `SKIPPED_TIME_OUT`; kleinere Räume dahinter können noch passen.
+ */
+export function planRoomTimes(rooms: { share: number; prio: number }[], neededHours: number, budgetHours: number): RoomTimePlan {
+  const minutes = rooms.map((r) => Math.max(1, Math.round(neededHours * 60 * r.share)));
+  const budget = budgetHours * 60;
+  const skipped = rooms.map(() => false);
+  if (neededHours > budgetHours + 1e-9) {
+    let used = 0;
+    rooms.map((r, i) => ({ i, prio: r.prio })).sort((a, b) => a.prio - b.prio || a.i - b.i).forEach(({ i }) => {
+      if (used + minutes[i] <= budget + 0.5) used += minutes[i]; else skipped[i] = true;
+    });
+  }
+  const skippedShare = rooms.reduce((a, r, i) => a + (skipped[i] ? r.share : 0), 0);
+  const missedMinutes = minutes.reduce((a, m, i) => a + (skipped[i] ? m : 0), 0);
+  const complaintRisk = skippedShare > 0 ? Math.min(0.95, TIME.complaintBase + skippedShare * TIME.complaintFactor) : 0;
+  return { skipped, minutes, missedMinutes, skippedShare, complaintRisk };
+}
 
 /** Gewichtetes Gesamtergebnis aus Raumqualitäten (identisch für Prognose und Simulation). */
 export function overallQuality(rooms: { share: number; quality: number }[]): number {

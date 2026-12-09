@@ -6,7 +6,7 @@ import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMP
 import { generateApplicant } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
-import { DAMAGE_PENALTY, CROSS_PENALTY, evaluateRooms, overallQuality, type RoomResult } from './roomModel';
+import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
@@ -101,6 +101,20 @@ export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate'>, o: JobOffer
   return q;
 }
 
+/** Tatsächliche Einsatzdauer (h) ohne Chemie-Engpass: Tempo, Erschöpfung, Eigenschaften, Marke, Gerät. Gemeinsam für Simulation und Visualizer. */
+export function visitHours(s: Pick<GameData, 'hq'>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
+  let hours = Math.round(estimateHours(o, emp, machine) * traitMod(emp, o.requiredShift).t * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
+  if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
+  if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
+  return hours;
+}
+/** Normaldauer: normal müder Mitarbeiter (Erschöpfung 40), intaktes Gerät, volle Chemie – Grundlage des Zeitbudgets (nur vorübergehende Störungen führen zu Zeitmangel). */
+export function normalVisitHours(s: Pick<GameData, 'hq' | 'machines'>, c: ActiveContract, emp: Employee): number {
+  const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
+  return visitHours(s, c.offer, { ...emp, exhaustion: TIME.baselineExhaustion }, m ? { ...m, brokenDown: false } : undefined, CHEMICAL_BY_ID[c.selectedBrand]);
+}
+export const visitBudgetHours = (s: GameData, c: ActiveContract, emp: Employee): number => timeBudgetHours(normalVisitHours(s, c, emp));
+
 export function traitMod(emp: Employee, shift: ShiftType) {
   let q = 0;
   let t = 1;
@@ -145,7 +159,7 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   return { amount, deduction };
 }
 
-function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng) {
+function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, timeout?: { skippedShare: number; complaintRisk: number; rooms: string[] }) {
   const o = c.offer;
   const pkg = PRICING_PACKAGES[c.pricingPackage];
   c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3, 0, 100));
@@ -154,7 +168,9 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng) {
   const repDelta = quality >= 85 ? 0.4 : quality >= 70 ? 0.15 : quality < 45 ? -0.8 : 0;
   s.reputation = clamp(s.reputation + (repDelta > 0 ? repDelta * Math.max(0, 1 - s.reputation / ECON.repGainDamping) * 1.6 : repDelta), 0, 100);
   const rec = upsertCustomer(s, c, quality);
-  if (quality < 50 && chance(r, quality < 30 ? 0.6 : 0.3)) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x));
+  if (timeout) { c.satisfaction = Math.round(clamp(c.satisfaction - timeout.skippedShare * 12, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - Math.round(timeout.skippedShare * 12), 0, 100); }
+  const timeoutComplaint = !!timeout && chance(r, timeout.complaintRisk);
+  if ((quality < 50 && chance(r, quality < 30 ? 0.6 : 0.3)) || timeoutComplaint) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined);
   if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
     const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
     const area = randInt(r, 4, 20) * 5;
@@ -181,7 +197,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   const o = c.offer;
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const pkg = PRICING_PACKAGES[c.pricingPackage];
-  const { q: qMod, t: tMod } = traitMod(emp, o.requiredShift);
+  const { q: qMod } = traitMod(emp, o.requiredShift);
 
   // ---- Gerät ----
   let machine = c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId) : undefined;
@@ -193,9 +209,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   } else if (c.assignedMachineId) machineNote = 'zugewiesenes Gerät nicht mehr vorhanden';
   if (machineNote) addLog(s, 'WARNING', `${o.title}: ${machineNote} – Einsatz von Hand.`);
 
-  let hours = Math.round(estimateHours(o, emp, machine) * tMod * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
-  if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
-  if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
+  let hours = visitHours(s, o, emp, machine, brand);
   const travelH = travelMinutes(s, o.districtId) / 60;
 
   const baseQ = baseQuality(s, o, emp, brand, qMod) + (r() - 0.5) * 16;
@@ -229,7 +243,11 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     if (chance(r, breakChance)) { machine.brokenDown = true; visitPenalty += 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
     else if (machine.condition < 25) addLog(s, 'WARNING', `${machine.name}: Zustand nur noch ${machine.condition}% – bald Ausfall.`);
   }
-  const roomResults: RoomResult[] = roomEvals.map((re) => {
+  // ---- Zeitbudget: Pflichträume zuerst, Rest bei Zeitmangel SKIPPED_TIME_OUT ----
+  const budgetHours = visitBudgetHours(s, c, emp);
+  const plan = planRoomTimes(roomEvals, hours, budgetHours);
+  const roomResults: RoomResult[] = roomEvals.map((re, i) => {
+    if (plan.skipped[i]) return { name: re.name, color: re.color, surface: re.surface, quality: TIME.skippedQuality, damaged: false, crossContaminated: false, skipped: true };
     let q = baseQ + re.qAdj - chemPenalty - visitPenalty;
     const damaged = re.damageChance > 0 && chance(r, re.damageChance);
     const crossContaminated = re.crossChance > 0 && chance(r, re.crossChance);
@@ -238,23 +256,26 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     return { name: re.name, color: re.color, surface: re.surface, quality: Math.round(clamp(q, 5, 100)), damaged, crossContaminated };
   });
   const quality = overallQuality(roomEvals.map((re, i) => ({ share: re.share, quality: roomResults[i].quality })));
-  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: emp.name, quality, rooms: roomResults });
+  const skippedNames = roomResults.filter((x) => x.skipped).map((x) => x.name);
+  const workedHours = Math.round((hours - plan.missedMinutes / 60) * 10) / 10;
+  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: emp.name, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100) });
+  if (skippedNames.length) addLog(s, 'WARNING', `⏱ ${o.title}: Zeit reicht nicht (${hours.toFixed(1)} h nötig, ${budgetHours.toFixed(1)} h Budget) – nicht gereinigt: ${skippedNames.join(', ')}.`);
 
-  const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : hours;
+  const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : workedHours;
   const { amount, deduction } = bookInvoice(s, c, billedHours * c.agreedHourlyRateNet, quality, r);
 
-  const paidHours = hours + travelH + ECON.setupHoursPerVisit;
+  const paidHours = workedHours + travelH + ECON.setupHoursPerVisit;
   const wage = emp.employmentType === 'INHABER' ? 0 : paidHours * emp.hourlyGross;
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
   emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + hours * 4 - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
   if (emp.shiftsWorked % 6 === 0) {
     const hidden = emp.traits.filter((t) => !emp.revealedTraits.includes(t));
     if (hidden.length) { emp.revealedTraits.push(hidden[0]); addLog(s, 'INFO', `${emp.name} zeigt eine neue Eigenschaft.`); }
   }
-  addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${hours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
-  afterVisit(s, c, quality, r);
+  addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
+  afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined);
 }
 
 function executeShift(s: GameData, r: Rng) {
@@ -286,6 +307,9 @@ function executeShift(s: GameData, r: Rng) {
 
 function nextDay(s: GameData, r: Rng) {
   s.day += 1;
+  // v1.4: unbeantwortete Gegenangebote verfallen – der Kunde zieht sich zurück
+  const lapsed = (s.counters ?? []).filter((x) => x.expiresDay <= s.day);
+  if (lapsed.length) { s.counters = s.counters.filter((x) => x.expiresDay > s.day); lapsed.forEach((x) => addLog(s, 'WARNING', `🤝 ${x.clientName} springt ab: Du hast nicht auf sein Gegenangebot geantwortet.`)); }
   s.weather = randomWeather(r, s.day);
   for (const e of s.employees) {
     e.exhaustion = clamp(e.exhaustion - 18, 0, 100);
