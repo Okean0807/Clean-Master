@@ -29,6 +29,8 @@ import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
 import { modeMods, modeTick, bossAllows } from './hardcore';
 import { fraudTick } from './fraud';
+import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
+import { careerTick } from './career';
 import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear } from './gear';
 import { stageOf } from './stage';
 import { kitFatigue } from './kits';
@@ -107,11 +109,12 @@ export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: s
 };
 
 /** Deterministischer Teil der Einsatzqualität (ohne Zufall) – Grundlage für Simulation und Visualizer-Prognose. */
-export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear'>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
+export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'employees'>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
   let q = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod - emp.exhaustion * 0.15;
   if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) q += 4;
   q += (s.teamClimate - 50) * 0.08;
   q += gearProfile(s).qBonus; // v1.15: Mikrofaser-Dichte/PSA
+  q += skillFx(s, emp, o).q; // v1.20: Erfahrung/Spezialisierung/Mentor
   if (o.requiresEco && !brand?.ecoCertified) q -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) q -= 30;
   if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) q -= 10;
@@ -127,6 +130,7 @@ export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day'
   if (machine && hasCert(emp, 'MASCHINEN')) hours = Math.round(hours * 0.95 * 10) / 10;
   hours = Math.round(hours * hoursFactor(s, o.serviceType) * 10) / 10; // v1.15: Inventar (Mopp/Eimer/Wagen/Abzieher)
   hours = Math.round(hours * crewTempo(s, emp.id) * 10) / 10; // v1.7: eingespielte Paare schneller, Konflikt-Paare langsamer
+  hours = Math.round(hours * skillFx(s, emp, o).hours * 10) / 10; // v1.20: Erfahrung/Spezialisierung
   if (o.protocol && o.protocol !== 'STANDARD') hours = protocolHours(hours, o, new Set(roomTemplates(o).map((x) => x.color)).size); // v1.9: Reinigungsprotokoll
   return hours;
 }
@@ -199,7 +203,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, tim
   const rec = upsertCustomer(s, c, quality);
   if (timeout) { c.satisfaction = Math.round(clamp(c.satisfaction - timeout.skippedShare * 12, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - Math.round(timeout.skippedShare * 12), 0, 100); }
   const timeoutComplaint = !!timeout && chance(r, timeout.complaintRisk);
-  if ((quality < 50 && chance(r, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1))) || timeoutComplaint) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined);
+  if ((quality < 50 && chance(r, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1) * complaintFactor(s, emp))) || timeoutComplaint) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined);
   if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
     const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
     const area = randInt(r, 4, 20) * 5;
@@ -272,7 +276,8 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   } else if (c.assignedMachineId) machineNote = 'zugewiesenes Gerät nicht mehr vorhanden';
   if (machineNote) addLog(s, 'WARNING', `${o.title}: ${machineNote} – Einsatz von Hand.`);
 
-  const need = chemLitersNeeded(s, o, c.selectedBrand);
+  const fx = skillFx(s, emp, o); // v1.20
+  const need = chemLitersNeeded(s, o, c.selectedBrand) * fx.chem;
   const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh);
   const have = stock?.litersRemaining ?? 0;
 
@@ -339,7 +344,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
 
   // ---- Räume: pH-Verträglichkeit & Oberflächenrisiko je Raum (gemeinsames Modell mit dem Visualizer) ----
-  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult, order: c.roomOrder });
+  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult * fx.cross, order: c.roomOrder });
   for (const re of roomEvals) {
     if (gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; }
     if (gearDamage > 0 && re.damageChance >= 0) re.damageChance += gearDamage;
@@ -389,7 +394,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
   emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * fx.fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
   wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', gear.gearMissing); // v1.15: Inventar-Verschleiß
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
@@ -402,6 +407,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (hygieneIncident) { c.satisfaction = Math.round(clamp(c.satisfaction - 6, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - 4, 0, 100); if (chance(r, 0.35 * sensitivity(o))) createComplaint(s, c, quality, r, (tt, x) => addLog(s, tt, x), 'Hygiene-Mängel (verkürzte Tuch-/Zonenwechsel)'); }
   afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
   maybeEpisode(s, r, c, emp.id, (ty, x) => addLog(s, ty, x)); // v1.10: Situation am Einsatzort
+  awardVisitXp(s, emp, o, quality, { machine: !!machine, gearOk: !gear.gearMissing.length && !gear.toolMissing && !gear.keyMissing, satisfaction: c.satisfaction }); // v1.20: Erfahrung (deterministisch)
 }
 
 function executeShift(s: GameData, r: Rng) {
@@ -497,6 +503,8 @@ function nextDay(s: GameData, r: Rng) {
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
   fraudTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.17: Betrugsversuche (eigener Zufallsstrom)
+  if (s.day % 7 === 0) skillsWeekly(s); // v1.20: Führungserfahrung (ohne Zufall)
+  careerTick(s, r); // v1.20: Gehaltswünsche
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)
   gearTick(s, (t, x) => addLog(s, t, x), stageOf(s.day, s.guidance)); // v1.15: Inventar-Markt (wöchentlich) + v1.16 Rückrufe
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter

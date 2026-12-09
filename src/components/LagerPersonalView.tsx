@@ -8,6 +8,7 @@ import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
 import { cvOf } from '../engine/resume';
 import Hint from './Hint';
+import { ApplicantSkills, SkillPanel } from './SkillPanel';
 
 const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfalt: 'Sorgfalt', belastbarkeit: 'Belastbarkeit', zuverlaessigkeit: 'Zuverlässigkeit', chemieKompetenz: 'Chemie', kundenumgang: 'Kundenumgang', technikAffinitaet: 'Technik', stressresistenz: 'Stressresistenz' };
 const TYPE_LABEL: Record<EmploymentType, string> = { INHABER: 'Inhaber', MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: '★ Vorarbeiter' };
@@ -40,6 +41,7 @@ export default function LagerPersonalView() {
                     <CertBadges certs={a.certificates} />{a.fromFirm && <Badge tone="amber" title="Fachkraft aus einer Firma in Schwierigkeiten – nur kurz verfügbar">🧑‍🔧 frei von {a.fromFirm}</Badge>}
                     {a.visibleTraits.filter((tr) => !NEGATIVE_TRAITS.has(tr)).map((tr) => <Badge key={tr} tone="green">✓ {TRAIT_LABEL[tr]}</Badge>)}
                   </div>
+                  <ApplicantSkills a={a} />
                   <details className="mt-2 rounded-lg bg-slate-900/60 p-2 text-xs text-slate-300">
                     <summary className="cursor-pointer text-sky-400">📄 Lebenslauf & Unterlagen</summary>
                     {(() => { const cv = cvOf(a, s.world.firms.map((f) => f.name), s.day); return (<div className="mt-1.5 space-y-1.5">
@@ -91,6 +93,7 @@ export default function LagerPersonalView() {
                   {(s.training ?? []).filter((t) => t.empId === e.id).map((t) => <Badge key={t.id} tone="violet">{t.startDay <= s.day ? `📚 im Kurs bis Tag ${t.endDay + 1}` : `📅 Kurs ab Tag ${t.startDay + 1}`}</Badge>)}
                   {e.warningsCount > 0 && <Badge tone="red">Abmahnungen {e.warningsCount}</Badge>}
                 </div>
+                <SkillPanel emp={e} />
                 <details className="mt-2 text-xs"><summary className="cursor-pointer text-sky-400">Fähigkeiten anzeigen</summary>
                   <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">{(Object.keys(STAT_LABEL) as (keyof EmployeeStats)[]).map((k) => <Bar key={k} label={STAT_LABEL[k]} right={e.stats[k]} value={e.stats[k]} tone="sky" height="h-1.5" />)}</div>
                 </details>

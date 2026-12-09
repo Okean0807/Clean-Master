@@ -4,6 +4,7 @@
  * Unbeantwortete Ereignisse laufen ab und lösen die schlechteste Standard-Reaktion aus.
  * Alles rein: `resolveEvent` und `expireEvents` arbeiten auf einer Kopie.
  */
+import { gainXp } from './skills';
 import { HYGIENE_FINE, protocolOf, sensitivity } from './protocol';
 import type { ActiveContract, DailyLogEntry } from '../types/game';
 import type { GameData } from '../types/state';
@@ -271,6 +272,7 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
   } else if (ev.kind === 'BOSS') {
     resolveBossEvent(s, ev.bossEvent ?? 'NORM', optionId, emp, r, parts, cash, expired);
   } else if (ev.kind === 'EPISODE') {
+    if (emp && !expired) { const good = ev.episode === 'CLIENT_WISH' ? optionId !== 'NO' : ev.episode === 'CHEM_DOUBT' ? optionId !== 'FAST' : optionId === 'CAREFUL'; if (good) gainXp(s, emp, ev.episode === 'CHEM_DOUBT' ? 'DEEP' : ev.episode === 'CLIENT_WISH' ? 'COMM' : 'HYGIENE', 10); } // v1.20: gelöste Episoden = Erfahrung
     const earn = (d: number) => { s.cash += d; book(s, 'REV_ZUSATZ', d, ev.title); parts.push(`+${eurS(d)}`); };
     const tired = (d: number) => { if (emp) emp.exhaustion = clamp(emp.exhaustion + d, 0, 100); parts.push(`${d >= 0 ? 'müder' : 'erholter'} (${d >= 0 ? '+' : '−'}${Math.abs(d)})`); };
     const opt = expired ? (ev.episode === 'CLIENT_WISH' ? 'NO' : ev.episode === 'CHEM_DOUBT' ? 'FAST' : 'RUSH') : optionId;

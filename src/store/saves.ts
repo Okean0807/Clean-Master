@@ -2,6 +2,9 @@
  * Spielstände (v1.5): Autosave + 4 manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
  * Alte Spielstände werden beim Laden mit Standardwerten für neue Felder ergänzt (`migrateData`).
  */
+import { SKILLS, skillsForEmployee, ceilXp, skillPremium } from '../engine/skills';
+import { ROLE_LIST } from '../engine/career';
+import type { SkillState } from '../types/game';
 import { legacyGoals } from '../engine/goals';
 import { initialTax, legacyTax } from '../engine/tax';
 import { initialGear } from '../engine/gear';
@@ -19,7 +22,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.19';
+export const SAVE_VERSION = '1.20';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -80,6 +83,15 @@ export function migrateData(raw: Partial<GameData>): GameData {
   if (!Array.isArray(g16.recalls)) g16.recalls = []; g16.recalls = g16.recalls.filter((r) => r && g16.products.some((p) => p.id === r.productId));
   if (!g16.banned || typeof g16.banned !== 'object') g16.banned = {}; for (const k of Object.keys(g16.banned)) if (!g16.products.some((p) => p.id === k)) delete g16.banned[k];
   g16.flagged = Array.isArray(g16.flagged) ? g16.flagged.filter((id) => g16.products.some((p) => p.id === id)) : [];
+  // v1.20: Erfahrung/Anlagen/Rollen – deterministisch ergänzt, ungültige Werte bereinigt (keine Nachzahlungen)
+  for (const e of d.employees) {
+    const sk0 = e.skills as Partial<SkillState> | undefined; const valid = sk0 && sk0.xp && sk0.apt && SKILLS.every((id) => Number.isFinite(sk0.xp![id]) && [0, 1, 2].includes(sk0.apt![id] as number));
+    if (!valid) e.skills = skillsForEmployee(e);
+    else { const sk = e.skills!; for (const id of SKILLS) sk.xp[id] = Math.max(0, Math.min(ceilXp(sk.apt[id]), sk.xp[id])); sk.seen = Array.isArray(sk.seen) ? sk.seen.filter((id) => SKILLS.includes(id)) : []; if (!Number.isFinite(sk.paid)) sk.paid = skillPremium(sk); }
+    if (e.role && !ROLE_LIST.includes(e.role)) e.role = undefined; if (e.employmentType === 'INHABER') { e.role = undefined; e.raiseWish = undefined; }
+    if (e.raiseWish && !(Number.isFinite(e.raiseWish.day) && Number.isFinite(e.raiseWish.to))) e.raiseWish = undefined;
+    e.contractLog = Array.isArray(e.contractLog) ? e.contractLog.filter((x) => x && Number.isFinite(x.day) && typeof x.text === 'string').slice(-8) : undefined;
+  }
   // v1.17: Betrugsversuche (alte Stände: leer; ungültige Einträge entfernt)
   if (d.fraud && typeof d.fraud === 'object') { const fr = d.fraud; fr.cases = Array.isArray(fr.cases) ? fr.cases.filter((c) => c && typeof c.id === 'string' && Number.isFinite(c.amount) && (c.status === 'OPEN' || c.status === 'DONE')).map((c) => ({ ...c, clues: Array.isArray(c.clues) ? c.clues : [] })) : []; for (const k of ['victims', 'saved', 'lost', 'reported'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; fr.trained = !!fr.trained; fr.insured = !!fr.insured; if (!fr.insured) fr.nextPremium = undefined; else if (!Number.isFinite(fr.nextPremium)) fr.nextPremium = d.day + 30; for (const k of ['refunded', 'premiums'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; if (!Number.isFinite(fr.lastCase)) fr.lastCase = -99; } else d.fraud = undefined;
   // v1.18: eigene Raum-Reihenfolge nur als String-Liste behalten

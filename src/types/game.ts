@@ -175,6 +175,19 @@ export interface EmployeeStats {
   stressresistenz: number;
 }
 
+/** v1.20: Erfahrungsbereiche, Anlagen (0 gering, 1 solide, 2 hoch) und Rollen. */
+export type SkillId = 'HYGIENE' | 'OFFICE' | 'GLASS' | 'DEEP' | 'LOGISTICS' | 'COMM';
+export type Aptitude = 0 | 1 | 2;
+export type StaffRole = 'SENIOR' | 'QUALITY' | 'FOREMAN';
+export interface SkillState {
+  xp: Record<SkillId, number>;
+  /** Anlage je Bereich (bestimmt Lerntempo und Obergrenze) – für die Person selbst verborgen, bis sie sich zeigt. */
+  apt: Record<SkillId, Aptitude>;
+  /** Bereiche, deren Anlage bereits erkannt ist. */
+  seen: SkillId[];
+  /** Fachprämie (€/h), die im aktuellen Stundenlohn bereits eingepreist ist. */
+  paid: number;
+}
 export interface Employee {
   id: string;
   name: string;
@@ -201,6 +214,11 @@ export interface Employee {
   warningsCount: number;
   /** v1.10: angestauter Unmut (Überlastung, Stimmung, Treue) – Grundlage des Betriebsrat-Wunsches. */
   grievance?: number;
+  /** v1.20 */ skills?: SkillState;
+  /** v1.20 Position (unabhängig vom Vertragstyp) */ role?: StaffRole;
+  /** v1.20 Gehaltswunsch: seit Tag, neuer Lohn */ raiseWish?: { day: number; to: number };
+  lastRaiseDay?: number;
+  /** v1.20 Vertragshistorie (Lohn-/Positionsänderungen) */ contractLog?: { day: number; text: string }[];
 }
 
 export type RecruitmentChannel = 'KLEINANZEIGEN' | 'ARBEITSAGENTUR' | 'EMPFEHLUNG';

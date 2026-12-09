@@ -6,6 +6,7 @@ import { useUiStore } from '../store/useUiStore';
 import { worksWishers, WISH, eligibility, validMembers, worksMonthlyCost, worksActions, activeAgreements, meetingActive, WORKS } from '../engine/betriebsrat';
 import { SALE_MIN_DAY, histOf, saleOffers, valueFirm } from '../engine/valuation';
 import { stageOf } from '../engine/stage';
+import { SkillPanel } from './SkillPanel';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { Avatar } from './Visuals';
 import { CertBadges } from './Certs';
@@ -48,6 +49,7 @@ export default function FirmaView() {
           {edit ? <FaceEditor name={name} face={s.founderFace} onChange={s.setFounderFace} /> : (
             <div className="flex items-center gap-3"><Avatar name={name} face={face} neutral size={72} age={34} /><div><div className="text-lg font-semibold">{name}</div><div className="text-sm text-slate-400">Inhaber · {setup?.companyName}</div><div className="mt-1 flex flex-wrap gap-1"><Badge tone="sky">⭐ Ruf {Math.round(s.reputation)} %</Badge><Badge>{s.contracts.length} Verträge</Badge><Badge>{staff.length} Personen</Badge></div></div></div>
           )}
+          {s.employees.find((e) => e.id === 'founder') && !edit && <SkillPanel emp={s.employees.find((e) => e.id === 'founder')!} />}
         </Card>
         <Card title="📈 Entwicklung">
           <div className="grid grid-cols-2 gap-3"><Spark vals={hist.map((h) => h.revenue)} label="Umsatz/Monat" /><Spark vals={hist.map((h) => h.profit)} label="Gewinn/Monat" /><Spark vals={hist.map((h) => h.reputation)} label="Ruf" /><Spark vals={hist.map((h) => h.staff)} label="Team" /></div>

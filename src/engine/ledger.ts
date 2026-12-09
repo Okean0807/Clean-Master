@@ -11,7 +11,7 @@ export type LedgerCat =
   // Ausgaben
   | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'GEAR' | 'FRAUD' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
   | 'MARKETING' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
-  | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE';
+  | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE' | 'HR';
 
 export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; icon: string }> = {
   REV_INVOICE: { label: 'Bezahlte Rechnungen', income: true, icon: '🧾' },
@@ -48,6 +48,7 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   VAT_PAY: { label: 'Umsatzsteuer-Zahllast', income: false, icon: '🏛' },
   DEBT: { label: 'Kredittilgung', income: false, icon: '🏦' },
   INTEREST: { label: 'Kreditzinsen', income: false, icon: '📉' },
+  HR: { label: 'Personalverwaltung (Verträge)', income: false, icon: '📝' },
   TRAINING: { label: 'Weiterbildung (Kurse)', income: false, icon: '🎓' },
   B2B_COST: { label: 'Firmen-Kooperation (Einkauf/Aushilfe)', income: false, icon: '🤝' },
   UNION: { label: 'Gewerkschaft & Tarif (Zuschläge)', income: false, icon: '✊' },

@@ -8,6 +8,7 @@ import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '.
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { baseQuality, chemLitersNeeded, traitMod, travelMinutes, visitBudgetHours, visitHours, weekday } from './simulation';
+import { skillFx } from './skills';
 import { TIME, evaluateRooms, overallQuality, planRoomTimes } from './roomModel';
 
 export const CLOTH: Record<ClothColor, { label: string; area: string; css: string }> = {
@@ -38,7 +39,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const budgetHours = emp && !partner ? visitBudgetHours(s, c, emp) : hours;
   const total = Math.round(Math.min(hours, partner ? hours : budgetHours) * 60 + travel);
   const chemPenalty = partner || need <= 0 ? 0 : 30 * (1 - Math.min(1, stock / need));
-  const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(s).crossMult, order: c.roomOrder });
+  const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(s).crossMult * (partner ? 1 : skillFx(s, emp, o).cross), order: c.roomOrder });
   const base = emp && !partner ? baseQuality(s, o, emp, brand, traitMod(emp, o.requiredShift).q) : 60;
   const plan = partner ? planRoomTimes(evals, 0, 1) : planRoomTimes(evals, hours, budgetHours, !!c.roomOrder?.length);
   const rooms: ObjectRoom[] = evals.map((re, i) => {

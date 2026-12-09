@@ -1,6 +1,7 @@
 import type {
   Applicant, CertificateType, Employee, EmployeeStats, EmployeeTrait, EmploymentType, LanguageSkill, RecruitmentChannel,
 } from '../types/game';
+import { skillsOfApplicant, initSkills } from './skills';
 import { chance, clamp, pick, randInt, shuffle, uid, type Rng } from './rng';
 
 /** Annahme: Branchen-Mindestlohn – an einer Stelle anpassbar. */
@@ -84,6 +85,7 @@ export function applicantToEmployee(a: Applicant, employmentType: Exclude<Employ
     hasFamily: a.hasFamily, childrenCount: a.childrenCount, familyNote: a.familyNote, certificates: a.certificates,
     stats: a.hiddenStats, traits: a.hiddenTraits, revealedTraits: [...a.visibleTraits], shiftsWorked: 0, exhaustion: 0,
     morale: 70, loyalty: 50, monthlyHoursWorked: 0, monthlyEarningsGross: 0, warningsCount: 0,
+    skills: skillsOfApplicant(a), // v1.20: Anlagen + Start-Erfahrung (deterministisch aus der Bewerber-ID)
   };
 }
 
@@ -95,5 +97,6 @@ export function founderAsEmployee(name: string, hasAusbildung: boolean, hasExper
     familyNote: 'Familie wartet zu Hause.', certificates: hasAusbildung ? ['BASIS', 'GRUNDREINIGUNG'] : ['BASIS'],
     stats: { tempo: b, sorgfalt: b + 5, belastbarkeit: b, zuverlaessigkeit: b + 10, chemieKompetenz: b - (hasAusbildung ? 0 : 10), kundenumgang: b + (germanGood ? 5 : -15), technikAffinitaet: b, stressresistenz: b },
     traits: [], revealedTraits: [], shiftsWorked: 0, exhaustion: 0, morale: 80, loyalty: 100, monthlyHoursWorked: 0, monthlyEarningsGross: 0, warningsCount: 0,
+    skills: initSkills({ seed: `founder:${name}`, founder: true, age: 34, certs: hasAusbildung ? ['BASIS', 'GRUNDREINIGUNG'] : ['BASIS'], stats: { tempo: b, sorgfalt: b + 5, belastbarkeit: b, zuverlaessigkeit: b + 10, chemieKompetenz: b - (hasAusbildung ? 0 : 10), kundenumgang: b + (germanGood ? 5 : -15), technikAffinitaet: b, stressresistenz: b }, traits: [], bonus: { HYGIENE: hasAusbildung ? 30 : 0, DEEP: hasAusbildung ? 25 : 0, OFFICE: hasExperience ? 35 : 0, LOGISTICS: hasExperience ? 15 : 0, COMM: germanGood ? 15 : 0 } }),
   };
 }

@@ -11,6 +11,7 @@ import { cloneData } from './clone';
 import { postMessage } from './commsCore';
 import { MINIJOB_LIMIT } from './tenderEngine';
 import { clamp, uid, type Rng } from './rng';
+import { gainXp, revealApt, COURSE_SKILL, COURSE_XP } from './skills';
 
 export type CourseId = 'CHEMIE' | 'HYGIENE' | 'HOEHE' | 'MASCHINEN' | 'KUNDEN' | 'PSA';
 export interface Course {
@@ -121,6 +122,7 @@ export function finishCourses(s: GameData, r: Rng, log: (t: 'INFO' | 'SUCCESS', 
     if (!e.certificates.includes(c.cert)) e.certificates.push(c.cert);
     for (const [k, v] of Object.entries(c.boosts) as [keyof EmployeeStats, number][]) e.stats[k] = clamp(e.stats[k] + v, 0, 100);
     e.morale = clamp(e.morale + 6, 0, 100); e.loyalty = clamp(e.loyalty + 3, 0, 100);
+    const sid = COURSE_SKILL[t.courseId]; if (sid) { revealApt(e, sid); gainXp(s, e, sid, COURSE_XP, log as never); } // v1.20: Kurs = Erfahrung + Anlage erkannt
     const hours = c.days * TRAIN_HOURS_PER_DAY;
     if (e.employmentType !== 'INHABER') { e.monthlyHoursWorked += hours; e.monthlyEarningsGross += hours * e.hourlyGross; }
     log('SUCCESS', `🎓 ${e.name} hat „${c.label}“ bestanden (${CERT_LABEL[c.cert].label}).`);

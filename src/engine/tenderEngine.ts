@@ -14,6 +14,7 @@ import { cloneData, estimateHours, firmSubCut } from './simulation';
 import { book } from './ledger';
 import { liveCompetitor, liveCompetitors, reactToPlayer, worldCompetitors } from './competitors';
 import { certMatch } from './training';
+import { skillTender, founderBidBonus } from './skills';
 import { clamp, shuffle, uid, type Rng } from './rng';
 import { makeTenderCounter } from './tenderCounter';
 import { optionLoyalty, optionPriceFactor } from './serviceOptions';
@@ -91,7 +92,7 @@ export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRa
   const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
   const repBonus = (s.reputation - 40) / 200;
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
-  const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0); // „heißer“ Auftrag: weniger Konkurrenz
+  const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s); // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
   const sens = modeMods(s).priceSens * clamp(ratio - 0.95, 0, 0.5) * 4; // v1.14: Haifischbecken – Kunden reagieren auf Aufpreise
   return clamp(p - sens + taxFit(s, offer.segment) + districtPressure(s, offer.districtId), QUICK_BID.min, QUICK_BID.max);
 }
@@ -140,6 +141,7 @@ function playerBid(s: GameData, session: ActiveTenderSession, market: number): T
   } else {
     quality = 0.45 * s.reputation + 0.3 * (emp?.stats.sorgfalt ?? 40) + 0.1 * (emp?.stats.chemieKompetenz ?? 40) + 0.1 * (emp?.stats.kundenumgang ?? 40) + 5;
     if (machine && machine.suitableServices.includes(o.serviceType)) quality += 4;
+    quality += skillTender(emp, o); // v1.20 Spezialisierung
     quality += Math.min(9, certMatch(emp, o) * 3); // v1.7 Weiterbildung: passende Zertifikate stärken das Gebot
     if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) quality += 3;
     eco = brand?.ecoCertified ? 90 : brand?.allergenFree ? 55 : 30;

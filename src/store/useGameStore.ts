@@ -1,4 +1,6 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
+import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
+import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
 import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupply, cancelSupply, resolveRecall as resolveRecallEngine, type RecallChoice } from '../engine/gear';
 import { assignKit as assignKitEngine, newKit } from '../engine/kits';
@@ -133,6 +135,8 @@ interface GameActions {
   answerFraud: (id: string, choice: FraudChoice) => ActionResult;
   trainFraud: () => ActionResult;
   buyFraudInsurance: () => ActionResult;
+  giveRaise: (id: string, amount?: number) => ActionResult;
+  setStaffRole: (id: string, role: StaffRole | null) => ActionResult;
   cancelFraudInsurance: () => ActionResult;
   createCrew: (name: string) => ActionResult;
   deleteCrew: (id: string) => void;
@@ -518,6 +522,8 @@ export const useGameStore = create<GameStore>()(
       cancelSupply: (id) => { const d = cloneData(get() as GameData); const res = cancelSupply(d, id); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       answerFraud: (id, choice) => { const d = cloneData(get() as GameData); const res = answerFraudEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       trainFraud: () => { const d = cloneData(get() as GameData); const res = trainFraudEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      giveRaise: (id, amount) => { const d = cloneData(get() as GameData); const res = giveRaiseEngine(d, id, amount); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      setStaffRole: (id, role) => { const d = cloneData(get() as GameData); const res = changeRoleEngine(d, id, role); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       buyFraudInsurance: () => { const d = cloneData(get() as GameData); const res = buyInsuranceEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       cancelFraudInsurance: () => { const d = cloneData(get() as GameData); const res = cancelInsuranceEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       resolveRecall: (id, choice) => { const d = cloneData(get() as GameData); const res = resolveRecallEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },

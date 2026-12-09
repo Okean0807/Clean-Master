@@ -3,6 +3,7 @@
  * und Niederlagen fest; `modeTick` (täglich) wertet aus. Objektleiter (`GameData.boss`): Angestellter einer großen Firma
  * mit Bereichsbudget, KPI-Prüfungen und „Vertrauen des Chefs“. Reine Funktionen auf dem Spielzustand (in-place in der Simulation).
  */
+import { hasRole, isSpec } from './skills';
 import type { GameData } from '../types/state';
 import type { Employee } from '../types/game';
 import { generateApplicant, applicantToEmployee } from './applicantGenerator';
@@ -202,6 +203,7 @@ function bossTick(s: GameData, r: Rng, log: Log): void {
     cut(s.reputation >= 70 ? 1 : s.reputation < 50 ? -2 : 0, `Ruf ${Math.round(s.reputation)} %`, kpi);
     cut(s.cash < 0 ? -3 : 0, 'Bereichskasse im Minus', kpi);
     if (LV.contracts) cut(s.contracts.length >= LV.contracts ? 1 : s.contracts.length < LV.contracts - 2 ? -1.5 : 0, `Portfolio ${s.contracts.length}/${LV.contracts} Objekte`, kpi); // v1.15: Karriere-KPI
+    { const f = s.employees.find((e) => e.id === 'founder'); cut(hasRole(s, 'FOREMAN') ? 1 : 0, 'Stellvertretung (Brigadier) entlastet die Leitung', kpi); cut(f && (isSpec(f, 'COMM') || isSpec(f, 'LOGISTICS')) ? 1 : 0, 'Führungserfahrung (Spezialisierung)', kpi); } // v1.20
     const crew = crewOf(s); const tired = crew.filter((e) => e.exhaustion >= 85).length; cut(-Math.min(2, tired), tired ? `${tired} überlastete Kraft/Kräfte` : '', kpi);
     const total = Math.round(kpi.reduce((a, k) => a + k.delta, 0) * 10) / 10;
     b.trust = clamp(Math.round((b.trust + total) * 10) / 10, 0, 100); b.kpi = kpi.filter((k) => k.label);
