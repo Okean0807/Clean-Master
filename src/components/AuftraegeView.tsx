@@ -7,6 +7,8 @@ import { useGameStore } from '../store/useGameStore';
 import { ECON, chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelMinutes, visitHours } from '../engine/simulation';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { ChemPassportView } from './Passport';
+import { ReqIcons, RoomScene } from './Visuals';
+import Hint from './Hint';
 import { TIME, timeBudgetHours } from '../engine/roomModel';
 import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counterOffers';
 import { DISTRICT_LABEL } from '../engine/cityGenerator';
@@ -61,13 +63,15 @@ function OfferRow({ offer }: { offer: JobOffer }) {
   return (
     <div className="subcard p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="font-semibold">{offer.title}</div>
+        <RoomScene type={offer.serviceType} size={64} />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">{offer.title}<Hint title="Anfrage" text="Der Betrag ist der Umsatz pro Einsatz bei deinem Stundensatz. Davon gehen Lohn, Chemie und Fahrzeit ab." /></div>
           <div className="text-xs text-slate-400">{SEG[offer.segment] ?? offer.segment} · {SERVICES[offer.serviceType].label} · {district.name} ({DISTRICT_LABEL[district.incomeClass]})</div>
         </div>
         <div className="text-right"><div className="text-base font-bold text-emerald-400">≈ {eur(hours * eff)}</div><div className="text-[0.6875rem] text-slate-400">pro Einsatz · {eff.toFixed(2)} €/h</div></div>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1">
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        <ReqIcons offer={offer} ph={ph} />
         {offer.isUrgentNotdienst && <Badge tone="red">🚨 Notdienst</Badge>}
         {offer.requiresEco && <Badge tone="green">🌿 Eco</Badge>}
         {offer.requiresRki && <Badge tone="amber">✚ RKI</Badge>}
@@ -202,7 +206,7 @@ export default function AuftraegeView() {
   const [counterRes, setCounterRes] = useState<{ ok: boolean; message: string } | null>(null);
   return (
     <div className="space-y-4">
-      <PageHeader title="📋 Aufträge">So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
+      <PageHeader title="📋 Aufträge" hint="Hier nimmst du Kundenanfragen an. Wähle eine Anfrage, weise jemanden zu und gib ein Angebot ab.">So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
       <TenderPanel />
       {counterRes && (
         <div role="status" className={`flex items-start justify-between gap-2 rounded-lg border p-2.5 text-sm ${counterRes.ok ? 'border-emerald-800 bg-emerald-950/40 text-emerald-200' : 'border-rose-800 bg-rose-950/40 text-rose-200'}`}>

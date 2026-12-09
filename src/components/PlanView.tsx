@@ -7,6 +7,11 @@ import { conflicts, districtLayout, tourCompare, weekGrid } from '../engine/rout
 import type { ActiveContract, ShiftType } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
 import LoadoutPanel from './LoadoutPanel';
+import { RoomScene } from './Visuals';
+import Hint from './Hint';
+import { useUiStore } from '../store/useUiStore';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { planSubsFor, stageOf } from '../engine/guide';
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const SHIFT_ICON: Record<ShiftType, string> = { FRUEH: '🌅', TAG: '☀️', SPAET: '🌆' };
@@ -40,7 +45,7 @@ function MapPanel() {
 
   return (
     <div className="space-y-3">
-      <Card title="🗺 Stadtplan" subtitle="Stadtteile, Objekte (Punkte) und die Tour der gewählten Schicht." right={<div className="flex gap-1.5">{(['AUTO', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? '⚙️ Automatisch' : '✋ Manuell'}</button>)}</div>}>
+      <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die Tour der gewählten Schicht. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour der gewählten Schicht." right={<div className="flex gap-1.5">{(['AUTO', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? '⚙️ Automatisch' : '✋ Manuell'}</button>)}</div>}>
         <div className="mb-2 flex flex-wrap gap-1.5">
           {WD.map((d, i) => <button key={d} aria-pressed={wd === i} onClick={() => setWd(i)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${wd === i ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'} ${i === s.day % 7 ? 'font-bold underline' : ''}`}>{d}</button>)}
           <span className="mx-1 w-px bg-slate-800" />
@@ -91,7 +96,7 @@ function MapPanel() {
         <Card title={`📍 ${selD.name}${selD.isHq ? ' (Firmensitz)' : ''}`} right={<Btn size="sm" tone="ghost" onClick={() => setSel(null)}>Schließen</Btn>}>
           {byDistrict(selD.id).length === 0 ? <Empty icon="🏘">Hier gibt es noch keine Objekte.</Empty> : (
             <ul className="space-y-1.5">{byDistrict(selD.id).map((c) => { const e = emp(c.assignedEmployeeId); const st = statusOf(c, !!e); return (
-              <li key={c.id} className="subcard p-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-1"><b className="truncate">{c.offer.title}</b><Badge tone={st.tone}>{st.label}</Badge></div>
+              <li key={c.id} className="subcard p-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-1"><span className="flex min-w-0 items-center gap-2"><RoomScene type={c.offer.serviceType} size={36} /><b className="truncate">{c.offer.title}</b></span><Badge tone={st.tone}>{st.label}</Badge></div>
                 <div className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge>{SERVICES[c.offer.serviceType].label}</Badge><Badge>{SHIFT_ICON[c.offer.requiredShift]} {SHIFT_LABEL[c.offer.requiredShift]}</Badge><Badge>{c.offer.frequencyPerWeek ? c.scheduledDays.map((d) => WD[d]).join('/') : 'einmalig'}</Badge><Badge tone="sky">👷 {c.subcontractedToPartner ? 'Partner' : e?.name ?? '–'}</Badge><Badge>😊 {Math.round(c.satisfaction)} %</Badge></div></li>
             ); })}</ul>
           )}
@@ -174,11 +179,16 @@ function MonthPanel() {
 }
 
 export default function PlanView() {
-  const [sub, setSub] = useState<Sub>('map');
-  const tabs: { id: Sub; label: string }[] = [{ id: 'map', label: '🗺 Stadtplan & Tour' }, { id: 'week', label: '📅 Woche' }, { id: 'month', label: '🗓 Monat' }, { id: 'pack', label: '🎒 Rucksack & Fahrzeug' }];
+  const stage = stageOf(useGameStore((g) => g.day), useSettingsStore((x) => x.guidance));
+  const allowed = planSubsFor(stage);
+  const storeSub = useUiStore((u) => u.planSub); const goPlan = useUiStore((u) => u.goPlan);
+  const sub: Sub = allowed.includes(storeSub) ? storeSub : 'pack';
+  const setSub = (x: Sub) => goPlan(x);
+  const tabs: { id: Sub; label: string }[] = ([{ id: 'map', label: '🗺 Stadtplan & Tour' }, { id: 'week', label: '📅 Woche' }, { id: 'month', label: '🗓 Monat' }, { id: 'pack', label: '🎒 Rucksack & Fahrzeug' }] as { id: Sub; label: string }[]).filter((t) => allowed.includes(t.id));
   return (
     <div>
-      <PageHeader title="Planung">Wo arbeitet wer wann – Routen, Wochen-/Monatsplan und das Gepäck für die Einsätze.</PageHeader>
+      <PageHeader title="Planung" hint="Karte, Wochen-/Monatsplan und das Gepäck. Mit „Rucksack & Fahrzeug“ prüfst du, ob alles dabei ist.">Wo arbeitet wer wann – Routen, Wochen-/Monatsplan und das Gepäck für die Einsätze.</PageHeader>
+      {stage < 3 && <p className="mb-2 text-xs text-slate-400">🔓 Karte, Wochen- und Monatsplan schalten sich ab Tag 4 frei – bis dahin planst du im Kalender.</p>}
       <div role="tablist" className="mb-3 flex flex-wrap gap-1.5">{tabs.map((t) => <button key={t.id} role="tab" aria-selected={sub === t.id} onClick={() => setSub(t.id)} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${sub === t.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{t.label}</button>)}</div>
       {sub === 'map' && <MapPanel />}{sub === 'week' && <WeekPanel />}{sub === 'month' && <MonthPanel />}{sub === 'pack' && <LoadoutPanel />}
     </div>

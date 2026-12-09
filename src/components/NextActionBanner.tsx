@@ -1,0 +1,64 @@
+import { useGameStore } from '../store/useGameStore';
+import { useUiStore } from '../store/useUiStore';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { guideNext, stageOf, tabVisible, trafficLights, type Light, type TrafficLight, STAGE_TEXT } from '../engine/guide';
+import { Btn } from './ui';
+import Hint from './Hint';
+
+/** „Was jetzt?“ – führt durch Auftrag → Mitarbeiter → Bereitschaft → Schicht starten. */
+export function NextActionBanner() {
+  const s = useGameStore(); const setTab = useUiStore((u) => u.setTab); const goPlan = useUiStore((u) => u.goPlan);
+  const g = guideNext(s);
+  const act = () => { if (g.start) s.advanceShifts(1); else if (g.sub) goPlan(g.sub); else if (g.tab) setTab(g.tab); };
+  return (
+    <section aria-label="Was jetzt?" className="rounded-xl border border-sky-700 bg-gradient-to-br from-sky-950 to-slate-900 p-3 sm:p-4">
+      {g.urgent && (
+        <div className="mb-3 flex flex-col gap-2 rounded-lg border border-rose-700 bg-rose-950/60 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm"><b>{g.urgent.icon} Dringend: {g.urgent.title}</b><div className="text-xs text-rose-100/80">{g.urgent.text}</div></div>
+          {g.urgent.tab && <Btn size="sm" tone="danger" onClick={() => setTab(g.urgent!.tab!)}>{g.urgent.cta ?? 'Öffnen'} →</Btn>}
+        </div>
+      )}
+      <ol className="mb-3 flex items-center gap-1.5 overflow-x-auto text-[0.6875rem]" aria-label="Schritte">
+        {g.steps.map((st, i) => { const cur = st.id === g.current; return (
+          <li key={st.id} aria-current={cur ? 'step' : undefined} className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 ring-1 ${st.done ? 'bg-emerald-950 text-emerald-300 ring-emerald-800' : cur ? 'bg-sky-600 text-white ring-sky-400' : 'bg-slate-900 text-slate-400 ring-slate-700'}`}>
+            <span className="grid h-4 w-4 place-items-center rounded-full bg-black/30 text-[0.625rem] font-bold">{st.done ? '✓' : i + 1}</span>{st.label}
+          </li>
+        ); })}
+      </ol>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div><h2 className="text-base font-bold sm:text-lg">👉 {g.title}<Hint title="Was jetzt?" text="Dein nächster sinnvoller Schritt. Folge den vier Schritten, dann läuft die Schicht von selbst." /></h2><p className="text-sm text-slate-300">{g.text}</p></div>
+        <Btn size="lg" onClick={act} disabled={!!s.gameOver} className="shrink-0">{g.cta}</Btn>
+      </div>
+    </section>
+  );
+}
+
+const DOT: Record<Light, { ring: string; bg: string; sym: string; word: string }> = {
+  green: { ring: 'border-emerald-700', bg: 'bg-emerald-950/50', sym: '✔', word: 'gut' },
+  amber: { ring: 'border-amber-600', bg: 'bg-amber-950/40', sym: '▲', word: 'Achtung' },
+  red: { ring: 'border-rose-600', bg: 'bg-rose-950/50', sym: '✖', word: 'kritisch' },
+};
+function Lamp({ icon, title, hint, l, onGo, disabled }: { icon: string; title: string; hint: string; l: TrafficLight; onGo: () => void; disabled?: boolean }) {
+  const d = DOT[l.tone];
+  return (
+    <button type="button" onClick={onGo} disabled={disabled} aria-label={`${title}: ${d.word}, ${l.value}. ${l.detail}`} className={`flex min-h-[76px] flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left ${d.ring} ${d.bg} disabled:cursor-default`}>
+      <div className="flex w-full items-center justify-between text-xs text-slate-300"><span>{icon} {title}<Hint title={title} text={hint} /></span><span className="grid h-5 w-5 place-items-center rounded-full bg-black/30 text-[0.6875rem] font-bold">{d.sym}</span></div>
+      <div className="text-lg font-bold leading-tight">{l.value}</div>
+      <div className="line-clamp-2 text-[0.6875rem] text-slate-400">{l.detail}</div>
+    </button>
+  );
+}
+/** Drei Ampeln: Geld (Runway), Kunden (Zufriedenheit), Bereitschaft (Rucksack/Fahrzeug). */
+export function TrafficLights() {
+  const s = useGameStore(); const setTab = useUiStore((u) => u.setTab); const goPlan = useUiStore((u) => u.goPlan);
+  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
+  const t = trafficLights(s);
+  return (
+    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Ampeln">
+      <Lamp icon="💶" title="Geld" l={t.money} hint="Wie viele Tage deine Kasse bei laufenden Kosten reicht. Tippen öffnet die Buchhaltung." onGo={() => setTab('books')} disabled={!tabVisible('books', stage)} />
+      <Lamp icon="🤝" title="Kunden" l={t.clients} hint="Zufriedenheit deines schwächsten Kunden. Unter 45 % droht der Verlust." onGo={() => setTab('jobs')} />
+      <Lamp icon="🎒" title="Bereit" l={t.ready} hint="Sind Personal, Chemie, Schlüssel und Fahrzeug für die nächste Schicht bereit? Tippen öffnet die Prüfung." onGo={() => goPlan('pack')} />
+    </div>
+  );
+}
+export const StageNote = ({ stage }: { stage: 1 | 2 | 3 }) => stage < 3 ? <p className="text-[0.6875rem] text-slate-500">🔓 {STAGE_TEXT[stage]} Weitere Bereiche schalten sich mit den Tagen frei (Einstellungen → Spielhilfe).</p> : null;

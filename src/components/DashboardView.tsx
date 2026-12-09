@@ -5,6 +5,10 @@ import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import { scenarioGoal } from '../engine/scenarios';
 import { nextActions, runway } from '../engine/insights';
 import ShiftLiveCard from './ShiftLiveCard';
+import { NextActionBanner, StageNote, TrafficLights } from './NextActionBanner';
+import { stageOf } from '../engine/guide';
+import { useSettingsStore } from '../store/useSettingsStore';
+import Hint from './Hint';
 import { Bar, Btn, Card, Empty, StatusBadge, Stat, Term, eur, pct, type Tone } from './ui';
 
 const WEATHER = { SONNE: '☀️ Sonne', REGEN: '🌧 Regen', SCHNEE_FROST: '❄️ Schnee/Frost', STURM_GLAETTE: '🌪 Sturm/Glätte' } as const;
@@ -22,13 +26,26 @@ export default function DashboardView() {
   const actions = nextActions(s);
   const rwTone: Tone = rw.level === 'OK' ? 'green' : rw.level === 'WARN' ? 'amber' : 'red';
   const climate = Math.round(s.teamClimate);
+  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
+  const controls = (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => s.advanceShifts(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
+      <Btn onClick={() => s.advanceShifts(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
+      <Btn onClick={() => s.advanceShifts(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
+      <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
+    </div>
+  );
 
   return (
     <div className="space-y-4">
       {s.gameOver && <div className="rounded-xl border border-rose-700 bg-rose-950 p-4 text-rose-200">Game Over – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
 
+      <NextActionBanner />
+      <TrafficLights />
+      {stage < 2 && <Card title="⏱ Zeit steuern">{controls}<div className="mt-2"><StageNote stage={stage} /></div></Card>}
+
       {/* Kennzahlen */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
+      {stage >= 2 && <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : s.cash < 2000 ? 'amber' : 'green'} sub={`offene Rechnungen ${eur(pending)}${s.debt ? ` · Schulden ${eur(s.debt)}` : ''}`} />
         <Stat icon="🛟" label="Runway" value={`${rw.days} Tage`} tone={rwTone} hint="So lange reicht die Kasse bei laufenden Fixkosten ohne neue Einnahmen (offene Rechnungen zu 80 % gezählt)." sub={`Kosten ca. ${eur(rw.costs)}/Monat`}>
           <Bar value={Math.min(100, (rw.days / 90) * 100)} tone={rwTone} />
@@ -42,10 +59,10 @@ export default function DashboardView() {
         <Stat className="col-span-2 md:col-span-1" icon="👥" label="Klima im Team" value={`${climate} %`} tone={pct(climate, 60, 40)} sub={climate >= 60 ? 'gut: Qualität +' : climate >= 40 ? 'neutral' : 'schlecht: Qualität −, Kündigungen'}>
           <Bar value={climate} tone={pct(climate, 60, 40)} />
         </Stat>
-      </div>
+      </div>}
 
       {/* Nächster Schritt + Zeitsteuerung */}
-      <Card title="👉 Nächster Schritt" subtitle="Das Wichtigste jetzt – danach lässt du die Zeit weiterlaufen.">
+      {stage >= 2 && <Card title="👉 Weitere Hinweise" subtitle="Das Wichtigste jetzt – danach lässt du die Zeit weiterlaufen.">
         <div className="space-y-2">
           {actions.slice(0, 3).map((a) => (
             <div key={a.id} className={`flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${ACTION_BG[a.tone]}`}>
@@ -61,12 +78,12 @@ export default function DashboardView() {
           <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
         </div>
         <p className="mt-2 text-[0.6875rem] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>
-      </Card>
+      </Card>}
 
       {!s.gameOver && <ShiftLiveCard />}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        {stage >= 2 ? <div className="space-y-4 lg:col-span-2">
           {goal && (
             <Card title={`🎯 Szenario-Ziel: ${goal.title}`} tone={goal.done ? 'green' : 'sky'} right={goal.done ? <span className="text-sm text-emerald-400">erreicht ✔</span> : <span className="text-xs text-slate-400">{Math.round(goal.progress * 100)} %</span>}>
               <p className="mb-2 text-sm text-slate-300">{goal.description}</p>
@@ -108,7 +125,7 @@ export default function DashboardView() {
               </ul>
             )}
           </Card>
-        </div>
+        </div> : <div className="lg:col-span-2"><details className="card p-3 text-sm"><summary className="cursor-pointer">Mehr Kennzahlen anzeigen</summary><div className="mt-2 grid grid-cols-2 gap-2"><Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} /><Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} /></div></details></div>}
 
         <Card title="Ereignisprotokoll" className="h-fit">
           <ul className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-1 text-[0.8125rem] leading-snug">

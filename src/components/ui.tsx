@@ -1,3 +1,4 @@
+import Hint from './Hint';
 import type { ReactNode } from 'react';
 import { GLOSSARY } from '../data/catalog';
 import type { CustomerStatus, PricingPackageId } from '../types/game';
@@ -63,7 +64,7 @@ export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
 }
 
 export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => (
-  <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>
+  <span title={title} className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>
 );
 
 /** Kennzahl-Kachel: Wert groß, Einordnung klein, Farbe nach Status. */
@@ -86,8 +87,8 @@ export function Empty({ icon = '📭', children }: { icon?: string; children: Re
   return <div className="rounded-lg border border-dashed border-slate-700 p-4 text-center text-sm text-slate-400"><div className="mb-1 text-2xl" aria-hidden>{icon}</div>{children}</div>;
 }
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h1 className="text-lg font-bold sm:text-xl">{title}</h1>{children && <p className="max-w-xl text-xs text-slate-400">{children}</p>}</div>;
+export function PageHeader({ title, children, hint }: { title: string; children?: ReactNode; hint?: string }) {
+  return <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h1 className="text-lg font-bold sm:text-xl">{title}{hint && <Hint title={title} text={hint} />}</h1>{children && <p className="max-w-xl text-xs text-slate-400">{children}</p>}</div>;
 }
 
 // ---------- Domänen-Badges ----------

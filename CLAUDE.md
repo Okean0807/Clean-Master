@@ -71,6 +71,12 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Balance:** Leitplanke Nettomarge 4 % → **2,5 %** (versteckte Negativ-Eigenschaften, Fahrtkosten; 80-Seed-Messung ≈ 2–3 %). Verify: Marge n=24 ≈ 6 %.
 - Persistenz: alte Spielstände werden in `merge`/`migrateData` mit Defaults ergänzt.
 
+## v1.6 — Kalender, Visuals, Einsteiger-Führung (keine Änderung an der Simulation)
+- **Kalender (`engine/calendar.ts`, `CalendarView`):** `calendarEvents(s, from, to)` aggregiert Zahlungseingänge (Rechnungen), Monatsabschluss (geschätzte Kosten), Fristen (Ereignisse, Gegenangebote, Notdienst-Anfragen), Ausschreibungen, Behörden-Termine, Einsätze und neutrale Personal-Hinweise (Kinderbetreuung = kleines Ausfallrisiko, ohne Wertung). `dayCard(s, day)`: Einsätze, Personal, erwartete Ein-/Ausgaben, Risiken (Chemie, Schlüssel, Transport, Doppelbelegung, Kasse zum Abschluss); vergangene Tage lesen das Journal. Rein, mutiert nichts.
+- **Führung (`engine/guide.ts`, `NextActionBanner`):** `stageOf(day, guidance)` (Progressive Disclosure: AUTO Tag 1 / 2–3 / ab 4; EINSTEIGER 3/7; VOLL), `TAB_STAGE`/`tabVisible`/`planSubsFor`; `shiftGear` (Gepäck pro Stopp, gleiche Logik wie `runVisit`), `readiness`, `trafficLights` (Geld/Kunden/Bereit), `guideNext` (Auftrag → Mitarbeiter → Bereitschaft → Start; Dringendes zuerst), `moodOf`. Einstellung `guidance` (Spielhilfe) in `useSettingsStore`.
+- **Visuals (`components/Visuals.tsx`, `Hint.tsx`):** `RoomScene` (SVG je ServiceType), `ReqIcons`, `PhScale`, `NoiseGauge`, `SectorChip`, `Avatar` (Stimmung aus Erschöpfung/Moral, nur enthüllte Negativ-Eigenschaften als Plakette), `BackpackSvg`/`VehicleSvg`; `Hint` = „?“-Karte am Bildschirmrand. `LoadoutPanel`: Schicht-Check mit fehlenden Teilen, „Doch einpacken“/„Alles ergänzen“ (`topUpLoad`, `missingItems`).
+- Stufe 1 blendet Detail-Kennzahlen, Personal/Lager/Büro/Buchhaltung/Markt aus; Planung zeigt nur „Rucksack & Fahrzeug“ (manuelles Packen/Routen ab Stufe 3). `Badge` bricht lange Texte um (Mobile-Overflow).
+
 ## Roadmap (offen)
 1. Gerät/Tuchwechsel und Raum-Reihenfolge als Spieler-Entscheidung statt Zufall/Priorität. Mehrere Fahrzeuge gleichzeitig mit festen Fahrern/Crews.
 2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Gegenangebote auch bei Ausschreibungen/Vertragsverlängerung.

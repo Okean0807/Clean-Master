@@ -1,6 +1,6 @@
 import './nodeShim';
 /* Headless-Bot-Test: `npm run test:bot`. Wirft bei Fehlern (Exit-Code ≠ 0). Nicht Teil des App-Bundles. */
-import type { ChemicalBrandId, PhGroup } from '../types/game';
+import type { ChemicalBrandId, JobOffer, PhGroup } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEM_STARTER_LITERS, COMPETITORS, MACHINE_CATALOG, marketRate, recommendedPh } from '../data/catalog';
 import { generateCity } from './cityGenerator';
@@ -24,6 +24,9 @@ import { revealTraits } from './simulation';
 import { planTour, tourCompare, dueContracts, districtLayout, weekGrid, conflicts } from './routing';
 import { autoPack, backpackCap, checkGear, usage, VEHICLE_CAP, fits, needsKey, type VisitNeeds } from './loadout';
 import { migrateData, exportJson, parseImport, saveToSlot, readSlots, deleteSlot, loadSlot, dataOf } from '../store/saves';
+import { stageOf, tabVisible, planSubsFor, guideNext, readiness, trafficLights, shiftGear, moodOf } from './guide';
+import { calendarEvents, dayCard, worstRisk } from './calendar';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { counterOptions, counterTerms, maybeCounter, resolveCounter } from './counterOffers';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -657,6 +660,83 @@ console.log('3e) v1.5: Bewerber-Eigenschaften, Spielstände, Routen, Rucksack');
   assert(s2.employees.find((e) => e.id === keyEmp.id)!.revealedTraits.includes('SCHLUESSEL_SCHUSSEL'), 'Schlüssel-Schussel wird durch vergessenen Schlüssel enthüllt');
   assert(s2.log.some((l) => l.text.includes('Schlüssel')), 'Log nennt den vergessenen Schlüssel');
   ok('Rucksack & Fahrzeug: Kapazität, Auto-Pack, Strafen bei fehlendem Gepäck, Schlüssel-Schussel');
+}
+
+console.log('3f) v1.6: Kalender, Einsteiger-Führung, Bereitschaft, Ampeln');
+{
+  const base = freshState(); const ds = base.setup!.districts;
+  const emps = base.employees.filter((e) => e.id !== 'founder');
+  const mkOffer = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET' = 'FRUEH') => ({ ...generateOffer(mulberry32(300 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 });
+  const mk = (i: number, e = emps[0]) => makeContract(base, mkOffer(i), { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
+
+  // ---- Stufen (Progressive Disclosure) ----
+  assert(stageOf(0, 'AUTO') === 1 && stageOf(1, 'AUTO') === 2 && stageOf(2, 'AUTO') === 2 && stageOf(3, 'AUTO') === 3, 'AUTO: Tag 1 = Stufe 1, Tag 2–3 = 2, ab Tag 4 = 3');
+  assert(stageOf(0, 'VOLL') === 3 && stageOf(2, 'EINSTEIGER') === 1 && stageOf(5, 'EINSTEIGER') === 2 && stageOf(7, 'EINSTEIGER') === 3, 'VOLL / EINSTEIGER');
+  assert(tabVisible('jobs', 1) && !tabVisible('store', 1) && tabVisible('store', 2) && !tabVisible('market', 2) && tabVisible('market', 3) && tabVisible('events', 1, true), 'Tab-Freischaltung');
+  assert(planSubsFor(1).join() === 'pack' && planSubsFor(3).length === 4, 'Planung: Stufe 1 nur Bereitschaft');
+  assert(useSettingsStore.getState().guidance === 'AUTO', 'Einstellung „Spielhilfe“ hat Standardwert');
+
+  // ---- „Was jetzt?“ ----
+  let g = guideNext({ ...base, contracts: [] });
+  assert(g.current === 'order' && g.steps.length === 4 && g.tab === 'jobs', 'ohne Vertrag: Auftrag wählen');
+  const c1 = mk(0); const gNoEmp = guideNext({ ...base, contracts: [{ ...c1, assignedEmployeeId: 'weg' }] });
+  assert(gNoEmp.current === 'staff', 'Vertrag ohne gültigen Mitarbeiter: Personal');
+  const sOk: GameData = { ...base, contracts: [c1] };
+  g = guideNext(sOk); assert(g.current === 'start' && g.start === true, `bereit: Schicht starten (${g.current})`);
+  const sNoChem: GameData = { ...sOk, chemicals: [] };
+  g = guideNext(sNoChem); assert(g.current === 'ready' && g.sub === 'pack' && readiness(sNoChem).level === 'KRITISCH', 'Chemie leer: Bereitschaft prüfen');
+  assert(g.steps.findIndex((x) => !x.done) === 2, 'Schritte: Auftrag ✓, Mitarbeiter ✓, Bereitschaft offen');
+
+  // ---- Ampeln ----
+  let tl = trafficLights(sOk);
+  assert(tl.money.tone === 'green' && tl.ready.tone === 'green' && tl.clients.tone === 'green', 'Ampeln grün im Normalzustand');
+  tl = trafficLights({ ...sOk, cash: 100, contracts: [{ ...c1, satisfaction: 30 }], chemicals: [] });
+  assert(tl.money.tone === 'red' && tl.clients.tone === 'red' && tl.clients.contractId === c1.id && tl.ready.tone === 'red', 'Ampeln rot bei Geldnot, unzufriedenem Kunden, fehlender Chemie');
+
+  // ---- Bereitschaft: Gepäck manuell ----
+  const sMan: GameData = { ...sOk, packMode: 'MANUAL', loadouts: {} };
+  const rdMan = readiness(sMan); assert(rdMan.level === 'KRITISCH' && rdMan.issues.some((i) => /Schlüssel/.test(i.text)), 'manuell, leeres Gepäck: Schlüssel fehlt (kritisch)');
+  const gearsMan = shiftGear(sMan); assert(gearsMan[0].missing.length >= 4, `missingItems listet fehlende Teile (${gearsMan[0].missing.map((m) => m.kind).join(',')})`);
+  useGameStore.setState({ ...sMan }); const tu = useGameStore.getState().topUpLoad();
+  assert(tu.ok && readiness(dataOf(useGameStore.getState())).level === 'OK', `„Alles ergänzen“ macht bereit (${tu.message})`);
+  useGameStore.getState().resetGame();
+
+  // ---- Kalender ----
+  const inv = { id: 'i1', clientName: 'Zahler GmbH', amountNet: 1000, vatAmount: 190, dueDay: 5, segment: 'KLEINGEWERBE' as const };
+  const urgent = { ...mkOffer(5), isUrgentNotdienst: true, expiresInDays: 2 };
+  const pub = (() => { let o: JobOffer = mkOffer(6); for (let k = 0; k < 200 && !isPublicTender(o); k++) o = { ...generateOffer(mulberry32(900 + k), ds), expiresInDays: 4 }; return o; })();
+  const mom = { ...emps[0], childrenCount: 2, hasFamily: true };
+  const sc: GameData = { ...base, employees: [base.employees[0], mom, ...emps.slice(1)], contracts: [mk(1, mom)], invoices: [inv], offers: [urgent, pub], day: 3, packMode: 'AUTO' };
+  const snap = JSON.stringify(sc);
+  const ev = calendarEvents(sc, 0, 40);
+  assert(JSON.stringify(sc) === snap, 'Kalender verändert den Zustand nicht');
+  const inc = ev.find((e) => e.kind === 'INCOME'); assert(inc && inc.day === 5 && Math.round(inc.amount!) === 1190, 'Zahlungseingang am Fälligkeitstag inkl. USt');
+  const me = ev.filter((e) => e.kind === 'MONTH_END'); assert(me.length === 1 && me[0].day === 30 && me[0].amount! < 0, 'Monatsabschluss (Tag 30) als Ausgabe');
+  assert(ev.some((e) => e.kind === 'URGENT' && e.day === 5 && /Notdienst/.test(e.label)), 'Notdienst-Frist');
+  if (isPublicTender(pub)) assert(ev.some((e) => e.kind === 'TENDER' && e.day === 7), 'Ausschreibungs-Frist');
+  const staffEv = ev.filter((e) => e.kind === 'STAFF'); assert(staffEv.length > 0 && staffEv.every((e) => /Kinderbetreuung/.test(e.label) && !/besser|schlechter|Bonus|zuverlässiger/i.test(e.label)), 'Personal-Hinweis neutral (Betreuung, keine Wertung)');
+  assert(!calendarEvents({ ...sc, employees: base.employees }, 0, 10).some((e) => e.kind === 'STAFF'), 'ohne Kinder keine Betreuungs-Hinweise');
+  assert(ev.every((e) => e.day >= 0 && e.day <= 40) && ev.every((e, i) => i === 0 || ev[i - 1].day <= e.day), 'Ereignisse sortiert und im Bereich');
+
+  // Tageskarte
+  const dc = dayCard({ ...sc, chemicals: [] }, 5);
+  assert(dc.visits.length === 1 && dc.staff.length === 1 && Math.round(dc.income) === 1190 && dc.billing > 0, 'Tageskarte: Einsätze, Personal, Einnahmen');
+  assert(dc.risks.some((r) => r.level === 'HOCH' && /Chemie/.test(r.text)), 'Tageskarte: Chemie-Risiko');
+  assert(dc.risks.some((r) => /Kinderbetreuung/.test(r.text) && r.level === 'INFO'), 'Tageskarte: Betreuung nur als Info');
+  const dcM = dayCard({ ...sc, packMode: 'MANUAL', loadouts: {} }, 4); assert(dcM.risks.some((r) => /Schlüssel nicht eingepackt/.test(r.text)), 'Tageskarte: Schlüssel nicht eingepackt (manuell)');
+  const dc30 = dayCard(sc, 30); assert(dc30.expense > 0 && dc30.events.some((e) => e.kind === 'MONTH_END'), 'Tageskarte am Abschluss: Ausgaben');
+  const dcPast = dayCard({ ...sc, ledger: [{ tick: 3, day: 2, shift: 'FRUEH', m: 0, cat: 'REV_INVOICE', label: 'x', amount: 400 }, { tick: 4, day: 2, shift: 'TAG', m: 0, cat: 'WAGES', label: 'y', amount: -150 }] }, 2);
+  assert(dcPast.past && dcPast.income === 400 && dcPast.expense === 150, 'Rückblick-Tag liest das Journal');
+  assert(worstRisk(dc.risks) === 'HOCH' && worstRisk([]) === null, 'worstRisk');
+
+  // Avatar-Stimmung
+  assert(moodOf({ exhaustion: 90, morale: 80 }) === 'UEBERLASTET' && moodOf({ exhaustion: 65, morale: 80 }) === 'MUEDE' && moodOf({ exhaustion: 10, morale: 90 }) === 'GLUECKLICH' && moodOf({ exhaustion: 10, morale: 10 }) === 'FRUSTRIERT', 'Avatar-Stimmung folgt Erschöpfung/Moral');
+
+  // ---- Invarianten aus v1.5 bleiben: Ledger-Summe = Kassenänderung ----
+  let sl: GameData = { ...sOk, cash: 60000, ledger: [] }; const r3 = mulberry32(5);
+  for (let i = 0; i < 90; i++) sl = advanceShift(sl, r3);
+  assert(Math.abs(sl.ledger.reduce((a, e) => a + e.amount, 0) - (sl.cash - 60000)) < 1, 'Ledger-Invariante gilt weiter');
+  ok('Stufen, „Was jetzt?“, Ampeln, Bereitschaft, Kalender, Tageskarte, Avatar, Ledger-Invariante');
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

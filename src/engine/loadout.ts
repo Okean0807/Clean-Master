@@ -53,7 +53,7 @@ export interface VisitNeeds { contractId: string; chemRef: string; chemLiters: n
 function add(l: Loadout, it: LoadItem) { const ex = l.find((x) => x.kind === it.kind && x.ref === it.ref); if (ex) ex.qty += it.qty; else l.push({ ...it }); }
 
 /** Reihenfolge der Dringlichkeit: Schlüssel/PSA (Einsatz scheitert), Chemie, Tücher, Gerät, Werkzeug. */
-function itemsFor(n: VisitNeeds, ms: MachineItem[]): { item: LoadItem; where: 'BODY' | 'CAR' }[] {
+export function itemsFor(n: VisitNeeds, ms: MachineItem[]): { item: LoadItem; where: 'BODY' | 'CAR' }[] {
   const out: { item: LoadItem; where: 'BODY' | 'CAR' }[] = [];
   if (n.key) out.push({ item: { kind: 'KEY', ref: n.contractId, qty: 1 }, where: 'BODY' });
   if (n.psa) out.push({ item: { kind: 'PSA', ref: 'set', qty: 1 }, where: 'BODY' });
@@ -108,4 +108,14 @@ export function consume(l: Loadout, n: VisitNeeds, used: { chem: number }): Load
   const take = (kind: LoadKind, ref: string, q: number) => { const it = out.find((x) => x.kind === kind && x.ref === ref); if (it) it.qty = Math.max(0, Math.round((it.qty - q) * 100) / 100); };
   take('CHEM', n.chemRef, used.chem); n.colors.forEach((c) => take('CLOTH', c, 1));
   return out.filter((x) => x.qty > 0);
+}
+
+/** Fehlende Teile für einen Einsatz (mit der Menge, die einzupacken ist) – Grundlage für „Doch noch einpacken“. */
+export function missingItems(n: VisitNeeds, body: Loadout, car: Loadout, ms: MachineItem[]): LoadItem[] {
+  const out: LoadItem[] = [];
+  for (const { item } of itemsFor(n, ms)) {
+    const need = item.kind === 'CHEM' ? n.chemLiters : item.kind === 'CLOTH' ? 1 : 1;
+    if (carried(item.kind, item.ref, body, car) < need - 1e-9) out.push(item);
+  }
+  return out;
 }

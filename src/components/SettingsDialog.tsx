@@ -1,4 +1,4 @@
-import { ACCENT_LABEL, FONT_LABEL, SIZE_LABEL, THEME_LABEL, useSettingsStore, type AccentId, type FontFamilyId, type FontSizeId, type ThemeId } from '../store/useSettingsStore';
+import { GUIDANCE_LABEL, ACCENT_LABEL, FONT_LABEL, SIZE_LABEL, THEME_LABEL, useSettingsStore, type GuidanceId, type AccentId, type FontFamilyId, type FontSizeId, type ThemeId } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
 import Dialog from './Dialog';
 import { Btn } from './ui';
@@ -20,6 +20,11 @@ export default function SettingsDialog() {
   const setDialog = useUiStore((s) => s.setDialog);
   return (
     <Dialog title="⚙️ Einstellungen" onClose={() => setDialog(null)}>
+      <fieldset className="mb-4">
+        <legend className="label">Spielhilfe (Freischaltung der Bereiche)</legend>
+        <div className="flex flex-wrap gap-1.5">{(Object.keys(GUIDANCE_LABEL) as GuidanceId[]).map((k) => <button key={k} type="button" aria-pressed={st.guidance === k} onClick={() => st.set({ guidance: k })} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${st.guidance === k ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700 hover:bg-slate-800'}`}>{GUIDANCE_LABEL[k].label}</button>)}</div>
+        <p className="mt-1 text-xs text-slate-400">{GUIDANCE_LABEL[st.guidance].hint}. „Alles sofort“ ist für Fortgeschrittene.</p>
+      </fieldset>
       <Choice<FontFamilyId> label="Schriftart" value={st.font} options={FONT_LABEL} onChange={(font) => st.set({ font })} />
       <Choice<FontSizeId> label="Textgröße" value={st.size} options={SIZE_LABEL} onChange={(size) => st.set({ size })} />
       <Choice<ThemeId> label="Farbschema / Hintergrund" value={st.theme} options={THEME_LABEL} onChange={(theme) => st.set({ theme })} />

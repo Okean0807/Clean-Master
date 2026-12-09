@@ -26,7 +26,7 @@ export default function BuchhaltungView() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="📒 Buchhaltung">Jeder Euro, der ein- oder ausgeht, steht hier im Journal – nach Kategorie und Zeitraum. Offene Rechnungen sind noch kein Geld auf dem Konto.</PageHeader>
+      <PageHeader title="📒 Buchhaltung" hint="Zeigt jeden Euro, der rein- oder rausgeht. So siehst du, wo dein Geld bleibt.">Jeder Euro, der ein- oder ausgeht, steht hier im Journal – nach Kategorie und Zeitraum. Offene Rechnungen sind noch kein Geld auf dem Konto.</PageHeader>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Stat icon="💶" label="Liquidität (Kasse)" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} sub={s.debt > 0 ? `Schulden ${eur(s.debt)}` : 'schuldenfrei'} />

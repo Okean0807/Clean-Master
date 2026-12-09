@@ -5,9 +5,15 @@ export type FontFamilyId = 'standard' | 'lesbar' | 'mono';
 export type FontSizeId = 'klein' | 'standard' | 'gross' | 'sehr_gross';
 export type ThemeId = 'graphit' | 'blau' | 'hell' | 'kontrast';
 export type AccentId = 'emerald' | 'blau' | 'amber' | 'violett' | 'koralle';
-export interface Settings { font: FontFamilyId; size: FontSizeId; theme: ThemeId; accent: AccentId }
+export type GuidanceId = 'AUTO' | 'EINSTEIGER' | 'VOLL';
+export interface Settings { font: FontFamilyId; size: FontSizeId; theme: ThemeId; accent: AccentId; guidance: GuidanceId }
 
-export const DEFAULT_SETTINGS: Settings = { font: 'standard', size: 'standard', theme: 'graphit', accent: 'emerald' };
+export const DEFAULT_SETTINGS: Settings = { font: 'standard', size: 'standard', theme: 'graphit', accent: 'emerald', guidance: 'AUTO' };
+export const GUIDANCE_LABEL: Record<GuidanceId, { label: string; hint: string }> = {
+  AUTO: { label: 'Schrittweise (empfohlen)', hint: 'Tag 1: Basis · Tag 2–3: Team & Lager · ab Tag 4: alles' },
+  EINSTEIGER: { label: 'Einsteiger (langsamer)', hint: 'Basis bis Tag 3, Team & Lager bis Tag 7, danach alles' },
+  VOLL: { label: 'Alles sofort', hint: 'Alle Bereiche von Anfang an' },
+};
 export const FONT_LABEL: Record<FontFamilyId, string> = { standard: 'Standard-UI', lesbar: 'Groß & gut lesbar (serifenlos)', mono: 'Monospace' };
 export const SIZE_LABEL: Record<FontSizeId, string> = { klein: 'Klein', standard: 'Standard', gross: 'Groß', sehr_gross: 'Sehr groß' };
 export const THEME_LABEL: Record<ThemeId, string> = { graphit: 'Dunkles Graphit', blau: 'Tiefes Blau', hell: 'Helles Tageslicht', kontrast: 'Hoher Kontrast' };
@@ -29,7 +35,7 @@ export const useSettingsStore = create<Settings & { set: (p: Partial<Settings>) 
     (set) => ({ ...DEFAULT_SETTINGS, set: (p) => set(p), reset: () => set({ ...DEFAULT_SETTINGS }) }),
     {
       name: 'clean-master-settings-v1',
-      partialize: (s) => ({ font: s.font, size: s.size, theme: s.theme, accent: s.accent }) as never,
+      partialize: (s) => ({ font: s.font, size: s.size, theme: s.theme, accent: s.accent, guidance: s.guidance }) as never,
       merge: (persisted, current) => ({ ...current, ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) }),
     },
   ),

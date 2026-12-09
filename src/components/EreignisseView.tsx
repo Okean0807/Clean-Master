@@ -11,7 +11,7 @@ export default function EreignisseView() {
   const events = [...s.events].sort((a, b) => a.expiresDay - b.expiresDay);
   return (
     <div>
-      <PageHeader title="⚖️ Ereignisse & Entscheidungen">Jede Entscheidung hat Folgen für Kasse 💶, Ruf ⭐ und Team 👥. Unbeantwortete Ereignisse laufen ab – dann greift die schlechteste Reaktion.</PageHeader>
+      <PageHeader title="⚖️ Ereignisse & Entscheidungen" hint="Beschwerden, Kontrollen und Gespräche. Antwortest du nicht rechtzeitig, passiert die schlechteste Option.">Jede Entscheidung hat Folgen für Kasse 💶, Ruf ⭐ und Team 👥. Unbeantwortete Ereignisse laufen ab – dann greift die schlechteste Reaktion.</PageHeader>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {events.length === 0 && <Card><Empty icon="✅">Keine offenen Ereignisse. Beschwerden, Behördenkontrollen und Mitarbeitergespräche erscheinen hier.</Empty></Card>}

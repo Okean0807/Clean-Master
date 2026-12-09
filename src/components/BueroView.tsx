@@ -10,7 +10,7 @@ export default function BueroView() {
   const pc = !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC');
   return (
     <div>
-      <PageHeader title="🏢 Standort & Büro">Investitionen kosten sofort Geld, zahlen sich aber über Qualität, Wegezeit oder neue Anfragen aus.</PageHeader>
+      <PageHeader title="🏢 Standort & Büro" hint="Hier kaufst du Fahrzeuge, Module, Werbung und Büropersonal. Das kostet jetzt Geld und zahlt sich später aus.">Investitionen kosten sofort Geld, zahlen sich aber über Qualität, Wegezeit oder neue Anfragen aus.</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Standort: ${s.hq ? HQ_PREMISES[s.hq.premiseType].label : ''}`} subtitle="Einmalige Module für deinen Firmensitz.">
           <ul className="space-y-1.5">

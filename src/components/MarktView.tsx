@@ -13,7 +13,7 @@ export default function MarktView() {
   const firms = liveCompetitors(s);
   return (
     <div>
-      <PageHeader title="🏆 Konkurrenz & Übernahmen (M&A)">Übernommene Firmen scheiden aus Ausschreibungen aus, liefern 50 % ihres Monatsgewinns und arbeiten als <Term k="Subunternehmer" /> für nur 10 % Abzug. Dumping-Firmen zu kaufen schadet dem Ruf.</PageHeader>
+      <PageHeader title="🏆 Konkurrenz & Übernahmen (M&A)" hint="Hier siehst du die Konkurrenz und kannst Firmen kaufen. Für Fortgeschrittene.">Übernommene Firmen scheiden aus Ausschreibungen aus, liefern 50 % ihres Monatsgewinns und arbeiten als <Term k="Subunternehmer" /> für nur 10 % Abzug. Dumping-Firmen zu kaufen schadet dem Ruf.</PageHeader>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {firms.map((f) => {
           const base = COMPETITORS.find((x) => x.id === f.id)!;

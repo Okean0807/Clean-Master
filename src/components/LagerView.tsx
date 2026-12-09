@@ -15,7 +15,7 @@ export default function LagerView() {
   const hasTransporter = s.fleet.some((v) => v.canCarryHeavyMachines);
   return (
     <div>
-      <PageHeader title="📦 Lager & Geräte">Leeres Chemie-Lager kostet Qualität (−30 %) und Tempo. Geräte beschleunigen passende Leistungen, verschleißen aber und können ausfallen.</PageHeader>
+      <PageHeader title="📦 Lager & Geräte" hint="Chemie und Maschinen. Ist die Chemie leer, leidet die Qualität.">Leeres Chemie-Lager kostet Qualität (−30 %) und Tempo. Geräte beschleunigen passende Leistungen, verschleißen aber und können ausfallen.</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="🧴 Chemie-Lager" subtitle="Verbrauch je Einsatz = m² × Verschmutzung ÷ Verdünnung.">
           {s.chemicals.length === 0 && <Empty icon="🪣">Lager leer – kaufe unten Chemie ein.</Empty>}

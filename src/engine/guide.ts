@@ -1,0 +1,108 @@
+/** v1.6 Einsteiger-Führung: Stufen (Progressive Disclosure), Bereitschaft, Ampeln, „Was jetzt?“. Rein, ohne Mutation. */
+import type { ActiveContract, Employee } from '../types/game';
+import type { GameData } from '../types/state';
+import type { TabId, PlanSub } from '../store/useUiStore';
+import type { GuidanceId } from '../store/useSettingsStore';
+import { buildNeeds } from './simulation';
+import { tourFor } from './routing';
+import { VEHICLE_CAP, autoPack, backpackCap, checkGear, holderKey, missingItems, type GearCheck, type LoadItem, type Loadout, type VisitNeeds } from './loadout';
+import { nextActions, runway, type NextAction } from './insights';
+
+export type Stage = 1 | 2 | 3;
+/** Ab welchem Tag welche Stufe gilt. AUTO: Tag 1 = 1, Tag 2–3 = 2, ab Tag 4 = 3. */
+export function stageOf(day: number, g: GuidanceId = 'AUTO'): Stage {
+  if (g === 'VOLL') return 3;
+  const [a, b] = g === 'EINSTEIGER' ? [3, 7] : [1, 3];
+  return day < a ? 1 : day < b ? 2 : 3;
+}
+export const TAB_STAGE: Record<TabId, Stage> = { dash: 1, jobs: 1, events: 1, cal: 1, plan: 1, staff: 2, store: 2, office: 2, books: 2, market: 3 };
+export const STAGE_TEXT: Record<Stage, string> = { 1: 'Basis: Auftrag annehmen, Schicht starten.', 2: 'Team, Lager und Büro sind freigeschaltet.', 3: 'Alles freigeschaltet: Logistik, Tender, Analyse.' };
+export const tabVisible = (t: TabId, stage: Stage, hasEvents = false) => TAB_STAGE[t] <= stage || (t === 'events' && hasEvents);
+export const planSubsFor = (stage: Stage): PlanSub[] => (stage >= 3 ? ['map', 'week', 'month', 'pack'] : ['pack']);
+
+export interface StopGear { contract: ActiveContract; emp: Employee | undefined; needs: VisitNeeds | null; check: GearCheck | null; missing: LoadItem[]; body: Loadout; car: Loadout; vehicleId: string | null }
+/** Gepäck-Zustand aller Stopps der nächsten Schicht (gleiche Logik wie in `runVisit`). */
+export function shiftGear(s: GameData): StopGear[] {
+  return tourFor(s).order.map((c, i) => {
+    const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
+    if (!emp) return { contract: c, emp, needs: null, check: null, missing: [], body: [], car: [], vehicleId: null };
+    const veh = s.fleet.length ? s.fleet[i % s.fleet.length] : null;
+    const machineId = c.assignedMachineId && s.machines.find((m) => m.id === c.assignedMachineId && !m.brokenDown) ? c.assignedMachineId : null;
+    const needs = buildNeeds(s, c, emp, machineId);
+    let body: Loadout, car: Loadout;
+    if (s.packMode === 'MANUAL') { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
+    else { const pk = autoPack([needs], backpackCap(emp), veh ? VEHICLE_CAP[veh.vehicleClass] : null, s.machines); body = pk.body; car = pk.car; }
+    return { contract: c, emp, needs, check: checkGear(needs, body, car), missing: missingItems(needs, body, car, s.machines), body, car, vehicleId: veh?.id ?? null };
+  });
+}
+
+export interface Readiness { level: 'OK' | 'WARN' | 'KRITISCH'; issues: { text: string; sev: 'WARN' | 'KRITISCH' }[]; stops: number }
+/** Bereitschaft für die nächste Schicht: Personal, Chemie, Geräte, Gepäck, Fahrzeug. */
+export function readiness(s: GameData): Readiness {
+  const issues: Readiness['issues'] = [];
+  const gears = shiftGear(s);
+  for (const g of gears) {
+    const t = g.contract.offer.title;
+    if (!g.emp) { issues.push({ text: `${t}: kein Mitarbeiter`, sev: 'KRITISCH' }); continue; }
+    if (g.emp.exhaustion >= 95) issues.push({ text: `${g.emp.name} ist erschöpft (${t})`, sev: 'KRITISCH' });
+    else if (g.emp.exhaustion >= 80) issues.push({ text: `${g.emp.name} ist sehr müde (${t})`, sev: 'WARN' });
+    const stock = s.chemicals.find((x) => x.brandId === g.contract.selectedBrand && x.phGroup === g.contract.selectedPh)?.litersRemaining ?? 0;
+    if (g.needs && stock < g.needs.chemLiters) issues.push({ text: `${t}: Chemie im Lager leer`, sev: 'KRITISCH' });
+    else if (g.needs && stock < g.needs.chemLiters * 2) issues.push({ text: `${t}: Chemie wird knapp`, sev: 'WARN' });
+    if (g.contract.assignedMachineId && s.machines.find((m) => m.id === g.contract.assignedMachineId)?.brokenDown) issues.push({ text: `${t}: Gerät defekt`, sev: 'WARN' });
+    for (const x of g.check?.issues ?? []) issues.push({ text: `${t}: ${x}`, sev: /Schlüssel|PSA/.test(x) ? 'KRITISCH' : 'WARN' });
+  }
+  if (gears.length && s.fleet.some((v) => v.condition < 25)) issues.push({ text: 'Fahrzeug stark verschlissen (Pannenrisiko)', sev: 'WARN' });
+  const level = issues.some((i) => i.sev === 'KRITISCH') ? 'KRITISCH' : issues.length ? 'WARN' : 'OK';
+  return { level, issues, stops: gears.length };
+}
+
+export type Mood = 'FIT' | 'GLUECKLICH' | 'MUEDE' | 'UEBERLASTET' | 'FRUSTRIERT';
+/** Stimmung für den Avatar aus Erschöpfung und Moral. */
+export function moodOf(e: Pick<Employee, 'exhaustion' | 'morale'>): Mood {
+  if (e.exhaustion >= 85) return 'UEBERLASTET';
+  if (e.morale < 30) return 'FRUSTRIERT';
+  if (e.exhaustion >= 60) return 'MUEDE';
+  return e.morale >= 70 && e.exhaustion < 40 ? 'GLUECKLICH' : 'FIT';
+}
+
+export type Light = 'green' | 'amber' | 'red';
+export interface TrafficLight { tone: Light; value: string; detail: string; tab: TabId; sub?: PlanSub; contractId?: string }
+const toneOf = (l: 'OK' | 'WARN' | 'KRITISCH'): Light => (l === 'OK' ? 'green' : l === 'WARN' ? 'amber' : 'red');
+/** Drei Ampeln für die Startseite: Geld, Kunden, Bereitschaft. */
+export function trafficLights(s: GameData): { money: TrafficLight; clients: TrafficLight; ready: TrafficLight } {
+  const rw = runway(s);
+  const own = s.contracts.filter((c) => !c.subcontractedToPartner || true);
+  const worst = [...own].sort((a, b) => a.satisfaction - b.satisfaction)[0];
+  const trouble = s.events.some((e) => e.kind === 'COMPLAINT') || s.poaching.length > 0;
+  const ct: Light = worst && worst.satisfaction < 45 ? 'red' : trouble || (worst && worst.satisfaction < 65) ? 'amber' : 'green';
+  const rd = readiness(s);
+  return {
+    money: { tone: toneOf(rw.level), value: `${rw.days} Tage`, detail: rw.level === 'OK' ? 'Kasse reicht komfortabel' : rw.level === 'WARN' ? 'Kasse wird knapp' : 'Kasse reicht kaum noch', tab: 'books' },
+    clients: { tone: ct, value: worst ? `${Math.round(worst.satisfaction)} %` : '–', detail: !worst ? 'Noch keine Kunden' : ct === 'green' ? 'Kunden sind zufrieden' : `Schwächster: ${worst.offer.clientName}`, tab: 'jobs', contractId: worst?.id },
+    ready: { tone: toneOf(rd.level), value: rd.stops ? (rd.level === 'OK' ? 'bereit' : `${rd.issues.length} Hinweis(e)`) : 'frei', detail: rd.stops ? (rd.issues[0]?.text ?? 'Rucksack & Fahrzeug passen') : 'Keine Einsätze in der nächsten Schicht', tab: 'plan', sub: 'pack' },
+  };
+}
+
+export interface GuideStep { id: 'order' | 'staff' | 'ready' | 'start'; label: string; done: boolean }
+export interface GuideNext { steps: GuideStep[]; current: GuideStep['id']; title: string; text: string; cta: string; tab?: TabId; sub?: PlanSub; start?: boolean; urgent?: NextAction }
+/** „Was jetzt?“: führt durch den Schichtzyklus Auftrag → Mitarbeiter → Bereitschaft → Start. Dringendes hat Vorrang. */
+export function guideNext(s: GameData): GuideNext {
+  const hasC = s.contracts.length > 0;
+  const staffed = hasC && s.contracts.every((c) => c.subcontractedToPartner || !!s.employees.find((e) => e.id === c.assignedEmployeeId));
+  const rd = readiness(s);
+  const ready = hasC && rd.level !== 'KRITISCH';
+  const steps: GuideStep[] = [
+    { id: 'order', label: 'Auftrag wählen', done: hasC },
+    { id: 'staff', label: 'Mitarbeiter zuweisen', done: staffed },
+    { id: 'ready', label: 'Bereitschaft prüfen', done: ready && staffed },
+    { id: 'start', label: 'Schicht starten', done: false },
+  ];
+  const urgent = nextActions(s).find((a) => a.tone === 'red' && a.id !== 'first' && a.id !== 'noemp');
+  const cur = steps.find((x) => !x.done)!.id;
+  const base = { steps, current: cur, urgent };
+  if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne „Aufträge“, nimm eine Anfrage in deiner Nähe, weise dich selbst zu und gib ein Angebot ab.', cta: 'Zu den Anfragen', tab: 'jobs' };
+  if (cur === 'staff') return { ...base, title: 'Weise einen Mitarbeiter zu', text: 'Ohne Mitarbeiter fällt der Einsatz aus. Stelle jemanden ein – oder übernimm ihn selbst.', cta: 'Zum Personal', tab: 'staff' };
+  if (cur === 'ready') return { ...base, title: 'Prüfe die Bereitschaft', text: rd.issues[0]?.text ? `${rd.issues[0].text} – kläre das vor dem Start.` : 'Prüfe Rucksack, Chemie und Fahrzeug für die nächste Schicht.', cta: 'Bereitschaft öffnen', tab: 'plan', sub: 'pack' };
+  return { ...base, title: 'Starte die Schicht', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : 'Heute steht in dieser Schicht nichts an – lass die Zeit weiterlaufen.', cta: '▶ Schicht starten', start: true };
+}

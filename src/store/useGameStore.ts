@@ -9,7 +9,8 @@ import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
 import { advanceShift, buildNeeds, firmSubCut, SHIFTS } from '../engine/simulation';
 import { planTour } from '../engine/routing';
-import { autoPack, backpackCap, fits, holderKey, VEHICLE_CAP, type LoadItem, type Loadout } from '../engine/loadout';
+import { shiftGear } from '../engine/guide';
+import { autoPack, backpackCap, fits, holderKey, missingItems, VEHICLE_CAP, type LoadItem, type Loadout } from '../engine/loadout';
 import { pushLedger } from '../engine/ledger';
 import { maybeCounter, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
@@ -79,6 +80,7 @@ interface GameActions {
   removeLoad: (holder: string, index: number) => void;
   clearLoad: (holder: string) => void;
   serviceVehicle: (id: string) => ActionResult;
+  topUpLoad: () => ActionResult;
 }
 export type GameStore = GameData & GameActions;
 
@@ -353,6 +355,21 @@ export const useGameStore = create<GameStore>()(
       },
       removeLoad: (holder, index) => set((s) => ({ loadouts: { ...s.loadouts, [holder]: (s.loadouts[holder] ?? []).filter((_, i) => i !== index) } })),
       clearLoad: (holder) => set((s) => ({ loadouts: { ...s.loadouts, [holder]: [] } })),
+      topUpLoad: () => {
+        // Doch noch einpacken: ergänzt in Rucksack/Fahrzeug nur, was für die nächste Schicht fehlt (manueller Packmodus)
+        const s = get(); const stops = shiftGear(s); if (!stops.length) return ok('Keine Einsätze in der nächsten Schicht.');
+        const loads: Record<string, Loadout> = { ...s.loadouts }; let added = 0, left = 0;
+        for (const g of stops) {
+          if (!g.emp || !g.needs) continue;
+          const bk = holderKey('emp', g.emp.id); const veh = g.vehicleId ? s.fleet.find((v) => v.id === g.vehicleId) ?? null : null; const ck = veh ? holderKey('veh', veh.id) : null;
+          const pk = autoPack([g.needs], backpackCap(g.emp), veh ? VEHICLE_CAP[veh.vehicleClass] : null, s.machines, loads[bk] ?? [], ck ? loads[ck] ?? [] : []);
+          const before = missingItems(g.needs, loads[bk] ?? [], ck ? loads[ck] ?? [] : [], s.machines).length;
+          loads[bk] = pk.body; if (ck) loads[ck] = pk.car;
+          const after = missingItems(g.needs, pk.body, pk.car, s.machines).length; added += before - after; left += after;
+        }
+        set({ loadouts: loads });
+        return left ? ok(`${added} Teil(e) ergänzt – ${left} passen nicht mehr hinein (Kapazität).`) : ok(added ? `${added} Teil(e) ergänzt – alles komplett.` : 'Nichts fehlt.');
+      },
       serviceVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const cost = 150; if (s.cash < cost) return fail('Nicht genug Geld.');

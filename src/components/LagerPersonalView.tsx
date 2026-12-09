@@ -4,10 +4,11 @@ import { NEGATIVE_TRAITS, TRAIT_LABEL } from '../engine/applicantGenerator';
 import { Bar, Badge, Btn, Card, Empty, PageHeader, Term, eur, pct } from './ui';
 import type { EmployeeStats, EmploymentType } from '../types/game';
 import { ECON } from '../engine/simulation';
+import { Avatar } from './Visuals';
+import Hint from './Hint';
 
 const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfalt: 'Sorgfalt', belastbarkeit: 'Belastbarkeit', zuverlaessigkeit: 'Zuverlässigkeit', chemieKompetenz: 'Chemie', kundenumgang: 'Kundenumgang', technikAffinitaet: 'Technik', stressresistenz: 'Stressresistenz' };
 const TYPE_LABEL: Record<EmploymentType, string> = { INHABER: 'Inhaber', MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: '★ Vorarbeiter' };
-const initials = (n: string) => n.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
 export default function LagerPersonalView() {
   const s = useGameStore();
@@ -15,7 +16,7 @@ export default function LagerPersonalView() {
   const crew = s.employees;
   return (
     <div>
-      <PageHeader title="👷 Personal">Eingestellte Kräfte kosten Garantiestunden, auch ohne Auslastung. Weise sie Verträgen zu (Tab „Aufträge“) und achte auf Erschöpfung und Moral.</PageHeader>
+      <PageHeader title="👷 Personal" hint="Mitarbeiter einstellen und Verträgen zuweisen. Jeder kostet Lohn, auch wenn er gerade nichts zu tun hat.">Eingestellte Kräfte kosten Garantiestunden, auch ohne Auslastung. Weise sie Verträgen zu (Tab „Aufträge“) und achte auf Erschöpfung und Moral.</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Bewerbungen (${s.applicants.length})`} subtitle="Nur Lebenslauf, kein Gespräch – versteckte Eigenschaften zeigen sich erst im Betrieb.">
           <p className="mb-3 rounded-lg bg-slate-950 p-2 text-xs text-slate-400">🔎 Im Lebenslauf siehst du nur <b>positive Eigenschaften</b>. Schwächen zeigen sich erst im Betrieb – bei Stress, Überlastung, Kontrollen oder Fehlern mit Chemie und Oberflächen. 👪 Familie und Kinder sind reine Lebensumstände (seltene Betreuungs-Ausfälle, Schichtwünsche) und sagen nichts über Qualität oder Tempo.</p>
@@ -25,7 +26,7 @@ export default function LagerPersonalView() {
               return (
                 <div key={a.id} className="subcard p-3 text-sm">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-slate-300">{initials(a.name)}</div>
+                    <Avatar name={a.name} neutral />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{a.name}, {a.age}</b><span className="text-xs text-slate-300">wünscht {TYPE_LABEL[a.desiredType]} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
                       <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>
@@ -60,14 +61,14 @@ export default function LagerPersonalView() {
             {crew.map((e) => (
               <div key={e.id} className="subcard p-3 text-sm">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-950 text-sm font-bold text-emerald-300">{initials(e.name)}</div>
+                  <Avatar name={e.name} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{e.name}</b><span className="text-xs text-slate-300">{TYPE_LABEL[e.employmentType]}{e.hourlyGross ? ` · ${e.hourlyGross.toFixed(2)} €/h` : ''}</span></div>
                     <div className="text-xs text-slate-400">{e.shiftsWorked} Schichten · Monat {eur(e.monthlyEarningsGross)} brutto</div>
                   </div>
                 </div>
                 <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  <Bar label="Erschöpfung" right={`${Math.round(e.exhaustion)}%`} value={e.exhaustion} tone={e.exhaustion > 70 ? 'red' : e.exhaustion > 40 ? 'amber' : 'green'} />
+                  <Bar label={<>Erschöpfung<Hint title="Erschöpfung" text="Steigt mit jeder Arbeitsstunde, sinkt über Nacht. Ab ca. 85 % wird das Gesicht rot, die Qualität sinkt; ab 95 % meldet sich die Person krank." /></>} right={`${Math.round(e.exhaustion)}%`} value={e.exhaustion} tone={e.exhaustion > 70 ? 'red' : e.exhaustion > 40 ? 'amber' : 'green'} />
                   <Bar label="Moral" right={`${Math.round(e.morale)}%`} value={e.morale} tone={pct(e.morale, 60, 35)} />
                   <Bar label="Treue" right={`${Math.round(e.loyalty)}%`} value={e.loyalty} tone={pct(e.loyalty, 60, 30)} />
                 </div>
