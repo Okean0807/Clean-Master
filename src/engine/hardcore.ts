@@ -65,8 +65,11 @@ export const modeActive = (s: Pick<GameData, 'mode'>, id?: ModeId) => !!s.mode &
 export const isBoss = (s: Pick<GameData, 'boss'>) => !!s.boss;
 
 // ---------- Start ----------
-const BOSS_NAMES = ['Frau Dr. Winkler', 'Herr Brandt', 'Frau Köhler', 'Herr Albrecht'];
-const BOSS_COMPANIES = ['Nordstern Gebäudeservice AG', 'Rheinwerk Facility GmbH', 'Hanse-Clean Gruppe', 'Metropol Services SE'];
+export const BOSS_NAMES = ['Frau Dr. Winkler', 'Herr Brandt', 'Frau Köhler', 'Herr Albrecht'];
+export const BOSS_COMPANIES = ['Nordstern Gebäudeservice AG', 'Rheinwerk Facility GmbH', 'Hanse-Clean Gruppe', 'Metropol Services SE'];
+/** v1.22: Startwerte des angestellten Objektleiters (Wizard-Vorschau = Spielstand). */
+export const BOSS_START = { cash: 3000, budget: 900, trust: 55, objectsMin: 4, objectsMax: 6, draw: 1800 };
+export const bossChief = (company: string): string => BOSS_NAMES[Math.max(0, BOSS_COMPANIES.indexOf(company)) % BOSS_NAMES.length];
 const staffer = (r: Rng, day: number, type: 'VOLLZEIT' | 'TEILZEIT'): Employee => applicantToEmployee(generateApplicant(r, day), type);
 const isSpecial = (o: { requiresRki?: boolean; requiresEco?: boolean; requiresHeightCert?: boolean; maxNoiseDb?: number }) => !!(o.requiresRki || o.requiresEco || o.requiresHeightCert || o.maxNoiseDb);
 
@@ -95,10 +98,12 @@ export function initMode(s: GameData, id: ModeId, r: Rng): void {
 }
 
 function initBoss(s: GameData, r: Rng): void {
-  const company = pick(r, BOSS_COMPANIES); const companyId = `w_boss_${uid('b', r)}`;
-  s.boss = { company, companyId, bossName: pick(r, BOSS_NAMES), trust: 55, budget: 900, lastReview: s.day, reviews: 0, bonus: 0, lastEvent: s.day, lastOrder: s.day, kpi: [], note: 'Neu im Bereich – die Zentrale beobachtet dich.' };
+  const rc = pick(r, BOSS_COMPANIES); const rn = pick(r, BOSS_NAMES); const companyId = `w_boss_${uid('b', r)}`;
+  const chosen = s.setup && BOSS_COMPANIES.includes(s.setup.companyName) ? s.setup.companyName : null;
+  const company = chosen ?? rc; const bossName = chosen ? bossChief(chosen) : rn;
+  s.boss = { company, companyId, bossName, trust: BOSS_START.trust, budget: BOSS_START.budget, lastReview: s.day, reviews: 0, bonus: 0, lastEvent: s.day, lastOrder: s.day, kpi: [], note: 'Neu im Bereich – die Zentrale beobachtet dich.' };
   s.world.firms.push({ id: companyId, name: company, profile: 'GROSSOBJEKTE', districtId: s.setup!.hqDistrictId, foundedDay: -900, employees: 28, reputation: 72, priceMultiplier: 1, health: 88, status: 'AKTIV', fleet: 6 });
-  s.debt = 0; s.cash = 3000; s.founder.monthlyPersonalDraw = 1800; s.ownedFirms = [];
+  s.debt = 0; s.cash = BOSS_START.cash; s.founder.monthlyPersonalDraw = BOSS_START.draw; s.ownedFirms = [];
   if (s.setup) s.setup = { ...s.setup, taxStatus: 'KLEINUNTERNEHMER' };
   for (let i = 0; i < 3; i++) s.employees.push(staffer(r, s.day, i === 2 ? 'TEILZEIT' : 'VOLLZEIT'));
   s.chemicals = s.chemicals.map((c) => ({ ...c, litersRemaining: 40 }));

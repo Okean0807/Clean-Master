@@ -23,7 +23,7 @@ import { initialCrew } from '../engine/crew';
 export const SLOTS_KEY = 'clean-master-slots-v1';
 export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
-export const SAVE_VERSION = '1.21';
+export const SAVE_VERSION = '1.22';
 
 export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
@@ -92,7 +92,12 @@ export function migrateData(raw: Partial<GameData>): GameData {
     if (e.role && !ROLE_LIST.includes(e.role)) e.role = undefined; if (e.employmentType === 'INHABER') { e.role = undefined; e.raiseWish = undefined; }
     if (e.raiseWish && !(Number.isFinite(e.raiseWish.day) && Number.isFinite(e.raiseWish.to))) e.raiseWish = undefined;
     e.contractLog = Array.isArray(e.contractLog) ? e.contractLog.filter((x) => x && Number.isFinite(x.day) && typeof x.text === 'string').slice(-8) : undefined;
+    // v1.22: Anleitung/Gespräche/Prämien bereinigen
+    if (e.employmentType === 'INHABER' || (e.mentorId && (e.mentorId === e.id || !d.employees.some((x) => x.id === e.mentorId)))) e.mentorId = undefined;
+    for (const k of ['lastTalk', 'lastDeepTalk', 'lastBonusDay'] as const) if (e[k] !== undefined && !Number.isFinite(e[k])) e[k] = undefined;
+    if (e.monthlyBonus !== undefined && !(Number.isFinite(e.monthlyBonus) && e.monthlyBonus >= 0)) e.monthlyBonus = 0;
   }
+  for (const e of d.employees) { const m = e.mentorId ? d.employees.find((x) => x.id === e.mentorId) : undefined; if (m && m.mentorId === e.id) e.mentorId = undefined; }
   // v1.17: Betrugsversuche (alte Stände: leer; ungültige Einträge entfernt)
   if (d.fraud && typeof d.fraud === 'object') { const fr = d.fraud; fr.cases = Array.isArray(fr.cases) ? fr.cases.filter((c) => c && typeof c.id === 'string' && Number.isFinite(c.amount) && (c.status === 'OPEN' || c.status === 'DONE')).map((c) => ({ ...c, clues: Array.isArray(c.clues) ? c.clues : [] })) : []; for (const k of ['victims', 'saved', 'lost', 'reported'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; fr.trained = !!fr.trained; fr.insured = !!fr.insured; if (!fr.insured) fr.nextPremium = undefined; else if (!Number.isFinite(fr.nextPremium)) fr.nextPremium = d.day + 30; for (const k of ['refunded', 'premiums'] as const) if (!Number.isFinite(fr[k])) fr[k] = 0; if (!Number.isFinite(fr.lastCase)) fr.lastCase = -99; } else d.fraud = undefined;
   // v1.18: eigene Raum-Reihenfolge nur als String-Liste behalten

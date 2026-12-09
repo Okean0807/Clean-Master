@@ -7,10 +7,11 @@ import { startingCash, TRANSPORT_OPTIONS } from '../engine/scenarios';
 import { generateCity, DISTRICT_LABEL } from '../engine/cityGenerator';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
-import { MODE_INFO, type ModeId } from '../engine/hardcore';
+import { MODE_INFO, BOSS_COMPANIES, BOSS_START, bossChief, type ModeId } from '../engine/hardcore';
 import { Badge, Btn, Card, Field, Term, eur } from './ui';
 
 const STEPS = ['Szenario', 'Gründer', 'Stadt', 'Sitz & Fuhrpark', 'Module'];
+const BOSS_STEPS = ['Zentrale', 'Dein Profil', 'Einsatzgebiet'];
 
 function Choice<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { v: T; label: string; hint?: string }[] }) {
   return (
@@ -35,6 +36,7 @@ export default function StartWizard() {
   const [modeId, setModeId] = useState<ModeId>('KALTSTART');
   const boss = hard && modeId === 'OBJEKTLEITER';
   const [companyName, setCompanyName] = useState('Glanz & Gloria Gebäudeservice');
+  const [bossCompany, setBossCompany] = useState(BOSS_COMPANIES[0]);
   const [founderName, setFounderName] = useState('Alex Berg');
   const [face, setFace] = useState<FaceSpec | null>(null);
   const [hasAusbildung, setAus] = useState(true);
@@ -49,12 +51,15 @@ export default function StartWizard() {
 
   const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : city.districts[0].id;
   const cashLeft = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods });
-  const valid = companyName.trim().length > 2 && founderName.trim().length > 1 && cashLeft >= 0;
+  const effCompany = boss ? bossCompany : companyName;
+  const valid = effCompany.trim().length > 2 && founderName.trim().length > 1 && (boss || cashLeft >= 0);
+  const districtName = city.districts.find((d) => d.id === districtId)?.name ?? '';
+  const nearName = city.districts.filter((d) => d.id !== districtId).sort((a, c) => city.travelMatrix[districtId][a.id] - city.travelMatrix[districtId][c.id])[0]?.name ?? '';
   const toggleMod = (m: HqUpgradeId) => setMods((x) => (x.includes(m) ? x.filter((y) => y !== m) : [...x, m]));
 
   const submit = () =>
     startGame({
-      scenarioId, companyName: companyName.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, hasExperience,
+      scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, hasExperience,
       capitalTier, germanLevel, taxStatus, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
     }, hard ? modeId : undefined);
@@ -62,10 +67,10 @@ export default function StartWizard() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3 pb-36 pt-4 sm:px-4">
       <header>
-        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold">🧹 Clean-Master <span className="text-emerald-400">· Gründung</span></h1>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold">🧹 Clean-Master <span className="text-emerald-400">· {boss ? 'Dienstantritt' : 'Gründung'}</span></h1>
           <div className="flex gap-2"><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('saves')}>📂 Spielstand laden</Btn><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('settings')}>⚙️ Einstellungen</Btn></div></div>
-        <p className="mt-1 text-sm text-slate-400">Fünf kurze Schritte bis zu deiner Reinigungsfirma. Alles lässt sich später im Spiel verändern – außer Szenario, Stadt und Gründerprofil.</p>
-        <ol className="mt-3 flex flex-wrap gap-1.5 text-xs">{STEPS.map((t, i) => <li key={t}><Badge tone="slate">{i + 1} · {t}</Badge></li>)}</ol>
+        <p className="mt-1 text-sm text-slate-400">{boss ? 'Drei kurze Schritte bis zu deiner Stelle als angestellter Objektleiter. Zentrale, Einsatzgebiet und Bereichsbudget stehen schon fest – so wie du sie hier siehst, startest du.' : 'Fünf kurze Schritte bis zu deiner Reinigungsfirma. Alles lässt sich später im Spiel verändern – außer Szenario, Stadt und Gründerprofil.'}</p>
+        <ol className="mt-3 flex flex-wrap gap-1.5 text-xs">{(boss ? BOSS_STEPS : STEPS).map((t, i) => <li key={t}><Badge tone="slate">{i + 1} · {t}</Badge></li>)}</ol>
       </header>
       <Card title="0 · Spielmodus" subtitle="Freie Wahl: du bestimmst Szenario und Tempo. Hardcore: fester Ablauf mit klarer Siegbedingung und Niederlage.">
         <Choice value={hard ? 'H' : 'F'} onChange={(v) => setHard(v === 'H')} options={[{ v: 'F', label: '🌱 Freie Wahl', hint: 'Klassisches Spiel mit frei wählbarem Szenario' }, { v: 'H', label: '🔥 Hardcore-Szenarien', hint: 'Vier Herausforderungen plus Objektleiter (Angestellten-Karriere)' }]} />
@@ -74,16 +79,17 @@ export default function StartWizard() {
           <div className="subcard space-y-1 p-2.5 text-xs" data-testid="mode-detail">
             <div className="font-medium text-slate-200">Besonderheiten</div><ul className="list-disc pl-4 text-slate-300">{MODE_INFO[modeId].mods.map((m) => <li key={m}>{m}</li>)}</ul>
             <div className="text-emerald-300">🏆 Sieg: {MODE_INFO[modeId].goal}</div><div className="text-rose-300">💥 Niederlage: {MODE_INFO[modeId].lose}</div>
-            {boss && <div className="text-sky-300">Kapital, Standort und Ausstattung stellt die Zentrale – du führst 4–6 Objekte mit Bereichsbudget.</div>}
+            {boss && <div className="space-y-0.5 text-sky-300" data-testid="boss-preview"><div>🏢 Angestellt bei <b>{bossCompany}</b> ({bossChief(bossCompany)} ist deine Vorgesetzte/r).</div><div>📍 Einsatzgebiet: <b>{districtName}</b>{nearName ? ` + ${nearName}` : ''} – {BOSS_START.objectsMin}–{BOSS_START.objectsMax} Objekte mit Startteam (3 Personen).</div><div>💶 Bereichskasse zum Start: <b>{eur(BOSS_START.cash)}</b> · Materialbudget {eur(BOSS_START.budget)}/Monat. Keine eigene Firma, kein Startkapital, keine Miete.</div></div>}
           </div>
         </div>)}
       </Card>
       {!hard && <Card title="1 · Szenario" subtitle="Bestimmt Startkapital und Ziel.">
         <Choice value={scenarioId} onChange={setScenarioId} options={(Object.keys(SCENARIOS) as ScenarioId[]).map((k) => ({ v: k, label: SCENARIOS[k].label, hint: SCENARIOS[k].description }))} />
       </Card>}
-      <Card title="2 · Gründer" subtitle="Dein Profil bestimmt Fachwissen, Tempo und Kundenumgang.">
+      <Card title={boss ? '2 · Dein Profil' : '2 · Gründer'} subtitle="Dein Profil bestimmt Fachwissen, Tempo und Kundenumgang.">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Firmenname"><input className="field" value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></Field>
+          {boss ? <Field label="Zentrale (dein Arbeitgeber)"><select className="field" value={bossCompany} onChange={(e) => setBossCompany(e.target.value)} data-testid="boss-company">{BOSS_COMPANIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            : <Field label="Firmenname"><input className="field" value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></Field>}
           <Field label="Dein Name"><input className="field" value={founderName} onChange={(e) => setFounderName(e.target.value)} /></Field>
         </div>
         <details className="mt-3 rounded-lg bg-slate-900/60 p-2"><summary className="cursor-pointer text-sm text-sky-400">🎨 Aussehen des Gründers (optional)</summary><div className="mt-2"><FaceEditor name={founderName} face={face} onChange={setFace} /></div></details>
@@ -98,7 +104,7 @@ export default function StartWizard() {
         </div>}
         <p className="mt-2 text-xs text-slate-500">Begriffe: <Term k="Kleinunternehmer" /> · <Term k="Regelbesteuerung" /> · <Term k="Privatentnahme" /></p>
       </Card>
-      <Card title={`3 · Stadt ${city.cityName}`} subtitle="Dein Standort bestimmt die Anfahrt (Wegezeit) zu jedem Auftrag." right={<Btn size="sm" tone="ghost" onClick={() => setSeed((x) => x + 1)}>🎲 Neue Stadt</Btn>}>
+      <Card title={boss ? `3 · Einsatzgebiet in ${city.cityName}` : `3 · Stadt ${city.cityName}`} subtitle={boss ? 'Hier liegen deine Objekte (dein Stadtteil plus der nächste Nachbar).' : 'Dein Standort bestimmt die Anfahrt (Wegezeit) zu jedem Auftrag.'} right={<Btn size="sm" tone="ghost" onClick={() => setSeed((x) => x + 1)}>🎲 Neue Stadt</Btn>}>
         <div className="grid gap-2 sm:grid-cols-2">
           {city.districts.map((d) => {
             const avg = Math.round(city.districts.reduce((a, o) => a + city.travelMatrix[d.id][o.id], 0) / city.districts.length);
@@ -135,8 +141,8 @@ export default function StartWizard() {
       </Card>}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 py-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center gap-3">
-          <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">Startkasse nach Kaution, Fahrzeug & Modulen</div><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">zu teuer – wähle weniger aus</div>}</div>
-          <Btn onClick={submit} disabled={!valid} size="lg" className="shrink-0">🚀 Firma gründen</Btn>
+          <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">{boss ? `Bereichskasse · Zentrale ${bossCompany}` : 'Startkasse nach Kaution, Fahrzeug & Modulen'}</div>{boss ? <div className="text-xl font-bold text-emerald-400" data-testid="boss-cash">{eur(BOSS_START.cash)} <span className="text-xs font-normal text-slate-400">· Material {eur(BOSS_START.budget)}/Monat</span></div> : <><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">zu teuer – wähle weniger aus</div>}</>}</div>
+          <Btn onClick={submit} disabled={!valid} size="lg" className="shrink-0">{boss ? '🧑‍💼 Stelle antreten' : '🚀 Firma gründen'}</Btn>
         </div>
       </div>
     </div>

@@ -107,13 +107,18 @@ const H_RED = [0, 0.005, 0.012, 0.03, 0.045, 0.06]; const Q_ADD = [0, 0.4, 1, 2,
 const CROSS_M = [1, 1, 1, 0.8, 0.7, 0.6]; const CHEM_M = [1, 1, 1, 0.95, 0.92, 0.88];
 export const hasRole = (s: Pick<GameData, 'employees'>, role: StaffRole): boolean => s.employees.some((e) => e.role === role);
 /** Wirkung von Erfahrung, Mentoren und Rollen auf einen Einsatz. Gemeinsame Quelle für Simulation und Visualizer. */
-export function skillFx(s: Pick<GameData, 'employees'>, emp: Employee, o: JobOffer): SkillFx {
+export function skillFx(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crew'>>, emp: Employee, o: JobOffer): SkillFx {
+  const guide = emp.mentorId ? (s.employees ?? []).find((x) => x.id === emp.mentorId && x.id !== emp.id) : undefined;
   const mentor = emp.shiftsWorked < 25 && (s.employees ?? []).some((x) => x.id !== emp.id && (x.role === 'SENIOR' || (x.role === undefined && x.employmentType !== 'INHABER' && isSpec(x, 'COMM'))));
-  if (!emp.skills && !mentor) return NEUTRAL;
+  if (!emp.skills && !mentor && !guide) return NEUTRAL;
   let red = 0, q = 0;
   for (const [id, w] of jobSkills(o)) { const L = skillLevel(emp, id); red += H_RED[L] * w; q += Q_ADD[L] * w; }
   const fx: SkillFx = { hours: 1 - Math.min(0.08, red), q: Math.min(4.5, q), cross: CROSS_M[skillLevel(emp, 'HYGIENE')], chem: CHEM_M[skillLevel(emp, 'DEEP')], fatigue: emp.id === 'founder' && hasRole(s, 'FOREMAN') ? 0.9 : 1 };
   if (mentor) { fx.q += 1.5; fx.cross *= 0.85; }
+  if (guide) { // v1.22: gewählte Anleitung – Beziehung entscheidet
+    const k = guide.id < emp.id ? `${guide.id}|${emp.id}` : `${emp.id}|${guide.id}`; const bond = s.crew?.bonds?.[k] ?? 0;
+    if (bond <= -40) fx.q -= 1; else { fx.q += 1 + (bond >= 40 ? 0.5 : 0); if (bond >= 40) fx.hours *= 0.99; }
+  }
   return fx;
 }
 /** Zusatz für Ausschreibungs-Qualität: Spezialisierung auf den Auftrag. */
@@ -138,4 +143,8 @@ export function skillsWeekly(s: GameData): void {
   const f = s.employees.find((e) => e.id === 'founder'); const crew = s.employees.filter((e) => e.employmentType !== 'INHABER').length;
   if (f && crew) { gainXp(s, f, 'COMM', Math.min(3, crew) * 1.5); if (s.contracts.length >= 3) gainXp(s, f, 'LOGISTICS', 2); }
   for (const m of s.employees) if (m.role === 'SENIOR') gainXp(s, m, 'COMM', 2);
+  for (const e of s.employees) { // v1.22: Anleitung – Lernen von der Bezugsperson
+    const g = e.mentorId ? s.employees.find((x) => x.id === e.mentorId) : undefined; if (!g || g.id === e.id) continue;
+    const top = topSkill(g); if (top) gainXp(s, e, top, 3); gainXp(s, g, 'COMM', 1);
+  }
 }

@@ -219,6 +219,8 @@ export interface Employee {
   /** v1.20 Gehaltswunsch: seit Tag, neuer Lohn */ raiseWish?: { day: number; to: number };
   lastRaiseDay?: number;
   /** v1.20 Vertragshistorie (Lohn-/Positionsänderungen) */ contractLog?: { day: number; text: string }[];
+  /** v1.22 Anleitung: diese Person arbeitet unter der Anleitung von … (Mentor/Brigadier). */ mentorId?: string;
+  /** v1.22 Gespräche (Tag) und einmalige Prämien im laufenden Monat */ lastTalk?: number; lastDeepTalk?: number; lastBonusDay?: number; monthlyBonus?: number;
 }
 
 export type RecruitmentChannel = 'KLEINANZEIGEN' | 'ARBEITSAGENTUR' | 'EMPFEHLUNG';

@@ -14,6 +14,7 @@ import Hint from './Hint';
 import { quote } from '../engine/angebot';
 import { OPTION_IDS, SERVICE_OPTIONS, type ServiceOptionId } from '../engine/serviceOptions';
 import { stageOf } from '../engine/stage';
+import { goStaff } from '../store/useStaffUi';
 import { counterEffect } from '../engine/tenderCounter';
 import { TIME, timeBudgetHours } from '../engine/roomModel';
 import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counterOffers';
@@ -96,6 +97,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
         <Badge tone={offer.expiresInDays <= 2 ? 'amber' : 'slate'}>⏳ noch {offer.expiresInDays} T</Badge>
       </div>
 
+      {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <button className="mt-2 mr-3 text-xs text-sky-400 underline-offset-2 hover:underline" data-testid={`offer-who-${offer.id}`} onClick={() => goStaff(`o:${offer.id}`)}>👥 Wer passt dafür?</button>}
       <button className="mt-2 text-xs text-sky-400 underline-offset-2 hover:underline sm:hidden" onClick={() => setOpen((o) => !o)}>{open ? 'Angebot einklappen ▲' : 'Angebot konfigurieren ▼'}</button>
       <div className={`${open ? 'block' : 'hidden'} sm:block`}>
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -293,7 +295,8 @@ export default function AuftraegeView() {
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge tone={pct(c.satisfaction, 70, 50)} title="Zufriedenheit des Kunden">😊 {c.satisfaction}%</Badge><StatusBadge status={c.customerStatus} /><PackageBadge id={c.pricingPackage} />
                   {!who && <Badge tone="red">⚠ besetzen</Badge>}
-                  <Btn size="sm" tone="ghost" className="ml-auto" onClick={() => confirm(`Vertrag „${c.offer.title}“ kündigen? Das kostet 0,5 Ruf.`) && s.cancelContract(c.id)}>Kündigen</Btn>
+                  {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <Btn size="sm" tone="ghost" className="ml-auto" data-testid={`who-fits-${c.id}`} onClick={() => goStaff(`c:${c.id}`)}>👥 Wer passt?</Btn>}
+                  <Btn size="sm" tone="ghost" className={stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 ? '' : 'ml-auto'} onClick={() => confirm(`Vertrag „${c.offer.title}“ kündigen? Das kostet 0,5 Ruf.`) && s.cancelContract(c.id)}>Kündigen</Btn>
                 </div>
               </div>
             );

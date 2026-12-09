@@ -1,5 +1,6 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
+import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
 import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupply, cancelSupply, resolveRecall as resolveRecallEngine, type RecallChoice } from '../engine/gear';
@@ -145,6 +146,10 @@ interface GameActions {
   buyFraudInsurance: () => ActionResult;
   giveRaise: (id: string, amount?: number) => ActionResult;
   setStaffRole: (id: string, role: StaffRole | null) => ActionResult;
+  talkToStaff: (id: string, topic: TalkTopic) => ActionResult;
+  payBonus: (id: string, amount: number) => ActionResult;
+  assignMentor: (id: string, mentorId: string | null) => ActionResult;
+  reassignContract: (contractId: string, empId: string) => ActionResult;
   cancelFraudInsurance: () => ActionResult;
   createCrew: (name: string) => ActionResult;
   deleteCrew: (id: string) => void;
@@ -285,7 +290,7 @@ export const useGameStore = create<GameStore>()(
         const w = worksOnFire(s, id); // v1.8: Betriebsrat – Anhörung/Abfindung, Mitglieder geschützt
         if (w.error) { alert(w.error); return s; }
         const crews = crewList(s).map((c) => ({ ...c, memberIds: c.memberIds.filter((x) => x !== id), driverId: c.driverId === id ? null : c.driverId }));
-        return { employees: s.employees.filter((e) => e.id !== id), contracts: s.contracts.map((c) => (c.assignedEmployeeId === id ? { ...c, assignedEmployeeId: '' } : c)), crews, cash: s.cash - w.cost, ledger: w.cost ? pushLedger(s.ledger, s.day, s.shift, 'WORKS', -w.cost, 'Abfindung (Betriebsrat-Anhörung)') : s.ledger };
+        return { employees: s.employees.filter((e) => e.id !== id).map((e) => (e.mentorId === id ? { ...e, mentorId: undefined } : e)), contracts: s.contracts.map((c) => (c.assignedEmployeeId === id ? { ...c, assignedEmployeeId: '' } : c)), crews, cash: s.cash - w.cost, ledger: w.cost ? pushLedger(s.ledger, s.day, s.shift, 'WORKS', -w.cost, 'Abfindung (Betriebsrat-Anhörung)') : s.ledger };
       }),
       promoteEmployee: (id) => {
         const s = get();
@@ -542,7 +547,11 @@ export const useGameStore = create<GameStore>()(
       cancelSupply: (id) => { const d = cloneData(get() as GameData); const res = cancelSupply(d, id); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       answerFraud: (id, choice) => { const d = cloneData(get() as GameData); const res = answerFraudEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       trainFraud: () => { const d = cloneData(get() as GameData); const res = trainFraudEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
-      giveRaise: (id, amount) => { const d = cloneData(get() as GameData); const res = giveRaiseEngine(d, id, amount); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      giveRaise: (id, amount) => { const d = cloneData(get() as GameData); const res = giveRaiseEngine(d, id, amount); if (res.ok) { raiseSideEffects(d, id, amount ?? 0); set(d); } return res.ok ? ok(res.message) : fail(res.message); },
+      talkToStaff: (id, topic) => { const d = cloneData(get() as GameData); const res = talkEngine(d, id, topic); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      payBonus: (id, amount) => { const d = cloneData(get() as GameData); const res = bonusEngine(d, id, amount); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      reassignContract: (contractId, empId) => { const d = cloneData(get() as GameData); const res = reassignEngine(d, contractId, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      assignMentor: (id, mentorId) => { const d = cloneData(get() as GameData); const res = assignEngine(d, id, mentorId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setStaffRole: (id, role) => { const d = cloneData(get() as GameData); const res = changeRoleEngine(d, id, role); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       buyFraudInsurance: () => { const d = cloneData(get() as GameData); const res = buyInsuranceEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       cancelFraudInsurance: () => { const d = cloneData(get() as GameData); const res = cancelInsuranceEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
