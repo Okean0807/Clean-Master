@@ -6,9 +6,10 @@ export type FontSizeId = 'klein' | 'standard' | 'gross' | 'sehr_gross';
 export type ThemeId = 'graphit' | 'blau' | 'hell' | 'kontrast';
 export type AccentId = 'emerald' | 'blau' | 'amber' | 'violett' | 'koralle';
 export type GuidanceId = 'AUTO' | 'EINSTEIGER' | 'VOLL';
-export interface Settings { font: FontFamilyId; size: FontSizeId; theme: ThemeId; accent: AccentId; guidance: GuidanceId }
+export type TutorialMode = 'AUTO' | 'RUN' | 'OFF';
+export interface Settings { font: FontFamilyId; size: FontSizeId; theme: ThemeId; accent: AccentId; guidance: GuidanceId; tutorial: TutorialMode; tutorialStep: number }
 
-export const DEFAULT_SETTINGS: Settings = { font: 'standard', size: 'standard', theme: 'graphit', accent: 'emerald', guidance: 'AUTO' };
+export const DEFAULT_SETTINGS: Settings = { font: 'standard', size: 'standard', theme: 'graphit', accent: 'emerald', guidance: 'AUTO', tutorial: 'AUTO', tutorialStep: 0 };
 export const GUIDANCE_LABEL: Record<GuidanceId, { label: string; hint: string }> = {
   AUTO: { label: 'Schrittweise (empfohlen)', hint: 'Tag 1: Basis · Tag 2–3: Team & Lager · ab Tag 4: alles' },
   EINSTEIGER: { label: 'Einsteiger (langsamer)', hint: 'Basis bis Tag 3, Team & Lager bis Tag 7, danach alles' },
@@ -35,7 +36,7 @@ export const useSettingsStore = create<Settings & { set: (p: Partial<Settings>) 
     (set) => ({ ...DEFAULT_SETTINGS, set: (p) => set(p), reset: () => set({ ...DEFAULT_SETTINGS }) }),
     {
       name: 'clean-master-settings-v1',
-      partialize: (s) => ({ font: s.font, size: s.size, theme: s.theme, accent: s.accent, guidance: s.guidance }) as never,
+      partialize: (s) => ({ font: s.font, size: s.size, theme: s.theme, accent: s.accent, guidance: s.guidance, tutorial: s.tutorial, tutorialStep: s.tutorialStep }) as never,
       merge: (persisted, current) => ({ ...current, ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) }),
     },
   ),

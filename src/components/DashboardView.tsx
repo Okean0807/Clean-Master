@@ -30,7 +30,7 @@ export default function DashboardView() {
   const climate = Math.round(s.teamClimate);
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const controls = (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div data-tour="start" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => requestAdvance(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
       <Btn onClick={() => requestAdvance(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
       <Btn onClick={() => requestAdvance(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
@@ -43,8 +43,8 @@ export default function DashboardView() {
       {s.gameOver && <div className={`rounded-xl border p-4 ${s.sold ? 'border-emerald-700 bg-emerald-950 text-emerald-200' : 'border-rose-700 bg-rose-950 text-rose-200'}`}>{s.sold ? 'Verkauft' : 'Game Over'} – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
 
       <NextActionBanner />
-      <TrafficLights />
-      <GoalsCard />
+      <div data-tour="lights"><TrafficLights /></div>
+      <div data-tour="goals"><GoalsCard /></div>
       {stage < 2 && <Card title="⏱ Zeit steuern">{controls}<div className="mt-2"><StageNote stage={stage} /></div></Card>}
 
       {/* Kennzahlen */}

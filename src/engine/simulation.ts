@@ -1,6 +1,7 @@
 import type {
   ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, FleetVehicle, JobOffer, MachineItem, ShiftType, WeatherType,
 } from '../types/game';
+import { taxTick, addTaxRevenue, inputVatOf } from './tax';
 import type { GameData, MonthReport } from '../types/state';
 import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
 import { generateApplicant } from './applicantGenerator';
@@ -35,8 +36,9 @@ export const DAYS_PER_MONTH = 30;
 
 /** Ökonomie-Parameter an einer Stelle (Balancing). */
 export const ECON = {
+  firstMonthDraw: 0.5, // v1.11: Anlaufmonat – nur halbe Privatentnahme (Balancing)
   setupHoursPerVisit: 0.25, // bezahlte, nicht abrechenbare Rüstzeit je Einsatz
-  guaranteedHours: { INHABER: 0, MINIJOB: 0, TEILZEIT: 60, VOLLZEIT: 140, VORARBEITER: 140 } as Record<Employee['employmentType'], number>, // bezahlte Monatsstunden, auch ohne Auslastung
+  guaranteedHours: { INHABER: 0, MINIJOB: 0, TEILZEIT: 56, VOLLZEIT: 128, VORARBEITER: 128 } as Record<Employee['employmentType'], number>, // bezahlte Monatsstunden, auch ohne Auslastung
   socialRate: 0.21, // Arbeitgeberanteil SV
   leaveRate: 0.1, // Urlaub, Krankheit, Feiertage
   minijobRate: 0.3, // Pauschalabgaben
@@ -447,6 +449,7 @@ function nextDay(s: GameData, r: Rng) {
   if (lapsed.length) { s.counters = s.counters.filter((x) => x.expiresDay > s.day); lapsed.forEach((x) => addLog(s, 'WARNING', `🤝 ${x.clientName} springt ab: Du hast nicht auf sein Gegenangebot geantwortet.`)); }
   s.weather = randomWeather(r, s.day);
   renewalTick(s, r); // v1.9: Vertragsende/Verlängerung
+  taxTick(s, (ty, x) => addLog(s, ty, x)); // v1.11: Jahreswechsel, Kleinunternehmer-Grenze
   for (const e of s.employees) {
     e.exhaustion = clamp(e.exhaustion - 18, 0, 100);
     if (e.exhaustion > 70) e.morale = clamp(e.morale - 2, 0, 100);
@@ -456,7 +459,7 @@ function nextDay(s: GameData, r: Rng) {
   if (due.length) {
     const net = due.reduce((a, i) => a + i.amountNet, 0);
     const vat = due.reduce((a, i) => a + i.vatAmount, 0);
-    s.cash += net + vat; s.monthRevenue += net; s.vatLiability += vat;
+    s.cash += net + vat; s.monthRevenue += net; s.vatLiability += vat; addTaxRevenue(s, net);
     const catOf = { RECHNUNG: 'REV_INVOICE', SOFORT: 'REV_SOFORT', NOTDIENST: 'REV_NOTDIENST', ZUSATZ: 'REV_ZUSATZ', B2B: 'REV_B2B' } as const;
     for (const i of due) book(s, catOf[i.cat ?? 'RECHNUNG'], i.amountNet);
     book(s, 'VAT_IN', vat);
@@ -557,20 +560,22 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Betriebsrat (Freistellung, Sachkosten)', -works); add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
 
   const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest;
-  const incomeTax = Math.max(0, (profitBeforeTax - s.founder.monthlyPersonalDraw) * 0.2);
+  const drawPaid = Math.round(s.founder.monthlyPersonalDraw * (month <= 1 ? ECON.firstMonthDraw : 1)); // v1.11: Anlaufmonat – halbe Entnahme
+  const incomeTax = Math.max(0, (profitBeforeTax - drawPaid) * 0.2);
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
-  const vatPay = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? s.vatLiability : 0;
-  add('Umsatzsteuer-Zahllast', -vatPay);
+  const inVat = inputVatOf(s, s.monthSupplies + fuel + maint + machineMaint + lease); // v1.11: Vorsteuer nur bei Regelbesteuerung
+  const vatPay = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.max(0, Math.round((s.vatLiability - inVat) * 100) / 100) : 0;
+  add(inVat ? `Umsatzsteuer-Zahllast (nach ${Math.round(inVat)} € Vorsteuer)` : 'Umsatzsteuer-Zahllast', -vatPay);
   add('Kredittilgung', -repay);
-  add('Privatentnahme', -s.founder.monthlyPersonalDraw);
+  add('Privatentnahme', -drawPaid);
 
   // Umsatz/Marketing wurden bereits (bzw. wöchentlich) verbucht; echte Barabflüsse hier:
   const travelWage = Math.min(Math.max(0, s.monthTravelWages ?? 0), wages - idle);
   book(s, 'WAGES', -(wages - idle - travelWage)); book(s, 'TRAVEL', -travelWage); book(s, 'IDLE', -idle); book(s, 'SOCIAL', -social);
   book(s, 'INSURANCE', -(ECON.insuranceFixed + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -(s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? 0 : ECON.bookkeepingFixed));
   book(s, 'OFFICE_STAFF', -office); book(s, 'RENT', -premise); book(s, 'LEASING', -lease); book(s, 'VEHICLES', -maint); book(s, 'FUEL', -fuel); book(s, 'MACHINES', -machineMaint, 'Geräte-Wartung'); if (works) book(s, 'WORKS', -works, 'Betriebsrat (§37/§40 BetrVG)');
-  book(s, 'HOLDINGS', holdings); book(s, 'INTEREST', -interest); book(s, 'TAX', -incomeTax); book(s, 'VAT_PAY', -vatPay); book(s, 'DEBT', -repay); book(s, 'DRAW', -s.founder.monthlyPersonalDraw);
-  const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + s.founder.monthlyPersonalDraw;
+  book(s, 'HOLDINGS', holdings); book(s, 'INTEREST', -interest); book(s, 'TAX', -incomeTax); book(s, 'VAT_PAY', -vatPay, inVat ? `USt-Zahllast (Vorsteuer −${Math.round(inVat)} €)` : undefined); book(s, 'DEBT', -repay); book(s, 'DRAW', -drawPaid);
+  const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + drawPaid;
   s.cash -= outflow;
   s.debt = Math.max(0, s.debt - repay);
 

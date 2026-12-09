@@ -11,13 +11,16 @@ import { SERVICE_OPTIONS, optionPriceFactor, withOptions, type ServiceOptionId }
 import { stageOf } from './stage';
 import { hashStr } from './people';
 import { clamp, chance, uid, type Rng } from './rng';
+import { PUBLIC, isPublicContract, publicParts, publicCheck, type PublicCounterExtras } from './tenderRenewal';
 
 export const RENEW = { termDays: 90, leadDays: 7, minTerm: 30, maxTerm: 180, maxOpen: 5, loyaltyGain: 4, minRate: 0.8 } as const;
 export interface Renewal {
   id: string; contractId: string; clientName: string; title: string; createdDay: number; expiresDay: number;
   baseRate: number; oldBase: number; termDays: number; options: string[]; reason: string; rivalRate: number | null;
+  /** v1.11: öffentliche Neuausschreibung (Konkurrenz bietet mit). */
+  pub?: boolean;
 }
-export interface RenewalCounter { baseRate: number; termDays: number; options: string[] }
+export interface RenewalCounter extends PublicCounterExtras { baseRate: number; termDays: number; options: string[] }
 export const renewalsOf = (s: Pick<GameData, 'renewals'>): Renewal[] => (Array.isArray(s.renewals) ? s.renewals : []);
 export const renewalOf = (s: Pick<GameData, 'renewals'>, contractId: string) => renewalsOf(s).find((x) => x.contractId === contractId);
 export const optionsOf = (c: Pick<ActiveContract, 'offer'>): ServiceOptionId[] => (c.offer.options ?? []).filter((x) => x in SERVICE_OPTIONS) as ServiceOptionId[];
@@ -55,19 +58,22 @@ export function renewalOdds(s: GameData, c: ActiveContract, ren: Renewal, cnt: R
   if (added.length || dropped.length) parts.push({ label: 'Leistungsumfang', value: Math.round(fit * 100) });
   const term = ((cnt.termDays - RENEW.termDays) / RENEW.termDays) * 0.06; if (cnt.termDays !== RENEW.termDays) parts.push({ label: 'Laufzeit', value: Math.round(term * 100) });
   const eff = cnt.baseRate * PRICING_PACKAGES[c.pricingPackage].rateMult;
-  const riv = ren.rivalRate !== null && ren.rivalRate * PRICING_PACKAGES[c.pricingPackage].rateMult < eff ? -Math.min(0.2, (eff / (ren.rivalRate * PRICING_PACKAGES[c.pricingPackage].rateMult) - 1) * 2) : 0; if (riv) parts.push({ label: 'Konkurrenzangebot', value: Math.round(riv * 100) });
-  const p = clamp(0.9 + price + rel + fit + term + riv, 0.03, 0.97);
+  const riv = !ren.pub && ren.rivalRate !== null && ren.rivalRate * PRICING_PACKAGES[c.pricingPackage].rateMult < eff ? -Math.min(0.2, (eff / (ren.rivalRate * PRICING_PACKAGES[c.pricingPackage].rateMult) - 1) * 2) : 0; if (riv) parts.push({ label: 'Konkurrenzangebot', value: Math.round(riv * 100) });
+  let pubSum = 0;
+  if (ren.pub) for (const x of publicParts(s, c, { ...cnt, options: cnt.options })) { parts.push({ label: x.label, value: Math.round(x.value * 100) }); pubSum += x.value; }
+  const p = clamp((ren.pub ? PUBLIC.baseP : 0.9) + price + rel + fit + term + riv + pubSum, 0.03, 0.97);
   return { p, parts };
 }
 
 const addLog = (s: GameData, type: 'INFO' | 'SUCCESS' | 'WARNING' | 'DANGER', text: string) => { s.log = [{ day: s.day, type, text }, ...s.log].slice(0, 120); };
-const clampTerm = (d: number) => Math.round(clamp(d, RENEW.minTerm, RENEW.maxTerm));
+const clampTerm = (d: number, pub = false) => Math.round(clamp(d, RENEW.minTerm, pub ? PUBLIC.termMax : RENEW.maxTerm));
 
 function apply(s: GameData, c: ActiveContract, ren: Renewal, cnt: RenewalCounter) {
   const q = renewalQuote(s, c, cnt);
   c.offer = { ...q.offer, protocol: c.offer.protocol };
   c.agreedHourlyRateNet = q.effRate; c.estimatedHoursPerVisit = q.hours;
-  c.endDay = Math.max(c.endDay ?? s.day, s.day) + clampTerm(cnt.termDays);
+  c.endDay = Math.max(c.endDay ?? s.day, s.day) + clampTerm(cnt.termDays, !!ren.pub);
+  if (ren.pub) { c.indexPct = cnt.indexPct ?? PUBLIC.indexExpect; c.indexNextDay = s.day + PUBLIC.indexPeriod; }
   c.clientLoyalty = clamp(c.clientLoyalty + RENEW.loyaltyGain, 0, 100); c.satisfaction = Math.round(clamp(c.satisfaction + 2, 0, 100));
   s.renewals = renewalsOf(s).filter((x) => x.id !== ren.id);
 }
@@ -80,6 +86,7 @@ export function answerRenewal(s: GameData, renId: string, action: RenewalAction,
   if (action === 'DECLINE') { c.ending = true; s.renewals = renewalsOf(s).filter((x) => x.id !== ren.id); addLog(s, 'INFO', `📄 ${c.offer.clientName}: Vertrag läuft planmäßig am Tag ${c.endDay} aus – keine Verlängerung.`); return { ok: true, message: `Vertrag endet am Tag ${c.endDay} ohne Strafe.` }; }
   if (action === 'ACCEPT') { apply(s, c, ren, { baseRate: ren.baseRate, termDays: ren.termDays, options: ren.options }); addLog(s, 'SUCCESS', `📄 ${c.offer.clientName}: Verlängert zu Kundenkonditionen (${c.agreedHourlyRateNet.toFixed(2)} €/h, bis Tag ${c.endDay}).`); return { ok: true, message: `Verlängert bis Tag ${c.endDay}.` }; }
   const k = cnt ?? { baseRate: ren.baseRate, termDays: ren.termDays, options: ren.options };
+  if (ren.pub && (k.indexPct ?? 0) > PUBLIC.indexMax) return { ok: false, message: `Indexierung über ${PUBLIC.indexMax} % ist vergaberechtlich unzulässig.` };
   if (k.baseRate < ren.oldBase * RENEW.minRate * 0.9 || k.baseRate > ren.oldBase * 1.6) return { ok: false, message: 'Unrealistischer Stundensatz.' };
   const { p } = renewalOdds(s, c, ren, k);
   if (chance(r, p)) { apply(s, c, ren, k); addLog(s, 'SUCCESS', `🤝 ${c.offer.clientName}: Gegenangebot angenommen (${c.agreedHourlyRateNet.toFixed(2)} €/h, bis Tag ${c.endDay}).`); return { ok: true, message: `Gegenangebot angenommen! Vertrag läuft bis Tag ${c.endDay}.` }; }
@@ -101,7 +108,11 @@ export function renewalTick(s: GameData, r: Rng) {
       const ren = open ?? mk(s, c); apply(s, c, ren, { baseRate: ren.baseRate, termDays: ren.termDays, options: ren.options });
       addLog(s, 'INFO', `📄 ${c.offer.clientName}: stillschweigend zu Kundenkonditionen verlängert (bis Tag ${c.endDay}).`); continue;
     }
-    if (left <= RENEW.leadDays && !open) {
+    if (c.indexPct && c.indexNextDay !== undefined && s.day >= c.indexNextDay) { // v1.11: Preisgleitklausel
+      c.agreedHourlyRateNet = Math.round(c.agreedHourlyRateNet * (1 + c.indexPct / 400) * 100) / 100; c.indexNextDay += PUBLIC.indexPeriod;
+      addLog(s, 'INFO', `📈 ${c.offer.clientName}: Preisgleitklausel +${(c.indexPct / 4).toFixed(2)} % → ${c.agreedHourlyRateNet.toFixed(2)} €/h.`);
+    }
+    if (left <= (isPublicContract(c) ? PUBLIC.leadDays : RENEW.leadDays) && !open) {
       if (early || c.offer.isSubcontractFromCorp) { c.endDay += RENEW.termDays; continue; }
       if (s.renewals.length >= RENEW.maxOpen) continue;
       const ren = mk(s, c); s.renewals.push(ren);
@@ -112,6 +123,10 @@ export function renewalTick(s: GameData, r: Rng) {
 }
 function mk(s: GameData, c: ActiveContract): Renewal {
   const t = clientTerms(s, c);
+  if (isPublicContract(c)) { // v1.11: Neuausschreibung – Konkurrenz bietet mit
+    const rv = publicCheck(s, c).rivals; const best = rv[0]?.rate ?? null; const base = baseRateOf(c);
+    return { id: uid('ren'), contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, createdDay: s.day, expiresDay: c.endDay ?? s.day, baseRate: Math.round((best !== null ? Math.min(base, best * 1.02) : base) * 100) / 100, oldBase: base, termDays: 180, options: optionsOf(c), reason: best !== null ? `Neuausschreibung: ${rv[0].name} bietet ${best.toFixed(2)} €/h. Die Vergabestelle erwartet Nachweise, Tariftreue und höchstens ~${PUBLIC.indexExpect} % Indexierung.` : 'Neuausschreibung der Vergabestelle.', rivalRate: best, pub: true };
+  }
   return { id: uid('ren'), contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, createdDay: s.day, expiresDay: c.endDay ?? s.day, baseRate: t.baseRate, oldBase: baseRateOf(c), termDays: RENEW.termDays, options: optionsOf(c), reason: t.reason, rivalRate: t.rivalRate };
 }
 export const botRenewal = (s: GameData, c: ActiveContract, ren: Renewal): RenewalAction => (renewalQuote(s, c, { baseRate: ren.baseRate, termDays: ren.termDays, options: ren.options }).margin > 0 ? 'ACCEPT' : 'DECLINE');

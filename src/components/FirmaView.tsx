@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SteuerCard from './SteuerCard';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { worksWishers, WISH, eligibility, validMembers, worksMonthlyCost, worksActions, activeAgreements, meetingActive, WORKS } from '../engine/betriebsrat';
@@ -39,6 +40,7 @@ export default function FirmaView() {
     <div>
       <PageHeader title="🏢 Meine Firma" hint="Überblick über Profil, Team, Fuhrpark, Betriebsrat und Firmenwert.">{setup?.companyName ?? 'Reinigungsbetrieb'} · Tag {s.day}</PageHeader>
       {s.sold && <Card tone="green" title="🏁 Firma verkauft">{s.sold.text}</Card>}
+      <div className="mb-4"><SteuerCard compact /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="👤 Profil" right={<Btn size="sm" tone="ghost" onClick={() => setEdit(!edit)}>{edit ? 'Fertig' : 'Aussehen ändern'}</Btn>}>
           {edit ? <FaceEditor name={name} face={s.founderFace} onChange={s.setFounderFace} /> : (

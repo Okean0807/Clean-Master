@@ -200,14 +200,15 @@ export function maybeDialogue(s: GameData, r: Rng, log: Logger): void {
 
 // ---------- v1.10: Episoden während der Schicht ----------
 export const EPISODE_CHANCE = 0.07;
+export const EPISODE_COOLDOWN = 3; // Tage zwischen zwei Episoden
 /** Kurze Situationen am Einsatzort mit Entscheidung. Nur eine offene Episode gleichzeitig; Eigenschaften und Zertifikate verändern, was passiert. */
 export function maybeEpisode(s: GameData, r: Rng, c: ActiveContract, empId: string, log: Logger): void {
-  if (s.day < 1 || (s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'EPISODE') || !chance(r, EPISODE_CHANCE)) return;
+  if (s.day < 1 || s.day - (s.lastEpisodeDay ?? -99) < EPISODE_COOLDOWN || (s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'EPISODE') || !chance(r, EPISODE_CHANCE)) return;
   const emp = s.employees.find((e) => e.id === empId); if (!emp) return;
   const name = emp.name.split(' ')[0]; const client = c.offer.clientName;
   const kinds: EpisodeId[] = ['CLIENT_WISH', 'TEMPO'];
   if (!emp.certificates.includes('CHEMIE') || emp.traits.includes('TECHNIK_MUFFEL')) kinds.push('CHEM_DOUBT');
-  const episode = pick(r, kinds);
+  const episode = pick(r, kinds); s.lastEpisodeDay = s.day;
   const base = { id: uid('ev', r), kind: 'EPISODE' as const, episode, createdDay: s.day, expiresDay: s.day + 2, contractId: c.id, employeeId: emp.id, clientName: client };
   if (episode === 'CLIENT_WISH') s.events.push({ ...base, title: `${client}: „Geht noch schnell…?“`, text: `Vor Ort bittet jemand bei ${client}: „Könnten Sie noch kurz die Fenster im Flur mitmachen?“ ${name} schaut dich fragend an.`, options: [{ id: 'PAID', label: 'Gern – gegen Aufpreis', hint: '+45 €, Kunde zufrieden' }, { id: 'FREE', label: 'Machen wir kostenlos', hint: 'Kunde begeistert, Team etwas müder' }, { id: 'NO', label: 'Freundlich ablehnen', hint: 'keine Folgen, kleine Enttäuschung' }] });
   else if (episode === 'CHEM_DOUBT') s.events.push({ ...base, title: `${name} ist unsicher bei der Chemie`, text: `${name} fragt: „Reicht der Reiniger hier – oder soll ich lieber was Milderes nehmen? Ich will nichts kaputt machen.“`, options: [{ id: 'SAFE', label: 'Lieber das Milde nehmen', hint: '−5 €, sicher, Team gestärkt' }, { id: 'HELP', label: 'Ich komme kurz vorbei', hint: 'Moral +4, kostet dich Nerven' }, { id: 'FAST', label: 'Nimm, was da ist', hint: 'schnell – aber Schaden möglich' }] });

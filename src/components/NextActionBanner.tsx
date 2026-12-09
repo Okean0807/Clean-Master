@@ -30,6 +30,7 @@ export function NextActionBanner() {
         <div><h2 className="text-base font-bold sm:text-lg">👉 {g.title}<Hint title="Was jetzt?" text="Dein nächster sinnvoller Schritt. Folge den vier Schritten, dann läuft die Schicht von selbst." /></h2><p className="text-sm text-slate-300">{g.text}</p></div>
         <Btn size="lg" onClick={act} disabled={!!s.gameOver} className="shrink-0">{g.cta}</Btn>
       </div>
+      <button type="button" className="mt-2 text-xs text-sky-300 underline" onClick={() => useSettingsStore.getState().set({ tutorial: 'RUN', tutorialStep: 0 })}>❓ Rundgang starten</button>
     </section>
   );
 }

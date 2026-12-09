@@ -7,6 +7,7 @@ import { monthlyCosts } from './insights';
 import { isPublicTender, MINIJOB_LIMIT } from './tenderEngine';
 import { AUTHORITY_LABEL } from './events';
 import { conflicts } from './routing';
+import { limitStatus, taxOf, TAX } from './tax';
 import { COMPACT_KG, needsKey, holderKey } from './loadout';
 import { chemLitersNeeded } from './simulation';
 import { COURSES, trainingOf } from './training';
@@ -33,7 +34,12 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
   for (let d = Math.max(from, 1); d <= to; d++) if (d % DAYS_PER_MONTH === 0 && d >= s.day) out.push({ id: `me_${d}`, day: d, kind: 'MONTH_END', icon: '📕', label: 'Monatsabschluss: Löhne, Miete, Steuern, Entnahme', amount: -est, tone: 'red', tab: 'books' });
   // Fristen: Entscheidungen, Gegenangebote, Notdienste, Ausschreibungen
   for (const e of s.events) if (inR(e.expiresDay)) out.push({ id: `ev_${e.id}`, day: e.expiresDay, kind: 'URGENT', icon: '⚖️', label: `Frist: ${e.title}`, tone: e.expiresDay - s.day <= 1 ? 'red' : 'amber', tab: 'events' });
-  for (const rn of s.renewals ?? []) if (inR(rn.expiresDay)) out.push({ id: `rn_${rn.id}`, day: rn.expiresDay, kind: 'URGENT', icon: '📄', label: `Verlängerung ${rn.clientName}: Frist`, tone: rn.expiresDay - s.day <= 4 ? 'red' : 'amber', tab: 'clients' });
+  { // v1.11: Steuerjahr & Kleinunternehmer-Grenze
+    const L = limitStatus(s); const ye = (taxOf(s).yearIndex + 1) * TAX.yearDays;
+    if (L.ku && inR(ye)) out.push({ id: `ty_${ye}`, day: ye, kind: 'URGENT', icon: '🧾', label: `Steuerjahr endet: Umsatz > ${TAX.limitPrev.toLocaleString('de-DE')} € → Regelbesteuerung`, tone: L.used > TAX.limitPrev ? 'red' : 'amber', tab: 'books' });
+    if (L.ku && L.level !== 'OK' && inR(s.day)) out.push({ id: `tl_${s.day}`, day: s.day, kind: 'URGENT', icon: '🧾', label: L.text, tone: L.level === 'UEBER' ? 'red' : 'amber', tab: 'books' });
+  }
+  for (const rn of s.renewals ?? []) if (inR(rn.expiresDay)) out.push({ id: `rn_${rn.id}`, day: rn.expiresDay, kind: 'URGENT', icon: '📄', label: `${rn.pub ? 'Neuausschreibung' : 'Verlängerung'} ${rn.clientName}: Frist`, tone: rn.expiresDay - s.day <= 4 ? 'red' : 'amber', tab: 'clients' });
   for (const c of s.contracts) if (c.endDay !== undefined && inR(c.endDay) && !(s.renewals ?? []).some((x) => x.contractId === c.id)) out.push({ id: `ce_${c.id}`, day: c.endDay, kind: 'URGENT', icon: c.ending ? '📄' : '🗓', label: c.ending ? `Vertrag ${c.offer.clientName} läuft aus` : `Vertragsende ${c.offer.clientName}`, tone: c.ending ? 'slate' : 'sky', tab: 'clients' });
   if (s.works?.status === 'WAHL' && s.works.electionDay !== null && s.works.electionDay !== undefined && inR(s.works.electionDay)) out.push({ id: 'br_wahl', day: s.works.electionDay, kind: 'UNION', icon: '🗳', label: 'Betriebsratswahl', tone: 'sky', tab: 'firm' });
   for (const ag of s.works?.agreements ?? []) if (inR(ag.until)) out.push({ id: `br_ag_${ag.id}`, day: ag.until, kind: 'UNION', icon: '📝', label: `Betriebsvereinbarung endet: ${ag.text}`, tone: 'slate', tab: 'firm' });

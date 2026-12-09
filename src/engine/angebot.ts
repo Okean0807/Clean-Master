@@ -3,6 +3,7 @@
  * (Lohn inkl. Sozialabgaben, Fahrt, Chemie, Kraftstoff), prognostizierte Marge und Zuschlag-Wahrscheinlichkeit.
  * Grundlage: aktuelle Marktpreise (Katalog × Konkurrenz-/Lieferantenindex). Rein, ohne Mutation.
  */
+import { taxFit, limitStatus, isKU } from './tax';
 import type { ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, PRICING_PACKAGES, marketRate } from '../data/catalog';
@@ -72,6 +73,7 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   if (i.options.includes('ECO') && !brand?.ecoCertified) warnings.push('Eco-Option gewählt, aber das Mittel ist nicht eco-zertifiziert.');
   if (i.options.includes('DESINFEKTION') && !brand?.disinfectionRki) warnings.push('Desinfektion ohne RKI-Mittel: Qualität leidet (−30).');
   if (machine && offer.maxNoiseDb !== undefined && machine.noiseDb > offer.maxNoiseDb) warnings.push(`${machine.name} ist zu laut (${machine.noiseDb} dB > ${offer.maxNoiseDb} dB).`);
+  if (isKU(s) && limitStatus(s).level !== 'OK') warnings.push(limitStatus(s).text);
   if (!pk.fixedPrice && margin < 0) warnings.push('Negative Marge – der Auftrag kostet Geld.');
   // Zuschlag-Wahrscheinlichkeit
   const scopePct = scope - 1;
@@ -79,7 +81,7 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   let winProb: number | null = null; const winParts: Quote['winParts'] = [];
   if (!sub && !offer.isSubcontractFromCorp) {
     const partner = i.partnerId ? liveCompetitors(s).find((f) => f.id === i.partnerId) : undefined;
-    const base = quickBidWinProbability(s, offer, effRate / scope, partner); winParts.push({ label: 'Preis vs. Markt, Ruf, Vertrieb', value: base });
+    const base = quickBidWinProbability(s, offer, effRate / scope, partner); const tf = taxFit(s, offer.segment); winParts.push({ label: 'Preis vs. Markt, Ruf, Vertrieb', value: Math.round((base - tf) * 100) / 100 }); if (tf) winParts.push({ label: tf > 0 ? 'Preis ohne USt wirkt günstiger (Privatkunde)' : offer.segment === 'PRIVAT' ? 'Brutto-Preis inkl. USt (Privatkunde)' : 'Kunde kann keine Vorsteuer ziehen', value: tf });
     const fit = clamp(i.options.reduce((a, id) => a + 0.05 * (SERVICE_OPTIONS[id]?.fit(offer) ?? 0), 0), 0, 0.15); if (fit) winParts.push({ label: 'Leistungsumfang passt zum Kunden', value: fit });
     const over = -(SENS[offer.segment] ?? 0.5) * Math.max(0, scopePct - 0.2) * 0.8; if (over < -0.001) winParts.push({ label: 'Zu viele Extras für die Zielgruppe', value: Math.round(over * 100) / 100 });
     const low = rivals[0]?.rate; const rv = low && effRate > low * 1.05 ? -Math.min(0.12, (effRate / low - 1.05) * 0.8) : 0; if (rv) winParts.push({ label: `Konkurrenz günstiger (${rivals[0].name})`, value: Math.round(rv * 100) / 100 });

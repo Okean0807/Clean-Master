@@ -6,7 +6,7 @@ import { Btn } from './ui';
 /** Zentrale Startfunktion: prüft vor jedem Schichtvorlauf auf kritische Risiken (v1.10). */
 export function requestAdvance(n: number) {
   const st = useGameStore.getState(); if (st.gameOver) return;
-  const risks = startRisks(st);
+  const ig = useUiStore.getState().ignored; const risks = startRisks(st).filter((r) => !(ig.day === st.day && ig.ids.includes(r.id))); // bewusst bestätigte Risiken nerven am selben Tag nicht erneut
   if (!risks.length) { st.advanceShifts(n); return; }
   useUiStore.getState().setGuard({ n, risks });
 }
@@ -23,7 +23,7 @@ export default function StartGuardDialog() {
   const g = useUiStore((u) => u.guard); const setGuard = useUiStore((u) => u.setGuard);
   useGameStore((s) => s.cash); // Re-Render nach Reparaturen
   if (!g) return null;
-  const go = () => { setGuard(null); useGameStore.getState().advanceShifts(g.n); };
+  const go = () => { useUiStore.setState({ ignored: { day: useGameStore.getState().day, ids: g.risks.map((r) => r.id) } }); setGuard(null); useGameStore.getState().advanceShifts(g.n); };
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Warnung vor dem Start">
       <div className="max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-amber-700 bg-slate-900 p-4 shadow-xl">

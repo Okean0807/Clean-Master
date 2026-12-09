@@ -5,6 +5,7 @@ import { chemLitersNeeded } from './simulation';
 import { HQ_PREMISES } from '../data/catalog';
 import type { TabId } from '../store/useUiStore';
 import { trainingConflicts } from './training';
+import { limitStatus } from './tax';
 
 /** Geschätzte monatliche Fixkosten (aus letztem Monatsabschluss, sonst Schätzung). */
 export function monthlyCosts(s: GameData): number {
@@ -35,8 +36,9 @@ export function nextActions(s: GameData): NextAction[] {
   if (s.events.length) a.push({ id: 'events', tone: urgent.length ? 'red' : 'amber', icon: '⚖️', title: `${s.events.length} offene Entscheidung${s.events.length > 1 ? 'en' : ''}`, text: urgent.length ? 'Mindestens eine läuft heute/morgen ab – sonst greift die schlechteste Reaktion.' : 'Beschwerden, Kontrollen oder Gespräche warten auf dich.', tab: 'events', cta: 'Entscheiden' });
   const cnt = s.counters ?? [];
   if (cnt.length) a.push({ id: 'counter', tone: cnt.some((c) => c.expiresDay - s.day <= 1) ? 'red' : 'amber', icon: '🤝', title: `${cnt.length} Gegenangebot${cnt.length > 1 ? 'e' : ''} offen`, text: `${cnt[0].clientName} will nachverhandeln. Antwortest du nicht, springt der Kunde ab.`, tab: 'jobs', cta: 'Verhandeln' });
+  const L = limitStatus(s); if (L.ku && L.level !== 'OK') a.push({ id: 'taxlimit', tone: L.level === 'UEBER' ? 'red' : 'amber', icon: '🧾', title: 'Kleinunternehmer-Grenze', text: L.text, tab: 'books', cta: 'Zur Buchhaltung' });
   const rens = s.renewals ?? [];
-  if (rens.length) { const soon = [...rens].sort((x, y) => x.expiresDay - y.expiresDay)[0]; a.push({ id: 'renewal', tone: soon.expiresDay - s.day <= 4 ? 'red' : 'amber', icon: '📄', title: `${rens.length} Vertragsverlängerung${rens.length > 1 ? 'en' : ''} offen`, text: `${soon.clientName}: ${soon.reason} Frist Tag ${soon.expiresDay} – sonst gelten die Kundenkonditionen.`, tab: 'clients', cta: 'Verlängern' }); }
+  if (rens.length) { const soon = [...rens].sort((x, y) => x.expiresDay - y.expiresDay)[0]; a.push({ id: 'renewal', tone: soon.expiresDay - s.day <= 4 ? 'red' : 'amber', icon: '📄', title: soon.pub ? `Neuausschreibung: ${soon.clientName}` : `${rens.length} Vertragsverlängerung${rens.length > 1 ? 'en' : ''} offen`, text: `${soon.clientName}: ${soon.reason} Frist Tag ${soon.expiresDay} – sonst gelten die Kundenkonditionen.`, tab: 'clients', cta: 'Verlängern' }); }
   if (s.poaching.length) a.push({ id: 'poach', tone: 'red', icon: '🎯', title: 'Kunde wird abgeworben', text: `${s.poaching[0].competitorName} wirbt ${s.poaching[0].clientName} ab – Preis anpassen oder gehen lassen.`, tab: 'jobs', cta: 'Reagieren' });
   const asks = (s.comms?.inbox ?? []).filter((m) => m.actions.length > 0);
   if (asks.length) {

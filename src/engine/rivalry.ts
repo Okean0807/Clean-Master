@@ -11,7 +11,7 @@ import { postMessage, channelOpen, type Message } from './commsCore';
 import { book } from './ledger';
 import { chance, clamp, type Rng } from './rng';
 
-export const RIVAL = { cooldown: 21, matchCost: 200, baseChance: 0.05, weaknessChance: 0.4, minDay: 21 } as const;
+export const RIVAL = { cooldown: 28, matchCost: 200, baseChance: 0.05, weaknessChance: 0.4, minDay: 28 } as const;
 
 export interface Weakness { score: number; parts: { label: string; value: number }[] }
 /** Wie angreifbar ist dein Betrieb? 0 (stabil) … 1 (sehr angreifbar). Gleiche Logik für Anzeige und Takt. */

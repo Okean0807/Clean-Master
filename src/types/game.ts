@@ -355,6 +355,9 @@ export interface ActiveContract {
   ending?: boolean;
   /** v1.9: Hygiene-Vorfälle im Schnellmodus (Gesundheitsamt). */
   hygieneMiss?: number;
+  /** v1.11: Preisgleitklausel (% pro Jahr, quartalsweise anteilig) aus öffentlicher Neuausschreibung. */
+  indexPct?: number;
+  indexNextDay?: number;
 }
 
 export interface ZusatzauftragOffer {

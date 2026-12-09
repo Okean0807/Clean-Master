@@ -301,7 +301,7 @@ export default function AuftraegeView() {
         </div>
       </Card>
       <Card title={`Offene Anfragen (${s.offers.length})`} right={<span className="text-xs text-slate-400"><Term k="Notdienst" /> = Express-Tarif nötig</span>}>
-        <div className="space-y-2.5">{s.offers.map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Tab „Büro“).</Empty>}</div>
+        <div data-tour="offers" className="space-y-2.5">{s.offers.map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Tab „Büro“).</Empty>}</div>
       </Card>
     </div>
   );

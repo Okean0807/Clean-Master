@@ -7,8 +7,8 @@ export type DialogId = 'settings' | 'saves' | null;
 export interface StartGuardState { n: number; risks: import('../engine/startGuard').StartRisk[] }
 export interface Toast { id: number; text: string; tone: 'green' | 'amber' | 'red' | 'sky' }
 let toastId = 0;
-export const useUiStore = create<{ guard: StartGuardState | null; setGuard: (g: StartGuardState | null) => void; toasts: Toast[]; flash: (text: string, tone?: Toast['tone']) => void; dismissToast: (id: number) => void; tab: TabId; setTab: (t: TabId) => void; planSub: PlanSub; goPlan: (s: PlanSub) => void; dialog: DialogId; setDialog: (d: DialogId) => void }>((set, get) => ({
-  guard: null, setGuard: (guard) => set({ guard }),
+export const useUiStore = create<{ ignored: { day: number; ids: string[] }; guard: StartGuardState | null; setGuard: (g: StartGuardState | null) => void; toasts: Toast[]; flash: (text: string, tone?: Toast['tone']) => void; dismissToast: (id: number) => void; tab: TabId; setTab: (t: TabId) => void; planSub: PlanSub; goPlan: (s: PlanSub) => void; dialog: DialogId; setDialog: (d: DialogId) => void }>((set, get) => ({
+  ignored: { day: -1, ids: [] }, guard: null, setGuard: (guard) => set({ guard }),
   toasts: [], dismissToast: (id) => set({ toasts: get().toasts.filter((x) => x.id !== id) }),
   flash: (text, tone = 'green') => { const id = ++toastId; set({ toasts: [...get().toasts.slice(-2), { id, text, tone }] }); if (typeof window !== 'undefined') window.setTimeout(() => get().dismissToast(id), 4500); },
   tab: 'dash', setTab: (tab) => { set({ tab }); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); },

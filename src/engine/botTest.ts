@@ -1,4 +1,5 @@
 import { initialSuppliers } from './suppliers';
+import { initialTax } from './tax';
 import { initialWorks } from './betriebsrat';
 import './nodeShim';
 import { assignVehicles, dealerStock, validateCrewMember } from './fleetOps';
@@ -38,6 +39,8 @@ import { initialUnion } from './union';
 import { initialCrew } from './crew';
 import { nextActions, runway } from './insights';
 import { legacyGoals, GOALS, goalsTick } from './goals';
+import { limitStatus, isKU, taxTick, switchTax, canReturnToKU, taxFit } from './tax';
+import { publicCheck } from './tenderRenewal';
 import { worksWishers, grievanceTick, WISH } from './betriebsrat';
 import { startRisks } from './startGuard';
 import { maybeEpisode } from './events';
@@ -85,7 +88,7 @@ function freshState(): GameData {
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], goals: legacyGoals(99), guidance: 'AUTO', marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], tax: initialTax(), goals: legacyGoals(99), guidance: 'AUTO', marketing: [], officeStaff: [],
     fleet: [{ id: 'v', dealerName: 'x', modelName: 'Transporter', vehicleClass: 'TRANSPORTER_RAMPE', canCarryHeavyMachines: true, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 90 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -873,7 +876,7 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
     // Ausschreibung: passende Zertifikate stärken das Gebot
     let pubO: JobOffer | null = null; for (let k = 0; k < 400 && !pubO; k++) { const o = { ...generateOffer(mulberry32(2000 + k), ds), expiresInDays: 5, requiresRki: false, requiresHeightCert: false, isUrgentNotdienst: false, isSubcontractFromCorp: undefined }; if (isPublicTender(o)) pubO = { ...o, requiresEco: true }; }
     if (pubO) {
-      const sT = full({ day: 3 }); const ea = { ...emps0[0], id: 'ta', certificates: ['BASIS'] as never[] }, eb = { ...emps0[0], id: 'tb', certificates: ['BASIS', 'CHEMIE', 'KUNDEN'] as never[] }; sT.employees = [sT.employees[0], ea, eb];
+      const sT = full({ day: 3 }); const ea = { ...emps0[0], employmentType: 'VOLLZEIT' as const, id: 'ta', certificates: ['BASIS'] as never[] }, eb = { ...emps0[0], employmentType: 'VOLLZEIT' as const, id: 'tb', certificates: ['BASIS', 'CHEMIE', 'KUNDEN'] as never[] }; sT.employees = [sT.employees[0], ea, eb];
       const q = (id: string) => { const st = startTender(sT, pubO!, { pricingPackage: 'BASIS', hourlyRateNet: 30, brandId: 'OEKOFROSCH', phGroup: 'NEUTRAL', employeeId: id, machineId: null, scheduledDays: [0, 2] } as never, R(9)); return 'session' in st ? st.session.bids.find((b) => b.competitorId === 'PLAYER')!.qualityScore : -1; };
       const qa = q('ta'), qb = q('tb'); assert(qa >= 0 && qb > qa, `Ausschreibung: Zertifikate stärken das Gebot (${qa} → ${qb})`);
     }
@@ -1084,7 +1087,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   // --- Migration ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>;
   for (const k of ['crews', 'suppliers', 'works', 'history', 'sold', 'founderFace']) delete old[k];
-  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.10', 'SAVE_VERSION 1.10');
+  const mg = migrateData(old as never); assert(Array.isArray(mg.crews) && mg.suppliers && mg.works && Array.isArray(mg.history) && mg.sold === null, 'Migration ergänzt v1.8-Felder'); assert(SAVE_VERSION === '1.11', 'SAVE_VERSION 1.10');
   ok('Migration → 1.8');
 
   // --- 300 Tage: Ledger-Invariante mit neuen Systemen ---
@@ -1158,7 +1161,7 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
 
   // --- Migration & 300 Tage ---
   const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.renewals; const mg = migrateData(old as never);
-  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.10', 'Migration ergänzt renewals'); ok('Migration → 1.9');
+  assert(Array.isArray(mg.renewals) && SAVE_VERSION === '1.11', 'Migration ergänzt renewals'); ok('Migration → 1.9');
   let g = freshState(); g.suppliers = initialSuppliers(); g.works = initialWorks(); g.guidance = 'VOLL'; g.setup = { ...g.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.cash = 80000;
   g.contracts = Array.from({ length: 3 }, (_, i) => { const o = { ...g.offers[i], isUrgentNotdienst: false, isSubcontractFromCorp: false, protocol: (['STRIKT', 'SCHNELL', undefined] as const)[i] } as JobOffer; return makeContract(g, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: recommendedPh(o.surface), employeeId: g.employees[1 + i].id, machineId: null, scheduledDays: defaultScheduleDays(3), effectiveRate: marketRate(o, city.districts.find((d) => d.id === o.districtId)) }); });
   const rr = mulberry32(77); const start = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let renewed = 0;
@@ -1193,6 +1196,66 @@ console.log('3j) v1.10: Mini-Ziele, Episoden, Betriebsrat-Wunsch, Start-Wächter
   const ep = freshState(); ep.day = 5; let n = 0; const rr = mulberry32(3); const cash1 = ep.cash;
   for (let i = 0; i < 400 && !(ep.events ?? []).some((e) => e.kind === 'EPISODE'); i++) { if (ep.contracts[0]) maybeEpisode(ep, rr, ep.contracts[0], ep.employees[0].id, () => {}); n++; }
   void cash1; void n; ok('Episoden: erzeugen nur bei Einsatz (keine Abstürze)');
+}
+
+console.log('3k) v1.11: Tender-Verlängerung, Kleinunternehmer/USt, Migration');
+{
+  // --- Steuerstatus ---
+  const kt = freshState(); kt.setup = { ...kt.setup!, taxStatus: 'KLEINUNTERNEHMER' } as never; kt.tax = initialTax(); kt.day = 100;
+  assert(limitStatus(kt).level === 'OK' && isKU(kt), 'KU startet unter der Grenze');
+  kt.tax.revenueYear = 85000; assert(limitStatus(kt).level === 'WARN', 'ab 80 % Warnung');
+  assert(calendarEvents(kt, 100, 110).some((e) => e.id.startsWith('tl_')), 'Kalender zeigt Grenzwarnung'); assert(nextActions(kt).some((a) => a.id === 'taxlimit'), '„Was jetzt?“ zeigt Grenzwarnung');
+  taxTick(kt, () => {}); assert(isKU(kt), 'unter 100.000 € bleibt KU');
+  kt.tax.revenueYear = 100500; taxTick(kt, () => {}); assert(!isKU(kt) && kt.tax.forcedNote !== null, 'über 100.000 € → Regelbesteuerung sofort');
+  const ky = freshState(); ky.setup = { ...ky.setup!, taxStatus: 'KLEINUNTERNEHMER' } as never; ky.tax = initialTax(); ky.tax.revenueYear = 30000; ky.day = 360; taxTick(ky, () => {});
+  assert(!isKU(ky) && ky.tax.lastYear === 30000 && ky.tax.revenueYear === 0, 'Jahreswechsel: Vorjahr > 25.000 € → Regelbesteuerung');
+  const kz = freshState(); kz.setup = { ...kz.setup!, taxStatus: 'KLEINUNTERNEHMER' } as never; kz.tax = initialTax(); kz.tax.revenueYear = 20000; kz.day = 360; taxTick(kz, () => {}); assert(isKU(kz) && kz.tax.lastYear === 20000, 'Vorjahr ≤ 25.000 € → bleibt KU');
+  const sw = cloneData(kz); assert(switchTax(sw, 'REGELBESTEUERUNG').ok && !isKU(sw), 'Freiwilliger Wechsel'); assert(!switchTax(sw, 'KLEINUNTERNEHMER').ok, 'Rückwechsel erst nach 360 Tagen'); sw.day += 361; assert(switchTax(sw, 'KLEINUNTERNEHMER').ok, 'Rückwechsel danach möglich');
+  const hi = cloneData(ky); hi.tax.lastYear = 40000; hi.day += 400; assert(!canReturnToKU(hi).ok, 'Rückwechsel blockiert bei Vorjahr > 25.000 €');
+  // Rechnungen & Journal
+  const run = (status: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG') => {
+    let g = freshState(); g.setup = { ...g.setup!, taxStatus: status, districts: city.districts, travelMatrix: city.travelMatrix } as never; g.tax = initialTax(); g.guidance = 'VOLL'; g.cash = 60000;
+    g.contracts = [makeContract(g, { ...g.offers[0], isUrgentNotdienst: false, isSubcontractFromCorp: false } as JobOffer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: g.employees[1].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 })];
+    const rr = mulberry32(21); const c0 = g.cash; const l0 = g.ledger.reduce((a, x) => a + x.amount, 0); let vatSeen = 0;
+    for (let i = 0; i < 90; i++) { g = advanceShift(g, rr); g.events = []; g.comms.inbox = g.comms.inbox.filter((m: Message) => !m.actions.length); g.counters = []; g.renewals = []; vatSeen += g.invoices.reduce((a, x) => a + x.vatAmount, 0); }
+    assert(Math.abs(g.ledger.reduce((a, x) => a + x.amount, 0) - l0 - (g.cash - c0)) < 5, `Ledger-Invariante (${status})`);
+    return { g, vatSeen };
+  };
+  const rk = run('KLEINUNTERNEHMER'), rg = run('REGELBESTEUERUNG');
+  assert(rk.vatSeen === 0 && rk.g.vatLiability === 0, 'KU: keine USt auf Rechnungen'); assert(rg.vatSeen > 0, 'Regel: USt auf Rechnungen'); assert(rk.g.tax.revenueYear > 0 || rk.g.history.length > 0, 'Jahresumsatz wird gezählt');
+  // Kundenwirkung
+  const po = { ...freshState().offers[0], segment: 'PRIVAT', isSubcontractFromCorp: false, isUrgentNotdienst: false } as JobOffer; const sK = freshState(), sR = freshState(); sK.setup = { ...sK.setup!, taxStatus: 'KLEINUNTERNEHMER' } as never; sR.setup = { ...sR.setup!, taxStatus: 'REGELBESTEUERUNG' } as never;
+  assert(taxFit(sK, 'PRIVAT') > 0 && taxFit(sR, 'PRIVAT') < 0 && taxFit(sK, 'MITTELSTAND') < 0 && taxFit(sR, 'MITTELSTAND') >= 0, 'Kundenwirkung USt: Privat vs. B2B');
+  void po;
+  // Migration
+  const oldT = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete oldT.tax; (oldT as { day: number }).day = 400; (oldT as { setup: { taxStatus: string } }).setup.taxStatus = 'KLEINUNTERNEHMER';
+  (oldT as { history: unknown[] }).history = [{ month: 3, day: 100, revenue: 40000, profit: 0, cash: 0, reputation: 50, staff: 1, contracts: 1, fleet: 1, value: 0 }];
+  const mt = migrateData(oldT as never); assert(mt.tax && mt.tax.lastYear === 40000 && mt.setup!.taxStatus === 'REGELBESTEUERUNG', 'Migration: Status aus Umsatzhistorie (Vorjahr > 25.000 €)');
+  const oldR = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete oldR.tax; (oldR as { setup: { taxStatus: string } }).setup.taxStatus = 'KLEINUNTERNEHMER'; (oldR as { day: number }).day = 40;
+  assert(migrateData(oldR as never).setup!.taxStatus === 'KLEINUNTERNEHMER', 'Migration: kleiner Umsatz bleibt KU'); ok('Kleinunternehmer: Grenzen, Wechsel, Journal, Kundenwirkung, Migration');
+
+  // --- Öffentliche Neuausschreibung ---
+  let pub: JobOffer | null = null; for (let k = 0; k < 600 && !pub; k++) { const o = { ...generateOffer(mulberry32(5000 + k), city.districts), isUrgentNotdienst: false, isSubcontractFromCorp: false } as JobOffer; if (isPublicTender(o)) pub = o; }
+  assert(!!pub, 'öffentliches Angebot gefunden');
+  const pr = freshState(); pr.setup = { ...pr.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; pr.day = 40; pr.guidance = 'VOLL'; pr.world = initialWorld();
+  const pe = { ...pr.employees[1], employmentType: 'VOLLZEIT' as const, certificates: ['BASIS'] as never[], hourlyGross: 14.2 }; pr.employees = [pr.employees[0], pe];
+  pr.contracts = [makeContract(pr, pub!, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: pe.id, machineId: null, scheduledDays: [0, 2, 4], effectiveRate: 30 })]; pr.contracts[0].endDay = pr.day + 13;
+  const rt0 = cloneData(pr); rt0.contracts[0].endDay = rt0.day + 10; renewalTick(rt0, mulberry32(1)); assert(rt0.renewals.length === 1 && rt0.renewals[0].pub === true, 'Neuausschreibung 14 Tage vorher (öffentlich)');
+  const nz = cloneData(pr); nz.contracts[0].endDay = nz.day + 10; nz.contracts[0].offer = { ...nz.contracts[0].offer, segment: 'KLEINGEWERBE', areaM2: 100 }; renewalTick(nz, mulberry32(1)); assert(nz.renewals.length === 0, 'nicht-öffentlich: erst 7 Tage vorher');
+  renewalTick(pr, mulberry32(1)); const prn = pr.renewals[0]; const pc = pr.contracts[0]; assert(!!prn && prn.pub, 'Pr. Renewal'); assert(calendarEvents(pr, 40, 60).some((e) => e.id === `rn_${prn.id}` && e.label.startsWith('Neuausschreibung')), 'Kalender: Neuausschreibung');
+  assert(nextActions(pr).some((a) => a.id === 'renewal' && a.title.startsWith('Neuausschreibung')), '„Was jetzt?“: Neuausschreibung');
+  const chk = publicCheck(pr, pc); assert(chk.tariff.ok === (14.2 >= chk.tariff.min), 'Tariftreue-Check');
+  const kc = { baseRate: prn.baseRate, termDays: 180, options: prn.options, indexPct: 2, proof: true };
+  const o0 = renewalOdds(pr, pc, prn, kc); assert(o0.parts.length > 0, 'Quote enthält Faktoren');
+  const oSla = renewalOdds(pr, pc, prn, { ...kc, options: [...kc.options, 'NOTDIENST_BEREIT'] }); assert(oSla.p > o0.p - 0.0001 && oSla.parts.some((x) => x.label.includes('SLA')), 'SLA verbessert die Chance');
+  const oIdx = renewalOdds(pr, pc, prn, { ...kc, indexPct: 6 }), oNoIdx = renewalOdds(pr, pc, prn, { ...kc, indexPct: 0 }); assert(oIdx.p < oNoIdx.p, 'hohe Indexierung senkt, niedrige erhöht die Chance');
+  const oNoProof = renewalOdds(pr, pc, prn, { ...kc, proof: false }); if (chk.certs.length) assert(oNoProof.p < o0.p, 'Ohne Nachweise sinkt die Chance');
+  const oHigh = renewalOdds(pr, pc, prn, { ...kc, baseRate: kc.baseRate * 1.2 }); assert(oHigh.p < o0.p, 'Höherer Preis senkt die Chance');
+  assert(!answerRenewal(cloneData(pr), prn.id, 'COUNTER', { ...kc, indexPct: 9 }, mulberry32(1)).ok, 'Indexierung > 6 % unzulässig');
+  const ac = cloneData(pr); const ra2 = answerRenewal(ac, prn.id, 'ACCEPT', undefined, mulberry32(1)); assert(ra2.ok && ac.contracts[0].indexPct === 2 && ac.contracts[0].indexNextDay === ac.day + 90, 'Annahme setzt Preisgleitklausel');
+  const rate0 = ac.contracts[0].agreedHourlyRateNet; ac.day += 91; renewalTick(ac, mulberry32(9)); assert(ac.contracts[0].agreedHourlyRateNet > rate0, 'Preisgleitklausel erhöht den Satz quartalsweise');
+  let w2 = 0; for (let i = 0; i < 60; i++) { const c3 = cloneData(pr); if (answerRenewal(c3, prn.id, 'COUNTER', kc, mulberry32(300 + i)).ok) w2++; } assert(w2 > 3 && w2 < 60, `Neuausschreibung würfelt (${w2}/60)`);
+  ok(`Tender-Verlängerung: Frist, Check, Chancen, Indexierung, Kalender, „Was jetzt?“ (${w2}/60)`);
 }
 
 console.log('4) Ökonomie über mehrere Seeds');

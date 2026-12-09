@@ -2,6 +2,7 @@
  * Tender-Engine: 3-Runden-Ausschreibung gegen den Konkurrenz-Pool, Subunternehmer-Logik und M&A.
  * Alle Funktionen sind rein (Eingabe-Zustand wird nie mutiert).
  */
+import { taxFit } from './tax';
 import type {
   ActiveContract, ActiveTenderSession, ChemicalBrandId, CompetitorFirm, JobOffer, PhGroup, PricingPackageId, TenderBid,
 } from '../types/game';
@@ -89,7 +90,7 @@ export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRa
   const repBonus = (s.reputation - 40) / 200;
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
   const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0); // „heißer“ Auftrag: weniger Konkurrenz
-  return clamp(p, QUICK_BID.min, QUICK_BID.max);
+  return clamp(p + taxFit(s, offer.segment), QUICK_BID.min, QUICK_BID.max);
 }
 
 // ---------- Gebote ----------

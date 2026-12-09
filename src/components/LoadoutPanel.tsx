@@ -128,7 +128,7 @@ export default function LoadoutPanel() {
   const gears = shiftGear(s);
   const missingFor = (id: string) => (s.packMode === 'MANUAL' ? gears.filter((g) => (g.emp && holderKey('emp', g.emp.id) === id) || (g.vehicleId && holderKey('veh', g.vehicleId) === id)).reduce((a, g) => a + g.missing.length, 0) : 0);
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-tour="pack">
       <Card title={<>🎒 Packmodus<Hint title="Packmodus" text="Automatisch: Der Rucksack wird vor jedem Einsatz passend gepackt. Manuell: Du packst selbst – Verbrauch bleibt, du musst nachpacken." /></>} subtitle="Automatisch: vor jeder Schicht wird passend für den Einsatz gepackt (ein vergessener Schlüssel ist nur bei „Schlüssel-Schussel“ möglich). Manuell: du packst Rucksack und Fahrzeug selbst – Verbrauch bleibt, nachpacken nötig.">
         {stage < 3 && s.packMode === 'AUTO' ? <div className="text-xs text-slate-300">⚙️ Du bist im Automatik-Modus – das Gepäck wird für dich gepackt. Manuelles Packen schaltet sich ab Tag 4 frei (oder in den Einstellungen unter „Spielhilfe“).</div> : (
         <div className="flex flex-wrap items-center gap-2">

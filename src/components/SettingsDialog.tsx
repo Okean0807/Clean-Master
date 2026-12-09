@@ -25,6 +25,7 @@ export default function SettingsDialog() {
         <div className="flex flex-wrap gap-1.5">{(Object.keys(GUIDANCE_LABEL) as GuidanceId[]).map((k) => <button key={k} type="button" aria-pressed={st.guidance === k} onClick={() => st.set({ guidance: k })} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${st.guidance === k ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700 hover:bg-slate-800'}`}>{GUIDANCE_LABEL[k].label}</button>)}</div>
         <p className="mt-1 text-xs text-slate-400">{GUIDANCE_LABEL[st.guidance].hint}. „Alles sofort“ ist für Fortgeschrittene.</p>
       </fieldset>
+      <div className="mb-4"><div className="label">Rundgang</div><button type="button" className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700" onClick={() => { st.set({ tutorial: 'RUN', tutorialStep: 0 }); setDialog(null); }}>▶ Rundgang neu starten</button><p className="mt-1 text-xs text-slate-400">Kurze Einführung mit Hervorhebung der wichtigsten Bereiche.</p></div>
       <Choice<FontFamilyId> label="Schriftart" value={st.font} options={FONT_LABEL} onChange={(font) => st.set({ font })} />
       <Choice<FontSizeId> label="Textgröße" value={st.size} options={SIZE_LABEL} onChange={(size) => st.set({ size })} />
       <Choice<ThemeId> label="Farbschema / Hintergrund" value={st.theme} options={THEME_LABEL} onChange={(theme) => st.set({ theme })} />

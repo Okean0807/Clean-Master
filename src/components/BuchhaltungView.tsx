@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import SteuerCard from './SteuerCard';
 import { useGameStore } from '../store/useGameStore';
 import { LEDGER_CATS, PERIOD_LABEL, filterLedger, summarizeLedger, type LedgerPeriod } from '../engine/ledger';
 import { runway } from '../engine/insights';
@@ -37,6 +38,7 @@ export default function BuchhaltungView() {
         <Stat icon="📆" label="Monat" value={`Tag ${(s.day % 30) + 1}/30`} sub={s.lastReport ? `Letzter Abschluss: ${s.lastReport.profit >= 0 ? '+' : ''}${eur(s.lastReport.profit)}` : 'Noch kein Abschluss'} tone={s.lastReport && s.lastReport.profit < 0 ? 'red' : 'slate'} />
       </div>
 
+      <SteuerCard />
       <Card title="Zeitraum" right={<Badge tone="slate">{entries.length} Buchungen</Badge>}>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Zeitraum">
           {PERIODS.map((p) => <button key={p} onClick={() => { setPeriod(p); setLimit(40); }} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${period === p ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{PERIOD_LABEL[p]}</button>)}
