@@ -1,0 +1,95 @@
+/**
+ * Buchhaltung (v1.5): Journal aller Geldflüsse. Jede Kassenbewegung wird mit Kategorie gebucht (`book`/`pushLedger`);
+ * Invariante (Test): Summe des Journals = Kassenänderung seit Spielstart (ohne Startkapital).
+ */
+import type { ShiftType } from '../types/game';
+import type { GameData } from '../types/state';
+
+export type LedgerCat =
+  // Einnahmen
+  | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE'
+  // Ausgaben
+  | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
+  | 'MARKETING' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
+  | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE';
+
+export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; icon: string }> = {
+  REV_INVOICE: { label: 'Bezahlte Rechnungen', income: true, icon: '🧾' },
+  REV_SOFORT: { label: 'Sofortzahler (bar/kurzes Ziel)', income: true, icon: '💵' },
+  REV_NOTDIENST: { label: 'Notdienst-Zuschläge', income: true, icon: '🚨' },
+  REV_ZUSATZ: { label: 'Zusatzaufträge', income: true, icon: '➕' },
+  VAT_IN: { label: 'Umsatzsteuer vereinnahmt', income: true, icon: '🏛' },
+  HOLDINGS: { label: 'Beteiligungsgewinne', income: true, icon: '🤝' },
+  ASSET_SALE: { label: 'Verkauf (Geräte)', income: true, icon: '♻️' },
+  WAGES: { label: 'Löhne (Einsatzstunden)', income: false, icon: '👷' },
+  SOCIAL: { label: 'Sozialabgaben & Urlaub', income: false, icon: '🩺' },
+  IDLE: { label: 'Leerlauf (Garantiestunden)', income: false, icon: '⏳' },
+  TRAVEL: { label: 'Wegezeit (Fahrtlohn)', income: false, icon: '🚗' },
+  CHEMICALS: { label: 'Chemie-Einkauf', income: false, icon: '🧴' },
+  MACHINES: { label: 'Geräte (Kauf/Reparatur/Wartung)', income: false, icon: '🔌' },
+  RENT: { label: 'Miete', income: false, icon: '🏠' },
+  MODULES: { label: 'Standort-Module', income: false, icon: '🧰' },
+  LEASING: { label: 'Leasing', income: false, icon: '📄' },
+  FUEL: { label: 'Kraftstoff', income: false, icon: '⛽' },
+  VEHICLES: { label: 'Fahrzeuge (Kauf/Wartung)', income: false, icon: '🚐' },
+  MARKETING: { label: 'Werbung (Büro-PC)', income: false, icon: '📣' },
+  ACCOUNTANT: { label: 'Steuerberater', income: false, icon: '🧮' },
+  INSURANCE: { label: 'Versicherung & BG', income: false, icon: '🛡' },
+  OFFICE_STAFF: { label: 'Büropersonal', income: false, icon: '🖥' },
+  DRAW: { label: 'Privatentnahme', income: false, icon: '🏡' },
+  TAX: { label: 'Steuern (ESt/GewSt)', income: false, icon: '💶' },
+  VAT_PAY: { label: 'Umsatzsteuer-Zahllast', income: false, icon: '🏛' },
+  DEBT: { label: 'Kredittilgung', income: false, icon: '🏦' },
+  INTEREST: { label: 'Kreditzinsen', income: false, icon: '📉' },
+  EVENTS: { label: 'Bußgelder & Kulanz', income: false, icon: '⚖️' },
+  CONCESSIONS: { label: 'Zugeständnisse an Kunden', income: false, icon: '🎁' },
+  ACQUISITIONS: { label: 'Firmenübernahmen', income: false, icon: '🏢' },
+  PRIVATE: { label: 'Privater Notfall', income: false, icon: '🚑' },
+};
+
+export interface LedgerEntry { tick: number; day: number; shift: ShiftType; m: number; cat: LedgerCat; label: string; amount: number }
+
+export const LEDGER_MAX = 1500;
+const SHIFT_IDX: Record<ShiftType, number> = { FRUEH: 0, TAG: 1, SPAET: 2 };
+export const tickOf = (day: number, shift: ShiftType) => day * 3 + SHIFT_IDX[shift];
+/** Monatsindex: Tag 30 (Abschluss) gehört noch zum alten Monat. */
+export const monthIndex = (day: number) => Math.floor(Math.max(0, day - 1) / 30);
+
+export function pushLedger(ledger: LedgerEntry[] | undefined, day: number, shift: ShiftType, cat: LedgerCat, amount: number, label?: string): LedgerEntry[] {
+  const list = ledger ?? [];
+  const a = Math.round(amount * 100) / 100;
+  if (a === 0) return list;
+  const lb = label ?? LEDGER_CATS[cat].label;
+  const tick = tickOf(day, shift);
+  const last = list[list.length - 1];
+  const out = last && last.tick === tick && last.cat === cat && last.label === lb ? [...list.slice(0, -1), { ...last, amount: Math.round((last.amount + a) * 100) / 100 }] : [...list, { tick, day, shift, m: monthIndex(day), cat, label: lb, amount: a }];
+  return out.length > LEDGER_MAX ? out.slice(out.length - LEDGER_MAX) : out;
+}
+/** Bucht in einen veränderbaren Zustand (Engine). amount: + Einnahme, − Ausgabe. */
+export function book(s: Pick<GameData, 'day' | 'shift' | 'ledger'>, cat: LedgerCat, amount: number, label?: string) {
+  s.ledger = pushLedger(s.ledger, s.day, s.shift, cat, amount, label);
+}
+
+export type LedgerPeriod = 'SHIFT' | 'DAY' | 'WEEK' | 'MONTH' | 'LAST_MONTH' | 'ALL';
+export const PERIOD_LABEL: Record<LedgerPeriod, string> = { SHIFT: 'Letzte Schicht', DAY: 'Tag', WEEK: 'Woche', MONTH: 'Laufender Monat', LAST_MONTH: 'Letzter Monatsabschluss', ALL: 'Alles' };
+
+export function filterLedger(s: Pick<GameData, 'day' | 'shift' | 'ledger'>, p: LedgerPeriod): LedgerEntry[] {
+  const cur = tickOf(s.day, s.shift);
+  const l = s.ledger ?? [];
+  if (p === 'ALL') return l;
+  if (p === 'SHIFT') return l.filter((e) => e.tick >= cur - 1);
+  if (p === 'DAY') return l.filter((e) => e.tick >= cur - 3);
+  if (p === 'WEEK') return l.filter((e) => e.tick >= cur - 21);
+  const mi = monthIndex(s.day);
+  return l.filter((e) => e.m === (p === 'MONTH' ? mi : mi - 1));
+}
+
+export interface LedgerSummary { income: number; expense: number; net: number; byCat: { cat: LedgerCat; amount: number }[] }
+export function summarizeLedger(entries: LedgerEntry[]): LedgerSummary {
+  const m = new Map<LedgerCat, number>();
+  for (const e of entries) m.set(e.cat, (m.get(e.cat) ?? 0) + e.amount);
+  const byCat = [...m.entries()].map(([cat, amount]) => ({ cat, amount: Math.round(amount * 100) / 100 }));
+  const income = byCat.filter((x) => x.amount > 0).reduce((a, x) => a + x.amount, 0);
+  const expense = byCat.filter((x) => x.amount < 0).reduce((a, x) => a + x.amount, 0);
+  return { income, expense, net: income + expense, byCat: byCat.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)) };
+}

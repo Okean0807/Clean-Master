@@ -1,0 +1,38 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+export type FontFamilyId = 'standard' | 'lesbar' | 'mono';
+export type FontSizeId = 'klein' | 'standard' | 'gross' | 'sehr_gross';
+export type ThemeId = 'graphit' | 'blau' | 'hell' | 'kontrast';
+export type AccentId = 'emerald' | 'blau' | 'amber' | 'violett' | 'koralle';
+export interface Settings { font: FontFamilyId; size: FontSizeId; theme: ThemeId; accent: AccentId }
+
+export const DEFAULT_SETTINGS: Settings = { font: 'standard', size: 'standard', theme: 'graphit', accent: 'emerald' };
+export const FONT_LABEL: Record<FontFamilyId, string> = { standard: 'Standard-UI', lesbar: 'Groß & gut lesbar (serifenlos)', mono: 'Monospace' };
+export const SIZE_LABEL: Record<FontSizeId, string> = { klein: 'Klein', standard: 'Standard', gross: 'Groß', sehr_gross: 'Sehr groß' };
+export const THEME_LABEL: Record<ThemeId, string> = { graphit: 'Dunkles Graphit', blau: 'Tiefes Blau', hell: 'Helles Tageslicht', kontrast: 'Hoher Kontrast' };
+export const ACCENT_LABEL: Record<AccentId, { label: string; css: string }> = {
+  emerald: { label: 'Smaragd', css: '#10b981' }, blau: { label: 'Blau', css: '#3b82f6' }, amber: { label: 'Bernstein', css: '#f59e0b' }, violett: { label: 'Violett', css: '#8b5cf6' }, koralle: { label: 'Koralle', css: '#f43f5e' },
+};
+
+/** Setzt die Einstellungen als data-Attribute auf <html> (CSS-Variablen in themes.css/index.css). */
+export function applySettings(s: Settings) {
+  if (typeof document === 'undefined') return;
+  const r = document.documentElement;
+  r.dataset.font = s.font; r.dataset.size = s.size; r.dataset.theme = s.theme; r.dataset.accent = s.accent;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.theme === 'hell' ? '#f8fafc' : s.theme === 'kontrast' ? '#000000' : s.theme === 'blau' ? '#06102a' : '#020617');
+}
+
+/** Persistiert in localStorage (`clean-master-settings-v1`), unabhängig vom Spielstand. */
+export const useSettingsStore = create<Settings & { set: (p: Partial<Settings>) => void; reset: () => void }>()(
+  persist(
+    (set) => ({ ...DEFAULT_SETTINGS, set: (p) => set(p), reset: () => set({ ...DEFAULT_SETTINGS }) }),
+    {
+      name: 'clean-master-settings-v1',
+      partialize: (s) => ({ font: s.font, size: s.size, theme: s.theme, accent: s.accent }) as never,
+      merge: (persisted, current) => ({ ...current, ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) }),
+    },
+  ),
+);
+useSettingsStore.subscribe((s) => applySettings(s));
+applySettings(useSettingsStore.getState());

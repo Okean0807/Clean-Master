@@ -8,6 +8,7 @@ import type { ChemicalBrandId, CompetitorFirm, JobOffer, PhGroup, PricingPackage
 import type { GameData } from '../types/state';
 import { marketRate } from '../data/catalog';
 import { cloneData, estimateHours, officeBonus } from './simulation';
+import { book } from './ledger';
 import { liveCompetitor, reactToPlayer } from './competitors';
 import { makeContract, validateAssignment } from './tenderEngine';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
@@ -104,7 +105,7 @@ export function signQuickBid(s: GameData, offer: JobOffer, a: CounterAssignment,
   if (o.satisfactionBonus) c.satisfaction = clamp(c.satisfaction + o.satisfactionBonus, 0, 100);
   n.contracts.push(c);
   n.offers = n.offers.filter((x) => x.id !== offer.id);
-  if (o.extraCost) { n.cash -= o.extraCost; n.monthSupplies += o.extraCost; log('WARNING', `Zugeständnis an ${offer.clientName} kostet ${o.extraCost} €.`); }
+  if (o.extraCost) { n.cash -= o.extraCost; n.monthSupplies += o.extraCost; book(n, 'CONCESSIONS', -o.extraCost, `Zugeständnis ${offer.clientName}`); log('WARNING', `Zugeständnis an ${offer.clientName} kostet ${o.extraCost} €.`); }
   if (!offer.isSubcontractFromCorp && !partner) reactToPlayer(n, { kind: 'QUICK_WIN', rate: o.rate, market }, (t, x) => log(t, x));
   log('SUCCESS', o.logText ?? `Zuschlag: ${offer.title} zu ${o.rate.toFixed(2)} €/h${partner ? ` (Partner ${partner.name})` : ''}.`);
   return n;

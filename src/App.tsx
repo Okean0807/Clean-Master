@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useGameStore } from './store/useGameStore';
 import { useUiStore, type TabId } from './store/useUiStore';
 import StartWizard from './components/StartWizard';
@@ -8,6 +9,11 @@ import BueroView from './components/BueroView';
 import LagerView from './components/LagerView';
 import MarktView from './components/MarktView';
 import EreignisseView from './components/EreignisseView';
+import BuchhaltungView from './components/BuchhaltungView';
+import PlanView from './components/PlanView';
+import SettingsDialog from './components/SettingsDialog';
+import SavesDialog from './components/SavesDialog';
+import { startAutosave } from './store/saves';
 import { SHIFT_LABEL, DAYS_PER_MONTH } from './engine/simulation';
 import { Btn, eur } from './components/ui';
 
@@ -18,8 +24,11 @@ const TABS: { id: TabId; icon: string; label: string; short: string }[] = [
   { id: 'staff', icon: '👷', label: 'Personal', short: 'Team' },
   { id: 'store', icon: '📦', label: 'Lager & Geräte', short: 'Lager' },
   { id: 'office', icon: '🏢', label: 'Standort & Büro', short: 'Büro' },
+  { id: 'plan', icon: '🗺', label: 'Planung & Karte', short: 'Plan' },
+  { id: 'books', icon: '🧾', label: 'Buchhaltung', short: 'Buch.' },
   { id: 'market', icon: '🏆', label: 'Markt (M&A)', short: 'Markt' },
 ];
+const PRIMARY: TabId[] = ['dash', 'jobs', 'events', 'staff'];
 
 export default function App() {
   const setup = useGameStore((s) => s.setup);
@@ -32,23 +41,30 @@ export default function App() {
   const shift = useGameStore((s) => s.shift);
   const tab = useUiStore((s) => s.tab);
   const setTab = useUiStore((s) => s.setTab);
-  if (!setup) return <StartWizard />;
-  const badge = (id: TabId) => id === 'jobs' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[10px] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[10px] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : null);
+  const dialog = useUiStore((s) => s.dialog);
+  const setDialog = useUiStore((s) => s.setDialog);
+  const [more, setMore] = useState(false);
+  useEffect(() => startAutosave(), []);
+  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}</>;
+  if (!setup) return <><StartWizard />{dialogs}</>;
+  const badge = (id: TabId) => id === 'jobs' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : null);
   return (
     <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4">
       <header className="sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1>
-            <div className="truncate text-[11px] text-slate-400">{setup.cityName} · Tag {day + 1} · {SHIFT_LABEL[shift]} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
+            <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · Tag {day + 1} · {SHIFT_LABEL[shift]} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
           </div>
           <div className="flex items-center gap-2">
             <div className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title="Kasse">{eur(cash)}</div>
+            <Btn tone="ghost" size="sm" onClick={() => setDialog('saves')} aria-label="Spielstände" title="Spielstände">💾</Btn>
+            <Btn tone="ghost" size="sm" onClick={() => setDialog('settings')} aria-label="Einstellungen" title="Einstellungen">⚙️</Btn>
             <Btn tone="ghost" size="sm" onClick={() => confirm('Spielstand löschen und neu beginnen?') && resetGame()}>Neu</Btn>
           </div>
         </div>
         <nav className="mt-2 hidden gap-1 md:flex" aria-label="Hauptnavigation">
-          {TABS.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`rounded-lg px-3 py-1.5 text-sm transition ${tab === t.id ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'}`}>{t.icon} {t.label}{badge(t.id)}</button>)}
+          {TABS.map((t) => <button key={t.id} onClick={() => setTab(t.id)} className={`rounded-lg px-3 py-1.5 text-sm transition ${tab === t.id ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'}`}>{t.icon} {t.label}{badge(t.id)}</button>)}
         </nav>
       </header>
       <main>
@@ -58,19 +74,30 @@ export default function App() {
         {tab === 'staff' && <LagerPersonalView />}
         {tab === 'store' && <LagerView />}
         {tab === 'office' && <BueroView />}
+        {tab === 'plan' && <PlanView />}
+        {tab === 'books' && <BuchhaltungView />}
         {tab === 'market' && <MarktView />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Hauptnavigation mobil">
-        <div className="mx-auto grid max-w-lg grid-cols-7">
-          {TABS.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[10px] ${tab === t.id ? 'text-emerald-400' : 'text-slate-400'}`} aria-current={tab === t.id ? 'page' : undefined}>
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {TABS.filter((t) => PRIMARY.includes(t.id)).map((t) => (
+            <button key={t.id} onClick={() => { setTab(t.id); setMore(false); }} className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[0.625rem] ${tab === t.id ? 'text-emerald-400' : 'text-slate-400'}`} aria-current={tab === t.id ? 'page' : undefined}>
               <span className="text-lg leading-none" aria-hidden>{t.icon}</span>{t.short}
-              {t.id === 'jobs' && pendingCounters > 0 && <span className="absolute right-2 top-1 rounded-full bg-violet-600 px-1.5 text-[10px] font-bold text-white">{pendingCounters}</span>}
-              {t.id === 'events' && pendingEvents > 0 && <span className={`absolute right-2 top-1 rounded-full px-1.5 text-[10px] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span>}
+              {t.id === 'jobs' && pendingCounters > 0 && <span className="absolute right-2 top-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white">{pendingCounters}</span>}
+              {t.id === 'events' && pendingEvents > 0 && <span className={`absolute right-2 top-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span>}
             </button>
           ))}
+          <button onClick={() => setMore((m) => !m)} aria-expanded={more} className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[0.625rem] ${!PRIMARY.includes(tab) || more ? 'text-emerald-400' : 'text-slate-400'}`}><span className="text-lg leading-none" aria-hidden>☰</span>Mehr</button>
         </div>
+        {more && (
+          <div className="grid grid-cols-3 gap-2 border-t border-slate-800 p-3">
+            {TABS.filter((t) => !PRIMARY.includes(t.id)).map((t) => <button key={t.id} onClick={() => { setTab(t.id); setMore(false); }} className={`min-h-[44px] rounded-lg px-2 text-xs ${tab === t.id ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-200'}`}>{t.icon} {t.label}</button>)}
+            <button onClick={() => { setMore(false); setDialog('saves'); }} className="min-h-[44px] rounded-lg bg-slate-900 px-2 text-xs text-slate-200">💾 Spielstände</button>
+            <button onClick={() => { setMore(false); setDialog('settings'); }} className="min-h-[44px] rounded-lg bg-slate-900 px-2 text-xs text-slate-200">⚙️ Einstellungen</button>
+          </div>
+        )}
       </nav>
+      {dialogs}
     </div>
   );
 }

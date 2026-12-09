@@ -8,6 +8,7 @@ import type {
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
 import { cloneData, estimateHours, firmSubCut } from './simulation';
+import { book } from './ledger';
 import { liveCompetitor, liveCompetitors, reactToPlayer } from './competitors';
 import { clamp, shuffle, uid, type Rng } from './rng';
 
@@ -248,7 +249,7 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
   const emp = n.employees.find((e) => e.id === session.employeeId);
   if (session.playerFreeDeepCleanAdded) {
     const cost = Math.round(estimateHours(o, emp) * ((emp?.hourlyGross || 15) * 1.21 + 4));
-    n.cash -= cost; n.monthSupplies += cost;
+    n.cash -= cost; n.monthSupplies += cost; book(n, 'CONCESSIONS', -cost, 'Gratis-Grundreinigung');
     log('WARNING', `Gratis-Grundreinigung kostet ${cost} €.`);
   }
   const c = makeContract(n, o, { pricingPackage: session.pricingPackage, brandId: session.brandId, phGroup: session.phGroup, employeeId: session.employeeId, machineId: session.machineId, scheduledDays: session.scheduledDays, partnerId: session.partnerId, effectiveRate: me.hourlyRateNet, loyaltyBonus: 10 });
@@ -278,7 +279,7 @@ export function applyBuyout(s: GameData, firmId: string): GameData {
   if (!chk.ok) return s;
   const f = liveCompetitor(s, firmId)!;
   const n = cloneData(s);
-  n.cash -= chk.price;
+  n.cash -= chk.price; book(n, 'ACQUISITIONS', -chk.price, `Übernahme ${f.name}`);
   n.ownedFirms.push(firmId);
   n.reputation = clamp(n.reputation + (f.tier === 'DUMPING' ? -3 : f.reputation > 70 ? 3 : 1), 0, 100);
   n.log = [{ day: n.day, type: 'SUCCESS' as const, text: `${f.name} übernommen (${chk.price.toLocaleString('de-DE')} €). Gewinnanteil ca. ${Math.round(f.monthlyProfit * 0.5)} €/Monat; als Subunternehmer nur 10 % Abzug.` }, ...n.log].slice(0, 120);

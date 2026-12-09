@@ -60,7 +60,7 @@ export default function DashboardView() {
           <Btn onClick={() => s.advanceShifts(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
           <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>
+        <p className="mt-2 text-[0.6875rem] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>
       </Card>
 
       {!s.gameOver && <ShiftLiveCard />}
@@ -111,7 +111,7 @@ export default function DashboardView() {
         </div>
 
         <Card title="Ereignisprotokoll" className="h-fit">
-          <ul className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-1 text-[13px] leading-snug">
+          <ul className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-1 text-[0.8125rem] leading-snug">
             {s.log.map((l, i) => <li key={i} className={LOGCOLOR[l.type]}><span className="mr-1 text-slate-600">T{l.day + 1}</span>{l.text}</li>)}
           </ul>
         </Card>

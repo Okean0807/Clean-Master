@@ -18,7 +18,7 @@ export default function LagerPersonalView() {
       <PageHeader title="👷 Personal">Eingestellte Kräfte kosten Garantiestunden, auch ohne Auslastung. Weise sie Verträgen zu (Tab „Aufträge“) und achte auf Erschöpfung und Moral.</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Bewerbungen (${s.applicants.length})`} subtitle="Nur Lebenslauf, kein Gespräch – versteckte Eigenschaften zeigen sich erst im Betrieb.">
-          <p className="mb-3 rounded-lg bg-slate-950 p-2 text-xs text-slate-400">👪 <b>Familie vs. Flexibilität:</b> Eltern sind sorgfältig, fallen aber bei kranken Kindern aus; Ungebundene sind flexibel, aber öfter unzuverlässig.</p>
+          <p className="mb-3 rounded-lg bg-slate-950 p-2 text-xs text-slate-400">🔎 Im Lebenslauf siehst du nur <b>positive Eigenschaften</b>. Schwächen zeigen sich erst im Betrieb – bei Stress, Überlastung, Kontrollen oder Fehlern mit Chemie und Oberflächen. 👪 Familie und Kinder sind reine Lebensumstände (seltene Betreuungs-Ausfälle, Schichtwünsche) und sagen nichts über Qualität oder Tempo.</p>
           <div className="space-y-2.5">
             {s.applicants.map((a) => {
               const t = types[a.id] ?? (a.desiredType === 'VORARBEITER' ? 'VOLLZEIT' : a.desiredType);
@@ -33,9 +33,9 @@ export default function LagerPersonalView() {
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     <Badge>🗣 Deutsch {a.languageLevel}</Badge><Badge tone={a.hasDrivingLicense ? 'green' : 'slate'}>{a.hasDrivingLicense ? '🚗 Führerschein' : 'kein Führerschein'}</Badge>
-                    {a.hasFamily && <Badge tone="amber" title={a.familyNote}>👪 {a.childrenCount > 0 ? `${a.childrenCount} Kind(er)` : 'Familie'}</Badge>}
+                    {a.hasFamily && <Badge tone="slate" title={a.familyNote}>👪 {a.childrenCount > 0 ? `${a.childrenCount} Kind(er)` : 'Familie'}</Badge>}
                     {a.certificates.map((c) => <Badge key={c} tone="sky">🎓 {c}</Badge>)}
-                    {a.visibleTraits.map((tr) => <Badge key={tr} tone={NEGATIVE_TRAITS.has(tr) ? 'red' : 'green'}>{TRAIT_LABEL[tr]}</Badge>)}
+                    {a.visibleTraits.filter((tr) => !NEGATIVE_TRAITS.has(tr)).map((tr) => <Badge key={tr} tone="green">✓ {TRAIT_LABEL[tr]}</Badge>)}
                   </div>
                   <div className="mt-1 text-xs text-slate-500">{a.familyNote} · ✉ {a.coverLetterHint}</div>
                   <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
@@ -47,7 +47,7 @@ export default function LagerPersonalView() {
                     <Btn onClick={() => { const r = s.hireApplicant(a.id, types[a.id]); if (!r.ok) alert(r.message); }}>Einstellen</Btn>
                     <Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn>
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500">💶 ≈ {eur(a.desiredHourlyGross * ECON.guaranteedHours[t] * (t === 'MINIJOB' ? 0 : 1 + ECON.socialRate + ECON.leaveRate))} Fixkosten/Monat durch Garantiestunden</div>
+                  <div className="mt-1 text-[0.6875rem] text-slate-500">💶 ≈ {eur(a.desiredHourlyGross * ECON.guaranteedHours[t] * (t === 'MINIJOB' ? 0 : 1 + ECON.socialRate + ECON.leaveRate))} Fixkosten/Monat durch Garantiestunden</div>
                 </div>
               );
             })}
@@ -74,7 +74,7 @@ export default function LagerPersonalView() {
                 <div className="mt-2 flex flex-wrap gap-1">
                   {e.revealedTraits.map((t) => <Badge key={t} tone={NEGATIVE_TRAITS.has(t) ? 'red' : 'green'}>{TRAIT_LABEL[t]}</Badge>)}
                   {e.traits.length > e.revealedTraits.length && <Badge title="Zeigt sich mit der Zeit im Betrieb">❓ verborgene Eigenschaft</Badge>}
-                  {e.childrenCount > 0 && <Badge tone="amber">👪 {e.childrenCount} Kind(er)</Badge>}
+                  {e.childrenCount > 0 && <Badge tone="slate" title="Lebensumstand – keine Auswirkung auf Qualität oder Tempo">👪 {e.childrenCount} Kind(er)</Badge>}
                   {e.certificates.map((c) => <Badge key={c} tone="sky">🎓 {c}</Badge>)}
                   {e.warningsCount > 0 && <Badge tone="red">Abmahnungen {e.warningsCount}</Badge>}
                 </div>

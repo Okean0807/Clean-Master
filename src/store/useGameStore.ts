@@ -7,7 +7,10 @@ import type { GameData } from '../types/state';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
-import { advanceShift, firmSubCut, SHIFTS } from '../engine/simulation';
+import { advanceShift, buildNeeds, firmSubCut, SHIFTS } from '../engine/simulation';
+import { planTour } from '../engine/routing';
+import { autoPack, backpackCap, fits, holderKey, VEHICLE_CAP, type LoadItem, type Loadout } from '../engine/loadout';
+import { pushLedger } from '../engine/ledger';
 import { maybeCounter, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
@@ -15,11 +18,11 @@ import { startingCash } from '../engine/scenarios';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
 import { chance, clamp, uid } from '../engine/rng';
 
-const initialData = (): GameData => ({
+export const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
-  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], teamClimate: 60, shiftResults: [],
+  employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [],
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
 });
 
@@ -68,6 +71,14 @@ interface GameActions {
   installUpgrade: (id: HqUpgradeId) => ActionResult;
   setDraw: (v: number) => void;
   takeBreak: () => ActionResult;
+  setRouteMode: (m: 'AUTO' | 'MANUAL') => void;
+  moveStop: (contractId: string, dir: -1 | 1) => void;
+  setPackMode: (m: 'AUTO' | 'MANUAL') => void;
+  packAuto: () => ActionResult;
+  addLoad: (holder: string, item: LoadItem) => ActionResult;
+  removeLoad: (holder: string, index: number) => void;
+  clearLoad: (holder: string) => void;
+  serviceVehicle: (id: string) => ActionResult;
 }
 export type GameStore = GameData & GameActions;
 
@@ -221,7 +232,7 @@ export const useGameStore = create<GameStore>()(
         const liters = n * 10;
         const has = s.chemicals.some((c) => c.brandId === brandId && c.phGroup === phGroup);
         set({
-          cash: s.cash - cost, monthSupplies: s.monthSupplies + cost,
+          cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'CHEMICALS', -cost),
           chemicals: has ? s.chemicals.map((c) => (c.brandId === brandId && c.phGroup === phGroup ? { ...c, litersRemaining: Math.round((c.litersRemaining + liters) * 100) / 100 } : c)) : [...s.chemicals, { brandId, phGroup, litersRemaining: liters }],
         });
         return ok(`${liters} L ${brand.name} (${phGroup}) für ${cost} € gekauft.`);
@@ -231,7 +242,7 @@ export const useGameStore = create<GameStore>()(
         const m = MACHINE_CATALOG.find((x) => x.id === catalogId);
         if (!m) return fail('Unbekanntes Gerät.');
         if (s.cash < m.price) return fail('Nicht genug Geld.');
-        set({ cash: s.cash - m.price, machines: [...s.machines, { ...m, id: uid('mach'), condition: 100, brokenDown: false }] });
+        set({ cash: s.cash - m.price, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -m.price) , machines: [...s.machines, { ...m, id: uid('mach'), condition: 100, brokenDown: false }] });
         return ok(`${m.name} gekauft.`);
       },
       repairMachine: (id) => {
@@ -240,7 +251,7 @@ export const useGameStore = create<GameStore>()(
         if (!m) return fail('Gerät nicht gefunden.');
         const cost = Math.round(m.price * (m.brokenDown ? 0.18 : 0.08));
         if (s.cash < cost) return fail(`Reparatur kostet ${cost} € – nicht genug Geld.`);
-        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, machines: s.machines.map((x) => (x.id === id ? { ...x, brokenDown: false, condition: Math.max(x.condition, 85) } : x)) });
+        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -cost, 'Geräte-Reparatur'), machines: s.machines.map((x) => (x.id === id ? { ...x, brokenDown: false, condition: Math.max(x.condition, 85) } : x)) });
         return ok(`${m.name} repariert (${cost} €).`);
       },
       sellMachine: (id) => {
@@ -248,7 +259,7 @@ export const useGameStore = create<GameStore>()(
         const m = s.machines.find((x) => x.id === id);
         if (!m) return fail('Gerät nicht gefunden.');
         const value = Math.round(m.price * 0.5 * (m.condition / 100));
-        set({ cash: s.cash + value, machines: s.machines.filter((x) => x.id !== id), contracts: s.contracts.map((c) => (c.assignedMachineId === id ? { ...c, assignedMachineId: null } : c)) });
+        set({ cash: s.cash + value, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', value), machines: s.machines.filter((x) => x.id !== id), contracts: s.contracts.map((c) => (c.assignedMachineId === id ? { ...c, assignedMachineId: null } : c)) });
         return ok(`${m.name} für ${value} € verkauft.`);
       },
       buyFirm: (id) => {
@@ -272,7 +283,7 @@ export const useGameStore = create<GameStore>()(
         const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? z.payoutNet * 0.19 : 0;
         set({
           zusatz: s.zusatz.filter((x) => x.id !== id),
-          invoices: [...s.invoices, { id: uid('inv'), clientName: z.clientName, amountNet: z.payoutNet, vatAmount: Math.round(vat * 100) / 100, dueDay: s.day + 14, segment: c!.offer.segment }],
+          invoices: [...s.invoices, { id: uid('inv'), clientName: z.clientName, amountNet: z.payoutNet, vatAmount: Math.round(vat * 100) / 100, dueDay: s.day + 14, segment: c!.offer.segment, cat: 'ZUSATZ' as const }],
           employees: s.employees.map((e) => (e.id === emp.id ? { ...e, monthlyEarningsGross: e.monthlyEarningsGross + wage, monthlyHoursWorked: e.monthlyHoursWorked + z.hoursNeeded, exhaustion: clamp(e.exhaustion + z.hoursNeeded * 3, 0, 100) } : e)),
           contracts: s.contracts.map((x) => (x.id === c!.id ? { ...x, clientLoyalty: clamp(x.clientLoyalty + 5, 0, 100) } : x)),
         });
@@ -306,13 +317,55 @@ export const useGameStore = create<GameStore>()(
         set({ officeStaff: [...s.officeStaff, c] });
         return ok(`${c.name} eingestellt.`);
       },
+      setRouteMode: (routeMode) => set({ routeMode }),
+      moveStop: (contractId, dir) => set((s) => {
+        // Reihenfolge der Tour der Schicht dieses Vertrags (Tag = nächster Einsatz); getauscht wird in der globalen Reihenfolge
+        const c = s.contracts.find((x) => x.id === contractId); if (!c) return {};
+        const group = s.contracts.filter((x) => !x.subcontractedToPartner && x.offer.requiredShift === c.offer.requiredShift);
+        const ids = planTour(s, group, 'MANUAL', s.routeOrder).order.map((x) => x.id);
+        const i = ids.indexOf(contractId), j = i + dir; if (i < 0 || j < 0 || j >= ids.length) return {};
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        const rest = s.routeOrder.filter((id) => !ids.includes(id));
+        return { routeOrder: [...rest, ...ids] };
+      }),
+      setPackMode: (packMode) => set({ packMode }),
+      packAuto: () => {
+        const s = get(); if (!s.employees.length) return fail('Keine Mitarbeiter.');
+        const loads: Record<string, Loadout> = { ...s.loadouts }; const veh = s.fleet[0] ?? null;
+        let car: Loadout = []; let missing = 0;
+        for (const e of s.employees) {
+          const cs = s.contracts.filter((c) => c.assignedEmployeeId === e.id && !c.subcontractedToPartner).sort((a, b) => SHIFTS.indexOf(a.offer.requiredShift) - SHIFTS.indexOf(b.offer.requiredShift));
+          const pk = autoPack(cs.map((c) => buildNeeds(s, c, e, c.assignedMachineId)), backpackCap(e), veh ? VEHICLE_CAP[veh.vehicleClass] : null, s.machines, [], car);
+          loads[holderKey('emp', e.id)] = pk.body; car = pk.car; missing += pk.unpacked.length;
+        }
+        if (veh) loads[holderKey('veh', veh.id)] = car;
+        set({ loadouts: loads });
+        return missing ? ok(`Gepackt – ${missing} Teil(e) passen nicht mehr hinein (Kapazität!).`) : ok('Alles gepackt.');
+      },
+      addLoad: (holder, item) => {
+        const s = get(); const cur = s.loadouts[holder] ?? [];
+        const cap = holder.startsWith('emp:') ? (() => { const e = s.employees.find((x) => x.id === holder.slice(4)); return e ? backpackCap(e) : null; })() : (() => { const v = s.fleet.find((x) => x.id === holder.slice(4)); return v ? VEHICLE_CAP[v.vehicleClass] : null; })();
+        if (!cap) return fail('Unbekannter Träger.');
+        if (!fits(cur, item, cap, s.machines)) return fail('Kein Platz mehr (Slots oder Gewicht).');
+        const next = cur.map((x) => ({ ...x })); const ex = next.find((x) => x.kind === item.kind && x.ref === item.ref);
+        if (ex && (item.kind === 'CHEM' || item.kind === 'CLOTH')) ex.qty += item.qty; else if (!ex) next.push({ ...item });
+        set({ loadouts: { ...s.loadouts, [holder]: next } }); return ok('Eingepackt.');
+      },
+      removeLoad: (holder, index) => set((s) => ({ loadouts: { ...s.loadouts, [holder]: (s.loadouts[holder] ?? []).filter((_, i) => i !== index) } })),
+      clearLoad: (holder) => set((s) => ({ loadouts: { ...s.loadouts, [holder]: [] } })),
+      serviceVehicle: (id) => {
+        const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
+        const cost = 150; if (s.cash < cost) return fail('Nicht genug Geld.');
+        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, `Werkstatt ${v.modelName}`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, condition: Math.max(x.condition, 90) } : x)) });
+        return ok(`${v.modelName}: Inspektion erledigt (Zustand 90 %).`);
+      },
       dismissOffice: (id) => set((s) => ({ officeStaff: s.officeStaff.filter((o) => o.id !== id) })),
       acquireVehicle: (offer, type) => {
         const s = get();
         const cost = type === 'BUY' ? offer.buyPrice : offer.leaseDownPayment;
         if (s.cash < cost) return fail('Nicht genug Geld.');
         set({
-          cash: s.cash - cost,
+          cash: s.cash - cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
           fleet: [...s.fleet, { id: uid('veh'), dealerName: offer.dealerName, modelName: offer.modelName, vehicleClass: offer.vehicleClass, canCarryHeavyMachines: offer.canCarryHeavyMachines, acquisitionType: type, buyPrice: offer.buyPrice, monthlyLease: type === 'LEASE' ? offer.monthlyLease : 0, dailyFuel: offer.dailyFuel, condition: offer.initialCondition }],
         });
         return ok(`${offer.modelName} ${type === 'BUY' ? 'gekauft' : 'geleast'}.`);
@@ -323,7 +376,7 @@ export const useGameStore = create<GameStore>()(
         if (s.hq.installedUpgrades.includes(id)) return fail('Bereits installiert.');
         const cost = HQ_UPGRADES[id].cost;
         if (s.cash < cost) return fail('Nicht genug Geld.');
-        set({ cash: s.cash - cost, hq: { ...s.hq, installedUpgrades: [...s.hq.installedUpgrades, id] } });
+        set({ cash: s.cash - cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'MODULES', -cost, HQ_UPGRADES[id].label), hq: { ...s.hq, installedUpgrades: [...s.hq.installedUpgrades, id] } });
         return ok(`${HQ_UPGRADES[id].label} installiert.`);
       },
       setDraw: (v) => set((s) => ({ founder: { ...s.founder, monthlyPersonalDraw: clamp(Math.round(v / 50) * 50, 1100, 2400) } })),

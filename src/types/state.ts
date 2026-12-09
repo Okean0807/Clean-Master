@@ -8,6 +8,9 @@ import type { ShiftResult } from '../engine/roomModel';
 import type { MarketState } from '../engine/competitors';
 import type { EventHistoryEntry, PendingEvent, ScheduledInspection } from '../engine/events';
 import type { CounterOffer } from '../engine/counterOffers';
+import type { LedgerEntry } from '../engine/ledger';
+import type { RouteMode } from '../engine/routing';
+import type { Loadout, PackMode } from '../engine/loadout';
 
 export interface MonthReport {
   month: number;
@@ -51,6 +54,13 @@ export interface GameData {
   eventHistory: EventHistoryEntry[];
   inspections: ScheduledInspection[]; // angekündigte Prüftermine und Nachkontrollen
   counters: CounterOffer[]; // v1.4: offene Gegenangebote von Kunden (Verhandlung nach Schnell-Angebot)
+  ledger: LedgerEntry[]; // v1.5: Buchhaltungs-Journal
+  monthTravelWages: number; // v1.5: Fahrtlohn des Monats (Wegezeit) – für die Buchhaltung
+  routeMode: RouteMode; // v1.5: Routenplanung der Schicht-Tour
+  routeOrder: string[]; // manuelle Reihenfolge (Vertrags-IDs, global)
+  monthRouteMin: number; // Fahrminuten des Monats (Kraftstoff)
+  packMode: PackMode; // v1.5: Rucksack/Fahrzeug automatisch oder manuell packen
+  loadouts: Record<string, Loadout>; // 'emp:<id>' / 'veh:<id>' (nur manueller Packmodus)
   teamClimate: number; // 0–100, Betriebsklima
   shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht
   log: DailyLogEntry[];

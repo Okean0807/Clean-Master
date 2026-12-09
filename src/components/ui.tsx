@@ -25,7 +25,7 @@ export function Card({ title, children, right, subtitle, tone, className = '' }:
       {(title || right) && (
         <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold leading-tight text-slate-100">{title}</h2>
+            <h2 className="text-[0.9375rem] font-semibold leading-tight text-slate-100">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
           </div>
           {right && <div className="shrink-0">{right}</div>}
@@ -36,11 +36,11 @@ export function Card({ title, children, right, subtitle, tone, className = '' }:
   );
 }
 
-export function Btn({ children, onClick, disabled, tone = 'primary', className = '', size = 'md', title }: { children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'ghost' | 'danger' | 'warn'; className?: string; size?: 'sm' | 'md' | 'lg'; title?: string }) {
-  const tones = { primary: 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-950', ghost: 'bg-slate-800 hover:bg-slate-700 text-slate-200 ring-1 ring-slate-700', danger: 'bg-rose-700 hover:bg-rose-600 text-white', warn: 'bg-amber-600 hover:bg-amber-500 text-white' };
+export function Btn({ children, onClick, disabled, tone = 'primary', className = '', size = 'md', title, 'aria-label': ariaLabel }: { 'aria-label'?: string; children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'ghost' | 'danger' | 'warn'; className?: string; size?: 'sm' | 'md' | 'lg'; title?: string }) {
+  const tones = { primary: 'bg-accent-600 hover:bg-accent-500 text-white shadow-sm shadow-accent-950', ghost: 'bg-slate-800 hover:bg-slate-700 text-slate-200 ring-1 ring-slate-700', danger: 'bg-rose-700 hover:bg-rose-600 text-white', warn: 'bg-amber-600 hover:bg-amber-500 text-white' };
   const sizes = { sm: 'min-h-[34px] px-2.5 text-xs', md: 'min-h-[40px] px-3.5 text-sm', lg: 'min-h-[48px] px-5 text-base' };
   return (
-    <button type="button" title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${sizes[size]} ${className}`}>
+    <button type="button" aria-label={ariaLabel} title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${sizes[size]} ${className}`}>
       {children}
     </button>
   );
@@ -63,14 +63,14 @@ export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
 }
 
 export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => (
-  <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>
+  <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>
 );
 
 /** Kennzahl-Kachel: Wert groß, Einordnung klein, Farbe nach Status. */
 export function Stat({ label, value, sub, tone = 'slate', icon, children, hint, className = '' }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; icon?: string; children?: ReactNode; hint?: string; className?: string }) {
   return (
     <div className={`subcard p-2.5 sm:p-3 ${className}`} title={hint}>
-      <div className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-slate-400">{icon && <span aria-hidden>{icon}</span>}{label}</div>
+      <div className="flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wide text-slate-400">{icon && <span aria-hidden>{icon}</span>}{label}</div>
       <div className={`mt-0.5 text-xl font-bold leading-tight sm:text-2xl ${TONE_TEXT[tone]}`}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
       {children && <div className="mt-2">{children}</div>}

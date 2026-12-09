@@ -36,7 +36,7 @@ export default function ShiftLiveCard() {
         <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-700" role="group" aria-label="Tempo">{SPEEDS.map((v) => <button key={v} onClick={() => setSpeed(v)} className={`min-h-[40px] px-3 text-xs ${speed === v ? 'bg-sky-700 text-white' : 'bg-slate-900 text-slate-300'}`}>{v}×</button>)}</div>
         <Btn onClick={finish} disabled={!!s.gameOver} className="flex-1 sm:flex-none">{finished ? '✔ Schicht abschließen' : '⏭ Überspringen'}</Btn>
       </div>
-      <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400" aria-label="Wischtuch-Farben">{(Object.keys(CLOTH) as (keyof typeof CLOTH)[]).map((k) => <span key={k} className="flex items-center gap-1"><i className={`inline-block h-3 w-3 rounded ${CLOTH[k].css}`} />{CLOTH[k].label}: {CLOTH[k].area}</span>)}</div>
+      <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-slate-400" aria-label="Wischtuch-Farben">{(Object.keys(CLOTH) as (keyof typeof CLOTH)[]).map((k) => <span key={k} className="flex items-center gap-1"><i className={`inline-block h-3 w-3 rounded ${CLOTH[k].css}`} />{CLOTH[k].label}: {CLOTH[k].area}</span>)}</div>
 
       {previews.length === 0 && <Empty icon="😴">In dieser Schicht stehen keine Einsätze an. Mit „Überspringen“ geht es zur nächsten.</Empty>}
       <div className="space-y-3">
@@ -97,7 +97,7 @@ export default function ShiftLiveCard() {
           })}
         </div>
       )}
-      <p className="mt-2 text-[11px] text-slate-500">Prognose = gleiche Formel wie die Simulation: ohne Zufall und Zwischenfall ist Prognose = Ergebnis. Zusätzlich wirken Zufall (±8) und die angezeigten Risiken je Raum.</p>
+      <p className="mt-2 text-[0.6875rem] text-slate-500">Prognose = gleiche Formel wie die Simulation: ohne Zufall und Zwischenfall ist Prognose = Ergebnis. Zusätzlich wirken Zufall (±8) und die angezeigten Risiken je Raum.</p>
     </Card>
   );
 }

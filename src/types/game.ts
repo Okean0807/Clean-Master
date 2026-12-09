@@ -362,6 +362,8 @@ export interface PendingInvoice {
   vatAmount: number;
   dueDay: number;
   segment: CustomerSegment;
+  /** v1.5 Buchhaltung: Einnahmeart der Rechnung. */
+  cat?: 'RECHNUNG' | 'SOFORT' | 'NOTDIENST' | 'ZUSATZ';
 }
 
 export interface Complaint {

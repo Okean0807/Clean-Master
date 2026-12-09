@@ -6,6 +6,7 @@ import { generateCity } from './cityGenerator';
 import { defaultScheduleDays, generateOffer } from './jobGenerator';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
 import { advanceShift, chemLitersNeeded } from './simulation';
+import { book } from './ledger';
 import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
 import { autoPolicy, resolveEvent } from './events';
 import { mulberry32, type Rng } from './rng';
@@ -43,7 +44,7 @@ export function newEconomyState(seed: number): { s: GameData; r: Rng } {
     applicants: Array.from({ length: 5 }, () => generateApplicant(r, 0)),
     offers: Array.from({ length: 6 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
     chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: p, litersRemaining: CHEM_STARTER_LITERS })),
-    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], teamClimate: 60, shiftResults: [], marketing: [], officeStaff: [],
+    machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], marketing: [], officeStaff: [],
     fleet: [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }],
     log: [], lastReport: null, gameOver: null,
   };
@@ -66,7 +67,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
       const packs = Math.max(1, Math.ceil((need * 8 - have) / 10));
       const cost = CHEMICAL_BY_ID[c.selectedBrand].pricePer10L * packs;
       if (s.cash > cost + 300) {
-        s.cash -= cost; s.monthSupplies += cost;
+        s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost);
         if (st) st.litersRemaining += packs * 10; else s.chemicals.push({ brandId: c.selectedBrand, phGroup: c.selectedPh, litersRemaining: packs * 10 });
       }
     }

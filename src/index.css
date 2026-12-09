@@ -1,16 +1,24 @@
+@import './themes.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: dark; }
+html { font-family: var(--font-ui); font-size: var(--font-size, 16px); }
+:root { --font-ui: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color-scheme: dark; }
+[data-font="lesbar"] { --font-ui: 'Atkinson Hyperlegible', Verdana, 'Trebuchet MS', 'Segoe UI', Tahoma, sans-serif; }
+[data-font="lesbar"] body { letter-spacing: .012em; line-height: 1.6; }
+[data-font="mono"] { --font-ui: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace; }
+[data-size="klein"] { --font-size: 14px; } [data-size="standard"] { --font-size: 16px; } [data-size="gross"] { --font-size: 18px; } [data-size="sehr_gross"] { --font-size: 20px; }
+[data-theme="hell"] { color-scheme: light; }
+[data-theme="kontrast"] .card, [data-theme="kontrast"] .subcard, [data-theme="kontrast"] .field { border-color: #e4e4e7; }
 html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
-body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%, rgba(16,185,129,.07), transparent 60%), #020617; }
+body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%, rgb(var(--c-accent-500) / .08), transparent 60%), rgb(var(--c-slate-950)); color: rgb(var(--c-slate-100)); }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #0f172a; }
-::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+::-webkit-scrollbar-track { background: rgb(var(--c-slate-900)); }
+::-webkit-scrollbar-thumb { background: rgb(var(--c-slate-700)); border-radius: 3px; }
 
 @layer components {
-  .field { @apply w-full min-h-[40px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-slate-100 transition focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:opacity-40; }
+  .field { @apply w-full min-h-[40px] rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-slate-100 transition focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 disabled:opacity-40; }
   .label { @apply mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400; }
   .card { @apply rounded-xl border border-slate-800 bg-slate-900/80 shadow-sm shadow-black/20; }
   .subcard { @apply rounded-lg border border-slate-800 bg-slate-950/70; }

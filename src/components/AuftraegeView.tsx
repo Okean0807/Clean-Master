@@ -6,6 +6,7 @@ import { DUMPING_FLOOR, isPublicTender, quickBidWinProbability, tenderWeights } 
 import { useGameStore } from '../store/useGameStore';
 import { ECON, chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelMinutes, visitHours } from '../engine/simulation';
 import { CHEMICAL_BY_ID } from '../data/catalog';
+import { ChemPassportView } from './Passport';
 import { TIME, timeBudgetHours } from '../engine/roomModel';
 import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counterOffers';
 import { DISTRICT_LABEL } from '../engine/cityGenerator';
@@ -64,7 +65,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
           <div className="font-semibold">{offer.title}</div>
           <div className="text-xs text-slate-400">{SEG[offer.segment] ?? offer.segment} · {SERVICES[offer.serviceType].label} · {district.name} ({DISTRICT_LABEL[district.incomeClass]})</div>
         </div>
-        <div className="text-right"><div className="text-base font-bold text-emerald-400">≈ {eur(hours * eff)}</div><div className="text-[11px] text-slate-400">pro Einsatz · {eff.toFixed(2)} €/h</div></div>
+        <div className="text-right"><div className="text-base font-bold text-emerald-400">≈ {eur(hours * eff)}</div><div className="text-[0.6875rem] text-slate-400">pro Einsatz · {eff.toFixed(2)} €/h</div></div>
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
         {offer.isUrgentNotdienst && <Badge tone="red">🚨 Notdienst</Badge>}
@@ -120,16 +121,17 @@ function OfferRow({ offer }: { offer: JobOffer }) {
 
         {/* Wirkung der Wahl */}
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">💶 Marge/Einsatz</div><div className={`text-base font-bold ${!ready ? 'text-slate-500' : margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{ready ? `${margin >= 0 ? '+' : ''}${eur(margin)}` : '–'}</div><div className="text-[11px] text-slate-500">Erlös {eur(revenue)} − Lohn {eur(wage)}</div></div>
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">⏱ Zeit</div><div className={`text-base font-bold ${timeTight ? 'text-rose-400' : ''}`}>{hours} h</div><div className="text-[11px] text-slate-500">+ {travel} min Anfahrt · Budget {budgetH.toFixed(1)} h (+{Math.round(TIME.tolerance * 100)} %)</div></div>
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">🧴 Chemie</div><div className={`text-base font-bold ${chemShort ? 'text-rose-400' : ''}`}>{partnerId ? '–' : `${need} L`}</div><div className="text-[11px] text-slate-500">{partnerId ? 'Partner liefert' : `Lager ${stock.toFixed(1)} L${chemShort ? ' – reicht nicht' : ''}`}</div></div>
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[10px] uppercase text-slate-400">{winP !== null ? '🎯 Zuschlag-Chance' : '⭐ Qualität/pH'}</div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 Marge/Einsatz</div><div className={`text-base font-bold ${!ready ? 'text-slate-500' : margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{ready ? `${margin >= 0 ? '+' : ''}${eur(margin)}` : '–'}</div><div className="text-[0.6875rem] text-slate-500">Erlös {eur(revenue)} − Lohn {eur(wage)}</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">⏱ Zeit</div><div className={`text-base font-bold ${timeTight ? 'text-rose-400' : ''}`}>{hours} h</div><div className="text-[0.6875rem] text-slate-500">+ {travel} min Anfahrt · Budget {budgetH.toFixed(1)} h (+{Math.round(TIME.tolerance * 100)} %)</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">🧴 Chemie</div><div className={`text-base font-bold ${chemShort ? 'text-rose-400' : ''}`}>{partnerId ? '–' : `${need} L`}</div><div className="text-[0.6875rem] text-slate-500">{partnerId ? 'Partner liefert' : `Lager ${stock.toFixed(1)} L${chemShort ? ' – reicht nicht' : ''}`}</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">{winP !== null ? '🎯 Zuschlag-Chance' : '⭐ Qualität/pH'}</div>
             {winP !== null ? <div className={`text-base font-bold ${winP >= 0.6 ? 'text-emerald-400' : winP >= 0.35 ? 'text-amber-400' : 'text-rose-400'}`}>{Math.round(winP * 100)} %</div> : <div className="text-base font-bold"><Badge tone={COMPAT_TONE[compat]}>pH {COMPAT_LABEL[compat]}</Badge></div>}
-            <div className="text-[11px] text-slate-500">{winP !== null ? 'abhängig von Preis, Ruf, Vertrieb' : pub ? 'Punkte aus Preis, Qualität, Eco' : 'Festpreis – keine Konkurrenz'}</div></div>
+            <div className="text-[0.6875rem] text-slate-500">{winP !== null ? 'abhängig von Preis, Ruf, Vertrieb' : pub ? 'Punkte aus Preis, Qualität, Eco' : 'Festpreis – keine Konkurrenz'}</div></div>
         </div>
         {timeTight && <div className="mt-2 text-xs text-rose-300">⏱ Mit {emp?.name} (Erschöpfung {Math.round(emp?.exhaustion ?? 0)} %{chemShort ? ', knappe Chemie' : ''}) braucht der Einsatz ca. {realHours?.toFixed(1)} h, das Budget beträgt aber nur {budgetH.toFixed(1)} h – Nebenräume würden übersprungen (Qualität ↓, Beschwerderisiko).</div>}
         {(compat === 'DAMAGE' || compat === 'RISK') && <div className="mt-2 text-xs text-amber-400">⚠ pH {ph} ist für {offer.surface} {compat === 'DAMAGE' ? 'schädlich – hohes Schadensrisiko!' : 'riskant – Qualität −8, Schadensrisiko steigt.'}</div>}
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500"><PackageBadge id={pkg} /> {pk.description}</div>
+        {!partnerId && CHEMICAL_BY_ID[brand] && <ChemPassportView brand={CHEMICAL_BY_ID[brand]} focus={ph} />}
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-slate-500"><PackageBadge id={pkg} /> {pk.description}</div>
         {msg && <div className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 p-2 text-xs text-amber-300">{msg}</div>}
       </div>
     </div>
@@ -154,7 +156,7 @@ function CounterCard({ co, onResult }: { co: CounterOffer; onResult: (r: { ok: b
               <Badge tone={o.marginDeltaPct < 0 || o.terms.cost > 0 ? 'amber' : 'green'}>💶 {o.terms.label}</Badge>
               <Badge>{o.terms.rate.toFixed(2)} €/h</Badge>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">{o.hint}</div>
+            <div className="mt-1 text-[0.6875rem] text-slate-500">{o.hint}</div>
             <Btn size="sm" tone={o.choice === 'REJECT' ? 'ghost' : 'primary'} className="mt-2 w-full" onClick={() => onResult(s.resolveCounter(co.id, o.choice))}>{o.label}</Btn>
           </div>
         ))}

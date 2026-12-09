@@ -38,24 +38,18 @@ export function generateApplicant(r: Rng, day: number, channel: RecruitmentChann
     chemieKompetenz: stat(r, base - 5), kundenumgang: stat(r, base), technikAffinitaet: stat(r, base - 5), stressresistenz: stat(r, base),
   };
 
-  // Familien-Dilemma: Eltern sind stabil & sorgfältig, fallen aber öfter aus; Ungebundene sind flexibel, aber öfter unzuverlässig.
-  if (childrenCount > 0) {
-    hiddenStats.sorgfalt = clamp(hiddenStats.sorgfalt + 10, 10, 98);
-    hiddenStats.zuverlaessigkeit = clamp(hiddenStats.zuverlaessigkeit + 8, 10, 98);
-    hiddenStats.stressresistenz = clamp(hiddenStats.stressresistenz - 6, 10, 98);
-  } else if (chance(r, 0.55)) {
-    hiddenStats.sorgfalt = clamp(hiddenStats.sorgfalt - 8, 10, 98);
-    hiddenStats.zuverlaessigkeit = clamp(hiddenStats.zuverlaessigkeit - 10, 10, 98);
+  // Familie/Kinder sind reine Lebensumstände (seltene Betreuungs-Ausfälle, Schichtwunsch) – sie machen niemanden besser oder schlechter.
+  // Charakter: 2–3 positive Merkmale (im Lebenslauf sichtbar) + 0–2 verborgene negative Merkmale, die sich erst im Betrieb zeigen.
+  const conflicts: Partial<Record<EmployeeTrait, EmployeeTrait[]>> = { SCHLAMPIG: ['PERFEKTIONIST'], MORGENMUFFEL: ['FRUEHAUFSTEHER'], TECHNIK_MUFFEL: ['MASCHINEN_FLUESSTERER'], CHEMIESKEPTIKER: ['CHEMIE_PROFI'], RUECKENPROBLEME: ['STAHL_MAGEN', 'ANPACKER'] };
+  const positives = shuffle(r, POSITIVE).slice(0, chance(r, 0.45) ? 3 : 2);
+  const negatives: EmployeeTrait[] = [];
+  for (const p of [0.7 - quality * 0.3, 0.15]) {
+    if (!chance(r, p)) continue;
+    const opts = NEGATIVE.filter((n) => !negatives.includes(n) && !(conflicts[n] ?? []).some((c) => positives.includes(c)));
+    if (opts.length) negatives.push(pick(r, opts));
   }
-
-  const traits = new Set<EmployeeTrait>();
-  if (chance(r, 0.4 + quality * 0.3)) traits.add(pick(r, POSITIVE));
-  if (chance(r, childrenCount > 0 ? 0.25 : 0.5)) traits.add(pick(r, NEGATIVE));
-  if (traits.size === 0) traits.add(pick(r, r() < 0.5 ? POSITIVE : NEGATIVE));
-  if (chance(r, 0.25)) traits.add(pick(r, POSITIVE));
-  const hiddenTraits = [...traits];
-  // Im Lebenslauf sieht man höchstens ein Merkmal – bevorzugt positive.
-  const visibleTraits = shuffle(r, hiddenTraits).sort((a, b) => Number(NEGATIVE_TRAITS.has(a)) - Number(NEGATIVE_TRAITS.has(b))).slice(0, 1);
+  const hiddenTraits = [...positives, ...negatives];
+  const visibleTraits = positives; // nur positive Merkmale sind im Lebenslauf sichtbar
 
   const lang: LanguageSkill = pick(r, ['C2_MUTTERSPRACHE', 'B2_GUT', 'B2_GUT', 'A2_BASIS', 'KAUM_DEUTSCH'] as const);
   const certificates: CertificateType[] = ['BASIS'];
@@ -76,7 +70,7 @@ export function generateApplicant(r: Rng, day: number, channel: RecruitmentChann
     desiredType: pick(r, ['MINIJOB', 'TEILZEIT', 'VOLLZEIT', 'VOLLZEIT'] as const),
     desiredHourlyGross, hasDrivingLicense, hasOwnCar: hasDrivingLicense && chance(r, 0.5),
     hasFamily, childrenCount,
-    familyNote: childrenCount > 0 ? `${childrenCount} Kind(er) – braucht verlässliche Schichten, fällt bei Krankheit der Kinder aus.` : hasFamily ? 'Verheiratet, keine Kinder.' : 'Ungebunden, flexibel einsetzbar.',
+    familyNote: childrenCount > 0 ? `${childrenCount} Kind(er) – wünscht feste Betreuungszeiten (lieber Früh-/Tagschicht), selten Ausfälle bei kranken Kindern.` : hasFamily ? 'Verheiratet, keine Kinder.' : 'Ungebunden – keine Schichtwünsche aus der Familie.',
     certificates, resumeSummary: `${age} J., ${certificates.length} Zertifikat(e), ${jobHopsLastYear} Jobwechsel im letzten Jahr.`,
     coverLetterHint: avg > 62 ? 'Sorgfältig formuliertes Anschreiben.' : avg < 45 ? 'Anschreiben mit Fehlern.' : 'Standard-Anschreiben.',
     jobHopsLastYear, hiddenStats, hiddenTraits, visibleTraits, channel, createdDay: day,

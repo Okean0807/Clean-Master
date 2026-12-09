@@ -3,7 +3,7 @@
 ## Neu in v0.8
 1. **Privatleben & Familiendilemma (`FounderLifeState`, `familyStatus`, `familyEvent`):**
    - **Gründer-Privatleben:** Einstellbare monatliche `Privatentnahme` (€1.100–€2.400), persönlicher Stress (`founderStress` 0–100%) und private Notfälle (Autoreparatur, Familienausgaben). Zu niedrige Entnahme erhöht den Stress; Urlaubstag/Auszeit senkt Stress.
-   - **Bewerber-Dilemma (Familie vs. Flexibilität):** Kandidaten haben `hasFamily` / `childrenCount` und `familyNote`. Starke, sorgfältige Fachkräfte mit Kindern fallen gelegentlich wegen Kinderbetreuung aus, während kinderlose/ungebundene Bewerber oft schwächere Werte oder schwierige Traits mitbringen.
+   - **Familie (ab v1.5 neutral):** Kandidaten haben `hasFamily` / `childrenCount` und `familyNote` – reine Lebensumstände (seltene Betreuungs-Ausfälle, Schichtwunsch). Familie macht weder besser noch schlechter bei Qualität/Tempo; es gibt keine Familien-Boni in Werten oder Texten.
 2. **Büro-PC & Marketing-Center (`MarketingCampaign`, `MarketingChannel`):**
    - Werbung über 4 Kanäle im Hauptcomputer: `RADIO` (Lokalradio), `NEWSPAPER` (Lokalzeitung), `ONLINE` (Social Media & Google Ads), `TV` (Regional-TV) – generiert zusätzliche Privat- und Gewerbeanfragen.
 3. **Büropersonal (`OfficeEmployee`, `OfficeRole`):**
@@ -60,8 +60,19 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Gegenangebote (`engine/counterOffers.ts`):** `GameData.counters`. Nach erfolgreichem Schnell-Angebot (`submitBid`) kann der Kunde nachverhandeln (`maybeCounter`): −5…8 % Preis, Gratis-Grundreinigung oder Gratis-Qualitätskontrolle. Antworten `ACCEPT` (100 %), `COMPROMISE` (halbe Forderung, ~70–85 %), `REJECT` (~25–60 %); Erfolg/Verlust über `resolveCounter` (rein), `signQuickBid` unterschreibt den Vertrag. Flexibilität aus Ruf, Kundenstatus, Vertrieb. Verfall nach 3 Tagen (`nextDay`). Keine Gegenangebote bei Notdienst, Konzern-Subauftrag und öffentlicher Ausschreibung. Store: `resolveCounter`. UI: Karte „🤝 Gegenangebote“ in Aufträge, Badge am Tab, „Nächster Schritt“.
 - Tests: Zeitbudget (Prioritäten, Prognose = Ergebnis, Beschwerde), Gegenangebote (Würfel, Optionen, Verfall, Store). Der Store-Integrationstest beantwortet Ereignisse/Gegenangebote, damit der Auto-Stopp ihn nicht stoppt.
 
+## v1.5 — Buchhaltung, Passports, Einstellungen, Spielstände, Planung, Rucksack
+- **Buchhaltung (`engine/ledger.ts`, `BuchhaltungView`):** `GameData.ledger` (max. 1500 Einträge) bucht jeden Geldfluss (`book`/`pushLedger`) in Kategorien (Einnahmen: Rechnung/Sofort/Notdienst/Zusatz; Ausgaben: Lohn, Fahrtlohn, Chemie, Geräte, Miete/Module, Leasing/Kraftstoff, Werbung, Steuerberater/Versicherung, Privatentnahme, Steuern/USt). **Invariante:** Summe des Journals = Kassenänderung (Test). Filter Schicht/Tag/Woche/Monat; Runway.
+- **Passports (`data/passports.ts`, `Passport.tsx`):** Chemie (Zusammensetzung, pH, Verdünnung, Einsatz/Flächen, beste Sektoren, Gefahren) und Geräte (Zweck, m²/h, dB, Antrieb/Akku, Verschleiß, Sektoren) in Lager/Shop und Angebotsformular.
+- **Bewerber:** 2–3 **positive** Merkmale sichtbar, 0–2 **negative** verborgen; Enthüllung nur in passenden Situationen (`revealTraits`: Stress, Überlastung, Fehler, Chemie/Technik, vergessener Schlüssel) – kein Zeitablauf. Familie ist neutral (kein Werte-Bonus, nur seltene Ausfälle/Schichtwunsch).
+- **Einstellungen (`useSettingsStore`, Key `clean-master-settings-v1`):** Schriftart, Textgröße (Root-rem), 4 Themes, 5 Akzentfarben. Tailwind-Farben sind CSS-Variablen (`src/themes.css`, erzeugt durch `scripts/gen-themes.cjs`); `data-theme/-font/-size/-accent` am `<html>`.
+- **Spielstände (`store/saves.ts`, Key `clean-master-slots-v1`):** Autosave + 4 Slots mit Metadaten, Laden/Überschreiben/Löschen, JSON-Export/-Import (`SAVE_FORMAT`, `migrateData` ergänzt alte Stände). Erreichbar im Header und im Startbildschirm.
+- **Planung (`engine/routing.ts`, `PlanView`):** Stadtplan (Stadtteile, Objekte, Status, Personal, Tour), Routenmodus `AUTO` (Nächster Nachbar) / `MANUAL` (`routeOrder`, ▲▼). Tour je Schicht: Fahrminuten bestimmen Fahrtlohn, Kraftstoff (`ROUTE.fuelPerMin`, 35 % Fixanteil) und Fahrzeug-Verschleiß (Panne < 25 %, Werkstatt 150 €). `travelMinutes` = `legMinutes` vom Sitz. Wochenplan (7×3, Doppelbelegung rot), Monatsplan (30 Tage, erwartete Zahlungseingänge), Stundenlimits inkl. Minijob-Grenze.
+- **Rucksack & Fahrzeug (`engine/loadout.ts`, `LoadoutPanel`):** RPG-Slots (Gründer 12 / MA 10 Slots, Kombi 24 / Caddy 40 / Transporter 70 + Nutzlast). `packMode` `AUTO` (virtuelles Packen je Einsatz; Fehler nur bei Kapazität oder Trait *Schlüssel-Schussel*) / `MANUAL` (`loadouts`, Verbrauch bleibt, `packAuto` im Store). `checkGear` in `runVisit`: Schlüssel fehlt → 55 % Einsatz scheitert, sonst 45 min; PSA fehlt → verweigert; Gerät fehlt → Handarbeit; Tücher fehlen → Kreuzkontamination; Chemie/Werkzeug → Qualität/Zeit/Schadensrisiko. `buildNeeds` in simulation.ts.
+- **Balance:** Leitplanke Nettomarge 4 % → **2,5 %** (versteckte Negativ-Eigenschaften, Fahrtkosten; 80-Seed-Messung ≈ 2–3 %). Verify: Marge n=24 ≈ 6 %.
+- Persistenz: alte Spielstände werden in `merge`/`migrateData` mit Defaults ergänzt.
+
 ## Roadmap (offen)
-1. Gerät/Tuchwechsel und Raum-Reihenfolge als Spieler-Entscheidung statt Zufall/Priorität.
+1. Gerät/Tuchwechsel und Raum-Reihenfolge als Spieler-Entscheidung statt Zufall/Priorität. Mehrere Fahrzeuge gleichzeitig mit festen Fahrern/Crews.
 2. Konkurrenten übernehmen auch Spieler-Partner gezielt; Gegenangebote auch bei Ausschreibungen/Vertragsverlängerung.
 3. Balancing (Umsatz stark seed-abhängig, tendenziell großzügig), Kleinunternehmer-Umsatzgrenze.
 4. Konkurrenz-Dynamik (Firmen wachsen/kaufen sich gegenseitig), Verkauf der eigenen Firma, Chemie-Rabatte bei Großabnahme.

@@ -8,6 +8,7 @@ import type { ActiveContract, DailyLogEntry } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { MINIJOB_LIMIT } from './tenderEngine';
+import { book } from './ledger';
 import { chance, clamp, pick, uid, type Rng } from './rng';
 
 export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE';
@@ -202,7 +203,7 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
   const emp = s.employees.find((e) => e.id === ev.employeeId);
   const c = s.contracts.find((x) => x.id === ev.contractId);
   const parts: string[] = [];
-  const cash = (d: number) => { s.cash += d; parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
+  const cash = (d: number) => { s.cash += d; book(s, 'EVENTS', d, ev.title); parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
   const rep = (d: number) => { s.reputation = clamp(s.reputation + d, 0, 100); parts.push(`Ruf ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const climate = (d: number) => { s.teamClimate = clamp(s.teamClimate + d, 0, 100); parts.push(`Klima ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const morale = (d: number, who = emp) => { if (who) who.morale = clamp(who.morale + d, 0, 100); parts.push(`Moral ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };

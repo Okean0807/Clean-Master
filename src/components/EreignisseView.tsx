@@ -22,7 +22,7 @@ export default function EreignisseView() {
             return (
               <Card key={e.id} tone={urgent ? 'red' : k.tone} className="overflow-hidden">
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                  <span className="text-lg" aria-hidden>{k.icon}</span><h2 className="mr-1 text-[15px] font-semibold">{e.title}</h2>
+                  <span className="text-lg" aria-hidden>{k.icon}</span><h2 className="mr-1 text-[0.9375rem] font-semibold">{e.title}</h2>
                   <Badge tone={k.tone}>{e.kind === 'COMPLAINT' ? `${k.label} · ${e.severity?.toLowerCase()}` : e.kind === 'INSPECTION' ? `${AUTHORITY_LABEL[e.authority!]}${e.phase === 'NOTICE' ? ' · Vorwarnung' : e.followUp ? ' · Nachkontrolle' : ''}` : k.label}</Badge>
                   {e.kind === 'INSPECTION' && e.risk && <RiskBadge level={e.risk} />}
                   <Badge tone={urgent ? 'red' : 'slate'}>{left === 0 ? 'läuft heute ab' : `noch ${left} Tag${left > 1 ? 'e' : ''}`}</Badge>

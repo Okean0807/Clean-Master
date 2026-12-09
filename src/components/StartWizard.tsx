@@ -4,6 +4,7 @@ import { CAPITAL_TIERS, HQ_PREMISES, HQ_UPGRADES, SCENARIOS } from '../data/cata
 import { startingCash, TRANSPORT_OPTIONS } from '../engine/scenarios';
 import { generateCity, DISTRICT_LABEL } from '../engine/cityGenerator';
 import { useGameStore } from '../store/useGameStore';
+import { useUiStore } from '../store/useUiStore';
 import { Badge, Btn, Card, Field, Term, eur } from './ui';
 
 const STEPS = ['Szenario', 'Gründer', 'Stadt', 'Sitz & Fuhrpark', 'Module'];
@@ -12,7 +13,7 @@ function Choice<T extends string>({ value, onChange, options }: { value: T; onCh
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       {options.map((o) => (
-        <button key={o.v} type="button" aria-pressed={value === o.v} onClick={() => onChange(o.v)} className={`relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm transition ${value === o.v ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-emerald-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+        <button key={o.v} type="button" aria-pressed={value === o.v} onClick={() => onChange(o.v)} className={`relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm transition ${value === o.v ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
           {value === o.v && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
           <div className="pr-5 font-medium">{o.label}</div>
           {o.hint && <div className="mt-0.5 text-xs text-slate-400">{o.hint}</div>}
@@ -54,7 +55,8 @@ export default function StartWizard() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3 pb-36 pt-4 sm:px-4">
       <header>
-        <h1 className="text-2xl font-bold">🧹 Clean-Master <span className="text-emerald-400">· Gründung</span></h1>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold">🧹 Clean-Master <span className="text-emerald-400">· Gründung</span></h1>
+          <div className="flex gap-2"><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('saves')}>📂 Spielstand laden</Btn><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('settings')}>⚙️ Einstellungen</Btn></div></div>
         <p className="mt-1 text-sm text-slate-400">Fünf kurze Schritte bis zu deiner Reinigungsfirma. Alles lässt sich später im Spiel verändern – außer Szenario, Stadt und Gründerprofil.</p>
         <ol className="mt-3 flex flex-wrap gap-1.5 text-xs">{STEPS.map((t, i) => <li key={t}><Badge tone="slate">{i + 1} · {t}</Badge></li>)}</ol>
       </header>
@@ -82,7 +84,7 @@ export default function StartWizard() {
           {city.districts.map((d) => {
             const avg = Math.round(city.districts.reduce((a, o) => a + city.travelMatrix[d.id][o.id], 0) / city.districts.length);
             return (
-              <button key={d.id} type="button" aria-pressed={districtId === d.id} onClick={() => setHqD(d.id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${districtId === d.id ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-emerald-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+              <button key={d.id} type="button" aria-pressed={districtId === d.id} onClick={() => setHqD(d.id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${districtId === d.id ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                 {districtId === d.id && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
                 <div className="font-medium">{d.name}</div>
                 <div className="mt-1 flex flex-wrap gap-1"><Badge>{DISTRICT_LABEL[d.incomeClass]}</Badge><Badge tone={d.priceMultiplier >= 1.1 ? 'green' : d.priceMultiplier < 0.95 ? 'amber' : 'slate'}>Preise ×{d.priceMultiplier}</Badge><Badge tone="sky">Ø Anfahrt {avg} min</Badge></div>
@@ -105,7 +107,7 @@ export default function StartWizard() {
       <Card title="5 · Module für die Basis (optional)" subtitle="Einmalige Investition – spart später Zeit oder erhöht die Qualität.">
         <div className="grid gap-2 sm:grid-cols-2">
           {(Object.keys(HQ_UPGRADES) as HqUpgradeId[]).map((m) => (
-            <label key={m} className={`flex cursor-pointer gap-2.5 rounded-lg border p-2.5 text-sm transition ${mods.includes(m) ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-emerald-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+            <label key={m} className={`flex cursor-pointer gap-2.5 rounded-lg border p-2.5 text-sm transition ${mods.includes(m) ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
               <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500" checked={mods.includes(m)} onChange={() => toggleMod(m)} />
               <span><b>{HQ_UPGRADES[m].label}</b> · {eur(HQ_UPGRADES[m].cost)}<div className="text-xs text-slate-400">{HQ_UPGRADES[m].description}</div></span>
             </label>
@@ -114,7 +116,7 @@ export default function StartWizard() {
       </Card>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 py-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center gap-3">
-          <div className="min-w-0 flex-1"><div className="text-[11px] uppercase tracking-wide text-slate-400">Startkasse nach Kaution, Fahrzeug & Modulen</div><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">zu teuer – wähle weniger aus</div>}</div>
+          <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">Startkasse nach Kaution, Fahrzeug & Modulen</div><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">zu teuer – wähle weniger aus</div>}</div>
           <Btn onClick={submit} disabled={!valid} size="lg" className="shrink-0">🚀 Firma gründen</Btn>
         </div>
       </div>
