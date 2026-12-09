@@ -40,8 +40,24 @@ export interface RoomEval {
 }
 
 import { PROTOCOLS, protocolOf, sensitivity } from './protocol';
-export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: ChemicalBrand; machine?: MachineItem; emp?: Employee; crossMult?: number }): RoomEval[] {
-  const tpl = roomTemplates(p.offer);
+/** v1.18: Reihenfolge der Räume im Einsatz (Spielerentscheidung). Unbekannte Namen werden ignoriert, fehlende hinten in Vorlagenreihenfolge ergänzt. */
+export function orderRooms<T extends { name: string }>(tpl: T[], order?: string[]): T[] {
+  if (!order?.length) return tpl;
+  const idx = (n: string) => { const i = order.indexOf(n); return i < 0 ? 1e6 : i; };
+  return tpl.map((t, i) => ({ t, i })).sort((a, b) => idx(a.t.name) - idx(b.t.name) || a.i - b.i).map((x) => x.t);
+}
+export const roomNames = (o: Pick<JobOffer, 'serviceType'>): string[] => roomTemplates(o).map((t) => t.name);
+/** Hygiene-Reihenfolge: sauber → schmutzig (Grün/Küche, Blau, Gelb, dann Rot/WC zuletzt). Pflichträume bleiben bei Gleichstand vorn. */
+export function hygieneOrder(o: Pick<JobOffer, 'serviceType'>): string[] {
+  const rank: Record<ClothColor, number> = { GRUEN: 0, BLAU: 1, GELB: 2, ROT: 3 };
+  return roomTemplates(o).map((t, i) => ({ t, i })).sort((a, b) => rank[a.t.color] - rank[b.t.color] || (a.t.prio ?? 2) - (b.t.prio ?? 2) || a.i - b.i).map((x) => x.t.name);
+}
+/** Pflicht zuerst (Priorität 1, dann 2, dann 3) – die Reihenfolge, die bei Zeitmangel nach Vorlage gilt. */
+export function priorityOrder(o: Pick<JobOffer, 'serviceType'>): string[] {
+  return roomTemplates(o).map((t, i) => ({ t, i })).sort((a, b) => (a.t.prio ?? 2) - (b.t.prio ?? 2) || a.i - b.i).map((x) => x.t.name);
+}
+export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: ChemicalBrand; machine?: MachineItem; emp?: Employee; crossMult?: number; order?: string[] }): RoomEval[] {
+  const tpl = orderRooms(roomTemplates(p.offer), p.order);
   const total = tpl.reduce((a, t) => a + t.share, 0);
   const mainShare = tpl.filter((t) => !t.surface).reduce((a, t) => a + t.share, 0) / total || 1;
   const dmgMod = p.brand?.damageRiskModifier ?? 1;
@@ -56,14 +72,15 @@ export function evaluateRooms(p: { offer: JobOffer; phGroup: PhGroup; brand?: Ch
   cross = clampN(cross * (p.crossMult ?? 1), 0, 0.35); // v1.15: Mikrofaser/Doppeleimer senken das Kreuzkontaminations-Risiko
   const prot = protocolOf(p.offer); const sens = sensitivity(p.offer); // v1.9: Reinigungsprotokoll
   cross = prot === 'STRIKT' ? 0 : prot === 'SCHNELL' ? clampN(cross * PROTOCOLS.SCHNELL.crossMult + 0.03 * sens, 0, 0.5) : cross;
-  return tpl.map((t) => {
+  return tpl.map((t, ti) => {
     const share = t.share / total;
     const surface = t.surface ?? p.offer.surface;
     const compat = PH_COMPAT[surface][p.phGroup];
     let dmg = compat === 'DAMAGE' ? 0.45 * dmgMod * phSafe : compat === 'RISK' ? 0.1 * dmgMod * phSafe : (surface === 'MARMOR_NATURSTEIN' || surface === 'PARKETT') ? 0.03 * dmgMod : 0;
     if (aggressive && (surface === 'PARKETT' || surface === 'MARMOR_NATURSTEIN')) dmg += (0.1 + (100 - p.machine!.condition) / 500) * (machineSafe ? 0.5 : 1);
     if (!t.surface) dmg = Math.min(0.95, dmg / mainShare * share); // Hauptflächen teilen sich das Risiko eines Einsatzes
-    const crossChance = t.color === 'GRUEN' && hasRed ? cross : (prot === 'SCHNELL' && sens >= 0.5 && hasRed && t.color === 'BLAU' ? cross * 0.5 : 0);
+    const redBefore = tpl.slice(0, ti).some((x) => x.color === 'ROT'); // v1.18: erst Küche, dann WC → kein Übertragungsrisiko
+    const crossChance = t.color === 'GRUEN' && hasRed ? (redBefore ? cross : 0) : (prot === 'SCHNELL' && sens >= 0.5 && hasRed && t.color === 'BLAU' ? cross * 0.5 : 0);
     let flag: string | undefined;
     if (compat === 'DAMAGE') flag = `pH ${p.phGroup} beschädigt ${surface}!`;
     else if (compat === 'RISK') flag = `pH ${p.phGroup} riskant für ${surface}`;
@@ -100,13 +117,13 @@ export interface RoomTimePlan { skipped: boolean[]; minutes: number[]; missedMin
  * Verteilt das Zeitbudget nach Priorität (1 = Pflicht zuerst, Gleichstand: Reihenfolge der Vorlage).
  * Ein Raum, dessen Zeit nicht mehr komplett ins Budget passt, wird `SKIPPED_TIME_OUT`; kleinere Räume dahinter können noch passen.
  */
-export function planRoomTimes(rooms: { share: number; prio: number }[], neededHours: number, budgetHours: number): RoomTimePlan {
+export function planRoomTimes(rooms: { share: number; prio: number }[], neededHours: number, budgetHours: number, byOrder = false): RoomTimePlan {
   const minutes = rooms.map((r) => Math.max(1, Math.round(neededHours * 60 * r.share)));
   const budget = budgetHours * 60;
   const skipped = rooms.map(() => false);
   if (neededHours > budgetHours + 1e-9) {
     let used = 0;
-    rooms.map((r, i) => ({ i, prio: r.prio })).sort((a, b) => a.prio - b.prio || a.i - b.i).forEach(({ i }) => {
+    rooms.map((r, i) => ({ i, prio: byOrder ? 0 : r.prio })).sort((a, b) => a.prio - b.prio || a.i - b.i).forEach(({ i }) => { // v1.18: eigene Reihenfolge = der Spieler entscheidet, was zuerst drankommt
       if (used + minutes[i] <= budget + 0.5) used += minutes[i]; else skipped[i] = true;
     });
   }

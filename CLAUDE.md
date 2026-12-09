@@ -163,7 +163,13 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Balance:** Bot ignoriert alles (Worst-Case-ähnlich): n=24 Marge 11,0 % (vorher 11,8 %), Risiko 13 % (vorher 8 %), keine Pleiten.
 - `SAVE_VERSION 1.17` (`migrateData` bereinigt `fraud`, alte Stände ohne). Test-Sektion 3r in botTest.ts.
 
+## v1.18 — Raum-Reihenfolge, Preisbindung & Lieferverzug, teilbare Hall of Fame
+- **Raum-Reihenfolge (`roomModel.ts`, `ActiveContract.roomOrder`, `RoomOrderPanel`):** Spielerentscheidung je Vertrag (Stufe 3, Kunden-Tab). `orderRooms`, `roomNames`, `hygieneOrder` (sauber → schmutzig: Küche/Grün zuerst, WC zuletzt), `priorityOrder`. Wirkung in `evaluateRooms(order)`: ein GRÜN-Raum hat nur dann Kreuzkontaminationsrisiko, wenn **vorher** ein ROT-Raum gereinigt wurde (Standardreihenfolge WC → Küche = altes Verhalten, Balancing unverändert); `planRoomTimes(…, byOrder)`: bei eigener Reihenfolge entscheidet die Position statt der Pflicht-Priorität, was bei Zeitmangel entfällt (Zielkonflikt Hygiene ↔ Pflichträume). Simulation (`runVisit`), Visualizer und Ergebnis (`shiftResults`) teilen die Reihenfolge. Store `setRoomOrder(contractId, order|null)` (Vorlagenreihenfolge/`null` = Standard).
+- **Rahmenverträge (`gear.ts`):** **Preisbindung** (`lockUnit/lockUntil`, 12 Wochen): gebundener Stückpreis statt Tagespreis (spart bei steigendem, kostet bei fallendem Preis; Journal-Label nennt es), läuft automatisch aus. **Lieferverzug** (8 %, bei Engpass/Preisindex ≥ 1,2 +12 %, 1–3 Tage, nie zweimal hintereinander, `delays`), isolierter Zufall aus `contractId|day`; Verzug bucht nichts. UI: Checkbox „🔒 Preisbindung“, Badges „Preis gebunden“/„🚚 n× Verzug“.
+- **Hall of Fame teilen (`store/hall.ts`):** `exportHallCode`/`importHallCode` (Präfix `CMHOF1.`, Base64-JSON, validiert: Länge/Note/Punkte/Typ geklemmt, HTML-Zeichen entfernt, Duplikate ignoriert, max. 10). UI in `HallOfFame` (📋 Teilen / 📥 Importieren, auf dem Titelbildschirm immer sichtbar).
+- `SAVE_VERSION 1.18` (`migrateData` entfernt ungültige `roomOrder`). Test-Sektion 3s in botTest.ts. Verify n=24 unverändert (Marge 11,0 %). Hinweis: der Store-Integrationstest (Math.random) kann sehr selten flackern („Gerät kaufbar“) – bestehend, unabhängig von v1.18.
+
 ## Roadmap (offen)
-1. Raum-Reihenfolge innerhalb eines Einsatzes als Spieler-Entscheidung.
-2. Inventar je Fahrzeug/Crew (statt je Person) und Kits als eigene Rucksack-Slots; Rahmenverträge mit Lieferverzug/Preisbindung je Hersteller.
-3. Szenario-Feintuning mit echten Spielern (Tarif für den Bot nur selten innerhalb von 120 Tagen zu gewinnen), Regionalleiter-Konzernübernahme/Vorstand als weitere Karrierestufe, Hall of Fame online/teilbar.
+1. Inventar je Fahrzeug/Crew (statt je Person) und Kits als eigene Rucksack-Slots.
+2. Betrug durch Mitarbeiter (Stundenbetrug) und Kunden (Nichtzahler), Versicherung gegen Betrugsschäden.
+3. Raum-Reihenfolge für Visualizer-Live-Eingriff während der Schicht; Tarif-Szenario mit echten Spielern testen; Konzernübernahme/Vorstand als Karrierestufe 5; Hall of Fame online.

@@ -351,6 +351,8 @@ export interface ActiveContract {
   endDay?: number;
   /** v1.9: Entscheidung bei fehlenden Tüchern für den nächsten Einsatz. */
   clothPlan?: 'WASCHEN' | 'NACHKAUFEN';
+  /** v1.18: eigene Raum-Reihenfolge (Namen der Raumvorlagen); undefined = Standard (Prognose nach Priorität). */
+  roomOrder?: string[];
   /** v1.9: Verlängerung abgelehnt/gescheitert → läuft zum Vertragsende aus. */
   ending?: boolean;
   /** v1.9: Hygiene-Vorfälle im Schnellmodus (Gesundheitsamt). */

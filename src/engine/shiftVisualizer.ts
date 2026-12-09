@@ -38,9 +38,9 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const budgetHours = emp && !partner ? visitBudgetHours(s, c, emp) : hours;
   const total = Math.round(Math.min(hours, partner ? hours : budgetHours) * 60 + travel);
   const chemPenalty = partner || need <= 0 ? 0 : 30 * (1 - Math.min(1, stock / need));
-  const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(s).crossMult });
+  const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(s).crossMult, order: c.roomOrder });
   const base = emp && !partner ? baseQuality(s, o, emp, brand, traitMod(emp, o.requiredShift).q) : 60;
-  const plan = partner ? planRoomTimes(evals, 0, 1) : planRoomTimes(evals, hours, budgetHours);
+  const plan = partner ? planRoomTimes(evals, 0, 1) : planRoomTimes(evals, hours, budgetHours, !!c.roomOrder?.length);
   const rooms: ObjectRoom[] = evals.map((re, i) => {
     const skip = plan.skipped[i];
     const flag = skip ? 'Zeit reicht nicht – wird übersprungen' : chemPenalty > 0 && !re.flag ? 'Chemie reicht nicht' : re.flag;

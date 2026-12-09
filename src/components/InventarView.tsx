@@ -72,7 +72,7 @@ function Recalls() {
 }
 
 function Supplies({ detail }: { detail: boolean }) {
-  const s = useGameStore(); const sub = useGameStore((x) => x.subscribeGear); const upd = useGameStore((x) => x.updateSupply); const cancel = useGameStore((x) => x.cancelSupply);
+  const s = useGameStore(); const sub = useGameStore((x) => x.subscribeGear); const [lock, setLock] = useState(false); const upd = useGameStore((x) => x.updateSupply); const cancel = useGameStore((x) => x.cancelSupply);
   const g = gearOf(s); const [pid, setPid] = useState('f_pro:mf'); const [color, setColor] = useState<ClothColor>('ROT'); const [packs, setPacks] = useState(2); const [every, setEvery] = useState(14);
   const prod = g.products.find((p) => p.id === pid); const q = supplyQuote(s, pid, packs, every); const list = supplyOf(s);
   return (
@@ -82,7 +82,7 @@ function Supplies({ detail }: { detail: boolean }) {
         {list.map((c) => { const p = g.products.find((x) => x.id === c.productId);
           return (
             <div key={c.id} className="subcard p-3 text-sm" data-testid={`supply-${c.id}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p?.name ?? 'Produkt'}{c.color ? ` ${CLOTH_LABEL[c.color]}` : ''} <span className="text-xs text-slate-400">· {c.packs} Packs alle {c.every} Tage</span></div>{c.paused ? <Badge tone="amber">⏸ pausiert</Badge> : <Badge tone="green">Nächste Lieferung Tag {c.nextDay + 1}</Badge>}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p?.name ?? 'Produkt'}{c.color ? ` ${CLOTH_LABEL[c.color]}` : ''} <span className="text-xs text-slate-400">· {c.packs} Packs alle {c.every} Tage</span></div>{c.lockUnit && c.lockUntil !== undefined && c.lockUntil >= s.day && <Badge tone="sky">🔒 Preis gebunden bis Tag {c.lockUntil + 1}</Badge>}{(c.delays ?? 0) > 0 && <Badge tone="slate">🚚 {c.delays}× Verzug</Badge>}{c.paused ? <Badge tone="amber">⏸ pausiert</Badge> : <Badge tone="green">Nächste Lieferung Tag {c.nextDay + 1}</Badge>}</div>
               {detail && <div className="mt-1 text-xs text-slate-400">{c.delivered} Lieferungen · {eur(c.spent)} gesamt{c.note ? ` · ⚠ ${c.note}` : ''}</div>}
               {!detail && c.note && <div className="mt-1 text-xs text-amber-300">⚠ {c.note}</div>}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -100,7 +100,8 @@ function Supplies({ detail }: { detail: boolean }) {
             {prod?.cat === 'CLOTH' && <select className="field !w-auto" aria-label="Farbe" value={color} onChange={(e) => setColor(e.target.value as ClothColor)}>{CLOTH_COLORS.map((c) => <option key={c} value={c}>{CLOTH_LABEL[c]}</option>)}</select>}
             <label className="text-xs text-slate-400">Packs <input type="number" min={1} max={SUPPLY.maxPacks} value={packs} onChange={(e) => setPacks(Math.max(1, Number(e.target.value) || 1))} className="field ml-1 w-16" aria-label="Packs je Lieferung" /></label>
             <label className="text-xs text-slate-400">alle <input type="number" min={SUPPLY.minEvery} max={SUPPLY.maxEvery} value={every} onChange={(e) => setEvery(Number(e.target.value) || SUPPLY.minEvery)} className="field ml-1 w-16" aria-label="Intervall in Tagen" /> Tage</label>
-            <Btn size="sm" disabled={!q.ok} onClick={() => say(sub(pid, packs, every, prod?.cat === 'CLOTH' ? color : undefined))} data-testid="supply-add">Abschließen</Btn>
+            <label className="flex items-center gap-1 text-xs text-slate-400"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} data-testid="supply-lock" /> 🔒 Preisbindung (12 Wochen)</label>
+            <Btn size="sm" disabled={!q.ok} onClick={() => say(sub(pid, packs, every, prod?.cat === 'CLOTH' ? color : undefined, lock))} data-testid="supply-add">Abschließen</Btn>
           </div>
           <div className="mt-1 text-xs text-slate-400" data-testid="supply-quote">{q.ok ? `${eur(q.perDelivery)} je Lieferung · ≈ ${eur(q.perMonth)}/Monat · spart ${eur(q.saved)} je Lieferung (−${Math.round(q.pct * 100)} %)` : q.reason}</div>
         </div>

@@ -252,7 +252,7 @@ export function revealTraits(s: Pick<GameData, 'teamClimate' | 'employees' | 'lo
 /** Was für diesen Einsatz im Gepäck sein muss (Chemie, Tücher je Raumfarbe, Schlüssel, PSA, Gerät). */
 export function buildNeeds(s: GameData, c: ActiveContract, emp: Employee, machineId: string | null): VisitNeeds {
   const o = c.offer; const brand = CHEMICAL_BY_ID[c.selectedBrand];
-  const colors = [...new Set(evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, emp }).map((x) => x.color))];
+  const colors = [...new Set(evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, emp, order: c.roomOrder }).map((x) => x.color))];
   return { contractId: c.id, chemRef: chemRef(c.selectedBrand, c.selectedPh), chemLiters: chemLitersNeeded(s, o, c.selectedBrand), colors, key: needsKey(c), psa: needsPsa(c), machineId, clothQty: PROTOCOLS[protocolOf(o)].clothQty, gear: needsGear(s, o.serviceType) };
 }
 
@@ -339,7 +339,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
 
   // ---- Räume: pH-Verträglichkeit & Oberflächenrisiko je Raum (gemeinsames Modell mit dem Visualizer) ----
-  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult });
+  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult, order: c.roomOrder });
   for (const re of roomEvals) {
     if (gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; }
     if (gearDamage > 0 && re.damageChance >= 0) re.damageChance += gearDamage;
@@ -356,7 +356,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
   // ---- Zeitbudget: Pflichträume zuerst, Rest bei Zeitmangel SKIPPED_TIME_OUT ----
   const budgetHours = visitBudgetHours(s, c, emp);
-  const plan = planRoomTimes(roomEvals, hours, budgetHours);
+  const plan = planRoomTimes(roomEvals, hours, budgetHours, !!c.roomOrder?.length);
   const roomResults: RoomResult[] = roomEvals.map((re, i) => {
     if (plan.skipped[i]) return { name: re.name, color: re.color, surface: re.surface, quality: TIME.skippedQuality, damaged: false, crossContaminated: false, skipped: true };
     let q = baseQ + re.qAdj - chemPenalty - visitPenalty;

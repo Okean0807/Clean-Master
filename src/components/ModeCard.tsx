@@ -1,7 +1,8 @@
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { MODE_INFO, LEVELS, OWN_START, bossLevel, evaluateMode, bossLimit, bossLeft, careerScore, careerGrade, type FinishChoice } from '../engine/hardcore';
-import { readHall } from '../store/hall';
+import { useState } from 'react';
+import { readHall, exportHallCode, importHallCode } from '../store/hall';
 import type { GameData } from '../types/state';
 import { Badge, Bar, Btn, Card, eur } from './ui';
 
@@ -72,8 +73,17 @@ export function CareerSummary({ s }: { s: GameData }) {
 
 /** v1.16: lokale Bestenliste der Karriere-Abschlüsse. */
 export function HallOfFame() {
-  const list = readHall(); if (!list.length) return null;
-  return <div className="subcard p-3 text-xs" data-testid="hall-of-fame"><b className="text-sm">🏛 Hall of Fame</b><ul className="mt-1 space-y-0.5">{list.slice(0, 5).map((h, i) => <li key={i} className="flex justify-between gap-2"><span>{i + 1}. {h.company} · Note {h.grade}</span><span className="text-slate-400">{h.score} Pkt. · Tag {h.day + 1}</span></li>)}</ul></div>;
+  const [tick, setTick] = useState(0); const [open, setOpen] = useState(false); const [code, setCode] = useState(''); const [msg, setMsg] = useState('');
+  const list = readHall(); void tick;
+  return (
+    <div className="subcard p-3 text-xs" data-testid="hall-of-fame">
+      <div className="flex items-center justify-between gap-2"><b className="text-sm">🏛 Hall of Fame</b>
+        <span className="flex gap-1"><button type="button" className="rounded bg-slate-700 px-2 py-0.5" data-testid="hall-copy" disabled={!list.length} onClick={() => { const c = exportHallCode(list); setCode(c); setOpen(true); navigator.clipboard?.writeText(c).then(() => setMsg('Code kopiert – zum Teilen einfügen.')).catch(() => setMsg('Code unten markieren und kopieren.')); }}>📋 Teilen</button><button type="button" className="rounded bg-slate-700 px-2 py-0.5" data-testid="hall-import-toggle" onClick={() => setOpen((v) => !v)}>📥 Importieren</button></span></div>
+      {list.length > 0 ? <ul className="mt-1 space-y-0.5">{list.slice(0, 5).map((h, i) => <li key={i} className="flex justify-between gap-2"><span className="min-w-0 break-words">{i + 1}. {h.company} · Note {h.grade}</span><span className="shrink-0 text-slate-400">{h.score} Pkt. · Tag {h.day + 1}</span></li>)}</ul> : <p className="mt-1 text-slate-400">Noch keine Einträge – schließe eine Regionalleiter-Karriere ab oder importiere einen Code.</p>}
+      {open && <div className="mt-2 space-y-1"><input className="field w-full" value={code} onChange={(e) => setCode(e.target.value)} placeholder="CMHOF1.…" aria-label="Hall-of-Fame-Code" data-testid="hall-code" /><button type="button" className="rounded bg-accent-600 px-2 py-1 text-white" data-testid="hall-import" onClick={() => { const r = importHallCode(code); setMsg(r.message); if (r.ok) { setTick((x) => x + 1); setCode(''); } }}>Code übernehmen</button></div>}
+      {msg && <p className="mt-1 text-emerald-300" role="status">{msg}</p>}
+    </div>
+  );
 }
 
 /** Objektleiter: Profil der Zentrale, Chef, KPI, Vertrauen, Budget und Prämien (Firma-Seite). */

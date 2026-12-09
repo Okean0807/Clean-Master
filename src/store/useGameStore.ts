@@ -4,6 +4,7 @@ import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupp
 import { assignKit as assignKitEngine, newKit } from '../engine/kits';
 import type { ClothColor } from '../types/game';
 import { acquireWorldFirm } from '../engine/acquire';
+import { roomNames } from '../engine/roomModel';
 import { pushHall } from './hall';
 import { initMode, finishMode as finishModeEngine, bossAllows, type ModeId, type FinishChoice } from '../engine/hardcore';
 import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
@@ -125,7 +126,7 @@ interface GameActions {
   sellVehicle: (id: string) => ActionResult;
   buyGear: (productId: string, packs: number, color?: ClothColor) => ActionResult;
   assignKit: (kitId: string, vehicleId: string | null, crewId?: string | null) => ActionResult;
-  subscribeGear: (productId: string, packs: number, every: number, color?: ClothColor) => ActionResult;
+  subscribeGear: (productId: string, packs: number, every: number, color?: ClothColor, lock?: boolean) => ActionResult;
   updateSupply: (id: string, patch: { packs?: number; every?: number; paused?: boolean }) => ActionResult;
   cancelSupply: (id: string) => ActionResult;
   resolveRecall: (id: string, choice: RecallChoice) => ActionResult;
@@ -139,6 +140,7 @@ interface GameActions {
   sellFirm: (buyerId: string) => ActionResult;
   setFounderFace: (face: FaceSpec) => void;
   setProtocol: (contractId: string, p: ProtocolId) => ActionResult;
+  setRoomOrder: (contractId: string, order: string[] | null) => ActionResult;
   setClothPlan: (contractId: string, plan: 'WASCHEN' | 'NACHKAUFEN' | null) => ActionResult;
   answerRenewal: (renId: string, action: RenewalAction, counter?: RenewalCounter) => ActionResult;
   switchTax: (to: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG') => ActionResult;
@@ -509,7 +511,7 @@ export const useGameStore = create<GameStore>()(
         const d = cloneData(s); const res = buyGearEngine(d, productId, packs, color, (cat, amount, label) => { d.ledger = pushLedger(d.ledger, d.day, d.shift, cat, amount, label); });
         if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message);
       },
-      subscribeGear: (productId, packs, every, color) => { const d = cloneData(get() as GameData); const res = addSupply(d, productId, packs, every, color, uid('sup')); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      subscribeGear: (productId, packs, every, color, lock) => { const d = cloneData(get() as GameData); const res = addSupply(d, productId, packs, every, color, uid('sup'), !!lock); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       updateSupply: (id, patch) => { const d = cloneData(get() as GameData); const res = updateSupply(d, id, patch); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       cancelSupply: (id) => { const d = cloneData(get() as GameData); const res = cancelSupply(d, id); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       answerFraud: (id, choice) => { const d = cloneData(get() as GameData); const res = answerFraudEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
@@ -564,6 +566,14 @@ export const useGameStore = create<GameStore>()(
         set(res.state); return ok(res.message);
       },
       setFounderFace: (face) => set({ founderFace: face }),
+      setRoomOrder: (contractId, order) => {
+        const s = get(); const c = s.contracts.find((x) => x.id === contractId); if (!c) return fail('Vertrag nicht gefunden.');
+        const names = roomNames(c.offer);
+        if (order === null || (order.length === names.length && order.every((n, i) => n === names[i]))) { set({ contracts: s.contracts.map((x) => (x.id === contractId ? { ...x, roomOrder: undefined } : x)) }); return ok('Raum-Reihenfolge: Standard (nach Priorität).'); }
+        if (order.length !== names.length || new Set(order).size !== names.length || !order.every((n) => names.includes(n))) return fail('Ungültige Raum-Reihenfolge.');
+        set({ contracts: s.contracts.map((x) => (x.id === contractId ? { ...x, roomOrder: [...order] } : x)) });
+        return ok(`Raum-Reihenfolge für ${c.offer.clientName}: ${order.join(' → ')}.`);
+      },
       setProtocol: (contractId, p) => {
         const s = get(); const c = s.contracts.find((x) => x.id === contractId); if (!c) return fail('Vertrag nicht gefunden.');
         if (!(p in PROTOCOLS)) return fail('Unbekanntes Protokoll.');

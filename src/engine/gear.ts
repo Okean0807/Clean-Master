@@ -43,8 +43,9 @@ export interface GearState {
   /** v1.16: Rahmenverträge (Abos), Chargen-Rückrufe, gesperrte/weiter genutzte Produkte. */
   contracts?: SupplyContract[]; recalls?: Recall[]; banned?: Record<string, number>; flagged?: string[]; lastRecall?: number;
 }
-export interface SupplyContract { id: string; productId: string; color?: ClothColor; packs: number; every: number; nextDay: number; startDay: number; paused: boolean; fails: number; delivered: number; spent: number; note?: string }
-export const SUPPLY = { discount: 0.06, minEvery: 7, maxEvery: 56, maxContracts: 4, maxFails: 3, maxPacks: 20 };
+export interface SupplyContract { id: string; productId: string; color?: ClothColor; packs: number; every: number; nextDay: number; startDay: number; paused: boolean; fails: number; delivered: number; spent: number; note?: string; /** v1.18: Preisbindung (Stückpreis je Pack, gültig bis Tag) und Anzahl Lieferverzüge */ lockUnit?: number; lockUntil?: number; delays?: number }
+export const SUPPLY = { discount: 0.06, minEvery: 7, maxEvery: 56, maxContracts: 4, maxFails: 3, maxPacks: 20, lockDays: 84, delayChance: 0.08, shortageDelay: 0.12, delayMax: 3 };
+const hashStr = (a: string): number => { let h = 2166136261; for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a.charCodeAt(i), 16777619); return h >>> 0; };
 export type RecallReason = 'DEFEKT' | 'NORM';
 export type RecallChoice = 'REPLACE' | 'RETURN' | 'WRITEOFF' | 'BAN' | 'USE';
 export interface Recall { id: string; day: number; productId: string; firmId: string; batch: string; reason: RecallReason; expiresDay: number; units: number; value: number; status: 'OPEN' | 'DONE'; choice?: RecallChoice; result?: string; banUntil?: number }
@@ -258,15 +259,15 @@ export function supplyQuote(s: GameData, productId: string, packs: number, every
   const per = Math.round(o.total * (1 - SUPPLY.discount) * 100) / 100; const pct = 1 - (1 - o.pct) * (1 - SUPPLY.discount);
   return { ok: true, unit: o.unit, perDelivery: per, perMonth: Math.round(per * 30 / every * 100) / 100, saved: Math.round((o.unit * packs - per) * 100) / 100, pct, pieces: o.pieces };
 }
-export function addSupply(s: GameData, productId: string, packs: number, every: number, color?: ClothColor, id = `sup_${s.day}_${(s.gear?.contracts?.length ?? 0) + 1}`): { ok: boolean; message: string } {
+export function addSupply(s: GameData, productId: string, packs: number, every: number, color?: ClothColor, id = `sup_${s.day}_${(s.gear?.contracts?.length ?? 0) + 1}`, lock = false): { ok: boolean; message: string } {
   const p = productOf(s, productId); const g = (s.gear ??= initialGear(s.day)); g.contracts ??= [];
   if (!p) return { ok: false, message: 'Unbekanntes Produkt.' };
   if (p.cat === 'CLOTH' && !color) return { ok: false, message: 'Farbe wählen.' };
   if (g.contracts.length >= SUPPLY.maxContracts) return { ok: false, message: `Höchstens ${SUPPLY.maxContracts} Rahmenverträge.` };
   if (g.contracts.some((c) => c.productId === productId && c.color === color)) return { ok: false, message: 'Für dieses Produkt gibt es schon einen Rahmenvertrag.' };
   const q = supplyQuote(s, productId, packs, every); if (!q.ok) return { ok: false, message: q.reason ?? 'Ungültig.' };
-  g.contracts.push({ id, productId, color: p.cat === 'CLOTH' ? color : undefined, packs, every, nextDay: s.day + every, startDay: s.day, paused: false, fails: 0, delivered: 0, spent: 0 });
-  return { ok: true, message: `Rahmenvertrag: ${packs}× ${p.name} alle ${every} Tage (${Math.round(q.perDelivery)} € je Lieferung, −${Math.round(q.pct * 100)} %).` };
+  g.contracts.push({ id, productId, color: p.cat === 'CLOTH' ? color : undefined, packs, every, nextDay: s.day + every, startDay: s.day, paused: false, fails: 0, delivered: 0, spent: 0, ...(lock ? { lockUnit: gearPackPrice(s, productId), lockUntil: s.day + SUPPLY.lockDays } : {}) });
+  return { ok: true, message: `Rahmenvertrag: ${packs}× ${p.name} alle ${every} Tage (${Math.round(q.perDelivery)} € je Lieferung, −${Math.round(q.pct * 100)} %)${lock ? `, Preis gebunden bis Tag ${s.day + SUPPLY.lockDays + 1}` : ''}.` };
 }
 export function updateSupply(s: GameData, id: string, patch: { packs?: number; every?: number; paused?: boolean }): { ok: boolean; message: string } {
   const c = s.gear?.contracts?.find((x) => x.id === id); if (!c) return { ok: false, message: 'Rahmenvertrag nicht gefunden.' };
@@ -287,13 +288,17 @@ export function supplyTick(s: GameData, allow: (cost: number) => boolean, log: (
     const p = productOf(s, c.productId); if (!p) { c.paused = true; c.note = 'Produkt nicht mehr im Sortiment'; continue; }
     const fail = (why: string) => { c.fails++; c.note = why; c.nextDay = s.day + 1; log('WARNING', `📦 Rahmenvertrag ${p.name}: Lieferung nicht möglich – ${why}.`); if (c.fails >= SUPPLY.maxFails) { c.paused = true; log('WARNING', `📦 Rahmenvertrag ${p.name} nach ${SUPPLY.maxFails} Fehlversuchen pausiert.`); } };
     if (g.banned?.[p.id]) { fail('Charge gesperrt'); continue; }
+    // v1.18: Lieferverzug (isolierter Zufall; nie zweimal hintereinander) – bei Engpass (hoher Preisindex) wahrscheinlicher
+    if (!c.note?.startsWith('Lieferverzug')) { const f = firmOf(s, p.firm); const rr = mulberry32(hashStr(`${c.id}|${s.day}`)); rr(); rr(); const pd = SUPPLY.delayChance + ((f?.priceIdx ?? 1) >= 1.2 ? SUPPLY.shortageDelay : 0); if (rr() < pd) { const d = 1 + Math.floor(rr() * SUPPLY.delayMax); c.nextDay = s.day + d; c.delays = (c.delays ?? 0) + 1; c.note = `Lieferverzug ${d} Tag${d > 1 ? 'e' : ''}`; log('WARNING', `📦 Rahmenvertrag ${p.name}: Lieferverzug – neuer Termin Tag ${c.nextDay + 1}.`); continue; } }
     const o = gearOrder(s, c.productId, c.packs); if (!o.ok && !/Kasse/.test(o.reason ?? '')) { fail(o.reason ?? 'nicht bestellbar'); continue; }
-    const total = Math.round(o.total * (1 - SUPPLY.discount) * 100) / 100;
+    if (c.lockUnit && c.lockUntil !== undefined && s.day > c.lockUntil) { c.lockUnit = undefined; c.lockUntil = undefined; }
+    const ratio = c.lockUnit && o.unit > 0 ? c.lockUnit / o.unit : 1; // Preisbindung: gebundener Stückpreis statt Tagespreis
+    const total = Math.round(o.total * ratio * (1 - SUPPLY.discount) * 100) / 100;
     if (s.cash < total) { fail(`Kasse reicht nicht (${Math.round(total)} € nötig)`); continue; }
     if (!allow(total)) { fail('Bereichsbudget erschöpft'); continue; }
     const k = stockKey(c.productId, p.cat === 'CLOTH' ? c.color : undefined);
     s.cash -= total; s.monthSupplies += total; g.spent += total; g.stock[k] = (g.stock[k] ?? 0) + o.pieces; c.delivered += 1; c.spent += total; c.fails = 0; c.note = undefined; c.nextDay = s.day + c.every;
-    book(s, 'GEAR', -total, `Rahmenvertrag ${p.name}${c.color ? ` ${c.color}` : ''} ×${c.packs} (−${Math.round((1 - (1 - o.pct) * (1 - SUPPLY.discount)) * 100)} %)`);
+    book(s, 'GEAR', -total, `Rahmenvertrag ${p.name}${c.color ? ` ${c.color}` : ''} ×${c.packs} (−${Math.round((1 - (1 - o.pct) * (1 - SUPPLY.discount)) * 100)} %${ratio !== 1 ? `, Preisbindung ${ratio < 1 ? 'spart' : 'kostet'} ${Math.abs(Math.round((1 - ratio) * 100))} %` : ''})`);
   }
 }
 
