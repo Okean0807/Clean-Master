@@ -57,19 +57,19 @@ export function DevelopExtras({ emp, run }: { emp: Employee; run: Run }) {
 }
 
 /** 📑 Vertrag & Zeit: Vertragsart, Kontingent, Urlaub, Stammobjekt, Benefits. */
-export function ContractPanel({ emp, run, stage }: { emp: Employee; run: Run; stage: number }) {
+export function ContractPanel({ emp, run }: { emp: Employee; run: Run }) {
   const s = useGameStore() as unknown as GameData; const [cap, setCap] = useState(emp.hoursCap ?? 100); const [lv, setLv] = useState(3); const [vch, setVch] = useState(30);
   const types: EmpType[] = ['MINIJOB', 'TEILZEIT', 'VOLLZEIT']; const ab = absenceOf(s, emp); const home = homeContract(s, emp);
   const mine = s.contracts.filter((c) => c.assignedEmployeeId === emp.id);
   const urlErr = leaveCheck(s, emp, 'URLAUB', lv), ausErr = leaveCheck(s, emp, 'AUSGLEICH', Math.min(3, lv));
   return (
     <>
-      {stage >= 3 && <Sec label="Vertragsart" testid="employment-box">
+      {<Sec label="Vertragsart" testid="employment-box">
         <H>📑 Beschäftigungsart</H> <Badge tone="slate">{emp.employmentType === 'VORARBEITER' ? 'Vorarbeiter' : emp.employmentType}</Badge>
         {emp.employmentType !== 'VORARBEITER' && <div className="flex flex-wrap gap-1.5">{types.map((t) => { const p = employmentPreview(s, emp, t); return <Btn key={t} size="sm" tone="ghost" disabled={!!p.error} title={p.error ?? p.notes.join(' ')} data-testid={`employment-${t}`} onClick={() => run('employment', emp.id, t)}>{t === 'MINIJOB' ? 'Minijob' : t === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}</Btn>; })}</div>}
         {emp.employmentType !== 'VORARBEITER' && <p className="text-slate-500">{types.filter((t) => t !== emp.employmentType).map((t) => { const p = employmentPreview(s, emp, t); return `${t === 'MINIJOB' ? 'Minijob' : t === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}: ${p.error ?? p.notes[0]}`; }).join(' · ')}</p>}
       </Sec>}
-      {stage >= 3 && <Sec label="Stundenkontingent" testid="cap-box">
+      {<Sec label="Stundenkontingent" testid="cap-box">
         <H>⏱ Stundenkontingent</H> <span className="text-slate-400">{emp.hoursCap ? `max. ${emp.hoursCap} h/Monat (bisher ${Math.round(emp.monthlyHoursWorked)} h)` : 'kein Limit'}</span>
         <div className="flex flex-wrap items-center gap-2"><input type="number" min={20} max={200} step={5} value={cap} onChange={(e) => setCap(Number(e.target.value))} className="field !w-20 !py-1" aria-label="Stunden pro Monat" data-testid="cap-input" /><Btn size="sm" tone="ghost" data-testid="cap-go" onClick={() => run('hoursCap', emp.id, cap)}>Setzen</Btn>{emp.hoursCap && <Btn size="sm" tone="ghost" onClick={() => run('hoursCap', emp.id, null)}>Aufheben</Btn>}</div>
       </Sec>}
@@ -83,7 +83,7 @@ export function ContractPanel({ emp, run, stage }: { emp: Employee; run: Run; st
         </div>
         <p className="text-slate-500">Senkt Erschöpfung, hebt Moral; Einsätze in der Zeit fallen aus. Freizeitausgleich braucht Mehrstunden (6 h je Tag).</p>
       </Sec>
-      {stage >= 3 && <Sec label="Stammobjekt" testid="home-box">
+      {<Sec label="Stammobjekt" testid="home-box">
         <H>🏠 Stammobjekt</H> {home ? <Badge tone="green">{home.offer.clientName}</Badge> : <span className="text-slate-400">keins</span>}
         <div className="flex flex-wrap gap-1.5">{(s.contracts.filter((c) => !c.subcontractedToPartner && c.offer.frequencyPerWeek > 0)).slice(0, 6).map((c) => <Btn key={c.id} size="sm" tone={emp.homeOfferId === c.offer.id ? 'primary' : 'ghost'} data-testid={`home-${c.id}`} onClick={() => run('home', emp.id, emp.homeOfferId === c.offer.id ? null : c.id)}>{c.offer.clientName}{c.assignedEmployeeId !== emp.id ? ' (übernehmen)' : ''}</Btn>)}</div>
         <p className="text-slate-500">Feste Zuteilung: Qualität +0,8 im Objekt, Treue +3. {mine.length} Objekt(e) aktuell.</p>

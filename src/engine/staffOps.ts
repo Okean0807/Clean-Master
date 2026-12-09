@@ -53,12 +53,17 @@ export const affectedContracts = (s: GameData, id: string, from: number, to: num
 // 1) Weiterbildung & Förderung
 // =====================================================================
 /** Kurs direkt aus der Karte buchen (frühester günstiger Start). */
+/** Einzige Buchungsfunktion für Kurse (Mitarbeiter-Center und Weiterbildungs-Tab): Bereichsbudget + Journal einheitlich. */
+export function bookCourseChecked(s: GameData, id: string, courseId: CourseId, start: number): R {
+  const c = COURSES[courseId]; if (!c) return bad('Kurs unbekannt.');
+  const b = bossAllows(s, c.cost); if (!b.ok) return bad(b.message);
+  const r = bookCourse(s, id, courseId, start); if (!r.ok) return bad(r.message);
+  Object.assign(s, r.state); if (s.boss) s.monthSupplies += c.cost; return good(r.message);
+}
 export function courseFor(s: GameData, id: string, courseId: CourseId): R {
   const e = emp(s, id); const c = COURSES[courseId]; if (!e || !c) return bad('Person oder Kurs unbekannt.');
   if (e.employmentType === 'INHABER') return bad('Kurse für dich selbst buchst du im Weiterbildungs-Tab.');
-  const start = bestStart(s, id, c.days); const b = bossAllows(s, c.cost); if (!b.ok) return bad(b.message);
-  const r = bookCourse(s, id, courseId, start); if (!r.ok) return bad(r.message);
-  Object.assign(s, r.state); if (s.boss) s.monthSupplies += c.cost; return good(r.message);
+  return bookCourseChecked(s, id, courseId, bestStart(s, id, c.days));
 }
 /** Hospitation: Person arbeitet mit Mentor – XP ×1,5, Qualität +1,5, Dauer ×1,04 (Erklärzeit). */
 export function pairCheck(s: GameData, id: string, mentorId: string): string | null {

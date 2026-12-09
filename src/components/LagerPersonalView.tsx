@@ -9,6 +9,7 @@ import { Avatar } from './Visuals';
 import { cvOf } from '../engine/resume';
 import Hint from './Hint';
 import { ApplicantSkills, SkillPanel } from './SkillPanel';
+import { goStaff, useStaffUi } from '../store/useStaffUi';
 
 const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfalt: 'Sorgfalt', belastbarkeit: 'Belastbarkeit', zuverlaessigkeit: 'Zuverlässigkeit', chemieKompetenz: 'Chemie', kundenumgang: 'Kundenumgang', technikAffinitaet: 'Technik', stressresistenz: 'Stressresistenz' };
 const TYPE_LABEL: Record<EmploymentType, string> = { INHABER: 'Inhaber', MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: '★ Vorarbeiter' };
@@ -97,7 +98,7 @@ export default function LagerPersonalView() {
                 <details className="mt-2 text-xs"><summary className="cursor-pointer text-sky-400">Fähigkeiten anzeigen</summary>
                   <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">{(Object.keys(STAT_LABEL) as (keyof EmployeeStats)[]).map((k) => <Bar key={k} label={STAT_LABEL[k]} right={e.stats[k]} value={e.stats[k]} tone="sky" height="h-1.5" />)}</div>
                 </details>
-                {e.id !== 'founder' && <div className="mt-3 flex flex-wrap gap-2"><Btn size="sm" tone="ghost" onClick={() => { const r = s.promoteEmployee(e.id); alert(r.message); }}>Zum <Term k="Vorarbeiter" /> befördern</Btn><Btn size="sm" tone="danger" onClick={() => confirm(`${e.name} kündigen?`) && s.fireEmployee(e.id)}>Kündigen</Btn></div>}
+                {e.id !== 'founder' && <div className="mt-3"><Btn size="sm" tone="ghost" onClick={() => { useStaffUi.getState().setOpen(e.id); goStaff(); }} data-testid={`manage-${e.id}`}>👥 Verwalten (Beförderung, Kündigung, Gespräche …)</Btn></div>}
               </div>
             ))}
           </div>

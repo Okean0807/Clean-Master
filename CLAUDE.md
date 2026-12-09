@@ -208,6 +208,11 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **UI:** `MitarbeiterView` Reiter Gespräch & Geld / Vertrag & Zeit (Stufe 2), Entwickeln / Disziplin / Team (Stufe 3); Panels in `components/StaffOpsPanels.tsx`.
 - `SAVE_VERSION 1.23`: `migrateData` bereinigt neue Mitarbeiterfelder (Ziele, Hospitation, Akte, Abwesenheit, Perks, `crew.apart`); keine Nachzahlung. Test-Sektion 3x in botTest.ts; Playwright 390×844/1400×1000 sauber.
 
+## v1.24 — Mitarbeiter ab Stufe 1, Audit doppelter Aktionen
+- **Freischaltung:** `TAB_STAGE.crew = 1` – Tab **Mitarbeiter** (primär in Bottom-Nav/Desktop-Nav) und **alle** Karten-Reiter/Aktionen (Gespräch & Geld, Vertrag & Zeit, Entwickeln, Disziplin, Team inkl. Beförderung, Anleitung, Vertragsart, Kontingent, Stammobjekt) in jedem Modus ohne Stufen-Sperre (`stage`-Props entfernt). Grenzen setzen nur Simulationsregeln (Kasse/Bereichsbudget, Minijob 603 €, Betriebsrat, Fristen/Gründe). Leerer Zustand ohne Personal: Hinweis (Personal-Tab erst ab Stufe 2).
+- **Audit/Dedupe (ein Hauptort + Navigation):** Beförderung/Kündigen im Personal-Tab (inkl. unregelkonformes `fireEmployee`) → Button „👥 Verwalten“ (`useStaffUi.setOpen` + `goStaff`); Gehalt/Rolle in `SkillPanel` → Navigation (Badge/Info bleiben); Autohändler im Büro-Tab → „Zum Fuhrpark“; Werkstatt im Rucksack-Tab → Navigation (ab Stufe 2). Hauptorte: Personalmaßnahmen = Mitarbeiter, Fahrzeuge = Fuhrpark. **Kurse:** eine Buchungsfunktion `staffOps.bookCourseChecked` (Bereichsbudget + Journal) für Mitarbeiter-Center und Weiterbildungs-Tab (Store `bookCourse`; vorher ohne Budgetprüfung im Objektleiter-Modus). StartGuard-Schnellfixes bleiben (gleiche Store-Funktionen).
+- `SAVE_VERSION 1.24` (keine Datenumformung). Test-Sektion 3y in botTest.ts; Playwright (Stufe 1, Objektleiter + freie Firma, 390×844/1400×1000) sauber.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool; Kit-Tempo-Bonus auch in der Prognose.
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

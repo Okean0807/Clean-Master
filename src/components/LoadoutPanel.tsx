@@ -4,6 +4,7 @@ import { useGameStore } from '../store/useGameStore';
 import { SHIFT_LABEL } from '../engine/simulation';
 import { shiftGear, stageOf, type StopGear } from '../engine/guide';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useUiStore } from '../store/useUiStore';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { CLASS_LABEL, CLOTH_ICON, COMPACT_KG, KIND_LABEL, VEHICLE_CAP, backpackCap, holderKey, needsKey, slotsOf, usage, itemsFor, type Capacity, type LoadItem, type Loadout } from '../engine/loadout';
 import type { ClothColor, FleetVehicle } from '../types/game';
@@ -129,6 +130,7 @@ function ShiftCheck() {
 export default function LoadoutPanel() {
   const s = useGameStore();
   const [msg, setMsg] = useState('');
+  const setTab = useUiStore((u) => u.setTab);
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const gears = shiftGear(s);
   const missingFor = (id: string) => (s.packMode === 'MANUAL' ? gears.filter((g) => (g.emp && holderKey('emp', g.emp.id) === id) || (g.vehicleId && holderKey('veh', g.vehicleId) === id)).reduce((a, g) => a + g.missing.length, 0) : 0);
@@ -144,10 +146,10 @@ export default function LoadoutPanel() {
       </Card>
       <Card title="✅ Schicht-Check" subtitle={`Nächste Schicht: ${SHIFT_LABEL[s.shift]} (Tag ${s.day + 1})`}><ShiftCheck /></Card>
       <Card title="🚐 Fahrzeuge" subtitle="Laderaum (Slots) und Nutzlast nach Fahrzeugklasse.">
-        {s.fleet.length === 0 ? <Empty icon="🚶">Kein Fahrzeug – nur Rucksack. Schwere Geräte bleiben zu Hause. Kauf im Büro-Tab.</Empty> : (
+        {s.fleet.length === 0 ? <Empty icon="🚶">Kein Fahrzeug – nur Rucksack. Schwere Geräte bleiben zu Hause. Kauf im Fuhrpark-Tab.</Empty> : (
           <div className="grid gap-2 lg:grid-cols-2">{s.fleet.map((v) => { const cap = VEHICLE_CAP[v.vehicleClass]; return (
             <div key={v.id} className="space-y-1.5"><Holder id={holderKey('veh', v.id)} kind="veh" vehicle={v} missing={missingFor(holderKey('veh', v.id))} title={v.modelName} sub={`${CLASS_LABEL[v.vehicleClass]} · Zustand ${Math.round(v.condition)} %${v.canCarryHeavyMachines ? ' · Rampe' : ''}`} cap={cap} /><VehSlotsInfo vehicleId={v.id} />
-              <div className="flex items-center justify-between gap-2 text-xs"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Verschleiß" /><Btn size="sm" tone="ghost" disabled={s.cash < 150 || v.condition >= 90} onClick={() => setMsg(s.serviceVehicle(v.id).message)}>🔧 Werkstatt 150 €</Btn></div></div>
+              <div className="flex items-center justify-between gap-2 text-xs"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Verschleiß" />{stage >= 2 && <Btn size="sm" tone="ghost" onClick={() => setTab('fleet')} data-testid="to-fleet">🔧 Werkstatt im Fuhrpark</Btn>}</div></div>
           ); })}</div>
         )}
       </Card>

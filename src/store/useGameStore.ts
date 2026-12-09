@@ -1,6 +1,6 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
-import { runStaffOp, type StaffOpName } from '../engine/staffOps';
+import { runStaffOp, bookCourseChecked, type StaffOpName } from '../engine/staffOps';
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
@@ -255,8 +255,8 @@ export const useGameStore = create<GameStore>()(
       },
       markCommsRead: () => { const s = get() as GameData; const n = markRead(s); if (n !== s) set({ comms: n.comms }); },
       bookCourse: (empId, courseId, startDay) => {
-        const res = bookCourse(get() as GameData, empId, courseId, startDay);
-        if (res.ok) set(res.state);
+        const d = cloneData(get() as GameData); const res = bookCourseChecked(d, empId, courseId, startDay);
+        if (res.ok) set(d);
         return res.ok ? ok(res.message) : fail(res.message);
       },
       cancelCourse: (id) => {

@@ -1,10 +1,10 @@
 /** v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung. */
 import { useMemo, useState } from 'react';
-import { useGameStore } from '../store/useGameStore';
+import { stageOf, tabVisible } from '../engine/guide';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { useStaffUi, type StaffFilter } from '../store/useStaffUi';
-import { stageOf } from '../engine/guide';
 import { Avatar } from './Visuals';
 import { SkillChips } from './SkillPanel';
 import { Badge, Bar, Btn, Card, eur, type Tone } from './ui';
@@ -21,12 +21,12 @@ import { ContractPanel, DevelopExtras, DisciplinePanel, TeamPanel } from './Staf
 const FIT_TONE: Record<Fit['level'], Tone> = { GUT: 'green', OK: 'sky', SCHWACH: 'amber', BLOCKIERT: 'red' };
 const FILTERS: { id: StaffFilter; label: string }[] = [{ id: 'ALL', label: 'Alle' }, { id: 'FIT', label: 'Passend' }, { id: 'FREE', label: 'Frei' }, { id: 'TIRED', label: 'Erschöpft' }, { id: 'WISH', label: 'Wünsche' }];
 
-function Actions({ emp, stage }: { emp: Employee; stage: number }) {
+function Actions({ emp }: { emp: Employee }) {
   const s = useGameStore() as unknown as GameData & Record<string, (...a: never[]) => { message: string }>;
   const act = s as unknown as { talkToStaff: (id: string, t: TalkTopic) => { message: string }; giveRaise: (id: string, a?: number) => { message: string }; payBonus: (id: string, a: number) => { message: string }; setStaffRole: (id: string, r: Employee['role'] | null) => { message: string }; promoteEmployee: (id: string) => { message: string }; assignMentor: (id: string, m: string | null) => { message: string } };
   const [msg, setMsg] = useState(''); const [raise, setRaise] = useState(0.5); const [bonus, setBonus] = useState(100); const [tab, setTab] = useState<'talk' | 'develop' | 'contract' | 'discipline' | 'team'>('talk');
   const staffOp = useGameStore((x) => x.staffOp); const run = (op: Parameters<typeof staffOp>[0], ...a: unknown[]) => setMsg(staffOp(op, ...a).message);
-  const TABS: { id: typeof tab; label: string; min: number }[] = [{ id: 'talk', label: '💬 Gespräch & Geld', min: 2 }, { id: 'contract', label: '📑 Vertrag & Zeit', min: 2 }, { id: 'develop', label: '🎓 Entwickeln', min: 3 }, { id: 'discipline', label: '⚖️ Disziplin', min: 3 }, { id: 'team', label: '👥 Team', min: 3 }];
+  const TABS: { id: typeof tab; label: string }[] = [{ id: 'talk', label: '💬 Gespräch & Geld' }, { id: 'contract', label: '📑 Vertrag & Zeit' }, { id: 'develop', label: '🎓 Entwickeln' }, { id: 'discipline', label: '⚖️ Disziplin' }, { id: 'team', label: '👥 Team' }];
   const crew = emp.employmentType !== 'INHABER'; const first = emp.name.split(' ')[0];
   const rp = raisePreview(s, emp, raise); const bErr = bonusCheck(s, emp, bonus); const gap = wageGap(emp);
   const mentees = menteesOf(s, emp.id); const mentor = emp.mentorId ? s.employees.find((x) => x.id === emp.mentorId) : undefined;
@@ -34,7 +34,7 @@ function Actions({ emp, stage }: { emp: Employee; stage: number }) {
   return (
     <div className="mt-3 space-y-3 border-t border-slate-800 pt-3 text-xs" data-testid={`actions-${emp.id}`}>
       <p className="text-slate-300">Stimmung: {first} ist {moodText(emp)}.{absenceOf(s, emp) ? ' (gerade abwesend)' : ''}{emp.leavesDay !== undefined ? ` Endet am Tag ${emp.leavesDay + 1}.` : ''}</p>
-      {crew && <div className="flex flex-wrap gap-1" role="tablist" aria-label="Bereiche">{TABS.filter((x) => stage >= x.min).map((x) => <button key={x.id} role="tab" aria-selected={tab === x.id} data-testid={`tab-${x.id}`} onClick={() => setTab(x.id)} className={`rounded-full px-2.5 py-1 ring-1 ${tab === x.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{x.label}</button>)}</div>}
+      {crew && <div className="flex flex-wrap gap-1" role="tablist" aria-label="Bereiche">{TABS.map((x) => <button key={x.id} role="tab" aria-selected={tab === x.id} data-testid={`tab-${x.id}`} onClick={() => setTab(x.id)} className={`rounded-full px-2.5 py-1 ring-1 ${tab === x.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{x.label}</button>)}</div>}
       {crew && tab === 'talk' && <section aria-label="Gespräch">
         <b className="text-slate-100">💬 Sprechen</b>
         <div className="mt-1 flex flex-wrap gap-1.5">{(Object.keys(TALK_INFO) as TalkTopic[]).map((k) => { const err = talkCheck(s, emp, k); return <Btn key={k} size="sm" tone="ghost" disabled={!!err} title={err ?? TALK_INFO[k].plain} data-testid={`talk-${k}`} onClick={() => setMsg(act.talkToStaff(emp.id, k).message)}>{TALK_INFO[k].icon} {TALK_INFO[k].label}</Btn>; })}</div>
@@ -58,11 +58,11 @@ function Actions({ emp, stage }: { emp: Employee; stage: number }) {
         </div>
         {bErr && <p className="mt-1 text-rose-300">{bErr}</p>}
       </section>}
-      {crew && tab === 'contract' && <ContractPanel emp={emp} run={run} stage={stage} />}
-      {crew && stage >= 3 && tab === 'develop' && <DevelopExtras emp={emp} run={run} />}
-      {crew && stage >= 3 && tab === 'discipline' && <DisciplinePanel emp={emp} run={run} />}
-      {crew && stage >= 3 && tab === 'team' && <TeamPanel emp={emp} run={run} />}
-      {crew && stage >= 3 && tab === 'develop' && <section aria-label="Beförderung" data-testid="promote-box">
+      {crew && tab === 'contract' && <ContractPanel emp={emp} run={run} />}
+      {crew && tab === 'develop' && <DevelopExtras emp={emp} run={run} />}
+      {crew && tab === 'discipline' && <DisciplinePanel emp={emp} run={run} />}
+      {crew && tab === 'team' && <TeamPanel emp={emp} run={run} />}
+      {crew && tab === 'develop' && <section aria-label="Beförderung" data-testid="promote-box">
         <b className="text-slate-100">⬆️ Befördern</b>
         <div className="mt-1 grid gap-1.5 sm:grid-cols-3">
           {ROLE_LIST.map((r) => { const req = roleReqs(emp, r); const on = emp.role === r; return (
@@ -74,7 +74,7 @@ function Actions({ emp, stage }: { emp: Employee; stage: number }) {
         </div>
         {emp.employmentType !== 'VORARBEITER' && <Btn size="sm" tone="ghost" className="mt-1.5" onClick={() => setMsg(act.promoteEmployee(emp.id).message)} data-testid="promote-vorarbeiter">Zum Vorarbeiter (+2 €/h, ≥ 20 Schichten)</Btn>}
       </section>}
-      {crew && stage >= 3 && tab === 'develop' && <section aria-label="Anleitung" data-testid="assign-box">
+      {crew && tab === 'develop' && <section aria-label="Anleitung" data-testid="assign-box">
         <b className="text-slate-100">🎓 Anleitung & Unterstellung</b>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <label className="flex w-full min-w-0 items-center gap-1 text-slate-300 sm:w-auto">Unter:
@@ -96,8 +96,8 @@ function Actions({ emp, stage }: { emp: Employee; stage: number }) {
 
 export default function MitarbeiterView() {
   const s = useGameStore() as unknown as GameData;
+  const guidance = useSettingsStore((x) => x.guidance);
   const reassign = useGameStore((x) => x.reassignContract);
-  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const { task, setTask, filter, setFilter, open, setOpen } = useStaffUi();
   const tasks = useMemo(() => hubTasks(s), [s.contracts, s.offers]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = tasks.find((t) => t.id === task) ?? null;
@@ -139,7 +139,7 @@ export default function MitarbeiterView() {
           {FILTERS.map((f) => <button key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={`rounded-full px-3 py-1 text-xs ring-1 ${filter === f.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{f.label}</button>)}
         </div>
       </Card>
-      {list.length === 0 && <Card><p className="text-sm text-slate-400">Keine Person für diesen Filter. {s.employees.filter((e) => e.employmentType !== 'INHABER').length === 0 ? 'Stelle zuerst jemanden ein (Personal-Tab).' : ''}</p>{s.employees.filter((e) => e.employmentType !== 'INHABER').length === 0 && <Btn size="sm" className="mt-2" onClick={() => setUi().setTab('staff')}>Zum Personal-Tab</Btn>}</Card>}
+      {list.length === 0 && <Card><p className="text-sm text-slate-400">Keine Person für diesen Filter. {s.employees.filter((e) => e.employmentType !== 'INHABER').length === 0 ? 'Noch niemand im Team.' : ''}</p>{s.employees.filter((e) => e.employmentType !== 'INHABER').length === 0 && (tabVisible('staff', stageOf(s.day, guidance)) ? <Btn size="sm" className="mt-2" onClick={() => setUi().setTab('staff')}>Zum Personal-Tab</Btn> : <p className="mt-2 text-xs text-slate-500">Sobald du Personal einstellst, erscheinen hier alle Kadermaßnahmen (Gespräche, Gehalt, Kurse, Verträge …). Bewerber findest du ab Tag 2 im Personal-Tab.</p>)}</Card>}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {list.map((e) => {
           const f = fits.get(e.id) ?? null; const isOpen = open === e.id; const mine = cur?.contractId && s.contracts.find((c) => c.id === cur.contractId)?.assignedEmployeeId === e.id;
@@ -166,12 +166,12 @@ export default function MitarbeiterView() {
                 {cur?.contractId && !mine && f && !f.blocked && <Btn size="sm" tone="ghost" onClick={() => setMsg(reassign(cur.contractId!, e.id).message)} data-testid={`assign-${e.id}`}>Für diesen Vertrag einteilen</Btn>}
                 <Btn size="sm" tone="ghost" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.id)} data-testid={`open-${e.id}`}>{isOpen ? 'Zuklappen' : 'Verwalten & sprechen'}</Btn>
               </div>
-              {isOpen && <Actions emp={e} stage={stage} />}
+              {isOpen && <Actions emp={e} />}
             </section>
           );
         })}
       </div>
-      {founder && stage >= 3 && cur && <p className="text-xs text-slate-500">Du selbst (Gründer) passt mit {fitFor(s, founder, cur.offer, { contractId: cur.contractId }).score} % – Aufträge laufen aber über dein Team.</p>}
+      {founder && cur && <p className="text-xs text-slate-500">Du selbst (Gründer) passt mit {fitFor(s, founder, cur.offer, { contractId: cur.contractId }).score} % – Aufträge laufen aber über dein Team.</p>}
     </div>
   );
 }

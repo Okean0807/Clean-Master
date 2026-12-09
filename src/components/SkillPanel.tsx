@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { stageOf } from '../engine/stage';
+import { goStaff, useStaffUi } from '../store/useStaffUi';
 import { Bar, Badge, Btn, eur } from './ui';
 import type { Applicant, Employee, SkillId } from '../types/game';
 import { APT_LABEL, LEVEL_XP, SKILLS, SKILL_INFO, ceilXp, levelOf, realization, skillsOfApplicant, specsOf, SPEC_LEVEL } from '../engine/skills';
@@ -48,8 +49,8 @@ function SkillRow({ emp, id }: { emp: Employee; id: SkillId }) {
 
 /** Voller Block (Stufe 2–3): Bereiche, Spezialisierungen, Lohn & Position, Vertragshistorie. */
 export function SkillPanel({ emp }: { emp: Employee }) {
-  const s = useGameStore() as unknown as GameData & { giveRaise: (id: string, a?: number) => { message: string }; setStaffRole: (id: string, r: Employee['role'] | null) => { message: string } };
-  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance)); const [msg, setMsg] = useState('');
+  const s = useGameStore() as unknown as GameData;
+  const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const sk = emp.skills; if (!sk) return null;
   const crew = emp.employmentType !== 'INHABER'; const gap = wageGap(emp);
   if (stage < 2) return <SkillChips emp={emp} />;
@@ -60,24 +61,14 @@ export function SkillPanel({ emp }: { emp: Employee }) {
       {crew && (
         <div className="mt-3 space-y-2 text-xs" data-testid="career">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone={raiseDue(emp) ? 'amber' : 'slate'}>💶 {emp.hourlyGross.toFixed(2)} €/h</Badge>
+            <Badge tone={raiseDue(emp) ? 'amber' : 'slate'}>💶 {emp.hourlyGross.toFixed(2)} €/h{emp.role ? ` · ${ROLE_INFO[emp.role].icon} ${ROLE_INFO[emp.role].label}` : ''}</Badge>
             <span className="text-slate-400">{gap >= 0.1 ? `Fachprämie offen: ${gap.toFixed(2)} €/h${emp.raiseWish ? ` · Wunsch seit Tag ${emp.raiseWish.day + 1}` : ''}` : 'Lohn passt zur Erfahrung.'}</span>
-            <Btn size="sm" tone={raiseDue(emp) ? 'primary' : 'ghost'} disabled={gap < 0.1} onClick={() => setMsg(s.giveRaise(emp.id).message)} data-testid="raise-btn">Gehalt anpassen ({CAREER.raiseFee} €)</Btn>
-          </div>
-          <div className="grid gap-1.5 sm:grid-cols-3">
-            {ROLE_LIST.map((r) => { const req = roleReqs(emp, r); const on = emp.role === r; return (
-              <button key={r} disabled={!on && req.length > 0} onClick={() => setMsg(s.setStaffRole(emp.id, on ? null : r).message)} data-testid={`role-${r}`} className={`rounded-lg p-2 text-left ring-1 disabled:opacity-50 ${on ? 'bg-amber-900/40 ring-amber-500' : 'bg-slate-800 ring-slate-700 hover:bg-slate-700'}`}>
-                <b className="text-slate-100">{ROLE_INFO[r].icon} {ROLE_INFO[r].label}</b>
-                <div className="text-slate-400">{ROLE_INFO[r].effects[0]} · +{ROLE_INFO[r].premium.toFixed(2)} €/h</div>
-                <div className={on ? 'text-amber-300' : req.length ? 'text-rose-300' : 'text-emerald-300'}>{on ? 'aktiv – antippen zum Abgeben' : req.length ? req[0] : `bereit · ${CAREER.roleFee} € Vertragsänderung`}</div>
-              </button>
-            ); })}
+            <Btn size="sm" tone={raiseDue(emp) ? 'primary' : 'ghost'} onClick={() => { useStaffUi.getState().setOpen(emp.id); goStaff(); }} data-testid="manage-btn">👥 Gehalt, Rolle & mehr im Mitarbeiter-Center</Btn>
           </div>
           {(emp.contractLog ?? []).length > 0 && <ul className="list-disc pl-4 text-slate-400" data-testid="contract-log">{(emp.contractLog ?? []).slice(-3).reverse().map((x, i) => <li key={i}>Tag {x.day + 1}: {x.text}</li>)}</ul>}
           <div className="text-slate-500">Monatsverdienst bisher {eur(emp.monthlyEarningsGross)} brutto.</div>
         </div>
       )}
-      {msg && <p className="mt-2 text-xs text-emerald-300" role="status">{msg}</p>}
     </div>
   );
 }
