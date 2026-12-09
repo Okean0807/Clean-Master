@@ -1,3 +1,4 @@
+import { ModeCard } from './ModeCard';
 import { useGameStore } from '../store/useGameStore';
 import { requestAdvance } from './StartGuard';
 import GoalsCard from './GoalsCard';
@@ -42,6 +43,7 @@ export default function DashboardView() {
     <div className="space-y-4">
       {s.gameOver && <div className={`rounded-xl border p-4 ${s.sold ? 'border-emerald-700 bg-emerald-950 text-emerald-200' : 'border-rose-700 bg-rose-950 text-rose-200'}`}>{s.sold ? 'Verkauft' : 'Game Over'} – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
 
+      <ModeCard />
       <NextActionBanner />
       <div data-tour="lights"><TrafficLights /></div>
       <div data-tour="goals"><GoalsCard /></div>

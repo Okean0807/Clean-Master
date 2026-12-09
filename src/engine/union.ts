@@ -9,6 +9,7 @@ import { postMessage, channelOpen, type Message, type MsgAction } from './commsC
 import { makeSpecialist } from './specialist';
 import { MINIJOB_LIMIT } from './tenderEngine';
 import { chance, clamp, type Rng } from './rng';
+import { modeMods } from './hardcore';
 
 export interface UnionState {
   relation: number; pressure: number; tariffSteps: number; wageBonus: number; strikeDay: number | null; strikes: number;
@@ -25,7 +26,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface RiskPart { label: string; value: number }
 /** Streik-Risiko 0–100 mit Zusammensetzung (für die Anzeige). */
-export function strikeRisk(s: Pick<GameData, 'union' | 'employees' | 'teamClimate'> & Partial<Pick<GameData, 'works' | 'day'>>): { risk: number; parts: RiskPart[] } {
+export function strikeRisk(s: Pick<GameData, 'union' | 'employees' | 'teamClimate'> & Partial<Pick<GameData, 'works' | 'day' | 'mode'>>): { risk: number; parts: RiskPart[] } {
   const u = s.union ?? initialUnion(); const crew = crewOf(s);
   const overwork = crew.length ? crew.filter((e) => e.exhaustion >= 80).length / crew.length : 0;
   const parts: RiskPart[] = [
@@ -38,6 +39,7 @@ export function strikeRisk(s: Pick<GameData, 'union' | 'employees' | 'teamClimat
     ...(s.works?.status === 'AKTIV' && s.day !== undefined && (s.works.meetingUntil ?? -1) > s.day ? [{ label: 'Sitzung des Betriebsrats', value: -6 }] : []),
     ...(s.works?.status === 'AKTIV' && s.day !== undefined && (s.works.agreements ?? []).some((a) => a.until > (s.day as number)) ? [{ label: 'Betriebsvereinbarungen', value: -4 * (s.works.agreements ?? []).filter((a) => a.until > (s.day as number)).length }] : []),
   ];
+  const mm = modeMods(s); if (mm.strike !== 1) { const base = parts.reduce((a, p) => a + p.value, 0); parts.push({ label: 'Szenario: harte Tarifrunde', value: Math.max(0, base) * (mm.strike - 1) }); }
   return { risk: Math.round(clamp(parts.reduce((a, p) => a + p.value, 0), 0, 100)), parts };
 }
 export const monthlyTariffCost = (s: Pick<GameData, 'employees'>, step: number) =>

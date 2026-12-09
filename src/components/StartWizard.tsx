@@ -7,6 +7,7 @@ import { startingCash, TRANSPORT_OPTIONS } from '../engine/scenarios';
 import { generateCity, DISTRICT_LABEL } from '../engine/cityGenerator';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
+import { MODE_INFO, type ModeId } from '../engine/hardcore';
 import { Badge, Btn, Card, Field, Term, eur } from './ui';
 
 const STEPS = ['Szenario', 'Gründer', 'Stadt', 'Sitz & Fuhrpark', 'Module'];
@@ -30,6 +31,9 @@ export default function StartWizard() {
   const [seed, setSeed] = useState(0);
   const city = useMemo(() => generateCity(Math.random), [seed]);
   const [scenarioId, setScenarioId] = useState<ScenarioId>('FREIES_SPIEL');
+  const [hard, setHard] = useState<boolean>(false);
+  const [modeId, setModeId] = useState<ModeId>('KALTSTART');
+  const boss = hard && modeId === 'OBJEKTLEITER';
   const [companyName, setCompanyName] = useState('Glanz & Gloria Gebäudeservice');
   const [founderName, setFounderName] = useState('Alex Berg');
   const [face, setFace] = useState<FaceSpec | null>(null);
@@ -53,7 +57,7 @@ export default function StartWizard() {
       scenarioId, companyName: companyName.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, hasExperience,
       capitalTier, germanLevel, taxStatus, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
-    });
+    }, hard ? modeId : undefined);
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3 pb-36 pt-4 sm:px-4">
@@ -63,9 +67,20 @@ export default function StartWizard() {
         <p className="mt-1 text-sm text-slate-400">Fünf kurze Schritte bis zu deiner Reinigungsfirma. Alles lässt sich später im Spiel verändern – außer Szenario, Stadt und Gründerprofil.</p>
         <ol className="mt-3 flex flex-wrap gap-1.5 text-xs">{STEPS.map((t, i) => <li key={t}><Badge tone="slate">{i + 1} · {t}</Badge></li>)}</ol>
       </header>
-      <Card title="1 · Szenario" subtitle="Bestimmt Startkapital und Ziel.">
-        <Choice value={scenarioId} onChange={setScenarioId} options={(Object.keys(SCENARIOS) as ScenarioId[]).map((k) => ({ v: k, label: SCENARIOS[k].label, hint: SCENARIOS[k].description }))} />
+      <Card title="0 · Spielmodus" subtitle="Freie Wahl: du bestimmst Szenario und Tempo. Hardcore: fester Ablauf mit klarer Siegbedingung und Niederlage.">
+        <Choice value={hard ? 'H' : 'F'} onChange={(v) => setHard(v === 'H')} options={[{ v: 'F', label: '🌱 Freie Wahl', hint: 'Klassisches Spiel mit frei wählbarem Szenario' }, { v: 'H', label: '🔥 Hardcore-Szenarien', hint: 'Vier Herausforderungen plus Objektleiter (Angestellten-Karriere)' }]} />
+        {hard && (<div className="mt-3 space-y-3" data-testid="hardcore-picker">
+          <Choice value={modeId} onChange={setModeId} options={(Object.keys(MODE_INFO) as ModeId[]).map((k) => ({ v: k, label: `${MODE_INFO[k].icon} ${MODE_INFO[k].label}`, hint: MODE_INFO[k].short }))} />
+          <div className="subcard space-y-1 p-2.5 text-xs" data-testid="mode-detail">
+            <div className="font-medium text-slate-200">Besonderheiten</div><ul className="list-disc pl-4 text-slate-300">{MODE_INFO[modeId].mods.map((m) => <li key={m}>{m}</li>)}</ul>
+            <div className="text-emerald-300">🏆 Sieg: {MODE_INFO[modeId].goal}</div><div className="text-rose-300">💥 Niederlage: {MODE_INFO[modeId].lose}</div>
+            {boss && <div className="text-sky-300">Kapital, Standort und Ausstattung stellt die Zentrale – du führst 4–6 Objekte mit Bereichsbudget.</div>}
+          </div>
+        </div>)}
       </Card>
+      {!hard && <Card title="1 · Szenario" subtitle="Bestimmt Startkapital und Ziel.">
+        <Choice value={scenarioId} onChange={setScenarioId} options={(Object.keys(SCENARIOS) as ScenarioId[]).map((k) => ({ v: k, label: SCENARIOS[k].label, hint: SCENARIOS[k].description }))} />
+      </Card>}
       <Card title="2 · Gründer" subtitle="Dein Profil bestimmt Fachwissen, Tempo und Kundenumgang.">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Firmenname"><input className="field" value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></Field>
@@ -78,9 +93,9 @@ export default function StartWizard() {
           <Choice value={germanLevel} onChange={setGer} options={[{ v: 'B2_C1', label: 'Deutsch B2/C1', hint: 'Bessere Kundengespräche' }, { v: 'A2_B1', label: 'Deutsch A2/B1', hint: 'Kundenumgang −' }]} />
           <Choice value={taxStatus} onChange={setTax} options={[{ v: 'KLEINUNTERNEHMER', label: 'Kleinunternehmer § 19 UStG', hint: 'Keine USt. auf Rechnungen' }, { v: 'REGELBESTEUERUNG', label: '19 % Regelbesteuerung', hint: 'USt. wird durchgereicht und abgeführt' }]} />
         </div>
-        <div className="mt-3">
+        {!boss && <div className="mt-3">
           <Choice value={capitalTier} onChange={setCap} options={(Object.keys(CAPITAL_TIERS) as FounderSetup['capitalTier'][]).map((k) => ({ v: k, label: CAPITAL_TIERS[k].label, hint: `Start ${eur(CAPITAL_TIERS[k].cash)}${CAPITAL_TIERS[k].debt ? ` · Schulden ${eur(CAPITAL_TIERS[k].debt)}` : ''}` }))} />
-        </div>
+        </div>}
         <p className="mt-2 text-xs text-slate-500">Begriffe: <Term k="Kleinunternehmer" /> · <Term k="Regelbesteuerung" /> · <Term k="Privatentnahme" /></p>
       </Card>
       <Card title={`3 · Stadt ${city.cityName}`} subtitle="Dein Standort bestimmt die Anfahrt (Wegezeit) zu jedem Auftrag." right={<Btn size="sm" tone="ghost" onClick={() => setSeed((x) => x + 1)}>🎲 Neue Stadt</Btn>}>
@@ -104,11 +119,11 @@ export default function StartWizard() {
         </details>
         <p className="mt-2 text-xs text-slate-500"><Term k="Wegezeit" /> wird bei jedem Einsatz bezahlt, aber nicht abgerechnet.</p>
       </Card>
-      <Card title="4 · Firmensitz & Fuhrpark" subtitle="Miete und Fahrzeug kosten Startkapital – mehr Platz erlaubt mehr Verträge.">
+      {!boss && <Card title="4 · Firmensitz & Fuhrpark" subtitle="Miete und Fahrzeug kosten Startkapital – mehr Platz erlaubt mehr Verträge.">
         <Choice value={hqPremiseType} onChange={setPrem} options={(Object.keys(HQ_PREMISES) as HqPremiseType[]).map((k) => ({ v: k, label: HQ_PREMISES[k].label, hint: `${HQ_PREMISES[k].baseRent ? `${eur(HQ_PREMISES[k].baseRent)}/Monat` : 'keine Miete'} · max. ${HQ_PREMISES[k].maxContracts} Verträge` }))} />
         <div className="mt-3"><Choice value={transport} onChange={setTransport} options={(Object.keys(TRANSPORT_OPTIONS) as (keyof typeof TRANSPORT_OPTIONS)[]).map((k) => ({ v: k, label: TRANSPORT_OPTIONS[k].label, hint: TRANSPORT_OPTIONS[k].hint }))} /></div>
-      </Card>
-      <Card title="5 · Module für die Basis (optional)" subtitle="Einmalige Investition – spart später Zeit oder erhöht die Qualität.">
+      </Card>}
+      {!boss && <Card title="5 · Module für die Basis (optional)" subtitle="Einmalige Investition – spart später Zeit oder erhöht die Qualität.">
         <div className="grid gap-2 sm:grid-cols-2">
           {(Object.keys(HQ_UPGRADES) as HqUpgradeId[]).map((m) => (
             <label key={m} className={`flex cursor-pointer gap-2.5 rounded-lg border p-2.5 text-sm transition ${mods.includes(m) ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
@@ -117,7 +132,7 @@ export default function StartWizard() {
             </label>
           ))}
         </div>
-      </Card>
+      </Card>}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 py-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center gap-3">
           <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">Startkasse nach Kaution, Fahrzeug & Modulen</div><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">zu teuer – wähle weniger aus</div>}</div>

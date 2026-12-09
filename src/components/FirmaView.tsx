@@ -1,3 +1,4 @@
+import { BossPanel } from './ModeCard';
 import { useState } from 'react';
 import SteuerCard from './SteuerCard';
 import { useGameStore } from '../store/useGameStore';
@@ -40,7 +41,8 @@ export default function FirmaView() {
     <div>
       <PageHeader title="🏢 Meine Firma" hint="Überblick über Profil, Team, Fuhrpark, Betriebsrat und Firmenwert.">{setup?.companyName ?? 'Reinigungsbetrieb'} · Tag {s.day}</PageHeader>
       {s.sold && <Card tone="green" title="🏁 Firma verkauft">{s.sold.text}</Card>}
-      <div className="mb-4"><SteuerCard compact /></div>
+      {s.boss && <div className="mb-4"><BossPanel /></div>}
+      {!s.boss && <div className="mb-4"><SteuerCard compact /></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="👤 Profil" right={<Btn size="sm" tone="ghost" onClick={() => setEdit(!edit)}>{edit ? 'Fertig' : 'Aussehen ändern'}</Btn>}>
           {edit ? <FaceEditor name={name} face={s.founderFace} onChange={s.setFounderFace} /> : (
@@ -82,7 +84,7 @@ export default function FirmaView() {
           <div className="mt-3"><div className="text-xs text-slate-400">Entscheidungs-Historie</div>{w.history.length ? <ul className="mt-1 space-y-0.5 text-xs text-slate-300">{w.history.slice(0, 8).map((h, i) => <li key={i}><span className="text-slate-500">Tag {h.day}:</span> {h.text}</li>)}</ul> : <div className="text-xs text-slate-500">Noch keine Beschlüsse.</div>}</div>
           <div className="mt-2 text-xs text-slate-500">Wirkung: Kündigungen ×{WORKS.quitFactor}, Streikrisiko sinkt, Kündigungen kosten Abfindung. <button className="text-sky-400 underline" onClick={() => setTab('comms')}>📨 Nachrichten</button></div>
         </Card>}
-        <Card title="💰 Firmenwert & Verkauf" subtitle="Strategischer Exit – beendet das Spiel mit Endbilanz." className="lg:col-span-2">
+        {!s.boss && <Card title="💰 Firmenwert & Verkauf" subtitle="Strategischer Exit – beendet das Spiel mit Endbilanz." className="lg:col-span-2">
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <div className="text-2xl font-semibold text-emerald-300">{eur(val.total)}</div>
@@ -101,7 +103,7 @@ export default function FirmaView() {
               ))}
             </div>
           </div>
-        </Card>
+        </Card>}
       </div>
     </div>
   );

@@ -1,0 +1,105 @@
+import { useGameStore } from '../store/useGameStore';
+import { useUiStore } from '../store/useUiStore';
+import { MODE_INFO, evaluateMode, bossLimit, bossLeft } from '../engine/hardcore';
+import type { GameData } from '../types/state';
+import { Badge, Bar, Btn, Card, eur } from './ui';
+
+/** Fortschritt zum Ziel des aktiven Szenarios (Dashboard). */
+export function ModeCard() {
+  const s = useGameStore() as unknown as GameData;
+  const m = s.mode; if (!m || (m.status !== 'RUN' && m.status !== 'WON')) return null;
+  const ev = evaluateMode(s); if (!ev) return null; const info = MODE_INFO[m.id];
+  const total = ev.rows.length ? ev.rows.reduce((a, r) => a + r.ratio, 0) / ev.rows.length : 0;
+  return (
+    <Card title={<span data-testid="mode-card">{info.icon} Szenario: {info.label}</span>} tone={m.status === 'WON' ? 'green' : 'amber'} right={<Badge tone="slate">Tag {Math.max(0, s.day - m.startDay)}</Badge>} subtitle={info.goal}>
+      <Bar value={Math.round(total * 100)} label="Fortschritt zum Ziel" right={`${Math.round(total * 100)} %`} />
+      <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+        {ev.rows.map((r) => (
+          <li key={r.label} className="subcard p-2 text-xs">
+            <div className="flex items-center justify-between gap-2"><span className="min-w-0 break-words">{r.done ? '✅' : '⬜'} {r.label}</span><span className="shrink-0 text-slate-400">{r.now} / {r.target}</span></div>
+            <Bar value={Math.round(r.ratio * 100)} height="h-1" tone={r.done ? 'emerald' : 'sky'} />
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-rose-300">⚠ Niederlage: {info.lose}</p>
+    </Card>
+  );
+}
+
+/** Abschlussbildschirm bei Sieg/Niederlage eines Szenarios. */
+export function ModeEndDialog() {
+  const s = useGameStore() as unknown as GameData & ReturnType<typeof useGameStore.getState>;
+  const m = s.mode; if (!m || (m.status !== 'WON' && m.status !== 'LOST') || m.acknowledged) return null;
+  const info = MODE_INFO[m.id]; const won = m.status === 'WON'; const boss = s.boss;
+  const go = (c: 'FREE' | 'PROMOTION' | 'OWN') => { const r = s.finishMode(c); useUiStore.getState().flash?.(r.message); };
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={won ? 'Szenario gewonnen' : 'Szenario verloren'} data-testid="mode-end">
+      <div className={`max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-5 ${won ? 'border-emerald-600 bg-emerald-950' : 'border-rose-700 bg-rose-950'}`}>
+        <div className="text-4xl" aria-hidden>{won ? '🏆' : '💥'}</div>
+        <h2 className="mt-1 text-xl font-bold">{won ? 'Sieg' : 'Niederlage'} · {info.icon} {info.label}</h2>
+        <p className="mt-2 text-sm">{won ? info.goal : m.reason}</p>
+        <p className="mt-1 text-xs text-slate-300">Tag {m.endDay ?? s.day} · Ruf {Math.round(s.reputation)} % · Kasse {eur(s.cash)}{boss ? ` · Vertrauen ${Math.round(boss.trust)} % · Prämien ${eur(boss.bonus)}` : ''}</p>
+        <div className="mt-4 flex flex-col gap-2">
+          {won && boss && <Btn size="lg" onClick={() => go('PROMOTION')}>📈 Beförderung zum Bereichsleiter annehmen</Btn>}
+          {won && boss && <Btn size="lg" tone="ghost" onClick={() => go('OWN')}>🚀 Eigene Firma eröffnen ({eur(boss.bonus)} Prämien als Startkapital)</Btn>}
+          <Btn size="lg" tone={won && boss ? 'ghost' : 'primary'} onClick={() => go('FREE')}>▶ In freier Spielweise weiterspielen</Btn>
+          <Btn size="lg" tone="ghost" onClick={() => { if (confirm('Neu beginnen? Der aktuelle Stand geht verloren (Spielstand vorher speichern).')) s.resetGame(); }}>↺ Neu beginnen</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Objektleiter: Profil der Zentrale, Chef, KPI, Vertrauen, Budget und Prämien (Firma-Seite). */
+export function BossPanel() {
+  const s = useGameStore() as unknown as GameData;
+  const b = s.boss; if (!b) return null;
+  const limit = bossLimit(s); const left = bossLeft(s); const spent = s.monthSupplies; const m = s.mode;
+  const cond = m ? evaluateMode(s) : null;
+  const canOwn = !!cond?.won;
+  const tone = b.trust >= 65 ? 'emerald' : b.trust >= 35 ? 'amber' : 'rose';
+  return (
+    <div className="space-y-4" data-testid="boss-panel">
+      <Card title={`🧑‍💼 Objektleiter · ${b.company}`} subtitle={`Dein Chef: ${b.bossName}${b.promoted ? ' · Bereichsleiter' : ''}`} tone="sky">
+        <Bar value={Math.round(b.trust)} tone={tone} label="Vertrauen des Chefs" right={`${Math.round(b.trust)} %`} />
+        <p className="mt-2 text-sm text-slate-300">{b.note}</p>
+        {b.kpi.length > 0 && <ul className="mt-2 space-y-0.5 text-xs" aria-label="KPI der letzten Wochenprüfung">{b.kpi.map((k) => <li key={k.label} className={k.delta >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{k.delta >= 0 ? '▲' : '▼'} {k.label} ({k.delta >= 0 ? '+' : ''}{k.delta})</li>)}</ul>}
+        <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+          <div className="subcard p-2"><div className="text-xs text-slate-400">Bereichsbudget (Chemie/Reparatur/Geräte)</div><b>{eur(spent)}</b> von {eur(limit)}<Bar value={Math.min(100, Math.round((spent / Math.max(1, limit)) * 100))} tone={left <= 0 ? 'rose' : 'emerald'} height="h-1.5" /></div>
+          <div className="subcard p-2"><div className="text-xs text-slate-400">Vorgemerkte Prämien</div><b>{eur(b.bonus)}</b><div className="text-xs text-slate-500">{b.reviews} Wochenprüfungen</div></div>
+        </div>
+        <p className="mt-2 text-xs text-slate-400">Keine Firmenkasse, kein Verkauf, keine Kredite, keine Steuerwahl – Fixkosten, Miete und Gehalt trägt die Zentrale. Überschreitest du das Budget oder reißt du Normen, sinkt das Vertrauen.</p>
+        {canOwn && <div className="mt-3"><Btn onClick={() => { const r = (useGameStore.getState() as unknown as { finishMode: (c: 'OWN') => { message: string } }).finishMode('OWN'); useUiStore.getState().flash?.(r.message); }}>🚀 Eigenes Geschäft eröffnen</Btn></div>}
+        {!canOwn && <p className="mt-2 text-xs text-slate-500">Eigenes Geschäft öffnet sich, sobald die Siegbedingung erfüllt ist (60 Tage, Vertrauen ≥ 65 %, Ruf ≥ 60).</p>}
+      </Card>
+    </div>
+  );
+}
+
+/** Objektleiter: statt voller Firmenbuchhaltung – Bereichsbudget, Arbeitsstunden, Prämien und KPI. */
+export function BossBudget() {
+  const s = useGameStore() as unknown as GameData;
+  const b = s.boss; if (!b) return null;
+  const limit = bossLimit(s); const spent = s.monthSupplies;
+  const crew = s.employees.filter((e) => e.employmentType !== 'INHABER');
+  const recent = s.ledger.filter((e) => (e.cat === 'CHEMICALS' || e.cat === 'MACHINES') && e.amount < 0).slice(-8).reverse();
+  return (
+    <div className="space-y-4" data-testid="boss-budget">
+      <Card title="🧾 Bereichsbudget" subtitle={`${b.company} · Monat läuft bis zum Monatsabschluss`} tone="sky">
+        <Bar value={Math.min(100, Math.round((spent / Math.max(1, limit)) * 100))} tone={spent > limit * 0.9 ? 'rose' : 'emerald'} label="Chemie, Reparaturen, Geräte" right={`${eur(spent)} / ${eur(limit)}`} />
+        <p className="mt-2 text-xs text-slate-400">Bereichskasse (Einnahmen aus deinen Objekten abzüglich Lohn, Fahrt, Kraftstoff): <b>{eur(s.cash)}</b>. Fixkosten, Miete, Steuern und dein Gehalt trägt die Zentrale.</p>
+      </Card>
+      <Card title="⏱ Arbeitsstunden & Normen">
+        <ul className="space-y-1 text-sm">
+          {crew.map((e) => <li key={e.id} className="flex justify-between gap-2"><span>{e.name} <span className="text-xs text-slate-500">({e.employmentType})</span></span><span className="text-slate-300">{Math.round(e.monthlyHoursWorked)} h · {eur(e.monthlyEarningsGross)}{e.employmentType === 'MINIJOB' && e.monthlyEarningsGross > 540 ? ' ⚠ nahe Minijob-Grenze' : ''}</span></li>)}
+          {!crew.length && <li className="text-slate-500">Noch kein Team.</li>}
+        </ul>
+      </Card>
+      <Card title="⭐ KPI & Prämien">
+        <div className="text-sm">Vertrauen <b>{Math.round(b.trust)} %</b> · Prämien vorgemerkt <b>{eur(b.bonus)}</b> · Ruf <b>{Math.round(s.reputation)} %</b></div>
+        <ul className="mt-2 space-y-0.5 text-xs">{b.kpi.map((k) => <li key={k.label} className={k.delta >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{k.delta >= 0 ? '▲' : '▼'} {k.label} ({k.delta >= 0 ? '+' : ''}{k.delta})</li>)}{!b.kpi.length && <li className="text-slate-500">Die erste Wochenprüfung steht noch aus.</li>}</ul>
+      </Card>
+      {recent.length > 0 && <Card title="📦 Letzte Bestellungen"><ul className="space-y-0.5 text-xs text-slate-300">{recent.map((e, i) => <li key={i} className="flex justify-between gap-2"><span className="min-w-0 break-words">Tag {e.day + 1}: {e.label ?? e.cat}</span><span>{eur(-e.amount)}</span></li>)}</ul></Card>}
+    </div>
+  );
+}

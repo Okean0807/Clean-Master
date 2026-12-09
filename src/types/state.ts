@@ -23,6 +23,7 @@ import type { SupplierState } from '../engine/suppliers';
 import type { WorksState } from '../engine/betriebsrat';
 import type { HistoryEntry, SaleState } from '../engine/valuation';
 import type { FaceSpec } from '../engine/people';
+import type { ModeState, BossState } from '../engine/hardcore';
 import type { GuidanceId } from '../store/useSettingsStore';
 
 export interface MonthReport {
@@ -95,5 +96,7 @@ export interface GameData {
   log: DailyLogEntry[];
   lastReport: MonthReport | null;
   gameOver: string | null;
+  mode?: ModeState; // v1.14: Hardcore-Szenario / Objektleiter
+  boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
   victory?: string | null; // Szenario-Ziel erreicht (Spiel läuft weiter)
 }

@@ -4,6 +4,7 @@
  * es folgt eine Wahl nach 14 Tagen. Aktiver Rat: Kosten (§37 Freistellung, §40 Sachkosten), mehr Stabilität (Loyalität, weniger Kündigungen,
  * geringeres Streikrisiko), Mitbestimmung bei Überstunden/Dienstplan (§87) und Kündigungen (§102/§15 KSchG). Alles über Nachrichten (UNION-Kanal).
  */
+import { modeMods } from './hardcore';
 import type { Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { book } from './ledger';
@@ -50,8 +51,9 @@ export function worksWishers(s: Pick<GameData, 'employees'>): Wisher[] {
 }
 export const wishMet = (s: Pick<GameData, 'employees'>) => worksWishers(s).length >= WISH.min;
 /** Täglich: Unmut wächst bei Problemen, klingt sonst langsam ab. */
-export function grievanceTick(s: Pick<GameData, 'employees'>) {
-  for (const e of crewOf(s)) { const bad = grievanceReasons(e).length > 0; e.grievance = clamp((e.grievance ?? 0) + (bad ? WISH.perDay : -WISH.decay), 0, 20); }
+export function grievanceTick(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'mode'>>) {
+  const g = modeMods(s).grievance; // v1.14: Tarif-Szenario – Unmut wächst schneller
+  for (const e of crewOf(s)) { const bad = grievanceReasons(e).length > 0; e.grievance = clamp((e.grievance ?? 0) + (bad ? WISH.perDay * g : -WISH.decay), 0, 20); }
 }
 export const worksActive = (s: Pick<GameData, 'works' | 'employees'>) => worksOf(s).status === 'AKTIV' && validMembers(s).length > 0;
 export const validMembers = (s: Pick<GameData, 'works' | 'employees'>) => worksOf(s).members.filter((id) => s.employees.some((e) => e.id === id));

@@ -1,3 +1,6 @@
+import { BUNDLES, bundleOrder } from '../engine/bundles';
+import { acquireWorldFirm } from '../engine/acquire';
+import { initMode, finishMode as finishModeEngine, bossAllows, type ModeId, type FinishChoice } from '../engine/hardcore';
 import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
 import { initialTax } from '../engine/tax';
@@ -47,7 +50,7 @@ export const initialData = (): GameData => ({
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
   employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], tax: initialTax(), goals: {}, guidance: 'AUTO',
-  marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null,
+  marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null, mode: undefined, boss: undefined,
 });
 
 export interface BidInput {
@@ -68,7 +71,10 @@ const ok = (message: string): ActionResult => ({ ok: true, message });
 const fail = (message: string): ActionResult => ({ ok: false, message });
 
 interface GameActions {
-  startGame: (setup: FounderSetup) => void;
+  startGame: (setup: FounderSetup, modeId?: ModeId) => void;
+  finishMode: (choice: FinishChoice) => ActionResult;
+  buyBundle: (id: string) => ActionResult;
+  acquireFirm: (id: string) => ActionResult;
   resetGame: () => void;
   advanceShifts: (n: number) => void;
   resolveEvent: (eventId: string, optionId: string) => ActionResult;
@@ -134,7 +140,7 @@ export const useGameStore = create<GameStore>()(
     (set, get) => ({
       ...initialData(),
 
-      startGame: (setup) => {
+      startGame: (setup, modeId) => {
         const tier = CAPITAL_TIERS[setup.capitalTier];
         const sc = SCENARIOS[setup.scenarioId];
         const base = initialData();
@@ -164,7 +170,21 @@ export const useGameStore = create<GameStore>()(
           offers: Array.from({ length: 6 }, () => generateOffer(Math.random, setup.districts)),
           log: [{ day: 0, type: 'INFO', text: `${setup.companyName} startet in ${setup.cityName}. Viel Erfolg, ${setup.founderName}!` }],
         });
+        if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
       },
+      finishMode: (choice) => { const d = cloneData(get() as GameData); const res = finishModeEngine(d, choice); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      buyBundle: (id) => {
+        const s = get() as GameData; const b = BUNDLES.find((x) => x.id === id); if (!b) return fail('Unbekanntes Paket.');
+        const od = bundleOrder(s, b); if (!od.ok) return fail(od.reason ?? 'Paket nicht bestellbar.');
+        const g = bossAllows(s, od.total); if (!g.ok) return fail(g.message);
+        const d = cloneData(s); const label = `Paket ${b.label} (−${Math.round(b.discount * 100)} %)`;
+        d.cash -= od.total; d.monthSupplies += od.chemCost + (d.boss ? od.machinesCost : 0);
+        d.ledger = pushLedger(d.ledger, d.day, d.shift, 'MACHINES', -od.machinesCost, `${label}: Geräte`); d.ledger = pushLedger(d.ledger, d.day, d.shift, 'CHEMICALS', -od.chemCost, `${label}: Chemie`);
+        for (const id2 of b.machines) { const m = machineById(d, id2); if (m) d.machines.push({ ...m, id: uid('mach'), condition: 100, brokenDown: false }); }
+        for (const c of b.chems) { const ex = d.chemicals.find((x) => x.brandId === c.brandId && x.phGroup === c.phGroup); if (ex) ex.litersRemaining = Math.round((ex.litersRemaining + c.packs * 10) * 100) / 100; else d.chemicals.push({ brandId: c.brandId, phGroup: c.phGroup, litersRemaining: c.packs * 10 }); }
+        set(d); return ok(`${b.label}: ${b.machines.length} Geräte + ${od.liters} L Chemie für ${od.total} € – du sparst ${od.saved} €.`);
+      },
+      acquireFirm: (id) => { const res = acquireWorldFirm(get() as GameData, id, Math.random); if (res.ok) set(res.state); return res.ok ? ok(res.message) : fail(res.message); },
       resetGame: () => set({ ...initialData() }),
 
       advanceShifts: (n) => {
@@ -307,6 +327,7 @@ export const useGameStore = create<GameStore>()(
         const n = Math.max(1, Math.floor(packs));
         if (isShort(s, brandId)) return fail(`${brand.name} ist derzeit nicht lieferbar (Lieferengpass).`);
         const od = chemOrder(s as GameData, brandId, n); const cost = od.total;
+        const gb = bossAllows(s as GameData, cost); if (!gb.ok) return fail(gb.message);
         if (!od.fitsStorage) return fail(`Zu wenig Lagerplatz: ${od.room.toFixed(0)} L frei (Kapazität ${od.cap} L). Bestelle weniger oder baue das Lager aus.`);
         if (s.cash < cost) return fail('Nicht genug Geld.');
         const liters = n * 10;
@@ -323,10 +344,11 @@ export const useGameStore = create<GameStore>()(
         if (!m) return fail('Unbekanntes Gerät.');
         if (isShort(s, catalogId)) return fail(`${m.name} ist derzeit nicht lieferbar (Lieferengpass).`);
         const od = machineOrder(s as GameData, catalogId, n); const price = od.total;
+        const gb = bossAllows(s as GameData, price); if (!gb.ok) return fail(gb.message);
         if (!od.fitsSlots) return fail(`Zu wenig Stellplätze: ${od.freeSlots} frei (Lager ${od.slots}). Bestelle weniger oder verkaufe alte Geräte.`);
         if (s.cash < price) return fail('Nicht genug Geld.');
         const fresh = Array.from({ length: n }, () => ({ ...m, id: uid('mach'), condition: 100, brokenDown: false }));
-        set({ cash: s.cash - price, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price, n > 1 ? `${n}× ${m.name} (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined), machines: [...s.machines, ...fresh] });
+        set({ cash: s.cash - price, monthSupplies: s.monthSupplies + (s.boss ? price : 0), ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price, n > 1 ? `${n}× ${m.name} (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined), machines: [...s.machines, ...fresh] });
         return ok(n > 1 ? `${n}× ${m.name} für ${price} € gekauft – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %).` : `${m.name} gekauft.`);
       },
       repairMachine: (id) => {
@@ -335,6 +357,7 @@ export const useGameStore = create<GameStore>()(
         if (!m) return fail('Gerät nicht gefunden.');
         const cost = Math.round(m.price * (m.brokenDown ? 0.18 : 0.08));
         if (s.cash < cost) return fail(`Reparatur kostet ${cost} € – nicht genug Geld.`);
+        const gb = bossAllows(s as GameData, cost); if (!gb.ok) return fail(gb.message);
         set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -cost, 'Geräte-Reparatur'), machines: s.machines.map((x) => (x.id === id ? { ...x, brokenDown: false, condition: Math.max(x.condition, 85) } : x)) });
         return ok(`${m.name} repariert (${cost} €).`);
       },
@@ -347,7 +370,7 @@ export const useGameStore = create<GameStore>()(
         return ok(`${m.name} für ${value} € verkauft.`);
       },
       buyFirm: (id) => {
-        const s = get();
+        const s = get(); if (s.boss) return fail('Als Objektleiter kannst du keine Firmen übernehmen.');
         const chk = checkBuyout(s, id);
         if (!chk.ok) return fail(chk.reason);
         set(applyBuyout(s, id));
@@ -509,7 +532,7 @@ export const useGameStore = create<GameStore>()(
         return res.result.won ? ok(res.result.message) : fail(res.result.message);
       },
       sellFirm: (buyerId) => {
-        const s = get(); const res = sellFirmEngine(s as GameData, buyerId); if (!res.ok) return fail(res.message);
+        const s = get(); if (s.boss) return fail('Als Objektleiter kannst du die Firma nicht verkaufen – sie gehört der Zentrale.'); const res = sellFirmEngine(s as GameData, buyerId); if (!res.ok) return fail(res.message);
         set(res.state); return ok(res.message);
       },
       setFounderFace: (face) => set({ founderFace: face }),
@@ -524,7 +547,7 @@ export const useGameStore = create<GameStore>()(
         set({ contracts: s.contracts.map((x) => (x.id === contractId ? { ...x, clothPlan: plan ?? undefined } : x)) });
         return ok(plan === 'NACHKAUFEN' ? `Reservetücher (+${CLOTH_REBUY} € je Farbe) werden gekauft.` : plan === 'WASCHEN' ? 'Tücher werden zwischendurch ausgewaschen (+10 min je Farbe).' : 'Entscheidung zurückgenommen.');
       },
-      switchTax: (to) => { const d = cloneData(get() as GameData); const res = switchTaxEngine(d, to); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      switchTax: (to) => { if (get().boss) return fail('Die Steuerform bestimmt die Zentrale.'); const d = cloneData(get() as GameData); const res = switchTaxEngine(d, to); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       answerRenewal: (renId, action, counter) => {
         const d = cloneData(get() as GameData); const res = answerRenewalEngine(d, renId, action, counter, Math.random);
         set(d); return res.ok ? ok(res.message) : fail(res.message);
@@ -553,7 +576,7 @@ export const useGameStore = create<GameStore>()(
         set({ cash: s.cash - cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'MODULES', -cost, HQ_UPGRADES[id].label), hq: { ...s.hq, installedUpgrades: [...s.hq.installedUpgrades, id] } });
         return ok(`${HQ_UPGRADES[id].label} installiert.`);
       },
-      setDraw: (v) => set((s) => ({ founder: { ...s.founder, monthlyPersonalDraw: clamp(Math.round(v / 50) * 50, 1100, 2400) } })),
+      setDraw: (v) => set((s) => (s.boss ? s : ({ founder: { ...s.founder, monthlyPersonalDraw: clamp(Math.round(v / 50) * 50, 1100, 2400) } }))),
       takeBreak: () => {
         const s = get();
         if (s.founder.stressLevel < 5) return fail('Du bist entspannt genug.');

@@ -4,6 +4,7 @@
  * Spieler (Konkurrent · Neutral · Partner), die B2B-Angebote, Abwerbung und Reaktionen steuert.
  * Reine Funktionen auf einer Kopie; Katalog-Konkurrenz bleibt über `liveCompetitors` erreichbar.
  */
+import { modeMods } from './hardcore';
 import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance, MERGER, canBuy, canBeTarget, applyMerger } from './growth';
 import type { CompetitorFirm, Employee } from '../types/game';
 import type { GameData } from '../types/state';
@@ -188,7 +189,7 @@ export const poachRisk = (e: Employee) => e.exhaustion >= 75 || e.morale < 45 ||
 export function weeklyPoach(s: GameData, r: Rng) {
   if (!channelOpen(s, 'B2B') || s.day < 14) return;
   const cands = s.employees.filter((e) => e.employmentType !== 'INHABER' && poachRisk(e) && !s.comms.inbox.some((m) => m.kind === 'EMP_POACH' && m.empId === e.id));
-  if (!cands.length || !chance(r, 0.35)) return;
+  if (!cands.length || !chance(r, Math.min(0.9, 0.35 * modeMods(s).poach))) return;
   const e = pick(r, cands); const f = poacher(s, r); if (!f) return;
   const why = e.exhaustion >= 75 ? 'Dauerbelastung' : e.morale < 45 ? 'schlechte Stimmung' : 'wenig Bindung';
   postMessage(s, r, { channel: 'B2B', kind: 'EMP_POACH', icon: '🎯', from: f.name, title: `${f.name} wirbt ${e.name.split(' ')[0]} ab`, text: `${f.name} lockt ${e.name} mit einem besseren Angebot (Auslöser: ${why}). Jetzt gegensteuern oder gehen lassen.`, empId: e.id, firmId: f.id, expiresDay: s.day + 4, go: 'staff',

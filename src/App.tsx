@@ -1,3 +1,4 @@
+import { ModeEndDialog } from './components/ModeCard';
 import { useEffect, useState } from 'react';
 import { useGameStore } from './store/useGameStore';
 import { useUiStore, type TabId } from './store/useUiStore';
@@ -70,7 +71,7 @@ export default function App() {
   const visible = (id: TabId) => tabVisible(id, stage, pendingEvents > 0, extra);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}<StartGuardDialog /><TutorialOverlay /><Toaster /></>;
+  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}<StartGuardDialog /><TutorialOverlay /><ModeEndDialog /><Toaster /></>;
   if (!setup) return <><StartWizard />{dialogs}</>;
   const badge = (id: TabId) => id === 'jobs' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
   return (

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { PhGroup } from '../types/game';
 import { CHEMICAL_CATALOG } from '../data/catalog';
-import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf } from '../engine/suppliers';
+import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots } from '../engine/suppliers';
+import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useGameStore } from '../store/useGameStore';
 import { ChemPassportView, MachinePassportView } from './Passport';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
@@ -84,6 +85,20 @@ export default function LagerView() {
             <div>{sp.exclusive && <div className="mb-2 rounded-lg bg-violet-950/50 p-2 text-sm text-violet-200">🤝 Exklusivvertrag mit {sp.firms.find((f) => f.id === sp.exclusive!.firmId)?.name} bis Tag {sp.exclusive.until} (−{Math.round(sp.exclusive.discount * 100)} % eigene Marken)</div>}
               <ul className="space-y-1 text-xs text-slate-300">{sp.news.slice(0, 6).map((n, i) => <li key={i}>{n.icon} <span className="text-slate-500">Tag {n.day}</span> {n.text}</li>)}{!sp.news.length && <li className="text-slate-500">Noch keine Neuigkeiten.</li>}</ul></div>
           </div>); })()}
+        </Card>
+
+        <Card title="🎁 Geräte-Pakete für Crews" subtitle="Geräte + Chemie zum Paketpreis – günstiger als einzeln (nicht mit den Mengenrabatten kombinierbar)." className="lg:col-span-2" right={<Badge tone="slate">Stellplätze {s.machines.length}/{machineSlots(s)}</Badge>}>
+          <div className="grid gap-2 md:grid-cols-2" data-testid="bundles">
+            {BUNDLES.map((b) => { const o = bundleOrder(s, b); return (
+              <div key={b.id} className="subcard p-2.5 text-sm" data-testid="bundle">
+                <div className="flex flex-wrap items-center justify-between gap-2"><b>{b.icon} {b.label}</b><Badge tone="green">−{Math.round(b.discount * 100)} %</Badge></div>
+                <div className="mt-0.5 text-xs text-slate-400">{b.crew} · {b.text}</div>
+                <div className="mt-1 text-xs text-slate-300">{b.machines.length} Geräte · {o.liters} L Chemie · Einzeln {eur(o.listPrice)} → <b className="text-emerald-300">{eur(o.total)}</b> · Ersparnis <b className="text-emerald-300">{eur(o.saved)}</b>{s.setup?.taxStatus === 'REGELBESTEUERUNG' ? ` · nach Vorsteuer ≈ ${eur(o.netAfterVat)}` : ''}</div>
+                {o.needsTransporter && !o.hasTransporter && <div className="mt-1 text-xs text-amber-300">🚚 Enthält Geräte, die einen Transporter mit Rampe brauchen.</div>}
+                {o.reason && <div className="mt-1 text-xs text-rose-300">{o.reason}</div>}
+                <div className="mt-1.5"><Btn size="sm" disabled={!o.ok} onClick={() => say(s.buyBundle(b.id))}>Paket kaufen ({eur(o.total)})</Btn></div>
+              </div>); })}
+          </div>
         </Card>
 
         <Card title="🏪 Gerätehandel" right={!hasTransporter && <Badge tone="amber">🚚 Kein Transporter mit Rampe</Badge>}>

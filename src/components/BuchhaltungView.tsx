@@ -1,3 +1,4 @@
+import { BossBudget } from './ModeCard';
 import { useMemo, useState } from 'react';
 import SteuerCard from './SteuerCard';
 import { useGameStore } from '../store/useGameStore';
@@ -25,6 +26,7 @@ export default function BuchhaltungView() {
   const maxOut = Math.max(1, ...expenseCats.map((x) => -x.amount));
   const list = [...entries].reverse().filter((e) => catFilter === 'ALL' || (catFilter === 'IN') === e.amount > 0);
 
+  if (s.boss) return <BossBudget />;
   return (
     <div className="space-y-4">
       <PageHeader title="📒 Buchhaltung" hint="Zeigt jeden Euro, der rein- oder rausgeht. So siehst du, wo dein Geld bleibt.">Jeder Euro, der ein- oder ausgeht, steht hier im Journal – nach Kategorie und Zeitraum. Offene Rechnungen sind noch kein Geld auf dem Konto.</PageHeader>

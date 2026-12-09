@@ -27,6 +27,7 @@ import { activeSwap, crewTempo, updateBonds } from './crew';
 import { hasCert, trainingOf } from './training';
 import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
+import { modeMods, modeTick } from './hardcore';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
 
@@ -43,7 +44,7 @@ export const ECON = {
   leaveRate: 0.1, // Urlaub, Krankheit, Feiertage
   minijobRate: 0.3, // Pauschalabgaben
   insuranceFixed: 90, // Betriebshaftpflicht etc. / Monat
-  bookkeepingFixed: 150, // Steuerberater / Monat (entfällt mit Buchhaltungskraft)
+  payrollPerHead: 25, bookkeepingFixed: 150, // Steuerberater / Monat (entfällt mit Buchhaltungskraft)
   bgRate: 0.02, // Berufsgenossenschaft auf Bruttolohn
   repGainDamping: 100, // Ruf-Zuwachs sinkt linear mit Ruf: gain × (1 − rep/damping)
 };
@@ -411,7 +412,7 @@ function executeShift(s: GameData, r: Rng) {
     if (over > 1) addLog(s, 'WARNING', `🚐 ${v.modelName} ist überladen (${plan.find((p) => p.vehicle.id === v.id)!.usedKg}/${vehicleCap(v).kg} kg) – Verschleiß +25 %.`);
     s.monthRouteMin = (s.monthRouteMin ?? 0) + g.tour.total; v.mileageKm = (v.mileageKm ?? 0) + Math.round(g.tour.total * 0.6);
     g.tour.order.forEach((c, i) => {
-      v.condition = Math.round(clamp(v.condition - (g.tour.legs[i] + (i === g.tour.order.length - 1 ? g.tour.returnMin : 0)) * ROUTE.wearPerMin * wearFactor(v) * over, 0, 100) * 100) / 100;
+      v.condition = Math.round(clamp(v.condition - (g.tour.legs[i] + (i === g.tour.order.length - 1 ? g.tour.returnMin : 0)) * ROUTE.wearPerMin * wearFactor(v) * over * modeMods(s).wear, 0, 100) * 100) / 100;
       if (v.condition < ROUTE.breakdownBelow && chance(r, ROUTE.breakdownChance)) { ctx.extraMin.set(c.id, ROUTE.breakdownMinutes); addLog(s, 'DANGER', `🚐 Panne: ${v.modelName} (Zustand ${v.condition.toFixed(0)} %) – ${ROUTE.breakdownMinutes} min verloren. Werkstatt im Büro-Tab.`); }
     });
   }
@@ -449,7 +450,7 @@ function nextDay(s: GameData, r: Rng) {
   if (lapsed.length) { s.counters = s.counters.filter((x) => x.expiresDay > s.day); lapsed.forEach((x) => addLog(s, 'WARNING', `🤝 ${x.clientName} springt ab: Du hast nicht auf sein Gegenangebot geantwortet.`)); }
   s.weather = randomWeather(r, s.day);
   renewalTick(s, r); // v1.9: Vertragsende/Verlängerung
-  taxTick(s, (ty, x) => addLog(s, ty, x)); // v1.11: Jahreswechsel, Kleinunternehmer-Grenze
+  if (!s.boss) taxTick(s, (ty, x) => addLog(s, ty, x)); // v1.11 (Objektleiter: keine eigene Steuerlast): Jahreswechsel, Kleinunternehmer-Grenze
   for (const e of s.employees) {
     e.exhaustion = clamp(e.exhaustion - 18, 0, 100);
     if (e.exhaustion > 70) e.morale = clamp(e.morale - 2, 0, 100);
@@ -486,6 +487,7 @@ function nextDay(s: GameData, r: Rng) {
 
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
+  modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter
 }
 
 function nextWeek(s: GameData, r: Rng) {
@@ -534,25 +536,28 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   for (const e of s.employees) {
     const guaranteed = ECON.guaranteedHours[e.employmentType];
     const idleHours = Math.max(0, guaranteed - e.monthlyHoursWorked);
-    const idleCost = idleHours * e.hourlyGross;
+    const idleCost = s.boss ? 0 : idleHours * e.hourlyGross; // v1.14: Objektleiter – Garantiestunden trägt die Zentrale
     idle += idleCost;
     const gross = e.monthlyEarningsGross + idleCost;
     wages += gross;
     social += gross * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : ECON.socialRate + ECON.leaveRate);
     e.monthlyHoursWorked = 0; e.monthlyEarningsGross = 0;
   }
-  const insurance = ECON.insuranceFixed + (s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? 0 : ECON.bookkeepingFixed) + wages * ECON.bgRate;
+  const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
+  const fixedIns = own ? ECON.insuranceFixed : 0; const bookk = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead : 0; // v1.14: Lohnabrechnung je Kopf ab dem 4. Mitarbeiter
+  const insurance = fixedIns + bookk + wages * ECON.bgRate;
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
-  const premise = s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
+  const premise = own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
   const maint = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
-  const fuel = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
+  const fuel0 = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
+  const fuel = fuel0 * modeMods(s).fuel; // v1.14: Kaltstart – höherer Verbrauch
   const machineMaint = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
   const works = worksMonthlyCost(s); // v1.8: Betriebsrat (Freistellung + Sachkosten)
   const holdings = s.ownedFirms.reduce((a, id) => a + (liveCompetitor(s, id)?.monthlyProfit ?? 0) * 0.5, 0);
   const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;
-  const repay = Math.min(s.debt, tier.monthlyDebtService);
-  const interest = s.debt * 0.004;
+  const repay = own ? Math.min(s.debt, tier.monthlyDebtService) : 0;
+  const interest = own ? s.debt * 0.004 : 0;
 
   add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Büropersonal', -office);
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);
@@ -560,8 +565,8 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Betriebsrat (Freistellung, Sachkosten)', -works); add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
 
   const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest;
-  const drawPaid = Math.round(s.founder.monthlyPersonalDraw * (month <= 1 ? ECON.firstMonthDraw : 1)); // v1.11: Anlaufmonat – halbe Entnahme
-  const incomeTax = Math.max(0, (profitBeforeTax - drawPaid) * 0.2);
+  const drawPaid = own ? Math.round(s.founder.monthlyPersonalDraw * (month <= 1 ? ECON.firstMonthDraw : 1)) : 0; // v1.11: Anlaufmonat – halbe Entnahme
+  const incomeTax = own ? Math.max(0, (profitBeforeTax - drawPaid) * 0.2) : 0;
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
   const inVat = inputVatOf(s, s.monthSupplies + fuel + maint + machineMaint + lease); // v1.11: Vorsteuer nur bei Regelbesteuerung
   const vatPay = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.max(0, Math.round((s.vatLiability - inVat) * 100) / 100) : 0;
@@ -572,7 +577,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   // Umsatz/Marketing wurden bereits (bzw. wöchentlich) verbucht; echte Barabflüsse hier:
   const travelWage = Math.min(Math.max(0, s.monthTravelWages ?? 0), wages - idle);
   book(s, 'WAGES', -(wages - idle - travelWage)); book(s, 'TRAVEL', -travelWage); book(s, 'IDLE', -idle); book(s, 'SOCIAL', -social);
-  book(s, 'INSURANCE', -(ECON.insuranceFixed + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -(s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? 0 : ECON.bookkeepingFixed));
+  book(s, 'INSURANCE', -(fixedIns + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -bookk);
   book(s, 'OFFICE_STAFF', -office); book(s, 'RENT', -premise); book(s, 'LEASING', -lease); book(s, 'VEHICLES', -maint); book(s, 'FUEL', -fuel); book(s, 'MACHINES', -machineMaint, 'Geräte-Wartung'); if (works) book(s, 'WORKS', -works, 'Betriebsrat (§37/§40 BetrVG)');
   book(s, 'HOLDINGS', holdings); book(s, 'INTEREST', -interest); book(s, 'TAX', -incomeTax); book(s, 'VAT_PAY', -vatPay, inVat ? `USt-Zahllast (Vorsteuer −${Math.round(inVat)} €)` : undefined); book(s, 'DEBT', -repay); book(s, 'DRAW', -drawPaid);
   const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + drawPaid;
@@ -591,7 +596,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const draw = s.founder.monthlyPersonalDraw;
   s.founder.stressLevel = clamp(s.founder.stressLevel + (draw < 1500 ? 8 : draw > 2000 ? -5 : 0) + (s.cash < 2000 ? 6 : -2), 0, 100);
   s.founder.familyHappiness = clamp(s.founder.familyHappiness + (draw >= 1500 ? 3 : -6), 0, 100);
-  if (s.founder.stressLevel > 70 && chance(r, 0.4)) {
+  if (own && s.founder.stressLevel > 70 && chance(r, 0.4)) {
     const cost = randInt(r, 300, 900);
     s.cash -= cost; book(s, 'PRIVATE', -cost); add('Privater Notfall (Auto/Familie)', -cost);
     addLog(s, 'WARNING', `Privater Notfall kostet ${cost} €.`);

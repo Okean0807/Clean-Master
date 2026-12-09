@@ -9,10 +9,11 @@ import type { ActiveContract, DailyLogEntry } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { MINIJOB_LIMIT } from './tenderEngine';
+import { resolveBossEvent, modeMods } from './hardcore';
 import { book } from './ledger';
 import { chance, clamp, pick, uid, type Rng } from './rng';
 
-export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE';
+export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE' | 'BOSS';
 export type EpisodeId = 'CLIENT_WISH' | 'CHEM_DOUBT' | 'TEMPO';
 export type Authority = 'ZOLL_SCHWARZARBEIT' | 'ORDNUNGSAMT' | 'GESUNDHEITSAMT_RKI';
 export type DialogueTrigger = 'EKEL_ANGST' | 'UEBERLASTUNG' | 'TEAM_KONFLIKT' | 'FAMILIE_NOTFALL';
@@ -33,6 +34,8 @@ export interface PendingEvent {
   trigger?: DialogueTrigger;
   /** v1.10: Episode während der Schicht (Kundenwunsch, Chemie-Zweifel, Tempo vs. Sorgfalt). */
   episode?: EpisodeId;
+  /** v1.14: Objektleiter-Ereignis. */
+  bossEvent?: 'TRANSFER' | 'AUDIT' | 'TRAINING' | 'NORM';
   severity?: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
   /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
   amount?: number;
@@ -77,7 +80,7 @@ export function inspectionViolations(s: GameData, a: Authority): { violations: s
     const liters = s.chemicals.reduce((a, x) => a + x.litersRemaining, 0);
     if (liters > 120 && !s.hq?.installedUpgrades.includes('GEFAHRSTOFF_DOSIER')) { v.push(`Gefahrstofflager (${Math.round(liters)} L) ohne Dosier-/Lagersystem`); fine += 450; }
   }
-  return { violations: v, fine };
+  return { violations: v, fine: Math.round(fine * modeMods(s).fine) }; // v1.14: Hardcore-Bußgeld-Faktor
 }
 
 // ---------- Erzeugung ----------
@@ -88,7 +91,7 @@ export function createComplaint(s: GameData, c: ActiveContract, quality: number,
   const rec = s.customers[c.offer.clientName];
   const severity = quality < 30 ? 'KRITISCH' : rec && rec.jobsDone >= 3 && rec.avgQuality < 65 ? 'WIEDERHOLT' : 'LEICHT';
   const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
-  const redo = Math.round(c.estimatedHoursPerVisit * c.agreedHourlyRateNet * 0.5);
+  const redo = Math.round(c.estimatedHoursPerVisit * c.agreedHourlyRateNet * 0.5 * modeMods(s).complaint);
   const reason = cause ?? (quality < 30 ? 'grobe Mängel und sichtbare Schäden' : 'unsaubere Arbeit und Beanstandungen');
   s.events.push({
     id: uid('ev', r), kind: 'COMPLAINT', title: `Beschwerde: ${c.offer.clientName}`, severity, contractId: c.id, employeeId: emp?.id, clientName: c.offer.clientName, amount: redo,
@@ -265,6 +268,8 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
     if (!clean && ev.followUp) { rep(-2); parts.push('wiederholter Verstoß'); }
     if (clean && ev.followUp) { rep(1); parts.push('Auflagen erfüllt'); }
     if (!clean && ev.authority === 'ZOLL_SCHWARZARBEIT') s.founder.stressLevel = clamp(s.founder.stressLevel + 6, 0, 100);
+  } else if (ev.kind === 'BOSS') {
+    resolveBossEvent(s, ev.bossEvent ?? 'NORM', optionId, emp, r, parts, cash, expired);
   } else if (ev.kind === 'EPISODE') {
     const earn = (d: number) => { s.cash += d; book(s, 'REV_ZUSATZ', d, ev.title); parts.push(`+${eurS(d)}`); };
     const tired = (d: number) => { if (emp) emp.exhaustion = clamp(emp.exhaustion + d, 0, 100); parts.push(`${d >= 0 ? 'müder' : 'erholter'} (${d >= 0 ? '+' : '−'}${Math.abs(d)})`); };

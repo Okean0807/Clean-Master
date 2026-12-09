@@ -1,4 +1,5 @@
 /** Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu messen. */
+import { initMode, type ModeId } from './hardcore';
 import { initialTax } from './tax';
 import { initialSuppliers } from './suppliers';
 import { initialWorks } from './betriebsrat';
@@ -25,6 +26,7 @@ export interface EconomyResult {
   days: number;
   gameOver: string | null;
   gameOverDay: number | null;
+  modeStatus?: string; modeDay?: number; modeReason?: string; trust?: number;
   finalCash: number;
   minCash: number;
   daysBelow1000: number;
@@ -145,8 +147,9 @@ export function botShouldHire(s: GameData, missed: number): boolean {
   return missed >= 2 && util >= 0.5 && underused <= 2 && rw.level !== 'KRITISCH' && s.cash > Math.max(4000, costs * 0.6) && lastProfit > -300 && revPerHead > perHead * 0.75;
 }
 
-export function runEconomy(seed: number, days = 180): EconomyResult {
+export function runEconomy(seed: number, days = 180, mode?: ModeId): EconomyResult {
   let { s, r } = newEconomyState(seed);
+  if (mode) initMode(s, mode, r); // v1.14: Hardcore-Szenario / Objektleiter
   const res: EconomyResult = { seed, days, gameOver: null, gameOverDay: null, finalCash: 0, minCash: s.cash, daysBelow1000: 0, revenue: 0, profit: 0, lastMonthProfit: 0, reputation: 0, contracts: 0, employees: 0, lines: {}, months: [] };
   const state = { missedForCapacity: 0 };
   let lastReportMonth = 0;
@@ -160,8 +163,11 @@ export function runEconomy(seed: number, days = 180): EconomyResult {
       for (const l of s.lastReport.lines) { res.lines[l.label] = (res.lines[l.label] ?? 0) + l.amount; if (l.label.startsWith('Umsatz')) res.revenue += l.amount; }
     }
     if (i % 3 === 2) { res.minCash = Math.min(res.minCash, s.cash); if (s.cash < 1000) res.daysBelow1000++; }
+    if (s.mode && s.mode.status !== 'RUN' && res.modeStatus === undefined) { res.modeStatus = s.mode.status; res.modeDay = s.day; res.modeReason = s.mode.reason; if (s.mode.status === 'LOST') break; }
     if (s.gameOver) { res.gameOver = s.gameOver; res.gameOverDay = s.day; break; }
   }
+  if (s.mode && res.modeStatus === undefined) res.modeStatus = 'RUN';
+  res.trust = s.boss ? Math.round(s.boss.trust) : undefined;
   res.finalCash = Math.round(s.cash); res.reputation = Math.round(s.reputation * 10) / 10; res.contracts = s.contracts.length; res.employees = s.employees.length;
   return res;
 }
