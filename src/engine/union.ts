@@ -10,6 +10,7 @@ import { makeSpecialist } from './specialist';
 import { MINIJOB_LIMIT } from './tenderEngine';
 import { chance, clamp, type Rng } from './rng';
 import { modeMods } from './hardcore';
+import { spendArea, areaCheck } from './spend';
 
 export interface UnionState {
   relation: number; pressure: number; tariffSteps: number; wageBonus: number; strikeDay: number | null; strikes: number;
@@ -114,7 +115,7 @@ export function resolveUnion(s: GameData, m: Message, action: string, r: Rng): {
     if (action === 'relief') { for (const e of aff) e.exhaustion = clamp(e.exhaustion - 15, 0, 100); u.pressure = clamp(u.pressure - 6, 0, 100); return { ok: true, message: `Entlastung zugesagt: Erschöpfung −15 bei ${aff.length} Person(en).` }; }
     if (action === 'bonus') {
       const cost = Math.min(BONUS_PER_HEAD * Math.max(1, aff.length), Math.max(0, s.cash));
-      s.cash -= cost; book(s, 'UNION', -cost, 'Überstunden-Zuschlag');
+      spendArea(s, cost, 'UNION', 'Überstunden-Zuschlag');
       for (const e of aff) e.morale = clamp(e.morale + 4, 0, 100); u.pressure = clamp(u.pressure - 8, 0, 100); u.relation = clamp(u.relation + 3, 0, 100);
       return { ok: true, message: `Zuschlag gezahlt (${Math.round(cost)} €): Moral +4, Druck −8.` };
     }
@@ -128,7 +129,7 @@ export function resolveUnion(s: GameData, m: Message, action: string, r: Rng): {
       return { ok: true, message: `Mängel entdeckt (${bad.join('; ')}): Beziehung −6, Ruf −1.` };
     }
     u.relation = clamp(u.relation - 10, 0, 100); u.pressure = clamp(u.pressure + 6, 0, 100);
-    if (chance(r, 0.3) && s.cash > 150) { s.cash -= 150; book(s, 'EVENTS', -150, 'Ordnungsgeld (Auskunftspflicht)'); return { ok: true, message: 'Verzögert: Beziehung −10 und 150 € Ordnungsgeld.' }; }
+    if (chance(r, 0.3) && s.cash > 150) { spendArea(s, 150, 'EVENTS', 'Ordnungsgeld (Auskunftspflicht)'); return { ok: true, message: 'Verzögert: Beziehung −10 und 150 € Ordnungsgeld.' }; }
     return { ok: true, message: 'Verzögert: Beziehung −10, Druck +6.' };
   }
   if (m.kind === 'STRIKE') {
@@ -136,7 +137,7 @@ export function resolveUnion(s: GameData, m: Message, action: string, r: Rng): {
     if (action === 'negotiate') { raise(STRIKE_RAISE); u.pressure = clamp(u.pressure - 25, 0, 100); u.relation = clamp(u.relation + 4, 0, 100); return { ok: true, message: `Streik abgewendet: +${STRIKE_RAISE.toFixed(2)} €/h (≈ ${monthlyTariffCost(s, STRIKE_RAISE)} €/Monat).` }; }
     if (action === 'mediate') {
       if (s.cash < MEDIATION_FEE) return { ok: false, message: 'Nicht genug Geld für die Schlichtung.' };
-      s.cash -= MEDIATION_FEE; book(s, 'UNION', -MEDIATION_FEE, 'Schlichtung (Streik)');
+      spendArea(s, MEDIATION_FEE, 'UNION', 'Schlichtung (Streik)');
       if (chance(r, 0.65)) { u.pressure = clamp(u.pressure - 15, 0, 100); u.relation = clamp(u.relation + 2, 0, 100); return { ok: true, message: 'Schlichtung erfolgreich: Streik abgewendet.' }; }
       strike(m.expiresDay ?? s.day + 1); return { ok: true, message: `Schlichtung gescheitert: Warnstreik am Tag ${(u.strikeDay ?? 0) + 1}.` };
     }

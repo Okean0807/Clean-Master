@@ -17,16 +17,16 @@ import { CAREER, ROLE_INFO, ROLE_LIST, raiseDue, roleReqs, wageGap } from '../en
 import { HUB, TALK_INFO, assignCheck, bonusCheck, canMentor, fitFor, hubTasks, maxMentees, menteesOf, moodText, raisePreview, rankFor, recommend, relationsOf, talkCheck, type Fit, type TalkTopic } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
 import { absenceOf } from '../engine/staffOps';
-import { ContractPanel, DevelopExtras, DisciplinePanel, TeamPanel } from './StaffOpsPanels';
+import { ContractPanel, DevelopExtras, DisciplinePanel, TeamPanel, type Run } from './StaffOpsPanels';
 
 const FIT_TONE: Record<Fit['level'], Tone> = { GUT: 'green', OK: 'sky', SCHWACH: 'amber', BLOCKIERT: 'red' };
 const FILTERS: { id: StaffFilter; label: string }[] = [{ id: 'ALL', label: 'Alle' }, { id: 'FIT', label: 'Passend' }, { id: 'FREE', label: 'Frei' }, { id: 'TIRED', label: 'Erschöpft' }, { id: 'WISH', label: 'Wünsche' }];
 
 function Actions({ emp }: { emp: Employee }) {
   const s = useGameStore() as unknown as GameData & Record<string, (...a: never[]) => { message: string }>;
-  const act = s as unknown as { talkToStaff: (id: string, t: TalkTopic) => { message: string }; giveRaise: (id: string, a?: number) => { message: string }; payBonus: (id: string, a: number) => { message: string }; setStaffRole: (id: string, r: Employee['role'] | null) => { message: string }; promoteEmployee: (id: string) => { message: string }; assignMentor: (id: string, m: string | null) => { message: string } };
+  const act = s as unknown as { talkToStaff: (id: string, t: TalkTopic) => { message: string }; giveRaise: (id: string, a?: number) => { message: string }; payBonus: (id: string, a: number) => { message: string }; setStaffRole: (id: string, r: Employee['role'] | null) => { message: string }; assignMentor: (id: string, m: string | null) => { message: string } };
   const [msg, setMsg] = useState(''); const [raise, setRaise] = useState(0.5); const [bonus, setBonus] = useState(100); const [tab, setTab] = useState<'talk' | 'develop' | 'contract' | 'discipline' | 'team'>('talk');
-  const staffOp = useGameStore((x) => x.staffOp); const run = (op: Parameters<typeof staffOp>[0], ...a: unknown[]) => setMsg(staffOp(op, ...a).message);
+  const staffOp = useGameStore((x) => x.staffOp); const run: Run = (op, ...a) => setMsg(staffOp(op, ...a).message);
   const TABS: { id: typeof tab; label: string }[] = [{ id: 'talk', label: '💬 Gespräch & Geld' }, { id: 'contract', label: '📑 Vertrag & Zeit' }, { id: 'develop', label: '🎓 Entwickeln' }, { id: 'discipline', label: '⚖️ Disziplin' }, { id: 'team', label: '👥 Team' }];
   const crew = emp.employmentType !== 'INHABER'; const first = emp.name.split(' ')[0];
   const rp = raisePreview(s, emp, raise); const bErr = bonusCheck(s, emp, bonus); const gap = wageGap(emp);
@@ -73,7 +73,7 @@ function Actions({ emp }: { emp: Employee }) {
               <div className={on ? 'text-amber-300' : req.length ? 'text-rose-300' : 'text-emerald-300'}>{on ? 'aktiv – antippen zum Abgeben' : req.length ? req[0] : `bereit · ${CAREER.roleFee} €`}</div>
             </button>); })}
         </div>
-        {emp.employmentType !== 'VORARBEITER' && <Btn size="sm" tone="ghost" className="mt-1.5" onClick={() => setMsg(act.promoteEmployee(emp.id).message)} data-testid="promote-vorarbeiter">Zum Vorarbeiter (+2 €/h, ≥ 20 Schichten)</Btn>}
+        {emp.role !== 'FOREMAN' && emp.employmentType !== 'INHABER' && <Btn size="sm" tone="ghost" className="mt-1.5" onClick={() => setMsg(act.setStaffRole(emp.id, 'FOREMAN').message)} data-testid="promote-vorarbeiter">Zum Vorarbeiter befördern (Rolle)</Btn>}
       </section>}
       {crew && tab === 'develop' && <section aria-label="Anleitung" data-testid="assign-box">
         <b className="text-slate-100">🎓 Anleitung & Unterstellung</b>

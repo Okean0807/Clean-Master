@@ -1,6 +1,7 @@
 import type {
   ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, FleetVehicle, JobOffer, MachineItem, ShiftType, WeatherType,
 } from '../types/game';
+import { MINIJOB_LIMIT } from './tenderEngine';
 import { taxTick, addTaxRevenue, inputVatOf } from './tax';
 import type { GameData, MonthReport } from '../types/state';
 import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
@@ -45,6 +46,7 @@ import { applyMicro, microFatigue, microHours } from './micro';
 import { vehBaseCar } from './vehGear';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
+import { spendArea, areaCheck } from './spend';
 
 export const SHIFTS: ShiftType[] = ['FRUEH', 'TAG', 'SPAET'];
 export const SHIFT_LABEL: Record<ShiftType, string> = { FRUEH: 'Frühschicht', TAG: 'Tagschicht', SPAET: 'Spätschicht' };
@@ -279,38 +281,52 @@ export function buildNeeds(s: GameData, c: ActiveContract, emp: Employee, machin
   return { contractId: c.id, chemRef: chemRef(c.selectedBrand, c.selectedPh), chemLiters: chemLitersNeeded(s, o, c.selectedBrand), colors, key: needsKey(c), psa: needsPsa(c), machineId, clothQty: PROTOCOLS[protocolOf(o)].clothQty, gear: needsGear(s, o.serviceType) };
 }
 
+/**
+ * v1.29: Gemeinsame Vorbereitung eines Einsatzes für `runVisit` und `buildShiftPreview` (Prognose = Ergebnis):
+ * Gerät (busy/defekt), Chemie (inkl. Fach-Ersparnis & Saison), Gepäck/Rucksack, Fehlteile, Tücher-Plan, Zeit-/Schadenszuschläge.
+ * Rein – schreibt nichts; der Zufall (vergessener Schlüssel) kommt über `forgetKey`, die Prognose nimmt ihn nicht an.
+ */
+export function visitInputs(s: GameData, c: ActiveContract, emp: Employee, env: { busy: ReadonlySet<string>; veh: FleetVehicle | null; forgetKey?: () => boolean }) {
+  const o = c.offer; const brand = CHEMICAL_BY_ID[c.selectedBrand];
+  let machineSel = c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId) : undefined; let machineNote = '';
+  if (machineSel) {
+    if (env.busy.has(machineSel.id)) { machineNote = `${machineSel.name} ist anderweitig im Einsatz`; machineSel = undefined; }
+    else if (machineSel.brokenDown) { machineNote = `${machineSel.name} ist defekt`; machineSel = undefined; }
+  } else if (c.assignedMachineId) machineNote = 'zugewiesenes Gerät nicht mehr vorhanden';
+  const fx = skillFx(s, emp, o);
+  const need = chemLitersNeeded(s, o, c.selectedBrand) * fx.chem * seasonFx(s, o.serviceType).chem;
+  const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh);
+  const have = stock?.litersRemaining ?? 0;
+  const needs = buildNeeds(s, c, emp, machineSel?.id ?? null);
+  const manual = s.packMode === 'MANUAL'; const veh = env.veh;
+  let body: Loadout; let car: Loadout;
+  if (manual) { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
+  else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines, [], vehBaseCar(s, veh?.id)); body = pk.body; car = pk.car; }
+  let keyForgot = false;
+  if (needs.key && emp.traits.includes('SCHLUESSEL_SCHUSSEL') && env.forgetKey?.()) { keyForgot = true; body = body.filter((x) => !(x.kind === 'KEY' && x.ref === c.id)); }
+  const gear0 = checkGear(needs, body, car); const gear = { ...gear0, clothsMissing: [...gear0.clothsMissing] };
+  const extra = keyForgot ? { SCHLUESSEL_SCHUSSEL: 'Schlüssel zu Hause vergessen' } : undefined;
+  let gearHours = 0; let gearDamage = 0; let clothN = 0;
+  if (gear.clothsMissing.length && c.clothPlan) { clothN = gear.clothsMissing.length; if (c.clothPlan !== 'NACHKAUFEN') gearHours += CLOTH_WASH_H * clothN; gear.clothsMissing = []; }
+  if (gear.keyMissing) gearHours += 0.75;
+  if (gear.toolMissing) { gearHours += 0.3; gearDamage += 0.05; }
+  const machine = gear.machineMissing ? undefined : machineSel;
+  const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0;
+  return { manual, body, car, machineSel, machine, machineNote, fx, need, stock, have, needs, gear0, gear, extra, clothN, gearHours, gearDamage, gearShare, keyForgot, brand };
+}
+
 function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: VisitCtx) {
   const o = c.offer;
+
+  // ---- v1.29: gemeinsame Vorbereitung (Gerät, Chemie, Gepäck) – dieselbe Quelle wie der Visualizer ----
+  const veh = ctx.veh.has(c.id) ? ctx.veh.get(c.id) ?? null : s.fleet.length ? s.fleet[(ctx.stop.get(c.id) ?? 0) % s.fleet.length] : null;
+  const inp = visitInputs(s, c, emp, { busy: ctx.busyMachines, veh, forgetKey: () => chance(r, 0.14) });
+  const { fx, need, stock, have, needs, gear, extra, manual, body, car } = inp; let machine = inp.machine;
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const pkg = PRICING_PACKAGES[c.pricingPackage];
   const { q: qMod } = traitMod(emp, o.requiredShift);
-
-  // ---- Gerät ----
-  let machine = c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId) : undefined;
-  let machineNote = '';
-  if (machine) {
-    if (ctx.busyMachines.has(machine.id)) { machineNote = `${machine.name} ist anderweitig im Einsatz`; machine = undefined; }
-    else if (machine.brokenDown) { machineNote = `${machine.name} ist defekt`; machine = undefined; }
-    else ctx.busyMachines.add(machine.id);
-  } else if (c.assignedMachineId) machineNote = 'zugewiesenes Gerät nicht mehr vorhanden';
-  if (machineNote) addLog(s, 'WARNING', `${o.title}: ${machineNote} – Einsatz von Hand.`);
-
-  const fx = skillFx(s, emp, o); // v1.20
-  const need = chemLitersNeeded(s, o, c.selectedBrand) * fx.chem * seasonFx(s, o.serviceType).chem; // v1.26: Saison
-  const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh);
-  const have = stock?.litersRemaining ?? 0;
-
-  // ---- v1.5 Rucksack & Fahrzeug: liegt alles Nötige im Gepäck? ----
-  const needs = buildNeeds(s, c, emp, machine?.id ?? null);
-  const veh = ctx.veh.has(c.id) ? ctx.veh.get(c.id) ?? null : s.fleet.length ? s.fleet[(ctx.stop.get(c.id) ?? 0) % s.fleet.length] : null;
-  const manual = s.packMode === 'MANUAL';
-  let body: Loadout; let car: Loadout;
-  if (manual) { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
-  else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines, [], vehBaseCar(s, veh?.id)); body = pk.body; car = pk.car; } // v1.21: Fahrzeug-Inventar/Kits
-  let keyForgot = false;
-  if (needs.key && emp.traits.includes('SCHLUESSEL_SCHUSSEL') && chance(r, 0.14)) { keyForgot = true; body = body.filter((x) => !(x.kind === 'KEY' && x.ref === c.id)); }
-  const gear = checkGear(needs, body, car);
-  const extra = keyForgot ? { SCHLUESSEL_SCHUSSEL: 'Schlüssel zu Hause vergessen' } : undefined;
+  if (inp.machineSel) ctx.busyMachines.add(inp.machineSel.id);
+  if (inp.machineNote) addLog(s, 'WARNING', `${o.title}: ${inp.machineNote} – Einsatz von Hand.`);
   const travelH0 = ((ctx.legs.get(c.id) ?? travelMinutes(s, o.districtId)) + (ctx.extraMin.get(c.id) ?? 0)) / 60;
   const refuse = (why: string, share: number) => {
     // Einsatz scheitert: nur Fahrzeit wird bezahlt, Kunde verärgert
@@ -323,23 +339,20 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality: 60, damaged: false, cross: false, machine: false, ph: c.selectedPh, disinfectant: false, extra });
     addLog(s, 'DANGER', `🎒 ${o.title}: ${why} – Einsatz gescheitert (${emp.name}).`);
   };
-  if (gear.keyMissing && chance(r, 0.55)) { refuse('Schlüssel fehlt, niemand öffnet', 0.5); return; }
-  if (gear.psaMissing) { refuse('Ohne PSA/Schutzausrüstung darf nicht gearbeitet werden', 0.3); return; }
-  let gearHours = 0; let gearDamage = 0;
+  if (inp.gear0.keyMissing && chance(r, 0.55)) { refuse('Schlüssel fehlt, niemand öffnet', 0.5); return; }
+  if (inp.gear0.psaMissing) { refuse('Ohne PSA/Schutzausrüstung darf nicht gearbeitet werden', 0.3); return; }
   // v1.9: Entscheidung bei fehlenden Tüchern (Reservetücher kaufen oder auswaschen)
-  if (gear.clothsMissing.length && c.clothPlan) {
-    const n = gear.clothsMissing.length;
+  if (inp.clothN) {
+    const n = inp.clothN;
     if (c.clothPlan === 'NACHKAUFEN') { const cost = n * CLOTH_REBUY; s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost, `Reservetücher (${o.clientName})`); addLog(s, 'INFO', `🧺 ${o.title}: ${n} Reservetuch/-tücher gekauft (−${cost} €).`); }
-    else { gearHours += CLOTH_WASH_H * n; addLog(s, 'INFO', `🧺 ${o.title}: Tücher zwischendurch ausgewaschen (+${Math.round(CLOTH_WASH_H * n * 60)} min).`); }
-    gear.clothsMissing = [];
+    else addLog(s, 'INFO', `🧺 ${o.title}: Tücher zwischendurch ausgewaschen (+${Math.round(CLOTH_WASH_H * n * 60)} min).`);
   }
   c.clothPlan = undefined;
   if (protocolOf(o) === 'STRIKT') { const cost = PROTOCOLS.STRIKT.extraCost; s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost, `Tuchwäsche Strikt-Protokoll (${o.clientName})`); }
-  if (gear.keyMissing) { gearHours += 0.75; addLog(s, 'WARNING', `🎒 ${o.title}: Schlüssel vergessen – 45 min verloren, bis er gebracht wird.`); }
-  if (gear.toolMissing) { gearHours += 0.3; gearDamage += 0.05; addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`); }
-  if (gear.machineMissing && machine) { addLog(s, 'WARNING', `🎒 ${o.title}: ${machine.name} nicht eingeladen – Einsatz von Hand.`); ctx.busyMachines.delete(machine.id); machine = undefined; }
-
-  const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0; // v1.16: nicht eingeladenes Inventar wirkt nicht
+  if (gear.keyMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Schlüssel vergessen – 45 min verloren, bis er gebracht wird.`);
+  if (gear.toolMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`);
+  if (gear.machineMissing && inp.machineSel) { addLog(s, 'WARNING', `🎒 ${o.title}: ${inp.machineSel.name} nicht eingeladen – Einsatz von Hand.`); ctx.busyMachines.delete(inp.machineSel.id); }
+  const { gearHours, gearDamage, gearShare } = inp;
   if (gear.gearMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Inventar nicht eingeladen (${gear.gearMissing.join(', ')}) – Zeit- und Ermüdungsvorteile entfallen.`);
   let hours = Math.round((visitHours(s, o, emp, machine, brand) * (1 + (1 - hoursFactor(s, o.serviceType)) * gearShare) + gearHours + liveHours(c) + microHours(c, visitHours(s, o, emp, machine, brand))) * 10) / 10;
   const travelH = travelH0;
@@ -414,6 +427,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (emp.employmentType !== 'INHABER') s.monthTravelWages = (s.monthTravelWages ?? 0) + travelH * emp.hourlyGross;
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
+  if (emp.employmentType === 'MINIJOB' && emp.monthlyEarningsGross + (emp.monthlyBonus ?? 0) > MINIJOB_LIMIT && emp.minijobWarnMonth !== Math.floor(s.day / 30)) { emp.minijobWarnMonth = Math.floor(s.day / 30); addLog(s, 'WARNING', `⚠ ${emp.name}: Minijob-Grenze (${MINIJOB_LIMIT} €) überschritten – Einsätze umplanen oder auf Teilzeit wechseln (Zoll-Prüfung!).`); } // v1.29
   emp.shiftsWorked += 1;
   emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
   wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', gear.gearMissing); // v1.15: Inventar-Verschleiß
@@ -541,7 +555,7 @@ function nextWeek(s: GameData, r: Rng) {
   // Marketing
   const active = s.marketing.filter((m) => m.active);
   const cost = active.reduce((a, m) => a + m.weeklyCost, 0);
-  if (cost) { s.cash -= cost; s.monthMarketing += cost; book(s, 'MARKETING', -cost); addLog(s, 'INFO', `Werbekosten: ${cost} €.`); }
+  if (cost) { s.monthMarketing += cost; spendArea(s, cost, 'MARKETING'); addLog(s, 'INFO', `Werbekosten: ${cost} €.`); }
   if (s.setup) for (const m of active) {
     for (let i = 0; i < m.extraOffersPerCycle; i++) s.offers.push(generateOffer(r, s.setup.districts, { segments: chance(r, m.privatReachBonus / (m.privatReachBonus + m.gewerbeReachBonus)) ? ['PRIVAT'] : ['KLEINGEWERBE', 'HAUSVERWALTUNG', 'MITTELSTAND'] }));
   }

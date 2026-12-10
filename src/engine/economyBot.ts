@@ -17,6 +17,8 @@ import { autoPolicy, resolveEvent } from './events';
 import { mulberry32, type Rng } from './rng';
 import { initialWorld } from './worldTypes';
 import { autoAction, resolveMessage } from './comms';
+import { acceptChallenge, skipChallenge } from './challenges';
+import { resolveCounter } from './counterOffers';
 import { initialComms } from './commsCore';
 import { initialUnion } from './union';
 import { initialCrew } from './crew';
@@ -69,6 +71,14 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   const premiseMax = HQ_PREMISES[s.hq!.premiseType].maxContracts;
   // Ereignisse: Standard-Strategie des Bots (Beschwerde → Entgegenkommen, Kontrolle → kooperieren)
   for (const e of [...s.events]) Object.assign(s, resolveEvent(s, e.id, autoPolicy(e), r).state);
+  // v1.29: Herausforderungen nach Regel (nur mit Puffer: Kasse, Team); Gegenangebote über die Engine (Kompromiss)
+  { const cur = s.challenge?.current;
+    if (cur?.status === 'OFFER') {
+      const crewN = s.employees.filter((e) => e.employmentType !== 'INHABER').length;
+      const okRule = !(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BOT_NO_CH && s.cash > 3000 && (cur.id === 'MATERIAL' || cur.id === 'PRUEFWELLE' || crewN >= 3);
+      if (okRule) acceptChallenge(s, (c) => chemLitersNeeded(s, c.offer, c.selectedBrand)); else skipChallenge(s);
+    }
+    if (!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.BOT_NO_CO) for (const co of [...(s.counters ?? [])]) { const res = resolveCounter(s, co.id, 'COMPROMISE', r); if (!('error' in res)) Object.assign(s, res.state); } }
   // v1.7: Nachrichten (Team, Firmen, Gewerkschaft) – der Bot wählt jeweils die gute Standard-Aktion
   for (const m of [...(s.comms?.inbox ?? [])]) { const act = autoAction(m); if (m.actions.length && act) Object.assign(s, resolveMessage(s, m.id, act, r).state); }
   // Chemie nachkaufen (bedarfsorientiert, nie Notkauf nötig)

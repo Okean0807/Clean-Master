@@ -1,6 +1,6 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
-import { runStaffOp, bookCourseChecked, type StaffOpName } from '../engine/staffOps';
+import { runStaffOp, bookCourseChecked, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
@@ -38,6 +38,8 @@ import type {
   DealerOffer, FounderSetup, HqUpgradeId, PricingPackageId, ChemicalBrandId, EmploymentType, PhGroup,
 } from '../types/game';
 import type { GameData } from '../types/state';
+import { migrateCore } from './migrate';
+import { areaCheck, BOSS_LOCK } from '../engine/spend';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
@@ -106,8 +108,6 @@ interface GameActions {
   requestAid: () => ActionResult;
   hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>) => ActionResult;
   rejectApplicant: (id: string) => void;
-  fireEmployee: (id: string) => void;
-  promoteEmployee: (id: string) => ActionResult;
   submitBid: (b: BidInput) => ActionResult;
   resolveCounter: (id: string, choice: CounterChoice) => ActionResult;
   startTender: (b: BidInput) => ActionResult;
@@ -154,7 +154,7 @@ interface GameActions {
   giveRaise: (id: string, amount?: number) => ActionResult;
   setStaffRole: (id: string, role: StaffRole | null) => ActionResult;
   talkToStaff: (id: string, topic: TalkTopic) => ActionResult;
-  staffOp: (op: StaffOpName, ...args: unknown[]) => ActionResult;
+  staffOp: <K extends StaffOpName>(op: K, ...args: StaffOpArgs<K>) => ActionResult;
   payBonus: (id: string, amount: number) => ActionResult;
   assignMentor: (id: string, mentorId: string | null) => ActionResult;
   reassignContract: (contractId: string, empId: string) => ActionResult;
@@ -177,6 +177,10 @@ interface GameActions {
   worksAction: (id: WorksActionId) => ActionResult;
 }
 export type GameStore = GameData & GameActions;
+
+/** v1.29: Log-Einträge sind Kopien (structuredClone) – neue Einträge per Schlüssel, nicht per Referenz erkennen. */
+const logKey = (l: { day: number; type: string; text: string }) => `${l.day}|${l.type}|${l.text}`;
+const newLogs = (log: GameData['log'], topKey: string | null) => { if (!topKey) return log; const i = log.findIndex((l) => logKey(l) === topKey); return i < 0 ? log : log.slice(0, i); };
 
 const hasPc = (s: GameData) => !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC');
 
@@ -248,10 +252,10 @@ export const useGameStore = create<GameStore>()(
         let s = { ...(get() as GameData), guidance: useSettingsStore.getState().guidance }; // Einsteiger-Stufe in den Zustand spiegeln (steuert Nachrichten)
         const start = s; let done = 0;
         for (let i = 0; i < n && !s.gameOver; i++) {
-          const before = { ev: s.events.length, poach: s.poaching.length, zus: s.zusatz.length, log: s.log.length ? s.log[0] : null, won: !!s.victory };
+          const before = { ev: s.events.length, poach: s.poaching.length, zus: s.zusatz.length, logTop: s.log.length ? logKey(s.log[0]) : null, won: !!s.victory };
           s = advanceShift(s); done += 1;
           // Automatisch anhalten, wenn der Spieler reagieren muss (nur bei Mehrfach-Vorlauf)
-          if (n > 1 && (s.events.length > before.ev || s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || (s.log[0] !== before.log && s.log[0]?.type === 'DANGER'))) break;
+          if (n > 1 && (s.events.length > before.ev || s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || newLogs(s.log, before.logTop).some((l) => l.type === 'DANGER'))) break;
         }
         if (done) s = { ...s, summary: summarize(start, s, done) }; // v1.26: Bilanz des Vorlaufs
         set(s);
@@ -299,22 +303,6 @@ export const useGameStore = create<GameStore>()(
         return ok(`${emp.name} eingestellt.`);
       },
       rejectApplicant: (id) => set((s) => ({ applicants: s.applicants.filter((a) => a.id !== id) })),
-      fireEmployee: (id) => set((s) => {
-        if (id === 'founder') return s;
-        const w = worksOnFire(s, id); // v1.8: Betriebsrat – Anhörung/Abfindung, Mitglieder geschützt
-        if (w.error) { alert(w.error); return s; }
-        const crews = crewList(s).map((c) => ({ ...c, memberIds: c.memberIds.filter((x) => x !== id), driverId: c.driverId === id ? null : c.driverId }));
-        return { employees: s.employees.filter((e) => e.id !== id).map((e) => (e.mentorId === id ? { ...e, mentorId: undefined } : e)), contracts: s.contracts.map((c) => (c.assignedEmployeeId === id ? { ...c, assignedEmployeeId: '' } : c)), crews, cash: s.cash - w.cost, ledger: w.cost ? pushLedger(s.ledger, s.day, s.shift, 'WORKS', -w.cost, 'Abfindung (Betriebsrat-Anhörung)') : s.ledger };
-      }),
-      promoteEmployee: (id) => {
-        const s = get();
-        const e = s.employees.find((x) => x.id === id);
-        if (!e || e.employmentType === 'INHABER' || e.employmentType === 'VORARBEITER') return fail('Nicht möglich.');
-        if (e.shiftsWorked < 20 || e.stats.zuverlaessigkeit < 60) return fail('Braucht ≥ 20 Schichten und Zuverlässigkeit ≥ 60.');
-        set({ employees: s.employees.map((x) => (x.id === id ? { ...x, employmentType: 'VORARBEITER', hourlyGross: Math.round((x.hourlyGross + 2) * 100) / 100, morale: clamp(x.morale + 10, 0, 100) } : x)) });
-        return ok(`${e.name} ist jetzt Vorarbeiter/in (+2 €/h).`);
-      },
-
       submitBid: (b) => {
         const s = get();
         if (!s.setup || !s.hq) return fail('Kein Spiel aktiv.');
@@ -425,6 +413,7 @@ export const useGameStore = create<GameStore>()(
       },
       sellMachine: (id) => {
         const s = get();
+        if (s.boss) return fail(BOSS_LOCK);
         const m = s.machines.find((x) => x.id === id);
         if (!m) return fail('Gerät nicht gefunden.');
         const value = Math.round(m.price * 0.5 * (m.condition / 100));
@@ -539,7 +528,7 @@ export const useGameStore = create<GameStore>()(
       },
       serviceVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
-        const cost = 150; if (s.cash < cost) return fail('Nicht genug Geld.');
+        const cost = 150; { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
         set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, `Werkstatt ${v.modelName}`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, condition: Math.max(x.condition, 90) } : x)) });
         return ok(`${v.modelName}: Inspektion erledigt (Zustand 90 %).`);
       },
@@ -547,8 +536,8 @@ export const useGameStore = create<GameStore>()(
       upgradeVehicle: (id, up) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const def = UPGRADES[up]; if ((v.upgrades ?? []).includes(up)) return fail('Bereits eingebaut.');
-        if (s.cash < def.cost) return fail('Nicht genug Geld.');
-        set({ cash: s.cash - def.cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -def.cost, `${def.label} (${v.modelName})`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, upgrades: [...(x.upgrades ?? []), up] } : x)) });
+        { const ae = areaCheck(s as GameData, def.cost); if (ae) return fail(ae); }
+        set({ cash: s.cash - def.cost, monthSupplies: s.monthSupplies + (s.boss ? def.cost : 0), ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -def.cost, `${def.label} (${v.modelName})`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, upgrades: [...(x.upgrades ?? []), up] } : x)) });
         return ok(`${def.icon} ${def.label} in ${v.modelName} eingebaut: ${def.desc}.`);
       },
       buyGear: (productId, packs, color) => {
@@ -576,7 +565,7 @@ export const useGameStore = create<GameStore>()(
       fillVehGear: (vehicleId) => { const d = cloneData(get() as GameData); const res = fillVehGearEngine(d, vehicleId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       clearVehGear: (vehicleId) => { const d = cloneData(get() as GameData); if (d.vehGear) delete d.vehGear[vehicleId]; set(d); return ok('Fahrzeug ausgeräumt.'); },
       sellVehicle: (id) => {
-        const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
+        const s = get(); if (s.boss) return fail(BOSS_LOCK); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const crews = crewList(s).map((c) => (c.vehicleId === id ? { ...c, vehicleId: null } : c));
         const kits = (s.kits ?? []).map((k) => (k.vehicleId === id ? { ...k, vehicleId: null, crewId: null } : k));
         if (v.acquisitionType === 'LEASE') {
@@ -664,9 +653,9 @@ export const useGameStore = create<GameStore>()(
       acquireVehicle: (offer, type) => {
         const s = get();
         const cost = type === 'BUY' ? offer.buyPrice : offer.leaseDownPayment;
-        if (s.cash < cost) return fail('Nicht genug Geld.');
+        { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
         set({
-          cash: s.cash - cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
+          cash: s.cash - cost, monthSupplies: s.monthSupplies + (s.boss ? cost : 0), ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
           fleet: [...s.fleet, { id: uid('veh'), dealerName: offer.dealerName, modelName: offer.modelName, vehicleClass: offer.vehicleClass, canCarryHeavyMachines: offer.canCarryHeavyMachines, acquisitionType: type, buyPrice: offer.buyPrice, monthlyLease: type === 'LEASE' ? offer.monthlyLease : 0, dailyFuel: offer.dailyFuel, condition: offer.initialCondition, mileageKm: offer.mileageKm ?? (offer.initialCondition >= 100 ? 0 : 60000), upgrades: [], boughtDay: s.day, plate: plateOf(uid('veh')) }],
         });
         return ok(`${offer.modelName} ${type === 'BUY' ? 'gekauft' : 'geleast'}.`);
@@ -674,6 +663,7 @@ export const useGameStore = create<GameStore>()(
       installUpgrade: (id) => {
         const s = get();
         if (!s.hq) return fail('Kein Spiel.');
+        if (s.boss) return fail(BOSS_LOCK);
         if (s.hq.installedUpgrades.includes(id)) return fail('Bereits installiert.');
         const cost = HQ_UPGRADES[id].cost;
         if (s.cash < cost) return fail('Nicht genug Geld.');
@@ -692,9 +682,10 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'clean-master-save-v0.9',
-      version: 2,
-      // Alte Spielstände (v0.9) erhalten Standardwerte für neue Felder (Chemie, Geräte, Tender, M&A).
-      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<GameStore>) }),
+      version: 29,
+      // v1.29: der Autosave von zustand läuft durch dieselbe Migration wie Slots/Import (Sanitizer, keine Nachzahlung von Zielen).
+      migrate: (persisted) => persisted as GameStore,
+      merge: (persisted, current) => { const p = persisted as Partial<GameStore> | undefined; return p && p.setup ? ({ ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore) : ({ ...current, ...(p ?? {}) }); },
       partialize: (s) => {
         const data: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(s)) if (typeof v !== 'function') data[k] = v;

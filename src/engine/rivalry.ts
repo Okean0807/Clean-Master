@@ -10,6 +10,7 @@ import { activeWorldFirms, adjustRel, firmViews, relOf, stanceFor } from './worl
 import { postMessage, channelOpen, type Message } from './commsCore';
 import { book } from './ledger';
 import { chance, clamp, type Rng } from './rng';
+import { spendArea, areaCheck } from './spend';
 
 export const RIVAL = { cooldown: 28, matchCost: 200, baseChance: 0.05, weaknessChance: 0.4, minDay: 28 } as const;
 
@@ -68,7 +69,7 @@ export function resolveRival(s: GameData, m: Message, action: string, r: Rng): {
     s.reputation = clamp(s.reputation - (freed ? 0.5 : 0.2), 0, 100);
     return { ok: true, message: `${name} geht zu ${String(m.data?.rivalName ?? 'dem Rivalen')}.${freed ? ` ${freed} Vertrag/Verträge brauchen neues Personal (Aufträge-Tab).` : ''}` };
   };
-  if (action === 'match') { s.cash -= RIVAL.matchCost; book(s, 'B2B_COST', -RIVAL.matchCost, `Partner-Bonus ${name}`); adjustRel(s, pid, 10); return { ok: true, message: `${name} bleibt (Bonus ${RIVAL.matchCost} €, Beziehung +10).` }; }
+  if (action === 'match') { spendArea(s, RIVAL.matchCost, 'B2B_COST', `Partner-Bonus ${name}`); adjustRel(s, pid, 10); return { ok: true, message: `${name} bleibt (Bonus ${RIVAL.matchCost} €, Beziehung +10).` }; }
   if (action === 'talk') { const p0 = 0.25 + clamp(relOf(s, pid), -50, 100) / 200; if (chance(r, p0)) { adjustRel(s, pid, 6); return { ok: true, message: `${name} bleibt – das Gespräch hat geholfen.` }; } return lose(); }
   return lose();
 }

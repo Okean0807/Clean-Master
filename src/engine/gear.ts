@@ -9,6 +9,7 @@ import type { ClothColor } from '../types/game';
 import type { GameData } from '../types/state';
 import { mulberry32, clamp } from './rng';
 import { book } from './ledger';
+import { spendArea, areaCheck } from './spend';
 
 export type GearCat = 'CLOTH' | 'MOP' | 'BUCKET' | 'CART' | 'BROOM' | 'SQUEEGEE' | 'LADDER' | 'PSA';
 export type FirmProfile = 'BUDGET' | 'ERGO' | 'ECO' | 'GLAS' | 'PRO';
@@ -338,7 +339,7 @@ export function resolveRecall(s: GameData, id: string, choice: RecallChoice, log
     case 'RETURN': removeStock(g, r.productId); if (opt.refund) { s.cash += opt.refund; s.monthSupplies = Math.max(0, s.monthSupplies - opt.refund); book(s, 'GEAR_REFUND', opt.refund, `Rückruf ${name}: Erstattung`); } delete g.banned?.[r.productId]; done(`${name}: zurückgegeben, ${opt.refund} € erstattet.`); break;
     case 'WRITEOFF': removeStock(g, r.productId); delete g.banned?.[r.productId]; done(`${name}: ${r.units} Stück entsorgt (kein Ersatz).`); break;
     case 'BAN': g.banned ??= {}; r.banUntil = s.day + RECALL_BAN_DAYS; g.banned[r.productId] = r.banUntil; r.expiresDay = r.banUntil; r.choice = 'BAN'; r.result = `Gesperrt bis Tag ${r.banUntil + 1} – Prüfung läuft.`; msg = r.result; log('INFO', `📢 ${name} (${r.batch}) gesperrt – Prüfung läuft ${RECALL_BAN_DAYS} Tage.`); return { ok: true, message: msg };
-    case 'USE': g.flagged ??= []; if (r.reason === 'DEFEKT') { if (!g.flagged.includes(r.productId)) g.flagged.push(r.productId); s.reputation = clamp(s.reputation - 1.5, 0, 100); } else { s.cash -= 150; book(s, 'EVENTS', -150, `Bußgeld: Rückruf-Charge ${name} weiter genutzt`); s.reputation = clamp(s.reputation - 1, 0, 100); } done(r.reason === 'DEFEKT' ? `${name}: mangelhafte Charge bleibt im Einsatz (Qualität −2, Ruf −1,5).` : `${name}: Weiternutzung trotz Normänderung – Bußgeld 150 €, Ruf −1.`); break;
+    case 'USE': g.flagged ??= []; if (r.reason === 'DEFEKT') { if (!g.flagged.includes(r.productId)) g.flagged.push(r.productId); s.reputation = clamp(s.reputation - 1.5, 0, 100); } else { spendArea(s, 150, 'EVENTS', `Bußgeld: Rückruf-Charge ${name} weiter genutzt`); s.reputation = clamp(s.reputation - 1, 0, 100); } done(r.reason === 'DEFEKT' ? `${name}: mangelhafte Charge bleibt im Einsatz (Qualität −2, Ruf −1,5).` : `${name}: Weiternutzung trotz Normänderung – Bußgeld 150 €, Ruf −1.`); break;
   }
   log(choice === 'USE' ? 'WARNING' : 'INFO', `📢 Rückruf ${name}: ${msg}`); return { ok: true, message: msg };
 }

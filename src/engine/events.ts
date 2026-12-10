@@ -17,6 +17,7 @@ import { resolveLife } from './clientLife';
 import { challengeNote } from './challenges';
 import { noteChronicle } from './retro';
 import { resolvePeerEvent, PEER_KINDS } from './peers';
+import { spendArea, areaCheck } from './spend';
 
 export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE' | 'BOSS' | 'LIFE';
 export type EpisodeId = 'CLIENT_WISH' | 'CHEM_DOUBT' | 'TEMPO';
@@ -67,7 +68,7 @@ export function inspectionViolations(s: GameData, a: Authority): { violations: s
   let fine = 0;
   if (a === 'ZOLL_SCHWARZARBEIT') {
     for (const e of s.employees) {
-      if (e.employmentType === 'MINIJOB' && e.monthlyEarningsGross > MINIJOB_LIMIT) { v.push(`${e.name}: Minijob-Grenze überschritten (${eurS(e.monthlyEarningsGross)})`); fine += 900; }
+      if (e.employmentType === 'MINIJOB' && e.monthlyEarningsGross + (e.monthlyBonus ?? 0) > MINIJOB_LIMIT) { v.push(`${e.name}: Minijob-Grenze überschritten (${eurS(e.monthlyEarningsGross + (e.monthlyBonus ?? 0))})`); fine += 900; }
       if (e.exhaustion >= 90) { v.push(`${e.name}: Arbeitszeitverstoß (dauerhaft erschöpft)`); fine += 400; }
     }
   } else if (a === 'ORDNUNGSAMT') {
@@ -239,7 +240,7 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
   const emp = s.employees.find((e) => e.id === ev.employeeId);
   const c = s.contracts.find((x) => x.id === ev.contractId);
   const parts: string[] = [];
-  const cash = (d: number) => { s.cash += d; book(s, 'EVENTS', d, ev.title); parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
+  const cash = (d: number) => { if (d < 0) spendArea(s, -d, 'EVENTS', ev.title); else { s.cash += d; book(s, 'EVENTS', d, ev.title); } parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
   const rep = (d: number) => { s.reputation = clamp(s.reputation + d, 0, 100); parts.push(`Ruf ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const climate = (d: number) => { s.teamClimate = clamp(s.teamClimate + d, 0, 100); parts.push(`Klima ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const morale = (d: number, who = emp) => { if (who) who.morale = clamp(who.morale + d, 0, 100); parts.push(`Moral ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };

@@ -8,6 +8,7 @@
 import type { GameData } from '../types/state';
 import { mulberry32, clamp } from './rng';
 import { book } from './ledger';
+import { spendArea, BOSS_LOCK } from './spend';
 
 export type FraudKind = 'PHISHING' | 'AUTHORITY' | 'SUPPLIER' | 'DAMAGE' | 'TIMESHEET' | 'DEADBEAT';
 export type FraudChoice = 'PAY' | 'CHECK' | 'REPORT' | 'IGNORE';
@@ -81,7 +82,7 @@ export function fraudOptions(s: GameData, c: FraudCase): { id: FraudChoice; labe
   ];
 }
 
-function expense(s: GameData, amount: number, fraud: boolean, label: string) { s.cash -= amount; book(s, fraud ? 'FRAUD' : 'EVENTS', -amount, label); }
+function expense(s: GameData, amount: number, fraud: boolean, label: string) { spendArea(s, amount, fraud ? 'FRAUD' : 'EVENTS', label); }
 /** Versicherungsleistung bei Betrugsschaden: nur versichert, nur nach Prüfung, nicht für Mitarbeiter-Fälle; Selbstbeteiligung. */
 function insure(s: GameData, c: FraudCase, loss: number): number {
   const f = s.fraud!; if (!f.insured || !c.checked || !KIND_INFO[c.kind].insurable) return 0;
@@ -147,17 +148,19 @@ export function answerFraud(s: GameData, id: string, choice: FraudChoice, log: L
 }
 
 export function trainFraud(s: GameData): { ok: boolean; message: string } {
+  if (s.boss) return { ok: false, message: BOSS_LOCK };
   const f = (s.fraud ??= initialFraud()); if (f.trained) return { ok: false, message: 'Schulung schon absolviert.' };
   if (s.cash < FRAUD.trainCost) return { ok: false, message: `Kasse reicht nicht (${FRAUD.trainCost} €).` };
-  s.cash -= FRAUD.trainCost; book(s, 'FRAUD', -FRAUD.trainCost, 'Schulung: Betrugserkennung'); f.trained = true;
+  spendArea(s, FRAUD.trainCost, 'FRAUD', 'Schulung: Betrugserkennung'); f.trained = true;
   return { ok: true, message: `Betrugs-Schulung abgeschlossen: Prüfungen kostenlos, Trefferquote ${Math.round(FRAUD.accuracyPro * 100)} %, 20 % weniger Versuche.` };
 }
 
 /** v1.19 Betrugsversicherung: Beitrag alle 30 Tage, jederzeit kündbar; Leistung nur nach Prüfung des Falls. */
 export function buyInsurance(s: GameData): { ok: boolean; message: string } {
+  if (s.boss) return { ok: false, message: BOSS_LOCK };
   const f = (s.fraud ??= initialFraud()); if (f.insured) return { ok: false, message: 'Schon versichert.' };
   if (s.cash < FRAUD.premium) return { ok: false, message: `Kasse reicht nicht (${FRAUD.premium} €).` };
-  s.cash -= FRAUD.premium; book(s, 'FRAUD', -FRAUD.premium, 'Betrugsversicherung: Beitrag'); f.insured = true; f.nextPremium = s.day + FRAUD.premiumEvery; f.premiums = (f.premiums ?? 0) + FRAUD.premium;
+  spendArea(s, FRAUD.premium, 'FRAUD', 'Betrugsversicherung: Beitrag'); f.insured = true; f.nextPremium = s.day + FRAUD.premiumEvery; f.premiums = (f.premiums ?? 0) + FRAUD.premium;
   return { ok: true, message: `Betrugsversicherung abgeschlossen (${FRAUD.premium} €/30 Tage): ${Math.round(FRAUD.cover * 100)} % Erstattung ab ${FRAUD.deductible} € Selbstbeteiligung – nur für geprüfte Fälle, nicht für Mitarbeiter.` };
 }
 export function cancelInsurance(s: GameData): { ok: boolean; message: string } {
@@ -169,7 +172,7 @@ export function cancelInsurance(s: GameData): { ok: boolean; message: string } {
 export function fraudTick(s: GameData, stage: number, log: Log): void {
   const f = (s.fraud ??= initialFraud());
   if (f.insured && f.nextPremium !== undefined && s.day >= f.nextPremium) {
-    if (s.cash >= FRAUD.premium) { s.cash -= FRAUD.premium; book(s, 'FRAUD', -FRAUD.premium, 'Betrugsversicherung: Beitrag'); f.premiums = (f.premiums ?? 0) + FRAUD.premium; f.nextPremium = s.day + FRAUD.premiumEvery; }
+    if (s.cash >= FRAUD.premium) { spendArea(s, FRAUD.premium, 'FRAUD', 'Betrugsversicherung: Beitrag'); f.premiums = (f.premiums ?? 0) + FRAUD.premium; f.nextPremium = s.day + FRAUD.premiumEvery; }
     else { f.insured = false; f.nextPremium = undefined; log('WARNING', '🕵️ Betrugsversicherung erloschen: Beitrag nicht gezahlt.'); }
   }
   for (const c of f.cases) if (c.status === 'OPEN' && s.day >= c.expiresDay) answerFraud(s, c.id, 'IGNORE', log);

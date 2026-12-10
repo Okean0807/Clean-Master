@@ -8,7 +8,7 @@ import type { GameData } from '../types/state';
 import type { RoomResult } from './roomModel';
 import { iso } from './dynamics';
 
-export const TORCH = { objectShare: 0.3, perVisit: 0.22, minRoom: 62, passRep: 0.9, passSat: 8, passLoyal: 8, failSat: 16, failLoyal: 10, failRep: 0.6, failComplaint: 0.6 };
+export const TORCH = { objectShare: 0.3, perVisit: 0.22, minRoom: 62, passRep: 0.3, passSat: 8, passLoyal: 8, failSat: 16, failLoyal: 10, failRep: 0.6, failComplaint: 0.6 };
 /** Ist das Objekt „fordernd“ (kann mit Taschenlampe geprüft werden)? */
 export function torchObject(o: Pick<JobOffer, 'clientName' | 'segment' | 'serviceType'>): boolean {
   const base = o.serviceType === 'PRAXIS_RKI' || o.segment === 'GROSSKONZERN' ? 0.55 : o.segment === 'PRIVAT' ? 0.1 : TORCH.objectShare;

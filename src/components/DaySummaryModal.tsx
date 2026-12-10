@@ -10,7 +10,7 @@ const key = (m: NonNullable<GameData['summary']>) => `${m.fromDay}-${m.toDay}-${
 export default function DaySummaryModal() {
   const m = useGameStore((s) => (s as unknown as GameData).summary); const screen = useUiStore((u) => u.screen);
   const seen = useRef<string | null>(m ? key(m) : null); const [open, setOpen] = useState(false);
-  useEffect(() => { if (!m) return; const k = key(m); if (k === seen.current) return; seen.current = k; if (screen === 'game' && m.shifts >= 3) setOpen(true); }, [m, screen]);
+  useEffect(() => { if (!m) return; const k = key(m); if (k === seen.current) return; seen.current = k; if (screen === 'game' && m.toDay > m.fromDay) setOpen(true); }, [m, screen]);
   if (!open || !m || screen !== 'game') return null;
   const close = () => setOpen(false);
   return (

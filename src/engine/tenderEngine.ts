@@ -20,6 +20,8 @@ import { makeTenderCounter } from './tenderCounter';
 import { optionLoyalty, optionPriceFactor } from './serviceOptions';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
+/** v1.29: voraussichtlicher Monatsverdienst aus den zugewiesenen Verträgen (Grundlage für Minijob-Prämien-Prüfung). */
+export const plannedMonthlyPay = (s: GameData, emp: import('../types/game').Employee): number => s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + estimateHours(c.offer, emp) * (c.offer.frequencyPerWeek === 0 ? 0.3 : c.offer.frequencyPerWeek * 4.3) * emp.hourlyGross, 0);
 export const MINIJOB_LIMIT = 603; // Verdienstgrenze Minijob (Annahme, an einer Stelle anpassbar)
 
 export interface TenderInput {
@@ -71,7 +73,7 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
   if (emp.employmentType === 'MINIJOB') {
     const visitsPerMonth = (o: JobOffer) => (o.frequencyPerWeek === 0 ? 0.3 : o.frequencyPerWeek * 4.3);
     const load = (o: JobOffer) => estimateHours(o, emp) * visitsPerMonth(o) * emp.hourlyGross;
-    const projected = s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + load(c.offer), 0) + load(offer);
+    const projected = s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + load(c.offer), 0) + load(offer) + (emp.monthlyBonus ?? 0); // v1.29: Prämien zählen mit
     if (projected > MINIJOB_LIMIT) return `${emp.name} ist Minijobber (Grenze ${MINIJOB_LIMIT} €/Monat) – geplant wären ca. ${Math.round(projected)} €.`;
   }
   if (a.machineId) {

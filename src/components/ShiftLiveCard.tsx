@@ -55,7 +55,8 @@ export default function ShiftLiveCard() {
                   ⏱ <b>Zeitmangel:</b> {p.neededHours?.toFixed(1)} h nötig, nur {p.budgetHours?.toFixed(1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
                 </div>
               )}
-              {p.torchObject && <div className="mb-2 text-xs text-amber-300" data-testid="torch-hint">🔦 Strenger Kunde: Taschenlampen-Kontrolle möglich – Ecken, Sockelleisten, Sanitär und Fugen müssen sitzen (jeder Raum ≥ 62 %). Bestehen: Ruf +0,9; Durchfallen: Zufriedenheit −16.</div>}
+              {p.torchToday && <div className="mb-1 text-xs font-bold text-rose-300" data-testid="torch-today">🔦 Heute Kontrolle! Dieser Einsatz wird mit der Taschenlampe geprüft.</div>}
+              {p.torchObject && <div className="mb-2 text-xs text-amber-300" data-testid="torch-hint">🔦 Strenger Kunde: Taschenlampen-Kontrolle möglich – Ecken, Sockelleisten, Sanitär und Fugen müssen sitzen (jeder Raum ≥ 62 %). Bestehen: Ruf +0,3; Durchfallen: Zufriedenheit −16.</div>}
               {(p.kitFatigueMult ?? 1) < 1 && <div className="mb-2 text-xs text-emerald-300" data-testid="kit-forecast">🎁 Geräte-Paket im Fahrzeug: Ermüdung {Math.round(((p.kitFatigueMult ?? 1) - 1) * 100)} %, Geräteverschleiß {Math.round(((p.kitWearMult ?? 1) - 1) * 100)} %</div>}
               <LiveOrderPanel p={p} tick={tick} />
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">

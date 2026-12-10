@@ -158,7 +158,8 @@ export function suspend(s: GameData, id: string, days: number, reason: string): 
 export type TerminationKind = 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS' | 'AUFHEBUNG';
 export interface TermOption { kind: TerminationKind; label: string; allowed: boolean; reason: string; days: number; cost: number; notes: string[] }
 const monthlyPay = (e: Employee) => Math.round(e.hourlyGross * Math.max(ECON.guaranteedHours[e.employmentType] ?? 0, e.monthlyHoursWorked, 40));
-export const noticeDays = (e: Employee): number => (e.shiftsWorked < 90 ? 14 : e.shiftsWorked < 360 ? 28 : 56);
+/** v1.29: nach der Probezeit gilt mindestens die gesetzliche Frist von 4 Wochen (§ 622 BGB); Probezeit-Kündigung separat (7 Tage). */
+export const noticeDays = (e: Employee): number => (e.shiftsWorked < 360 ? 28 : 56);
 export const severance = (e: Employee): number => Math.round(e.hourlyGross * 40 * Math.min(4, 0.5 + e.shiftsWorked / 240));
 export function terminationOptions(s: GameData, e: Employee): TermOption[] {
   const member = validMembers(s).includes(e.id); const w = worksOnFire(s, e.id); const grounds = abmahnungen(s, e) >= 2 || evidence(s, e, 'STUNDEN').valid;
@@ -371,11 +372,14 @@ export const courseOptions = (s: GameData, e: Employee): { id: CourseId; label: 
   (Object.keys(COURSES) as CourseId[]).filter((id) => !hasCert(e, COURSES[id].cert)).map((id) => ({ id, label: COURSES[id].label, cost: COURSES[id].cost, days: COURSES[id].days, cert: COURSES[id].cert, err: s.cash < COURSES[id].cost ? 'Kasse reicht nicht' : (s.training ?? []).some((t) => t.empId === e.id && t.courseId === id) ? 'schon gebucht' : null }));
 export { SKILLS, levelOf };
 
-type Fn = (s: GameData, ...a: never[]) => R;
 const TABLE = { course: courseFor, pair: startPair, goal: setGoal, license: grantLicense, discipline, suspend, terminate, employment: changeEmployment, hoursCap: setHoursCap, leave: grantLeave, leaveWish: answerLeaveWish, home: setHome, commute: setCommute, voucher: giveVoucher, workwear: giveWorkwear, praise, mediate, separate, feedback: askFeedback, check: spotCheck } as const;
 export type StaffOpName = keyof typeof TABLE;
+/** v1.29: Argumente je Operation exakt typisiert (ohne den Spielstand) – falsche Reihenfolge ist ein Compile-Fehler. */
+export type StaffOpArgs<K extends StaffOpName> = (typeof TABLE)[K] extends (s: GameData, ...a: infer A) => unknown ? A : never;
 /** Einheitlicher Einstieg für den Store: Operation per Name ausführen (mutiert die übergebene Kopie). */
-export function runStaffOp(s: GameData, op: StaffOpName, ...args: unknown[]): R {
-  const f = TABLE[op] as unknown as Fn | undefined; if (!f) return bad('Unbekannte Aktion.');
-  return (f as unknown as (s: GameData, ...a: unknown[]) => R)(s, ...args);
+export function runStaffOp<K extends StaffOpName>(s: GameData, op: K, ...args: StaffOpArgs<K>): R {
+  const f = TABLE[op] as unknown as ((s: GameData, ...a: unknown[]) => R) | undefined; if (!f) return bad('Unbekannte Aktion.');
+  // Laufzeitschutz (z. B. Aufruf aus Alt-Code/Konsole): keine NaN/Infinity als Zahl
+  if ((args as unknown[]).some((x) => typeof x === 'number' && !Number.isFinite(x))) return bad('Ungültige Zahl.');
+  return f(s, ...(args as unknown[]));
 }

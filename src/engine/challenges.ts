@@ -12,6 +12,7 @@ import { iso } from './dynamics';
 import { book } from './ledger';
 import { noteChronicle } from './retro';
 import { absentOf } from './absence';
+import { spendArea, areaCheck } from './spend';
 
 export type ChallengeId = 'PRUEFWELLE' | 'PERSONALMANGEL' | 'MATERIAL' | 'SPITZE';
 export interface ChallengeRun { id: ChallengeId; start: number; end: number; offerUntil: number; status: 'OFFER' | 'RUN' | 'WON' | 'LOST' | 'SKIPPED'; complaints: number; chem: number; cap?: number; sick?: string[]; result?: string; reward?: number }
@@ -20,16 +21,16 @@ export const initialChallenge = (): ChallengeState => ({ history: [], lastEnd: 0
 export const CH = { from: 20, gap: 21, offerDays: 3, length: 7, pOffer: 0.12, penalty: 120 };
 export const CHALLENGE_INFO: Record<ChallengeId, { icon: string; label: string; plain: string; rules: string[]; goal: string; reward: string }> = {
   PRUEFWELLE: { icon: '🔎', label: 'Welle von Qualitätsprüfungen', plain: 'Mehrere Kunden prüfen gleichzeitig streng nach.', rules: ['Beschwerderisiko ×1,5 (7 Tage)'], goal: 'Keine neue Beschwerde und Ø Zufriedenheit ≥ 70 %.', reward: '+350 € und Ruf +2 (sonst Ruf −1)' },
-  PERSONALMANGEL: { icon: '🤒', label: 'Kadermangel in der Hochsaison', plain: 'Eine Krankheitswelle legt 1–2 Kräfte lahm, dafür zahlen Kunden Aufpreise.', rules: ['1–2 Kräfte fallen 5 Tage aus', 'Rechnungen +15 %'], goal: 'Kein Objekt fällt unter 50 % Zufriedenheit.', reward: '+200 € und Ruf +1,5 (sonst Ruf −1)' },
-  SPITZE: { icon: '🍂', label: 'Saison-Spitze', plain: 'Der Saison-Höhepunkt: mehr Schmutz, Eilaufträge und knappe Stunden – dafür zahlen Kunden deutlich mehr.', rules: ['Chemie-Verbrauch ×1,2, Einsätze ca. 6 % länger', 'Rechnungen +25 %, Beschwerderisiko ×1,2', 'Eine Kraft fehlt 3 Tage (ab 3 Mitarbeitern)', 'Chemie-Obergrenze'], goal: 'Keine Beschwerde, unter dem Chemie-Limit, Ø Zufriedenheit ≥ 65 %', reward: '+450 € und Ruf +2,5 (bei Fehlschlag −150 € und Ruf −1,5)' },
-  MATERIAL: { icon: '🧴', label: 'Materialsparwoche', plain: 'Lieferengpass: Chemie ist knapp, der Großkunde zahlt besser.', rules: ['Harte Chemie-Obergrenze', 'Rechnungen +12 %'], goal: 'Chemie-Verbrauch unter dem Limit bleiben.', reward: '+250 € (bei Überschreitung Vertragsstrafe 120 € und Ruf −0,5)' },
+  PERSONALMANGEL: { icon: '🤒', label: 'Kadermangel in der Hochsaison', plain: 'Eine Krankheitswelle legt 1–2 Kräfte lahm, dafür zahlen Kunden Aufpreise.', rules: ['1–2 Kräfte fallen 5 Tage aus', 'Rechnungen +10 %'], goal: 'Kein Objekt fällt unter 50 % Zufriedenheit.', reward: '+200 € und Ruf +1,5 (sonst Ruf −1)' },
+  SPITZE: { icon: '🍂', label: 'Saison-Spitze', plain: 'Der Saison-Höhepunkt: mehr Schmutz, Eilaufträge und knappe Stunden – dafür zahlen Kunden deutlich mehr.', rules: ['Chemie-Verbrauch ×1,2, Einsätze ca. 6 % länger', 'Rechnungen +15 %, Beschwerderisiko ×1,2', 'Eine Kraft fehlt 3 Tage (ab 3 Mitarbeitern)', 'Chemie-Obergrenze'], goal: 'Keine Beschwerde, unter dem Chemie-Limit, Ø Zufriedenheit ≥ 65 %', reward: '+450 € und Ruf +2,5 (bei Fehlschlag −150 € und Ruf −1,5)' },
+  MATERIAL: { icon: '🧴', label: 'Materialsparwoche', plain: 'Lieferengpass: Chemie ist knapp, der Großkunde zahlt besser.', rules: ['Harte Chemie-Obergrenze', 'Rechnungen +8 %'], goal: 'Chemie-Verbrauch unter dem Limit bleiben.', reward: '+250 € (bei Überschreitung Vertragsstrafe 120 € und Ruf −0,5)' },
 };
 export const challengeOf = (s: Pick<GameData, 'challenge'>): ChallengeState => s.challenge ?? initialChallenge();
 export const activeChallenge = (s: Pick<GameData, 'challenge'>): ChallengeRun | undefined => (s.challenge?.current?.status === 'RUN' ? s.challenge.current : undefined);
 export interface ChMods { complaint: number; pay: number }
 export function challengeMods(s: Pick<GameData, 'challenge'>): ChMods {
   const c = activeChallenge(s); if (!c) return { complaint: 1, pay: 1 };
-  return c.id === 'SPITZE' ? { complaint: 1.2, pay: 1.25 } : c.id === 'PRUEFWELLE' ? { complaint: 1.5, pay: 1 } : c.id === 'PERSONALMANGEL' ? { complaint: 1, pay: 1.15 } : { complaint: 1, pay: 1.12 };
+  return c.id === 'SPITZE' ? { complaint: 1.2, pay: 1.15 } : c.id === 'PRUEFWELLE' ? { complaint: 1.5, pay: 1 } : c.id === 'PERSONALMANGEL' ? { complaint: 1, pay: 1.1 } : { complaint: 1, pay: 1.08 };
 }
 export function challengeNote(s: Pick<GameData, 'challenge'>, what: 'COMPLAINT' | 'CHEM', n = 1): void {
   const c = activeChallenge(s); if (!c) return; if (what === 'COMPLAINT') c.complaints += 1; else c.chem = Math.round((c.chem + n) * 100) / 100;
@@ -76,8 +77,8 @@ function finish(s: GameData, C: ChallengeState, cur: ChallengeRun, log: Log): vo
   let ok = false; let reward = 0; let text = '';
   if (cur.id === 'PRUEFWELLE') { ok = cur.complaints === 0 && avg >= 70; if (ok) { reward = 350; s.reputation = Math.min(100, s.reputation + 2); } else s.reputation = Math.max(0, s.reputation - 1); text = ok ? 'Alle Prüfungen bestanden.' : `${cur.complaints} Beschwerde(n), Ø Zufriedenheit ${Math.round(avg)} %.`; }
   else if (cur.id === 'PERSONALMANGEL') { const low = s.contracts.filter((c) => c.satisfaction < 50).length; ok = low === 0 && s.contracts.length > 0; if (ok) { reward = 200; s.reputation = Math.min(100, s.reputation + 1.5); } else s.reputation = Math.max(0, s.reputation - 1); text = ok ? 'Plan trotz Ausfällen gehalten.' : `${low} Objekt(e) unter 50 % Zufriedenheit.`; }
-  else if (cur.id === 'SPITZE') { ok = cur.complaints === 0 && cur.chem <= (cur.cap ?? Infinity) && avg >= 65; if (ok) { reward = 450; s.reputation = Math.min(100, s.reputation + 2.5); } else { s.cash -= 150; book(s, 'EVENTS', -150, 'Spitzenlast: Vertragsstrafen/Nacharbeit'); s.reputation = Math.max(0, s.reputation - 1.5); } text = ok ? 'Saison-Spitze ohne Ausfälle gemeistert.' : `${cur.complaints} Beschwerde(n), Chemie ${cur.chem.toFixed(1)}/${cur.cap ?? 0} L, Ø Zufriedenheit ${Math.round(avg)} %.`; }
-  else { ok = cur.chem <= (cur.cap ?? Infinity); if (ok) reward = 250; else { s.cash -= CH.penalty; book(s, 'EVENTS', -CH.penalty, 'Vertragsstrafe Materialsparwoche'); s.reputation = Math.max(0, s.reputation - 0.5); } text = `Verbrauch ${cur.chem.toFixed(1)} L von ${cur.cap ?? 0} L.`; }
+  else if (cur.id === 'SPITZE') { ok = cur.complaints === 0 && cur.chem <= (cur.cap ?? Infinity) && avg >= 65; if (ok) { reward = 450; s.reputation = Math.min(100, s.reputation + 2.5); } else { spendArea(s, 150, 'EVENTS', 'Spitzenlast: Vertragsstrafen/Nacharbeit'); s.reputation = Math.max(0, s.reputation - 1.5); } text = ok ? 'Saison-Spitze ohne Ausfälle gemeistert.' : `${cur.complaints} Beschwerde(n), Chemie ${cur.chem.toFixed(1)}/${cur.cap ?? 0} L, Ø Zufriedenheit ${Math.round(avg)} %.`; }
+  else { ok = cur.chem <= (cur.cap ?? Infinity); if (ok) reward = 250; else { spendArea(s, CH.penalty, 'EVENTS', 'Vertragsstrafe Materialsparwoche'); s.reputation = Math.max(0, s.reputation - 0.5); } text = `Verbrauch ${cur.chem.toFixed(1)} L von ${cur.cap ?? 0} L.`; }
   if (reward) { s.cash += reward; book(s, 'BONUS', reward, `Herausforderung: ${CHALLENGE_INFO[cur.id].label}`); }
   if (s.boss) s.boss.trust = Math.max(0, Math.min(100, s.boss.trust + (ok ? 3 : -3)));
   cur.status = ok ? 'WON' : 'LOST'; cur.result = text; cur.reward = reward; if (ok) C.won += 1; else C.lost += 1; C.history.push(cur); C.history = C.history.slice(-12); C.current = undefined; C.lastEnd = s.day;

@@ -6,11 +6,11 @@ import type { Employee, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
 import { SKILLS, SKILL_INFO, ceilXp, ensureSkills } from '../engine/skills';
 import { COURSES } from '../engine/training';
-import { absenceOf, abmahnungen, conflictsOf, courseOptions, employmentPreview, evidence, goalCheck, homeContract, isApart, leaveCheck, licenseCheck, noticeDays, OPS, pairCheck, REASON_LABEL, severance, terminationOptions, type AbmahnReason, type EmpType, type StaffOpName } from '../engine/staffOps';
+import { absenceOf, abmahnungen, conflictsOf, courseOptions, employmentPreview, evidence, goalCheck, homeContract, isApart, leaveCheck, licenseCheck, noticeDays, OPS, pairCheck, REASON_LABEL, severance, terminationOptions, type AbmahnReason, type EmpType, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import { canMentor } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
 
-export type Run = (op: StaffOpName, ...args: unknown[]) => void;
+export type Run = <K extends StaffOpName>(op: K, ...args: StaffOpArgs<K>) => void;
 const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 const H = ({ children }: { children: React.ReactNode }) => <b className="text-slate-100">{children}</b>;
 const Sec = ({ label, testid, children }: { label: string; testid?: string; children: React.ReactNode }) => <section aria-label={label} data-testid={testid} className="space-y-1">{children}</section>;

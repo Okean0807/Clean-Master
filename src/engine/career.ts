@@ -9,6 +9,7 @@ import { postMessage } from './commsCore';
 import { MINIJOB_LIMIT } from './tenderEngine';
 import { ensureSkills, skillLevel, skillPremium, SKILLS, SKILL_INFO } from './skills';
 import { clamp, type Rng } from './rng';
+import { spendArea, areaCheck } from './spend';
 
 export const CAREER = { raiseMin: 0.6, wishCooldown: 45, wishWait: 14, raiseFee: 20, roleFee: 60, minShifts: 30 };
 export const ROLE_INFO: Record<StaffRole, { icon: string; label: string; premium: number; plain: string; effects: string[] }> = {
@@ -35,10 +36,10 @@ export function raiseCheck(s: GameData, e: Employee, amount: number): string | n
 export function giveRaise(s: GameData, id: string, amount?: number): { ok: boolean; message: string } {
   const e = s.employees.find((x) => x.id === id); if (!e) return { ok: false, message: 'Mitarbeiter nicht gefunden.' };
   const sk = ensureSkills(e); const gap = wageGap(e); const a = Math.round((amount ?? gap) * 20) / 20;
-  const err = raiseCheck(s, e, a); if (err) return { ok: false, message: err };
+  const err = raiseCheck(s, e, a) ?? areaCheck(s, CAREER.raiseFee); if (err) return { ok: false, message: err };
   e.hourlyGross = Math.round((e.hourlyGross + a) * 100) / 100; sk.paid = skillPremium(sk);
   const gen = a > gap + 0.2; e.loyalty = clamp(e.loyalty + (gen ? 10 : 6), 0, 100); e.morale = clamp(e.morale + 4, 0, 100); e.raiseWish = undefined; e.lastRaiseDay = s.day;
-  s.cash -= CAREER.raiseFee; book(s, 'HR', -CAREER.raiseFee, `Vertragsänderung ${e.name}: +${eur2(a)}/h`);
+  spendArea(s, CAREER.raiseFee, 'HR', `Vertragsänderung ${e.name}: +${eur2(a)}/h`);
   logTo(e, s.day, `Lohn +${eur2(a)}/h → ${eur2(e.hourlyGross)}/h (Erfahrung)`);
   return { ok: true, message: `${e.name}: +${eur2(a)}/h (jetzt ${eur2(e.hourlyGross)}/h), Treue +${gen ? 10 : 6}. Vertragsänderung ${CAREER.raiseFee} €.` };
 }
@@ -61,11 +62,12 @@ export function changeRole(s: GameData, id: string, role: StaffRole | null): { o
   if (role === e.role || (role === null && !e.role)) return { ok: false, message: 'Keine Änderung.' };
   if (role) { const req = roleReqs(e, role); if (req.length) return { ok: false, message: `Noch nicht möglich: ${req[0]}` }; }
   if (s.cash < CAREER.roleFee) return { ok: false, message: `Kasse reicht nicht (${CAREER.roleFee} € Vertragsänderung).` };
+  { const ae = areaCheck(s, CAREER.roleFee); if (ae) return { ok: false, message: ae }; }
   const delta = (role ? ROLE_INFO[role].premium : 0) - (e.role ? ROLE_INFO[e.role].premium : 0);
   if (delta > 0 && e.employmentType === 'MINIJOB') return { ok: false, message: 'Minijob-Grenze – erst Teilzeit/Vollzeit.' };
   const old = e.role; e.role = role ?? undefined; e.hourlyGross = Math.round(Math.max(0, e.hourlyGross + delta) * 100) / 100;
   if (role) { e.loyalty = clamp(e.loyalty + 8, 0, 100); e.morale = clamp(e.morale + 6, 0, 100); }
-  s.cash -= CAREER.roleFee; book(s, 'HR', -CAREER.roleFee, `Positionswechsel ${e.name}: ${role ? ROLE_INFO[role].label : 'Rolle abgegeben'}`);
+  spendArea(s, CAREER.roleFee, 'HR', `Positionswechsel ${e.name}: ${role ? ROLE_INFO[role].label : 'Rolle abgegeben'}`);
   logTo(e, s.day, `${role ? `Neue Position: ${ROLE_INFO[role].label}` : `Position „${old ? ROLE_INFO[old].label : ''}“ abgegeben`}${delta ? ` (Lohn ${delta > 0 ? '+' : '−'}${eur2(Math.abs(delta))}/h)` : ''}`);
   return { ok: true, message: role ? `${e.name} ist jetzt ${ROLE_INFO[role].label}${delta ? ` (+${eur2(delta)}/h)` : ''}. Vertragsänderung ${CAREER.roleFee} €.` : `${e.name} gibt die Position ab.` };
 }

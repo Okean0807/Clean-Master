@@ -8,7 +8,7 @@ import type { CertificateType, Employee, JobOffer, SkillId } from '../types/game
 import type { GameData } from '../types/state';
 import { book } from './ledger';
 import { bossAllows } from './hardcore';
-import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
+import { MINIJOB_LIMIT, validateAssignment, plannedMonthlyPay } from './tenderEngine';
 import { bondOf, chemistry, workingNow } from './crew';
 import { SKILLS, SKILL_INFO, jobSkills, skillFx, skillLevel, isSpec, revealApt, topSkill, ensureSkills, APT_LABEL } from './skills';
 import { raiseCheck, wageGap } from './career';
@@ -128,7 +128,7 @@ export function bonusCheck(s: GameData, e: Employee, amount: number): string | n
   if (e.employmentType === 'INHABER') return 'Der Inhaber zahlt sich keine Prämie (siehe Privatentnahme).';
   if (!(amount >= HUB.bonusMin) || amount > HUB.bonusMax) return `Prämie zwischen ${HUB.bonusMin} und ${HUB.bonusMax} € wählen.`;
   if (s.cash < amount) return 'Kasse reicht nicht.';
-  if (e.employmentType === 'MINIJOB' && e.monthlyEarningsGross + (e.monthlyBonus ?? 0) + amount > MINIJOB_LIMIT) return `Minijob-Grenze (${MINIJOB_LIMIT} €) würde überschritten.`;
+  if (e.employmentType === 'MINIJOB' && Math.max(e.monthlyEarningsGross, plannedMonthlyPay(s, e)) + (e.monthlyBonus ?? 0) + amount > MINIJOB_LIMIT) return `Minijob-Grenze (${MINIJOB_LIMIT} €) würde überschritten.`;
   const b = bossAllows(s, amount); if (!b.ok) return b.message;
   return null;
 }

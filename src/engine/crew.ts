@@ -9,6 +9,7 @@ import { postMessage, type Message } from './commsCore';
 import { bookCourse, bestStart, courseAdvice, COURSES, trainingOf } from './training';
 import { book } from './ledger';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
+import { spendArea, areaCheck } from './spend';
 
 export interface ShiftSwap { id: string; day: number; shift: ShiftType; empId: string; subId: string; contractId: string }
 export interface CrewState { bonds: Record<string, number>; noted: string[]; swaps: ShiftSwap[]; lastChat: number; /** v1.23 getrennte Paare (pairKey) */ apart?: string[] }
@@ -153,7 +154,7 @@ export function resolveTeam(s: GameData, m: Message, action: string, r: Rng): { 
     if (action === 'talk') { s.crew.bonds[k] = clamp((s.crew.bonds[k] ?? 0) + 20, -100, 100); return { ok: true, message: 'Aussprache geführt: Bindung +20.' }; }
     if (action === 'mediate') {
       if (s.cash < MEDIATION_COST) return { ok: false, message: 'Nicht genug Geld für die Mediation.' };
-      s.cash -= MEDIATION_COST; book(s, 'EVENTS', -MEDIATION_COST, 'Mediation im Team');
+      spendArea(s, MEDIATION_COST, 'EVENTS', 'Mediation im Team');
       s.crew.bonds[k] = clamp((s.crew.bonds[k] ?? 0) + 40, -100, 100); bump(A, 2); bump(B, 2); return { ok: true, message: `Mediation (${MEDIATION_COST} €): Bindung +40, Moral +2.` };
     }
     s.teamClimate = clamp(s.teamClimate - 2, 0, 100); return { ok: true, message: 'Ausgesessen: Betriebsklima −2.' };

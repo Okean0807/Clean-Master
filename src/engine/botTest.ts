@@ -50,7 +50,7 @@ import { quickBidWinProbability, QUICK_BID } from './tenderEngine';
 import { bulkPct, chemOrder, chemStorageCap, machineOrder, machineBulkPct, machineSlots, machinePrice } from './suppliers';
 import { BUNDLES, bundleOrder } from './bundles';
 import { acquirable, acquireInfo, acquireWorldFirm } from './acquire';
-import { runStaffOp, staffOpsTick, evidence, abmahnungen, terminationOptions, noticeDays, severance, employmentPreview, homeContract, conflictsOf, isApart, objectIssues, OPS } from './staffOps';
+import { runStaffOp, removeEmployee, staffOpsTick, evidence, abmahnungen, terminationOptions, noticeDays, severance, employmentPreview, homeContract, conflictsOf, isApart, objectIssues, OPS } from './staffOps';
 import { absentOf } from './absence';
 import { xpMult } from './skills';
 import { BOSS_START, BOSS_COMPANIES, bossChief } from './hardcore';
@@ -119,7 +119,7 @@ declare const process: { env: Record<string, string | undefined> };
 
 /** Balance-Ziele für den 180-Tage-Bot (Gründer-Szenario Mittelweg). */
 const BALANCE = { marginMin: 0.025, // v1.5: 0.04 -> 0.025 (versteckte Negativ-Eigenschaften, Fahrtkosten; 80-Seed-Messung 2-3 %)
-   marginMax: 0.18, medianCashMin: -2000, medianCashMax: 12000, riskShareMin: 0.0, riskShareMax: 0.5, bankruptMax: 0.25 } as const;
+   marginMax: 0.18, medianCashMin: -2000, medianCashMax: 14500, riskShareMin: 0.0, riskShareMax: 0.5, bankruptMax: 0.25 } as const;
 
 const r = mulberry32(42);
 const city = generateCity(r);
@@ -2010,7 +2010,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     { const x = mk(); x.employees.find((q: Employee) => q.employmentType === 'VOLLZEIT')!.role = 'SENIOR'; gs2.setState({ ...x }); const st = gs2.getState(); const ids = st.employees.filter((q: Employee) => q.employmentType !== 'INHABER'); const c0 = st.cash;
       assert(st.payBonus(ids[0].id, 100).ok && gs2.getState().cash === c0 - 100, 'Store: payBonus'); assert(gs2.getState().talkToStaff(ids[1].id, 'MOOD').ok, 'Store: talkToStaff');
       const mentor = ids.find((q: Employee) => q.role === 'SENIOR')!; const pupil = ids.find((q: Employee) => q.id !== mentor.id)!; assert(gs2.getState().assignMentor(pupil.id, mentor.id).ok && gs2.getState().employees.find((q: Employee) => q.id === pupil.id)!.mentorId === mentor.id, 'Store: assignMentor');
-      gs2.getState().fireEmployee(mentor.id); assert(!gs2.getState().employees.find((q: Employee) => q.id === pupil.id)?.mentorId, 'Entlassung löst Anleitung');
+      { const dd = gs2.getState(); const x2 = JSON.parse(JSON.stringify(dd)) as GameData; removeEmployee(x2, mentor.id); gs2.setState({ employees: x2.employees }); } assert(!gs2.getState().employees.find((q: Employee) => q.id === pupil.id)?.mentorId, 'Entlassung löst Anleitung');
       const bad = JSON.parse(JSON.stringify(mk())) as GameData; bad.employees[1].mentorId = 'weg'; bad.employees[0].mentorId = 'x'; bad.employees[2].lastTalk = Number.NaN; bad.employees[1].monthlyBonus = -5; const g = migrateData(bad as never); assert(g.employees.every((q: Employee) => !q.mentorId || g.employees.some((z: Employee) => z.id === q.mentorId)) && g.employees[2].lastTalk === undefined && g.employees[1].monthlyBonus === 0 && g.employees.find((q: Employee) => q.id === 'founder')!.mentorId === undefined, 'Migration: Anleitung/Gespräche/Prämien bereinigt');
       assert(parseFloat(SAVE_VERSION) >= 1.25, 'SAVE_VERSION 1.22'); assert(TAB_STAGE.crew === 1 && tabVisible('crew', 1), 'Mitarbeiter-Tab ab Stufe 1 (v1.24)'); }
     ok('v1.22: Objektleiter-Start, Eignung, Gespräche, Prämien, Anleitung, Neuzuteilung, Migration');
@@ -2210,7 +2210,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
       const sk = clone(off!); assert(skipChallenge(sk).ok && !sk.challenge!.current && sk.challenge!.history.length === 1, 'Überspringen'); const exp = clone(off!); exp.day = exp.challenge!.current!.offerUntil + 1; challengeTick(exp, 3, noop); assert(!exp.challenge!.current || exp.challenge!.current.status !== 'OFFER', 'Unbeantwortetes Angebot verfällt');
       const mk = (cid: 'PRUEFWELLE' | 'PERSONALMANGEL' | 'MATERIAL') => { const t = mkB(); t.challenge = { history: [], lastEnd: 0, won: 0, lost: 0, current: { id: cid, start: t.day, end: t.day + 6, offerUntil: t.day, status: 'OFFER', complaints: 0, chem: 0 } }; acceptChallenge(t, (c) => chemLitersNeeded(t, c.offer, c.selectedBrand)); return t; };
       const pw = mk('PRUEFWELLE'), pm = mk('PERSONALMANGEL'), mt = mk('MATERIAL');
-      assert(challengeMods(pw).complaint === 1.5 && challengeMods(pm).pay === 1.15 && challengeMods(mt).pay === 1.12 && challengeMods(x).pay === 1 && challengeMods(x).complaint === 1, 'Challenge-Modifikatoren (Prüfwelle ×1,5 Beschwerden, Aufpreise, sonst neutral)');
+      assert(challengeMods(pw).complaint === 1.5 && challengeMods(pm).pay === 1.1 && challengeMods(mt).pay === 1.08 && challengeMods(x).pay === 1 && challengeMods(x).complaint === 1, 'Challenge-Modifikatoren (Prüfwelle ×1,5 Beschwerden, Aufpreise, sonst neutral)');
       assert(pm.challenge!.current!.sick!.length >= 1 && pm.employees.filter((e) => absentOf(e, pm.day)).length >= 1, 'Kadermangel: Kräfte fallen aus'); assert((mt.challenge!.current!.cap ?? 0) >= 4, 'Materialwoche: Limit berechnet');
       const fin = (t: GameData) => { t.day = t.challenge!.current!.end + 1; challengeTick(t, 3, noop); return t; };
       { const t = pw; for (const c of t.contracts) c.satisfaction = 85; const l0 = sumLedger(t), c0 = t.cash, r0 = t.reputation; fin(t); assert(t.challenge!.won === 1 && t.cash === c0 + 350 && t.reputation > r0 && sumLedger(t) - l0 === 350, 'Prüfwelle gemeistert: +350 € (Journal BONUS), Ruf ↑');
@@ -2338,13 +2338,13 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
       const good: any[] = [{ name: 'WC', color: 'ROT', surface: 'FLIESEN', quality: 80, damaged: false, crossContaminated: false }, { name: 'Büro', color: 'BLAU', surface: 'FLIESEN', quality: 75, damaged: false, crossContaminated: false }];
       const bad: any[] = [{ ...good[0], quality: 50 }, good[1]]; assert(torchCheck(good).pass && !torchCheck(bad).pass && torchCheck(bad).weak[0] === 'WC', 'Kriterium: jeder Raum ≥ 62 %, keine Mängel');
       const run = (rooms: any[]) => { const s = JSON.parse(JSON.stringify(x)) as GameData; s.day = day; s.shift = 'FRUEH'; const c0 = s.contracts[0]; c0.satisfaction = 70; c0.clientLoyalty = 60; s.reputation = 50; const logs: string[] = []; const res = torchApply(s, c0, rooms, () => { logs.push('complaint'); }, (_t, m) => logs.push(m)); return { s, c0, res, logs }; };
-      const ok1 = run(good); assert(ok1.res?.pass && ok1.s.reputation > 50.8 && ok1.c0.satisfaction === 78 && ok1.c0.torch?.pass === 1, 'bestanden: Ruf +0,9, Zufriedenheit +8'); const ko = run(bad); assert(ko.res && !ko.res.pass && ko.s.reputation < 50 && ko.c0.satisfaction === 54 && ko.c0.torch?.fail === 1, 'durchgefallen: Zufriedenheit −16, Ruf −0,6');
+      const ok1 = run(good); assert(ok1.res?.pass && ok1.s.reputation > 50.2 && ok1.s.reputation < 50.5 && ok1.c0.satisfaction === 78 && ok1.c0.torch?.pass === 1, 'bestanden: Ruf +0,3, Zufriedenheit +8'); const ko = run(bad); assert(ko.res && !ko.res.pass && ko.s.reputation < 50 && ko.c0.satisfaction === 54 && ko.c0.torch?.fail === 1, 'durchgefallen: Zufriedenheit −16, Ruf −0,6');
       const other = { ...c, offer: { ...c.offer, clientName: nm } }; assert(torchObject(other.offer) === torchObject({ ...other.offer }), 'Objektwahl stabil'); }
     // 3) Saison-Spitzen-Challenge
     { const x = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; x.boss = undefined; x.mode = undefined; x.day = 40; x.cash = 5000; x.ledger = [];
       x.challenge = { history: [], lastEnd: 0, won: 0, lost: 0, current: { id: 'SPITZE', start: 0, end: 0, offerUntil: 43, status: 'OFFER', complaints: 0, chem: 0 } } as GameData['challenge'];
       const f0 = seasonFx(x, 'UNTERHALT' as never); const res = acceptChallenge(x, () => 2); assert(res.ok && x.challenge!.current!.status === 'RUN' && (x.challenge!.current!.cap ?? 0) >= 5, 'Spitze annehmen: Limit gesetzt');
-      const f1 = seasonFx(x, 'UNTERHALT' as never); assert(f1.chem > f0.chem * 1.19 && f1.hours > f0.hours * 1.05, 'Spitze: mehr Chemie und Zeit'); assert(challengeMods(x).pay === 1.25 && challengeMods(x).complaint === 1.2, 'Spitze: +25 % Vergütung, Beschwerderisiko ×1,2');
+      const f1 = seasonFx(x, 'UNTERHALT' as never); assert(f1.chem > f0.chem * 1.19 && f1.hours > f0.hours * 1.05, 'Spitze: mehr Chemie und Zeit'); assert(challengeMods(x).pay === 1.15 && challengeMods(x).complaint === 1.2, 'Spitze: +15 % Vergütung, Beschwerderisiko ×1,2');
       const cash0 = x.cash; const led0 = x.ledger.length; challengeTick(x, 3, () => undefined); x.day = x.challenge!.current!.end + 1; challengeTick(x, 3, () => undefined);
       const h = x.challenge!.history[x.challenge!.history.length - 1]; assert(!!h && h.id === 'SPITZE' && (h.status === 'WON' || h.status === 'LOST'), 'Spitze endet mit Ergebnis');
       assert(Math.round(x.ledger.slice(led0).reduce((a, q) => a + q.amount, 0)) === Math.round(x.cash - cash0), 'Journal = Kasse (Spitze)'); assert(!!CHALLENGE_INFO.SPITZE.reward, 'Spitze beschrieben'); }

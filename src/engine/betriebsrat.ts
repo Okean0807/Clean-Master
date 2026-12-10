@@ -13,6 +13,7 @@ import { postMessage, channelOpen, type Message, type MsgAction } from './commsC
 import { stageOf } from './stage';
 import { chance, clamp, type Rng } from './rng';
 import { hashStr } from './people';
+import { spendArea, areaCheck } from './spend';
 
 export interface WorksState {
   status: 'KEINER' | 'INITIATIVE' | 'WAHL' | 'AKTIV'; electionDay: number | null; members: string[]; startedDay: number | null;
@@ -75,7 +76,7 @@ export function worksOnFire(s: Pick<GameData, 'works' | 'employees'>, empId: str
 type Log = (t: 'INFO' | 'SUCCESS' | 'WARNING' | 'DANGER', x: string) => void;
 const A = (id: string, label: string, hint: string, tone: MsgAction['tone']): MsgAction => ({ id, label, hint, tone });
 const note = (s: GameData, text: string) => { const w = worksOf(s); w.history = [{ day: s.day, text }, ...w.history].slice(0, 12); };
-const pay = (s: GameData, amount: number, label: string) => { s.cash -= amount; worksOf(s).spent += amount; book(s, 'WORKS', -amount, label); };
+const pay = (s: GameData, amount: number, label: string) => { spendArea(s, amount, 'WORKS', label); worksOf(s).spent += amount; };
 
 export function worksTick(s: GameData, r: Rng, log: Log) {
   const w = s.works = worksOf(s);
