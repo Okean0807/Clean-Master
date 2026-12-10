@@ -54,3 +54,5 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 /* Diorama (Stadtplan) */
 .diorama { touch-action: pan-y; cursor: grab; }
 .diorama:active { cursor: grabbing; }
+.diorama{background:radial-gradient(ellipse at 50% 40%,#f6f9fc 0%,#e3ebf3 70%,#d5e0ea 100%);border:1px solid rgba(0,0,0,.06);cursor:grab}
+.diorama:active{cursor:grabbing}

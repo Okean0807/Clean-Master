@@ -4,6 +4,7 @@ import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { SHIFTS, DAYS_PER_MONTH } from '../engine/simulation';
 import { SERVICES } from '../data/catalog';
 import { MINIJOB_LIMIT } from '../engine/tenderEngine';
+import { CityDiorama } from './CityDiorama';
 import { conflicts, districtLayout, tourCompare, weekGrid } from '../engine/routing';
 import type { ActiveContract, ShiftType } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
@@ -29,9 +30,11 @@ function statusOf(c: ActiveContract, hasEmp: boolean): { tone: 'red' | 'amber' |
 
 function MapPanel() {
   const s = useGameStore();
+  const setTab = useUiStore((u) => u.setTab);
   const [wd, setWd] = useState(s.day % 7);
   const [shift, setShift] = useState<ShiftType>(s.shift);
   const [sel, setSel] = useState<string | null>(null);
+  const [view, setView] = useState<'dio' | 'flat'>('dio');
   const layout = useMemo(() => districtLayout(s), [s.setup, s.hq]);
   const cmp = useGameMemo(s, () => tourCompare(s, wd, shift), [wd, shift]);
   const tour = s.routeMode === 'MANUAL' ? cmp.manual : cmp.auto;
@@ -53,7 +56,12 @@ function MapPanel() {
           <span className="mx-1 w-px bg-slate-800" />
           {SHIFTS.map((sh) => <button key={sh} aria-pressed={shift === sh} onClick={() => setShift(sh)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${shift === sh ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🚐 {TOUR_NO[sh]}</button>)}
         </div>
-        <svg viewBox="0 0 100 100" role="img" aria-label="Stadtplan mit Stadtteilen und Objekten" className="aspect-square w-full max-h-[70vh] rounded-xl border border-slate-800 bg-slate-950 sm:aspect-[4/3]">
+        <div className="mb-2 flex gap-1.5 text-xs">
+          <button data-testid="view-dio" aria-pressed={view === 'dio'} onClick={() => setView('dio')} className={`min-h-[32px] rounded-md px-2 ring-1 ${view === 'dio' ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🏙 Diorama</button>
+          <button data-testid="view-flat" aria-pressed={view === 'flat'} onClick={() => setView('flat')} className={`min-h-[32px] rounded-md px-2 ring-1 ${view === 'flat' ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🗺 Karte</button>
+        </div>
+        {view === 'dio' && <CityDiorama layout={layout} contracts={s.contracts} fleet={s.fleet} premise={s.hq?.premiseType ?? 'HOMEOFFICE_GARAGE'} selected={sel} onSelect={(id) => setSel(id === sel ? null : id)} onHq={() => setTab('st_chem')} onContract={(c) => setSel(c.offer.districtId)} statusOf={(c) => statusOf(c, !!emp(c.assignedEmployeeId))} />}
+        <svg style={{ display: view === 'dio' ? 'none' : undefined }} viewBox="0 0 100 100" role="img" aria-label="Stadtplan mit Stadtteilen und Objekten" className="aspect-square w-full max-h-[70vh] rounded-xl border border-slate-800 bg-slate-950 sm:aspect-[4/3]">
           {layout.filter((l) => !l.isHq).map((l) => <line key={l.id} x1="50" y1="50" x2={l.x} y2={l.y} stroke="#334155" strokeWidth="0.3" strokeDasharray="1 1.5" />)}
           {tour.order.length > 0 && <polyline points={path.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#38bdf8" strokeWidth="0.8" strokeDasharray="2 1.2" opacity="0.9" />}
           {layout.map((l) => {
