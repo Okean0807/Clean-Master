@@ -33,17 +33,17 @@ export function CityMapL1({ layout, districts, contracts, offersIn, premise, tou
       {layout.map((l) => {
         const d = districts.find((x) => x.id === l.id); const cs = contracts.filter((c) => c.offer.districtId === l.id); const off = offersIn(l.id);
         const tint = l.isHq ? { fill: '#fff1c9', stroke: '#e8a21b' } : TINT[d?.incomeClass ?? 'BUERGERLICH'];
-        const w = 23, h = 16; const x = Math.max(1, Math.min(99 - w, l.x - w / 2)), y = Math.max(1, Math.min(99 - h, l.y - h / 2));
+        const w = 21, h = 15; const x = Math.max(1, Math.min(99 - w, l.x - w / 2)), y = Math.max(1, Math.min(99 - h, l.y - h / 2));
         return (
           <g key={l.id} onClick={() => onOpen(l.id)} className="cursor-pointer" role="button" tabIndex={0} aria-label={`${l.name}: ${cs.length} Objekte${l.isHq ? ', Firmensitz' : ''}`} data-testid={`map-d-${l.id}`} onKeyDown={(e) => e.key === 'Enter' && onOpen(l.id)}>
             <rect x={x} y={y + 0.8} width={w} height={h} rx="2.4" fill="#0f172a" opacity=".12" />
             <rect x={x} y={y} width={w} height={h} rx="2.4" fill={tint.fill} stroke={selected === l.id ? '#1d4ed8' : tint.stroke} strokeWidth={selected === l.id ? 1.2 : 0.7} />
-            {l.isHq && <image href={spriteUrl(HQ_BY_PREMISE[premise] ?? 'hq_1_garage')} x={x + w - 11} y={y - 4} width="12" height="12" />}
-            <text x={x + 1.6} y={y + 4.2} fontSize="2.9" fontWeight="700" fill="#1e293b">{cut(l.name, l.isHq ? 11 : 15)}</text>
-            <text x={x + 1.6} y={y + 7.6} fontSize="2.3" fill="#475569">{d ? DISTRICT_LABEL[d.incomeClass] : ''}{l.isHq ? ' · Sitz' : ''}</text>
-            <text x={x + 1.6} y={y + 11.4} fontSize="3" fontWeight="700" fill="#0f172a">{cs.length} {cs.length === 1 ? 'Objekt' : 'Objekte'}</text>
-            <g>{cs.slice(0, 8).map((c, i) => <circle key={c.id} cx={x + 2.4 + i * 2.5} cy={y + 14} r="0.95" fill={statusOf(c).fill} stroke="#fff" strokeWidth=".3" />)}</g>
-            {off > 0 && <g><rect x={x + w - 8.5} y={y + h - 5.2} width="7.7" height="4.2" rx="1.2" fill="#f59e0b" stroke="#fff" strokeWidth=".3" /><text x={x + w - 4.65} y={y + h - 2.2} textAnchor="middle" fontSize="2.5" fontWeight="700" fill="#fff">{off}×</text><title>{off} offene Anfrage(n)</title></g>}
+            {l.isHq && <image href={spriteUrl(HQ_BY_PREMISE[premise] ?? 'hq_1_garage')} x={x + w - 9.5} y={y + h - 10} width="10" height="10" />}
+            <text x={x + 1.6} y={y + 5.2} fontSize="2.7" fontWeight="700" fill="#1e293b">{cut(l.name, l.isHq ? 12 : 14)}</text>
+            <text x={x + 1.6} y={y + 8.4} fontSize="2.2" fill="#475569">{d ? DISTRICT_LABEL[d.incomeClass] : ''}</text>
+            <text x={x + 1.6} y={y + 11.6} fontSize="2.7" fontWeight="700" fill="#0f172a">{cs.length} {cs.length === 1 ? 'Objekt' : 'Objekte'}</text>
+            <g>{cs.slice(0, 8).map((c, i) => <circle key={c.id} cx={x + 2.4 + i * 2.5} cy={y + 13.4} r="0.9" fill={statusOf(c).fill} stroke="#fff" strokeWidth=".3" />)}</g>
+            {off > 0 && <g><circle cx={x + w - 0.5} cy={y + 0.5} r="2.7" fill="#f59e0b" stroke="#fff" strokeWidth=".4" /><text x={x + w - 0.5} y={y + 1.5} textAnchor="middle" fontSize="2.8" fontWeight="700" fill="#fff">{off}</text><title>{off} offene Anfrage(n)</title></g>}
           </g>
         );
       })}
@@ -58,23 +58,25 @@ export function DistrictDetail({ district, isHq, premise, contracts, fleet, park
   district: District & { x?: number }; isHq: boolean; premise: string; contracts: ActiveContract[]; fleet: FleetVehicle[]; parkedFor: (c: ActiveContract) => FleetVehicle | undefined;
   offers: number; onBack: () => void; onOpenObject: (c: ActiveContract) => void; statusOf: (c: ActiveContract) => StatusInfo; empName: (c: ActiveContract) => string;
 }) {
-  const cols = 3; const rows = Math.max(2, Math.ceil(Math.max(contracts.length, 1) / cols)); const BW = 30, BH = 26; const W = cols * BW + 10, H = rows * BH + 22;
+  const cols = 3; const rows = Math.max(1, Math.ceil(Math.max(contracts.length, 1) / cols)); const BW = 30, BH = 28; const W = cols * BW + 10, H = rows * BH + 22;
   const tint = TINT[district.incomeClass] ?? TINT.BUERGERLICH;
   const parked: FleetVehicle[] = isHq ? fleet : [...new Map(contracts.map((c) => [parkedFor(c)?.id, parkedFor(c)] as const)).values()].filter((v): v is FleetVehicle => !!v);
   return (
     <div className="space-y-3" data-testid="district-detail">
       <Card title={`📍 ${district.name}${isHq ? ' · Firmensitz' : ''}`} subtitle={`${DISTRICT_LABEL[district.incomeClass]} · ${contracts.length} Objekte${offers ? ` · ${offers} offene Anfrage(n)` : ''}`}
         right={<Btn size="sm" tone="ghost" onClick={onBack} data-testid="l2-back">← Stadtplan</Btn>}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Stadtteil ${district.name}: Straßen, Blöcke und Kundenobjekte`} className="w-full rounded-xl border border-slate-300 bg-[#e6eedc]" data-testid="district-map">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Stadtteil ${district.name}: Straßen, Blöcke und Kundenobjekte`} className="mx-auto block max-h-[440px] w-full rounded-xl border border-slate-300 bg-[#e6eedc]" data-testid="district-map">
           <rect width={W} height={H} fill="#e6eedc" />
           {Array.from({ length: cols + 1 }, (_, i) => <rect key={`v${i}`} x={5 + i * BW - 2.2} y="0" width="4.4" height={H} fill="#fff" opacity=".9" />)}
           {Array.from({ length: rows + 1 }, (_, j) => <rect key={`h${j}`} x="0" y={6 + j * BH - 2.2} width={W} height="4.4" fill="#fff" opacity=".9" />)}
+          {Array.from({ length: rows + 1 }, (_, j) => <text key={`t${j}`} x="7" y={6 + j * BH + 0.9} fontSize="2.3" fill="#94a3b8">{['Hauptstraße', 'Gartenweg', 'Lindenallee', 'Bahnhofstraße', 'Ringstraße'][j % 5]}</text>)}
           {Array.from({ length: cols * rows }, (_, k) => { const cx = k % cols, cy = Math.floor(k / cols); return <rect key={k} x={5 + cx * BW + 3} y={6 + cy * BH + 3} width={BW - 6} height={BH - 6} rx="2.2" fill={tint.fill} stroke={tint.stroke} strokeWidth=".5" />; })}
           {contracts.map((c, k) => { const cx = k % cols, cy = Math.floor(k / cols); const st = statusOf(c); const x = 5 + cx * BW, y = 6 + cy * BH;
             return (<g key={c.id} className="cursor-pointer" onClick={() => onOpenObject(c)} role="button" tabIndex={0} aria-label={`${c.offer.title}: ${st.label}`} data-testid={`l2-b-${c.id}`} onKeyDown={(e) => e.key === 'Enter' && onOpenObject(c)}>
-              <image href={spriteUrl(buildingSprite(c.offer.serviceType, c.id))} x={x + BW / 2 - 9} y={y + 3} width="18" height="18" />
-              <rect x={x + 5} y={y + BH - 7.4} width={BW - 10} height="3.4" rx="1.7" fill="#fff" stroke="#cbd5e1" strokeWidth=".3" />
-              <rect x={x + 5} y={y + BH - 7.4} width={(BW - 10) * Math.max(0.05, c.satisfaction / 100)} height="3.4" rx="1.7" fill={st.fill} />
+              <image href={spriteUrl(buildingSprite(c.offer.serviceType, c.id))} x={x + BW / 2 - 8} y={y + 2.5} width="16" height="16" />
+              <text x={x + BW / 2} y={y + BH - 7.6} textAnchor="middle" fontSize="2.5" fontWeight="700" fill="#1e293b">{cut(c.offer.clientName, 17)}</text>
+              <rect x={x + 5} y={y + BH - 6.2} width={BW - 10} height="2.6" rx="1.3" fill="#fff" stroke="#cbd5e1" strokeWidth=".3" />
+              <rect x={x + 5} y={y + BH - 6.2} width={(BW - 10) * Math.max(0.05, c.satisfaction / 100)} height="2.6" rx="1.3" fill={st.fill} />
               <circle cx={x + BW - 6} cy={y + 6} r="1.6" fill={st.fill} stroke="#fff" strokeWidth=".4" />
             </g>); })}
           {contracts.length === 0 && <text x={W / 2} y={H / 2} textAnchor="middle" fontSize="4" fill="#64748b">Noch keine Kundenobjekte in diesem Stadtteil</text>}
@@ -86,7 +88,7 @@ export function DistrictDetail({ district, isHq, premise, contracts, fleet, park
         </div>
       </Card>
       {contracts.length === 0 ? <Empty icon="🏘">Hier gibt es noch keine Objekte. Über „Angebote“ kannst du Aufträge in diesem Stadtteil gewinnen.</Empty> : (
-        <ul className="grid gap-2 sm:grid-cols-2">{contracts.map((c) => { const st = statusOf(c); return (
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{contracts.map((c) => { const st = statusOf(c); return (
           <li key={c.id} className="subcard p-2 text-sm" data-testid={`l2-card-${c.id}`}>
             <div className="flex items-center gap-2"><Sprite name={buildingSprite(c.offer.serviceType, c.id)} size={44} fallback="🏢" /><div className="min-w-0 flex-1"><b className="block truncate">{c.offer.title}</b><span className="block truncate text-xs text-slate-400">{SERVICES[c.offer.serviceType].label} · {c.offer.areaM2} m² · {empName(c)}</span></div><Badge tone={st.tone}>{st.label}</Badge></div>
             <div className="mt-1.5"><Bar value={c.satisfaction} tone={cleanTone(c.satisfaction)} label="Sauberkeit / Zufriedenheit" right={`${Math.round(c.satisfaction)} %`} /></div>

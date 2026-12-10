@@ -58,14 +58,14 @@ export default function CalendarView() {
         {mode === 'month' && <div data-testid="cal-month">
           <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[0.6875rem] text-slate-500">{WD_SHORT.map((w) => <span key={w}>{w}</span>)}</div>
           <div className="grid grid-cols-7 gap-1">
-            {cells.map((d, i) => d === null ? <span key={i} /> : d < 0 ? <span key={i} className="min-h-[56px] rounded-lg border border-transparent p-1 text-[0.6875rem] text-slate-700">{dateOf(d).d}</span> : (() => { const ev = byDay(d); const risk = d >= s.day ? (risks.get(d) ?? null) : null; return <Cell key={d} day={d} events={ev} today={d === s.day} selected={d === pick} risk={risk === 'INFO' ? null : risk} onPick={() => setPick(d)} />; })())}
+            {cells.map((d, i) => d === null ? <span key={`n${i}`} /> : d < 0 ? <span key={`p${i}`} className="min-h-[56px] rounded-lg border border-transparent p-1 text-[0.6875rem] text-slate-700">{dateOf(d).d}</span> : (() => { const ev = byDay(d); const risk = d >= s.day ? (risks.get(d) ?? null) : null; return <Cell key={`d${d}`} day={d} events={ev} today={d === s.day} selected={d === pick} risk={risk === 'INFO' ? null : risk} onPick={() => setPick(d)} />; })())}
           </div>
         </div>}
         {mode === 'year' && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" data-testid="cal-year">
           {MONTH_NAMES.map((name, m) => { const cur = ym.y === t0.y && m === t0.m; const g = monthGrid(ym.y, m); const hol = Array.from({ length: daysInMonth(ym.y, m) }, (_, i) => holidayOf(ym.y, m, i + 1)).filter(Boolean).length;
             return <button key={name} type="button" data-testid={`cal-m-${m}`} onClick={() => { setYm({ y: ym.y, m }); setMode('month'); }} className={`subcard p-2 text-left ${cur ? 'ring-2 ring-sky-400' : ''}`}>
               <div className="mb-1 flex items-center justify-between text-xs font-semibold"><span>{name}</span><span className="text-[0.625rem] text-slate-500">{REAL_SEASON_LABEL[realSeason(m)].split(' ')[0]}{hol > 0 ? ` · ${hol} Ft.` : ''}</span></div>
-              <div className="grid grid-cols-7 gap-px text-center text-[0.5625rem] leading-4">{g.map((d, i) => d === null ? <span key={i} /> : <span key={i} className={`rounded ${d === s.day ? 'bg-sky-500 font-bold text-white' : holidayOfDay(d) ? 'text-rose-400' : d < s.day ? 'text-slate-600' : 'text-slate-300'}`}>{dateOf(d).d}</span>)}</div>
+              <div className="grid grid-cols-7 gap-px text-center text-[0.5625rem] leading-4">{g.map((d, i) => d === null ? <span key={`n${i}`} /> : <span key={`d${i}`} className={`rounded ${d === s.day ? 'bg-sky-500 font-bold text-white' : holidayOfDay(d) ? 'text-rose-400' : d < s.day ? 'text-slate-600' : 'text-slate-300'}`}>{dateOf(d).d}</span>)}</div>
             </button>; })}
         </div>}
         <div className="mt-2 flex flex-wrap gap-1.5">{legend.map((k) => <Badge key={k}>{sample[k]} {KIND_LABEL[k]}</Badge>)}</div>

@@ -36,7 +36,9 @@ function MapPanel() {
   const [shift, setShift] = useState<ShiftType>(s.shift);
   const [sel, setSel] = useState<string | null>(null);
   const [view, setView] = useState<'map' | 'dio'>('map');
-  const layout = useMemo(() => districtLayout(s), [s.setup, s.hq]);
+  const baseLayout = useMemo(() => districtLayout(s), [s.setup, s.hq]);
+  // Kartenlayout: Stadtteile weiter auseinander (Kacheln überlappen nicht)
+  const layout = useMemo(() => baseLayout.map((l) => l.isHq ? l : ({ ...l, x: Math.max(13, Math.min(87, 50 + (l.x - 50) * 1.3)), y: Math.max(11, Math.min(89, 50 + (l.y - 50) * 1.28)) })), [baseLayout]);
   const cmp = useGameMemo(s, () => tourCompare(s, wd, shift), [wd, shift]);
   const tour = s.routeMode === 'MANUAL' ? cmp.manual : cmp.auto;
   const pos = (id: string) => layout.find((l) => l.id === id) ?? { x: 50, y: 50 };

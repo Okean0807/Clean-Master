@@ -32,7 +32,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
   return (
     <div>
       <PageHeader title={TITLES[part][0]} hint={TITLES[part][1]}>{TITLES[part][2]}</PageHeader>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {show('chem-stock') && (
         <Card title="🧴 Chemie-Lager" subtitle="Verbrauch je Einsatz = m² × Verschmutzung ÷ Verdünnung.">
           {s.chemicals.length === 0 && <Empty icon="🪣">Lager leer – kaufe unten Chemie ein.</Empty>}
@@ -51,10 +51,10 @@ export default function LagerView({ part }: { part: LagerPart }) {
         </Card>)}
 
         {show('chem-buy') && (
-        <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<select aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</select>}>
-          <div className="mb-2 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
+        <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<select aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</select>} className="min-w-0">
+          <div className="mb-2 min-w-0 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
             <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <select aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
-              <span className="text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
+              <span className="min-w-0 basis-full text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
             <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} tip="Lagerplatz für Chemie in Litern. Größere Räume und Regale fassen mehr; ist das Lager voll, kannst du nichts nachbestellen." label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
           </div>
           <ul className="space-y-1.5">
@@ -96,8 +96,8 @@ export default function LagerView({ part }: { part: LagerPart }) {
 
         {show('chem-buy') && (
         <Card title="🏭 Herstellermarkt" subtitle="Preise schwanken wöchentlich; neue Rezepturen und Geräte erscheinen mit der Zeit." className="lg:col-span-2">
-          {(() => { const sp = suppliersOf(s); return (<div className="grid gap-3 md:grid-cols-2">
-            <div className="space-y-1.5">{sp.firms.map((f) => (<div key={f.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm"><span className="min-w-0"><span className="flex items-center gap-2"><Sprite name={f.kind === 'CHEM' ? 'chem_neutral' : 'mach_scheuersaug'} size={34} fallback={f.kind === 'CHEM' ? '🧴' : '⚙️'} /><span className="min-w-0"><b>{f.name}</b><span className="block truncate text-xs text-slate-400">{f.brands.map(brandLabel).join(' · ')}</span></span></span></span><span className="flex shrink-0 gap-1"><Badge tone="sky" title="Innovationskraft">💡 {Math.round(f.innovation)}</Badge><Badge tone={f.health < 35 ? 'red' : 'green'}>❤ {Math.round(f.health)}</Badge></span></div>))}</div>
+          {(() => { const sp = suppliersOf(s); return (<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="space-y-1.5">{sp.firms.map((f) => (<div key={f.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm"><span className="min-w-0 flex-1"><span className="flex min-w-0 items-center gap-2"><Sprite name={f.kind === 'CHEM' ? 'chem_neutral' : 'mach_scheuersaug'} size={34} fallback={f.kind === 'CHEM' ? '🧴' : '⚙️'} /><span className="min-w-0"><b className="block truncate">{f.name}</b><span className="block truncate text-xs text-slate-400">{f.brands.map(brandLabel).join(' · ')}</span></span></span></span><span className="flex shrink-0 gap-1"><Badge tone="sky" title="Innovationskraft">💡 {Math.round(f.innovation)}</Badge><Badge tone={f.health < 35 ? 'red' : 'green'}>❤ {Math.round(f.health)}</Badge></span></div>))}</div>
             <div>{sp.exclusive && <div className="mb-2 rounded-lg bg-violet-950/50 p-2 text-sm text-violet-200">🤝 Exklusivvertrag mit {sp.firms.find((f) => f.id === sp.exclusive!.firmId)?.name} bis Tag {sp.exclusive.until} (−{Math.round(sp.exclusive.discount * 100)} % eigene Marken)</div>}
               <ul className="space-y-1 text-xs text-slate-300">{sp.news.slice(0, 6).map((n, i) => <li key={i}>{n.icon} <span className="text-slate-500">Tag {n.day}</span> {n.text}</li>)}{!sp.news.length && <li className="text-slate-500">Noch keine Neuigkeiten.</li>}</ul></div>
           </div>); })()}

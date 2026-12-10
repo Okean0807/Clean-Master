@@ -103,7 +103,7 @@ export default function StartWizard() {
           <div className="label">🎓 Deine Qualifikation</div>
           <div className="grid gap-2 sm:grid-cols-3">
             {(Object.keys(QUALS) as QualId[]).map((id) => { const q = QUALS[id]; const on = qual === id; return (
-              <button key={id} type="button" aria-pressed={on} data-testid={`qual-${id}`} onClick={() => setQual(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+              <button key={id} type="button" role="radio" aria-checked={on} data-testid={`qual-${id}`} onClick={() => setQual(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                 {on && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
                 <div className="pr-5 font-semibold">{q.icon} {q.label}</div>
                 <div className="mt-0.5 text-xs text-slate-300">{q.summary}</div>
@@ -120,7 +120,7 @@ export default function StartWizard() {
           <div className="label">🏛 Rechtsform</div>
           <div className="grid gap-2 sm:grid-cols-2">
             {(Object.keys(LEGAL) as LegalForm[]).map((id) => { const L = LEGAL[id]; const on = legalForm === id; return (
-              <button key={id} type="button" aria-pressed={on} data-testid={`legal-${id}`} onClick={() => setLegal(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+              <button key={id} type="button" role="radio" aria-checked={on} data-testid={`legal-${id}`} onClick={() => setLegal(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                 {on && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
                 <div className="pr-5 font-semibold">{L.icon} {L.label}</div>
                 <div className="mt-0.5 text-xs text-slate-300">{L.summary}</div>
