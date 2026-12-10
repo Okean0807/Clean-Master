@@ -1,4 +1,5 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
+import { useMemo } from 'react';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
 import { runStaffOp, bookCourseChecked, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
@@ -55,13 +56,13 @@ import { advanceShift, buildNeeds, firmSubCut, SHIFTS, chemLitersNeeded } from '
 import { planTour } from '../engine/routing';
 import { shiftGear } from '../engine/guide';
 import { autoPack, backpackCap, fits, holderKey, missingItems, VEHICLE_CAP, type LoadItem, type Loadout } from '../engine/loadout';
-import { pushLedger } from '../engine/ledger';
+import { pushLedger, areaNote, supplyNote, capexNote } from '../engine/ledger';
 import { maybeCounter, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
 import { startingCash } from '../engine/scenarios';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
-import { chance, clamp, uid } from '../engine/rng';
+import { chance, clamp, pureId } from '../engine/rng';
 import { initialWorld } from '../engine/worldTypes';
 import { initialComms } from '../engine/commsCore';
 import { initialUnion } from '../engine/union';
@@ -69,7 +70,7 @@ import { initialCrew } from '../engine/crew';
 
 export const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
-  vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
+  vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0, areaSpent: 0, monthStartCash: 0, monthOne: {}, monthCapex: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
   employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], tax: initialTax(), goals: {}, guidance: 'AUTO',
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null, mode: undefined, boss: undefined, gear: initialGear(0), kits: [],
@@ -220,6 +221,7 @@ export const useGameStore = create<GameStore>()(
           log: [{ day: 0, type: 'INFO', text: `${setup.companyName} startet in ${setup.cityName}. Viel Erfolg, ${setup.founderName}!` }],
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
+        set({ monthStartCash: get().cash, monthOne: {}, monthCapex: 0, areaSpent: 0 }); // v1.30: Start der Monats-Überleitung
       },
       finishMode: (choice, style) => {
         const before = get() as GameData; const d = cloneData(before); const res = finishModeEngine(d, choice, Math.random, style);
@@ -237,11 +239,11 @@ export const useGameStore = create<GameStore>()(
         const od = bundleOrder(s, b); if (!od.ok) return fail(od.reason ?? 'Paket nicht bestellbar.');
         const g = bossAllows(s, od.total); if (!g.ok) return fail(g.message);
         const d = cloneData(s); const label = `Paket ${b.label} (−${Math.round(b.discount * 100)} %)`;
-        d.cash -= od.total; d.monthSupplies += od.chemCost + (d.boss ? od.machinesCost : 0);
+        d.cash -= od.total; supplyNote(d, od.chemCost); areaNote(d, od.machinesCost); capexNote(d, od.machinesCost);
         d.ledger = pushLedger(d.ledger, d.day, d.shift, 'MACHINES', -od.machinesCost, `${label}: Geräte`); d.ledger = pushLedger(d.ledger, d.day, d.shift, 'CHEMICALS', -od.chemCost, `${label}: Chemie`);
         const kitMachines: string[] = [];
-        for (const id2 of b.machines) { const m = machineById(d, id2); if (m) { const nid = uid('mach'); kitMachines.push(nid); d.machines.push({ ...m, id: nid, condition: 100, brokenDown: false }); } }
-        d.kits = [...(d.kits ?? []), newKit(uid('kit'), b.id, d.day, kitMachines)]; // v1.15: Paket → Fuhrpark zuordnen
+        for (const id2 of b.machines) { const m = machineById(d, id2); if (m) { const nid = pureId('mach', `${d.day}|${b.id}|${id2}|${d.machines.length}`, d.machines.map((x) => x.id)); kitMachines.push(nid); d.machines.push({ ...m, id: nid, condition: 100, brokenDown: false }); } }
+        d.kits = [...(d.kits ?? []), newKit(pureId('kit', `${d.day}|${b.id}|${(d.kits ?? []).length}`, (d.kits ?? []).map((k) => k.id)), b.id, d.day, kitMachines)]; // v1.15: Paket → Fuhrpark zuordnen
         for (const c of b.chems) { const ex = d.chemicals.find((x) => x.brandId === c.brandId && x.phGroup === c.phGroup); if (ex) ex.litersRemaining = Math.round((ex.litersRemaining + c.packs * 10) * 100) / 100; else d.chemicals.push({ brandId: c.brandId, phGroup: c.phGroup, litersRemaining: c.packs * 10 }); }
         set(d); return ok(`${b.label}: ${b.machines.length} Geräte + ${od.liters} L Chemie für ${od.total} € – du sparst ${od.saved} €.`);
       },
@@ -383,7 +385,7 @@ export const useGameStore = create<GameStore>()(
         const liters = n * 10;
         const has = s.chemicals.some((c) => c.brandId === brandId && c.phGroup === phGroup);
         set({
-          cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'CHEMICALS', -cost, od.pct ? `Chemie ${brand.name} ${n}×10 L (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined),
+          cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, ledger: pushLedger(s.ledger, s.day, s.shift, 'CHEMICALS', -cost, od.pct ? `Chemie ${brand.name} ${n}×10 L (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined),
           chemicals: has ? s.chemicals.map((c) => (c.brandId === brandId && c.phGroup === phGroup ? { ...c, litersRemaining: Math.round((c.litersRemaining + liters) * 100) / 100 } : c)) : [...s.chemicals, { brandId, phGroup, litersRemaining: liters }],
         });
         return ok(`${liters} L ${brand.name} (${phGroup}) für ${cost} € gekauft${od.saved > 0 ? ` – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %)` : ''}.`);
@@ -397,8 +399,8 @@ export const useGameStore = create<GameStore>()(
         const gb = bossAllows(s as GameData, price); if (!gb.ok) return fail(gb.message);
         if (!od.fitsSlots) return fail(`Zu wenig Stellplätze: ${od.freeSlots} frei (Lager ${od.slots}). Bestelle weniger oder verkaufe alte Geräte.`);
         if (s.cash < price) return fail('Nicht genug Geld.');
-        const fresh = Array.from({ length: n }, () => ({ ...m, id: uid('mach'), condition: 100, brokenDown: false }));
-        set({ cash: s.cash - price, monthSupplies: s.monthSupplies + (s.boss ? price : 0), ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price, n > 1 ? `${n}× ${m.name} (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined), machines: [...s.machines, ...fresh] });
+        const taken = new Set(s.machines.map((x) => x.id)); const fresh = Array.from({ length: n }, (_, k) => { const id = pureId('mach', `${s.day}|${m.id}|${s.machines.length + k}`, taken); taken.add(id); return { ...m, id, condition: 100, brokenDown: false }; });
+        set({ cash: s.cash - price, areaSpent: s.boss ? (s.areaSpent ?? 0) + price : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + price, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price, n > 1 ? `${n}× ${m.name} (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined), machines: [...s.machines, ...fresh] });
         return ok(n > 1 ? `${n}× ${m.name} für ${price} € gekauft – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %).` : `${m.name} gekauft.`);
       },
       repairMachine: (id) => {
@@ -408,7 +410,7 @@ export const useGameStore = create<GameStore>()(
         const cost = Math.round(m.price * (m.brokenDown ? 0.18 : 0.08));
         if (s.cash < cost) return fail(`Reparatur kostet ${cost} € – nicht genug Geld.`);
         const gb = bossAllows(s as GameData, cost); if (!gb.ok) return fail(gb.message);
-        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -cost, 'Geräte-Reparatur'), machines: s.machines.map((x) => (x.id === id ? { ...x, brokenDown: false, condition: Math.max(x.condition, 85) } : x)) });
+        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -cost, 'Geräte-Reparatur'), machines: s.machines.map((x) => (x.id === id ? { ...x, brokenDown: false, condition: Math.max(x.condition, 85) } : x)) });
         return ok(`${m.name} repariert (${cost} €).`);
       },
       sellMachine: (id) => {
@@ -417,7 +419,7 @@ export const useGameStore = create<GameStore>()(
         const m = s.machines.find((x) => x.id === id);
         if (!m) return fail('Gerät nicht gefunden.');
         const value = Math.round(m.price * 0.5 * (m.condition / 100));
-        set({ cash: s.cash + value, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', value), machines: s.machines.filter((x) => x.id !== id), contracts: s.contracts.map((c) => (c.assignedMachineId === id ? { ...c, assignedMachineId: null } : c)) });
+        set({ cash: s.cash + value, monthCapex: (s.monthCapex ?? 0) - value, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', value), machines: s.machines.filter((x) => x.id !== id), contracts: s.contracts.map((c) => (c.assignedMachineId === id ? { ...c, assignedMachineId: null } : c)) });
         return ok(`${m.name} für ${value} € verkauft.`);
       },
       buyFirm: (id) => {
@@ -441,7 +443,7 @@ export const useGameStore = create<GameStore>()(
         const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? z.payoutNet * 0.19 : 0;
         set({
           zusatz: s.zusatz.filter((x) => x.id !== id),
-          invoices: [...s.invoices, { id: uid('inv'), clientName: z.clientName, amountNet: z.payoutNet, vatAmount: Math.round(vat * 100) / 100, dueDay: s.day + 14, segment: c!.offer.segment, cat: 'ZUSATZ' as const }],
+          invoices: [...s.invoices, { id: pureId('inv', `${s.day}|${z.id}`, s.invoices.map((x) => x.id)), clientName: z.clientName, amountNet: z.payoutNet, vatAmount: Math.round(vat * 100) / 100, dueDay: s.day + 14, segment: c!.offer.segment, cat: 'ZUSATZ' as const }],
           employees: s.employees.map((e) => (e.id === emp.id ? { ...e, monthlyEarningsGross: e.monthlyEarningsGross + wage, monthlyHoursWorked: e.monthlyHoursWorked + z.hoursNeeded, exhaustion: clamp(e.exhaustion + z.hoursNeeded * 3, 0, 100) } : e)),
           contracts: s.contracts.map((x) => (x.id === c!.id ? { ...x, clientLoyalty: clamp(x.clientLoyalty + 5, 0, 100) } : x)),
         });
@@ -529,7 +531,7 @@ export const useGameStore = create<GameStore>()(
       serviceVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const cost = 150; { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
-        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, `Werkstatt ${v.modelName}`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, condition: Math.max(x.condition, 90) } : x)) });
+        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, `Werkstatt ${v.modelName}`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, condition: Math.max(x.condition, 90) } : x)) });
         return ok(`${v.modelName}: Inspektion erledigt (Zustand 90 %).`);
       },
 
@@ -537,7 +539,7 @@ export const useGameStore = create<GameStore>()(
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const def = UPGRADES[up]; if ((v.upgrades ?? []).includes(up)) return fail('Bereits eingebaut.');
         { const ae = areaCheck(s as GameData, def.cost); if (ae) return fail(ae); }
-        set({ cash: s.cash - def.cost, monthSupplies: s.monthSupplies + (s.boss ? def.cost : 0), ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -def.cost, `${def.label} (${v.modelName})`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, upgrades: [...(x.upgrades ?? []), up] } : x)) });
+        set({ cash: s.cash - def.cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + def.cost : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + def.cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -def.cost, `${def.label} (${v.modelName})`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, upgrades: [...(x.upgrades ?? []), up] } : x)) });
         return ok(`${def.icon} ${def.label} in ${v.modelName} eingebaut: ${def.desc}.`);
       },
       buyGear: (productId, packs, color) => {
@@ -545,7 +547,7 @@ export const useGameStore = create<GameStore>()(
         const d = cloneData(s); const res = buyGearEngine(d, productId, packs, color, (cat, amount, label) => { d.ledger = pushLedger(d.ledger, d.day, d.shift, cat, amount, label); });
         if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message);
       },
-      subscribeGear: (productId, packs, every, color, lock) => { const d = cloneData(get() as GameData); const res = addSupply(d, productId, packs, every, color, uid('sup'), !!lock); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      subscribeGear: (productId, packs, every, color, lock) => { const d = cloneData(get() as GameData); const res = addSupply(d, productId, packs, every, color, pureId('sup', `${d.day}|${productId}|${(d.gear?.contracts ?? []).length}`, (d.gear?.contracts ?? []).map((c) => c.id)), !!lock); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       updateSupply: (id, patch) => { const d = cloneData(get() as GameData); const res = updateSupply(d, id, patch); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       cancelSupply: (id) => { const d = cloneData(get() as GameData); const res = cancelSupply(d, id); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       answerFraud: (id, choice) => { const d = cloneData(get() as GameData); const res = answerFraudEngine(d, id, choice, (t, x) => { d.log = [{ day: d.day, type: t, text: x }, ...d.log].slice(0, 200); }); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
@@ -570,17 +572,17 @@ export const useGameStore = create<GameStore>()(
         const kits = (s.kits ?? []).map((k) => (k.vehicleId === id ? { ...k, vehicleId: null, crewId: null } : k));
         if (v.acquisitionType === 'LEASE') {
           const fee = leaseExitFee(v); if (s.cash < fee) return fail(`Vorzeitige Rückgabe kostet ${fee} € (2 Leasingraten).`);
-          set({ cash: s.cash - fee, ledger: pushLedger(s.ledger, s.day, s.shift, 'LEASING', -fee, `Leasing-Rückgabe ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits, vehGear: Object.fromEntries(Object.entries(s.vehGear ?? {}).filter(([k]) => k !== id)) });
+          set({ cash: s.cash - fee, monthCapex: (s.monthCapex ?? 0) + fee, ledger: pushLedger(s.ledger, s.day, s.shift, 'LEASING', -fee, `Leasing-Rückgabe ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits, vehGear: Object.fromEntries(Object.entries(s.vehGear ?? {}).filter(([k]) => k !== id)) });
           return ok(`${v.modelName} zurückgegeben (Gebühr ${fee} €).`);
         }
         const val = resaleValue(v, s.day);
-        set({ cash: s.cash + val, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', val, `Fahrzeugverkauf ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits, vehGear: Object.fromEntries(Object.entries(s.vehGear ?? {}).filter(([k]) => k !== id)) });
+        set({ cash: s.cash + val, monthCapex: (s.monthCapex ?? 0) - val, ledger: pushLedger(s.ledger, s.day, s.shift, 'ASSET_SALE', val, `Fahrzeugverkauf ${v.modelName}`), fleet: s.fleet.filter((x) => x.id !== id), crews, kits, vehGear: Object.fromEntries(Object.entries(s.vehGear ?? {}).filter(([k]) => k !== id)) });
         return ok(`${v.modelName} für ${val} € verkauft.`);
       },
       createCrew: (name) => {
         const s = get(); const list = crewList(s); if (list.length >= 6) return fail('Maximal 6 Crews.');
         const nm = name.trim() || `Crew ${list.length + 1}`;
-        set({ crews: [...list, { id: uid('crew'), name: nm.slice(0, 24), vehicleId: null, driverId: null, memberIds: [] }] });
+        set({ crews: [...list, { id: pureId('crew', `${s.day}|${nm}|${list.length}`, list.map((c) => c.id)), name: nm.slice(0, 24), vehicleId: null, driverId: null, memberIds: [] }] });
         return ok(`Crew „${nm}“ angelegt.`);
       },
       deleteCrew: (id) => set((s) => ({ crews: crewList(s).filter((c) => c.id !== id) })),
@@ -655,8 +657,8 @@ export const useGameStore = create<GameStore>()(
         const cost = type === 'BUY' ? offer.buyPrice : offer.leaseDownPayment;
         { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
         set({
-          cash: s.cash - cost, monthSupplies: s.monthSupplies + (s.boss ? cost : 0), ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
-          fleet: [...s.fleet, { id: uid('veh'), dealerName: offer.dealerName, modelName: offer.modelName, vehicleClass: offer.vehicleClass, canCarryHeavyMachines: offer.canCarryHeavyMachines, acquisitionType: type, buyPrice: offer.buyPrice, monthlyLease: type === 'LEASE' ? offer.monthlyLease : 0, dailyFuel: offer.dailyFuel, condition: offer.initialCondition, mileageKm: offer.mileageKm ?? (offer.initialCondition >= 100 ? 0 : 60000), upgrades: [], boughtDay: s.day, plate: plateOf(uid('veh')) }],
+          cash: s.cash - cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
+          fleet: [...s.fleet, { id: pureId('veh', `${s.day}|${offer.modelName}|${s.fleet.length}`, s.fleet.map((v) => v.id)), dealerName: offer.dealerName, modelName: offer.modelName, vehicleClass: offer.vehicleClass, canCarryHeavyMachines: offer.canCarryHeavyMachines, acquisitionType: type, buyPrice: offer.buyPrice, monthlyLease: type === 'LEASE' ? offer.monthlyLease : 0, dailyFuel: offer.dailyFuel, condition: offer.initialCondition, mileageKm: offer.mileageKm ?? (offer.initialCondition >= 100 ? 0 : 60000), upgrades: [], boughtDay: s.day, plate: plateOf(pureId('plt', `${s.day}|${offer.modelName}|${s.fleet.length}`)) }],
         });
         return ok(`${offer.modelName} ${type === 'BUY' ? 'gekauft' : 'geleast'}.`);
       },
@@ -667,7 +669,7 @@ export const useGameStore = create<GameStore>()(
         if (s.hq.installedUpgrades.includes(id)) return fail('Bereits installiert.');
         const cost = HQ_UPGRADES[id].cost;
         if (s.cash < cost) return fail('Nicht genug Geld.');
-        set({ cash: s.cash - cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'MODULES', -cost, HQ_UPGRADES[id].label), hq: { ...s.hq, installedUpgrades: [...s.hq.installedUpgrades, id] } });
+        set({ cash: s.cash - cost, monthCapex: (s.monthCapex ?? 0) + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'MODULES', -cost, HQ_UPGRADES[id].label), hq: { ...s.hq, installedUpgrades: [...s.hq.installedUpgrades, id] } });
         return ok(`${HQ_UPGRADES[id].label} installiert.`);
       },
       setDraw: (v) => set((s) => (s.boss ? s : ({ founder: { ...s.founder, monthlyPersonalDraw: clamp(Math.round(v / 50) * 50, 1100, 2400) } }))),
@@ -682,7 +684,7 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'clean-master-save-v0.9',
-      version: 29,
+      version: 30,
       // v1.29: der Autosave von zustand läuft durch dieselbe Migration wie Slots/Import (Sanitizer, keine Nachzahlung von Zielen).
       migrate: (persisted) => persisted as GameStore,
       merge: (persisted, current) => { const p = persisted as Partial<GameStore> | undefined; return p && p.setup ? ({ ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore) : ({ ...current, ...(p ?? {}) }); },
@@ -695,3 +697,12 @@ export const useGameStore = create<GameStore>()(
   ),
 );
 
+
+/**
+ * v1.30: Rechnet teure Ableitungen nur neu, wenn sich ein Feld des Spielstands tatsächlich ändert (Referenzvergleich je Feld),
+ * nicht bei jedem lokalen Re-Render (Eingaben, Animations-Ticks, Tab-Wechsel).
+ */
+export function useGameMemo<T>(s: object, fn: () => T, extra: readonly unknown[] = []): T {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(fn, [...Object.values(s), ...extra]);
+}

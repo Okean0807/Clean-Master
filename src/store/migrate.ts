@@ -81,6 +81,7 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   // v1.23: Personalakte, Abwesenheit, Ziele, Benefits bereinigen (keine Nachzahlung)
   const nz = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
   for (const e of d.employees) {
+    if (e.hearing && !(['ORDENTLICH', 'PROBEZEIT', 'FRISTLOS'].includes(e.hearing.kind) && nz(e.hearing.day))) e.hearing = undefined; // v1.30
     e.discipline = Array.isArray(e.discipline) ? e.discipline.filter((x) => x && nz(x.day) && ['ERMAHNUNG', 'ABMAHNUNG', 'FREISTELLUNG'].includes(x.kind) && typeof x.reason === 'string').map((x) => ({ ...x, valid: x.valid !== false })).slice(-10) : undefined;
     for (const k of ['focusUntil', 'suspendedFrom', 'suspendedUntil', 'leaveFrom', 'leaveUntil', 'lastLeaveDay', 'hoursCap', 'hoursCapMonth', 'licensePending', 'lastFeedback', 'praisedDay', 'leavesDay'] as const) if (e[k] !== undefined && !nz(e[k])) e[k] = undefined;
     if (e.employmentType === 'INHABER') { e.suspendedUntil = e.leaveUntil = e.leavesDay = e.goal = e.pairWith = e.homeOfferId = undefined; }
@@ -119,6 +120,12 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   // v1.29: Zahlen am Spielstand klemmen (NaN/Infinity überleben weder Speichern noch Laden), Taschenlampen-Zähler prüfen
   { const fin = (v: unknown, def: number) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
     d.cash = fin(d.cash, 0); d.reputation = Math.min(100, Math.max(0, fin(d.reputation, 40))); d.debt = Math.max(0, fin(d.debt, 0)); d.monthSupplies = Math.max(0, fin(d.monthSupplies, 0));
+    // v1.30: Bereichsbudget-Zähler getrennt von der GuV-Position (alte Stände: Objektleiter-Zähler stand in monthSupplies)
+    d.areaSpent = typeof raw.areaSpent === 'number' && Number.isFinite(raw.areaSpent) ? Math.max(0, raw.areaSpent) : d.boss ? d.monthSupplies : 0;
+    if (!d.boss) d.areaSpent = 0;
+    d.monthCapex = typeof raw.monthCapex === 'number' && Number.isFinite(raw.monthCapex) ? Math.round(raw.monthCapex * 100) / 100 : 0;
+    d.monthOne = raw.monthOne && typeof raw.monthOne === 'object' ? Object.fromEntries(Object.entries(raw.monthOne as Record<string, unknown>).filter(([, v]) => typeof v === 'number' && Number.isFinite(v as number))) as Record<string, number> : {};
+    d.monthStartCash = typeof raw.monthStartCash === 'number' && Number.isFinite(raw.monthStartCash) ? raw.monthStartCash : d.lastReport?.cashAfter;
     for (const e of d.employees) { e.exhaustion = Math.min(100, Math.max(0, fin(e.exhaustion, 0))); e.morale = Math.min(100, Math.max(0, fin(e.morale, 60))); e.loyalty = Math.min(100, Math.max(0, fin(e.loyalty, 60))); e.monthlyEarningsGross = Math.max(0, fin(e.monthlyEarningsGross, 0)); e.monthlyHoursWorked = Math.max(0, fin(e.monthlyHoursWorked, 0)); e.hourlyGross = Math.max(0, fin(e.hourlyGross, 13)); if (e.monthlyBonus !== undefined) e.monthlyBonus = Math.max(0, fin(e.monthlyBonus, 0)); }
     for (const c of d.contracts) { c.satisfaction = Math.min(100, Math.max(0, fin(c.satisfaction, 70))); c.clientLoyalty = Math.min(100, Math.max(0, fin(c.clientLoyalty, 50))); if (c.torch !== undefined) { const tt = c.torch as Partial<NonNullable<typeof c.torch>>; c.torch = tt && typeof tt === 'object' ? { pass: Math.max(0, Math.floor(fin(tt.pass, 0))), fail: Math.max(0, Math.floor(fin(tt.fail, 0))), lastDay: fin(tt.lastDay, -99) } : undefined; } }
   }

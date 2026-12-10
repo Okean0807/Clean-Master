@@ -33,6 +33,10 @@ export interface MonthReport {
   lines: { label: string; amount: number }[];
   profit: number;
   cashAfter: number;
+  /** v1.30: Sammelposten – einmalige Buchungen des Monats (HR, Kurse, B2B, Ereignisse …); bereits in `lines`/`profit` enthalten. */
+  oneTime?: { label: string; amount: number }[];
+  /** v1.30: Überleitung Ergebnis → Kassenänderung (stimmt mit dem Journal überein). */
+  recon?: { startCash: number; endCash: number; items: { label: string; amount: number }[] };
 }
 
 /** Reiner Spielzustand (ohne Aktionen) – wird von der Simulation als Ganzes transformiert. */
@@ -48,7 +52,15 @@ export interface GameData {
   vatLiability: number;
   monthRevenue: number;
   monthMarketing: number;
-  monthSupplies: number; // Chemie-Einkäufe & Reparaturen im laufenden Monat
+  monthSupplies: number; // v1.30: NUR Sachaufwand der GuV (Chemie, Inventar, Reparaturen, Tücher) im laufenden Monat
+  /** v1.30: Zähler des Bereichsbudgets (Objektleiter) – unabhängig von der GuV; im freien Spiel ungenutzt (0). */
+  areaSpent: number;
+  /** v1.30: Kasse nach dem letzten Monatsabschluss (Start der Überleitung). */
+  monthStartCash?: number;
+  /** v1.30: Einmalbuchungen des laufenden Monats je Journal-Kategorie (Ausgabe negativ). Steuert Sammelposten im Monatsbericht. */
+  monthOne?: Record<string, number>;
+  /** v1.30: Investitionen des Monats (Käufe positiv, Verkaufserlöse negativ) – nicht Teil des Ergebnisses. */
+  monthCapex?: number;
   founder: FounderLifeState;
   employees: Employee[];
   applicants: Applicant[];

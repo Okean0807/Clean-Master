@@ -50,7 +50,7 @@ const ACTIONS: Record<string, () => unknown> = {
   upgradeVehicle: () => { const v = pick(st().fleet) as any; return v && st().upgradeVehicle(v.id, pick(['REGALE', 'LADEBODEN', 'WARTUNG', 'SPARPAKET'])); },
   service: () => { const v = pick(st().fleet) as any; return v && st().serviceVehicle(v.id); },
   hq: () => st().installUpgrade(pick(Object.keys(HQ_UPGRADES))),
-  draw: () => st().setDraw(1100 + Math.round(R() * 1300)),
+  draw: () => st().setDraw(1100 + Math.round(R() * (SURVIVE ? 200 : 1300))),
   takeBreak: () => st().takeBreak(),
   bundle: () => st().buyBundle(pick(BUNDLES)!.id),
   gear: () => { const p = pick(st().gear?.products ?? []) as any; return p && st().buyGear(p.id, 1 + Math.floor(R() * 4), p.cat === 'CLOTH' ? pick(['ROT', 'GELB', 'BLAU', 'GRUEN']) : undefined); },
@@ -112,22 +112,31 @@ const check = (ctx: string, before: any) => {
   const b = bad({ ...s, ...Object.fromEntries(Object.entries(s).filter(([, v]) => typeof v === 'function').map(([k]) => [k, 0])) }); if (b) { note(`NAN ${ctx}: ${b.slice(0, 120)}`); if (!(globalThis as any).__nan) { (globalThis as any).__nan = 1; console.error('FIRST NAN', ctx, (globalThis as any).__op, b); } }
   for (const e of s.employees) if (e.employmentType === 'MINIJOB' && e.monthlyEarningsGross + (e.monthlyBonus ?? 0) > MINIJOB_LIMIT + 0.5) { note(`MINIJOB>603 ${ctx}`); if (!(globalThis as any).__mj) { (globalThis as any).__mj = 1; const b0 = before?.employees.find((x: any) => x.id === e.id); console.error('FIRST MJ', ctx, (globalThis as any).__op, e.name, b0?.employmentType, b0?.monthlyEarningsGross, '->', e.monthlyEarningsGross, e.monthlyBonus, e.hourlyGross, e.monthlyHoursWorked); } }
   if (before && s.boss && before.boss && !ctx.startsWith('shift')) {
-    const dc = before.cash - s.cash; const ds = s.monthSupplies - before.monthSupplies;
+    const dc = before.cash - s.cash; const ds = (s.areaSpent ?? 0) - (before.areaSpent ?? 0);
     if (dc > 0.5 && ds + 0.5 < dc) note(`BOSS-LEAK ${ctx}: Kasse −${dc.toFixed(0)}, Budget +${ds.toFixed(0)} [${(s.ledger ?? []).slice(-2).map((x: any) => x.cat).join(',')}]`);
     if (BOSS_FORBIDDEN.has(ctx) && JSON.stringify(before.ledger) !== JSON.stringify(s.ledger)) note(`BOSS-FORBIDDEN ${ctx} hat gebucht`);
   }
 };
-const names = [...Object.keys(ACTIONS), 'bid', 'bid', 'bid', 'bid', 'hire'];
+// v1.30: Überlebensstrategie im freien Spiel – damit die Läufe eine reife Firma (90+ Tage) erreichen und die Invarianten dort prüfen.
+const SURVIVE = !MODE && process.env.FUZZ_SURVIVE !== '0';
+const RISKY = new Set(['sellFirm', 'cancelContract', 'sellMachine', 'sellVehicle', 'dismissOffice', 'acquire', 'buyFirm', 'tax']);
+const SPEND = /machine|vehicle|bundle|hq|office|marketing|gear|supply|acquire|buyFirm|bonus|raise|course|upgrade|service|repair|trainFraud|insurance|aid|chem|staffOp|crew|role|talk|mentor/;
+const names = [...Object.keys(ACTIONS).filter((k) => !(SURVIVE && RISKY.has(k))), 'bid', 'bid', 'bid', 'bid', 'bid', 'hire'];
+let lastMonth = 0;
 for (let day = 0; day < DAYS && !st().gameOver; day++) {
   for (let i = 0; i < 6; i++) {
     const n = pick(names)!; const before = st(); stats.act++; if (st().cash < 4000 && /machine|vehicle|bundle|hq|office|marketing|gear|supply|acquire|buyFirm/.test(n)) continue;
+    if (SURVIVE && ((st().cash < 12000 && SPEND.test(n)) || (n === 'hire' && st().contracts.length < 2 * st().employees.length) || /vehicle|office|hq|bundle|upgradeVehicle/.test(n))) continue;
     try { const res: any = ACTIONS[n](); if (res && typeof res === 'object' && 'ok' in res) { res.ok ? (stats.ok++, okBy[n] = (okBy[n] ?? 0) + 1) : stats.fail++; } } catch (e) { stats.thrown++; note(`THROW ${n}: ${(e as Error).message.slice(0, 100)}`); }
     check(n, before);
   }
   for (let k = 0; k < 3; k++) { const before = st(); try { st().advanceShifts(1); } catch (e) { note(`THROW shift: ${(e as Error).message.slice(0, 120)}`); } check('shift', before); }
+  { const lr = st().lastReport; if (lr && lr.month !== lastMonth) { lastMonth = lr.month; const rs = lr.recon?.items.find((x: any) => x.label.startsWith('Rundung'))?.amount ?? 0; if (Math.abs(rs) > 2) note(`RECON Monat ${lr.month}: Rest ${rs} € (Ergebnis → Kasse)`); } } // v1.30
 }
 // Migration: aktueller Stand roh durch migrateData
 try { const raw = JSON.parse(JSON.stringify(st())); const m = migrateData(raw); const b = bad(m); if (b) note(`MIGRATE NaN ${b}`); } catch (e) { note(`MIGRATE THROW ${(e as Error).message}`); }
+if (process.env.FUZZ_DEBUG) { const m = new Map<string, number>(); for (const e of st().ledger ?? []) m.set(e.cat, (m.get(e.cat) ?? 0) + e.amount); console.log('   Journal:', [...m.entries()].sort((x, y) => x[1] - y[1]).slice(0, 8).map(([k, v]) => `${k} ${Math.round(v)}`).join(' | ')); }
+if (SURVIVE && st().day < DAYS) note(`SURVIVAL: Spielende bei Tag ${st().day} (Ziel ${DAYS})`);
 return { seed: SEED, mode: MODE || 'FREI', day: st().day, cash: Math.round(st().cash), gameOver: st().gameOver ?? null, ok: stats.ok, fail: stats.fail, issues: Object.fromEntries(issues) as Record<string, number> };
 }
 

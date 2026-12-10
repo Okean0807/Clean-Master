@@ -126,7 +126,7 @@ export function HallOfFame() {
 export function BossPanel() {
   const s = useGameStore() as unknown as GameData;
   const b = s.boss; if (!b) return null;
-  const limit = bossLimit(s); const left = bossLeft(s); const spent = s.monthSupplies; const m = s.mode;
+  const limit = bossLimit(s); const left = bossLeft(s); const spent = s.areaSpent ?? 0; const m = s.mode;
   const cond = m ? evaluateMode(s) : null;
   const canOwn = !!cond?.won;
   const tone = b.trust >= 65 ? 'emerald' : b.trust >= 35 ? 'amber' : 'rose';
@@ -157,7 +157,7 @@ export function BossPanel() {
 export function BossBudget() {
   const s = useGameStore() as unknown as GameData;
   const b = s.boss; if (!b) return null;
-  const limit = bossLimit(s); const spent = s.monthSupplies;
+  const limit = bossLimit(s); const spent = s.areaSpent ?? 0;
   const crew = s.employees.filter((e) => e.employmentType !== 'INHABER');
   const recent = s.ledger.filter((e) => (e.cat === 'CHEMICALS' || e.cat === 'MACHINES') && e.amount < 0).slice(-8).reverse();
   return (

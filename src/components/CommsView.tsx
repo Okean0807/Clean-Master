@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -14,7 +15,7 @@ const CH_TONE: Record<Channel, Tone> = { TEAM: 'sky', B2B: 'green', MARKT: 'slat
 type Filter = 'ALL' | Channel;
 
 function MessageCard({ m, day }: { m: Message; day: number }) {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ resolveMessage: x.resolveMessage })));
   const setTab = useUiStore((x) => x.setTab);
   const [note, setNote] = useState('');
   const left = m.expiresDay !== undefined ? Math.max(0, m.expiresDay - day) : null;
@@ -67,7 +68,7 @@ function UnionCard() {
 }
 
 export default function CommsView() {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ comms: x.comms, day: x.day, markCommsRead: x.markCommsRead, requestAid: x.requestAid, world: x.world })));
   const guidance = useSettingsStore((x) => x.guidance);
   const stage = stageOf(s.day, guidance);
   const [filter, setFilter] = useState<Filter>('ALL');

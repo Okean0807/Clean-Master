@@ -80,7 +80,7 @@ export function generateApplicant(r: Rng, day: number, channel: RecruitmentChann
 
 export function applicantToEmployee(a: Applicant, employmentType: Exclude<EmploymentType, 'INHABER'> = a.desiredType): Employee {
   return {
-    id: uid('emp'), name: a.name, age: a.age, backgroundStory: a.backgroundStory, languageLevel: a.languageLevel,
+    id: `emp_${a.id.replace(/^app_/, '')}`, name: a.name, age: a.age, backgroundStory: a.backgroundStory, languageLevel: a.languageLevel,
     employmentType, hourlyGross: a.desiredHourlyGross, hasDrivingLicense: a.hasDrivingLicense, hasOwnCar: a.hasOwnCar,
     hasFamily: a.hasFamily, childrenCount: a.childrenCount, familyNote: a.familyNote, certificates: a.certificates,
     stats: a.hiddenStats, traits: a.hiddenTraits, revealedTraits: [...a.visibleTraits], shiftsWorked: 0, exhaustion: 0,

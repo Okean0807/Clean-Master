@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { requestAdvance } from './StartGuard';
-import { useGameStore } from '../store/useGameStore';
+import { useGameStore, useGameMemo } from '../store/useGameStore';
 import type { LiveShiftPreview } from '../types/game';
 import { CLOTH, buildShiftPreviews, roomMinutes } from '../engine/shiftVisualizer';
 import { SHIFT_LABEL } from '../engine/simulation';
@@ -12,7 +12,7 @@ const SPEEDS = [1, 3, 8] as const;
 /** Live-Ansicht der anstehenden Schicht: Räume mit Wischtuch-Farbe, pH-Verträglichkeit, Prognose und Risiko; jederzeit überspringbar. */
 export default function ShiftLiveCard() {
   const s = useGameStore();
-  const previews = useMemo(() => buildShiftPreviews(s), [s.day, s.shift, s.contracts, s.employees, s.chemicals, s.machines, s.teamClimate, s.weather]);
+  const previews = useGameMemo(s, () => buildShiftPreviews(s)); // v1.30: alle Felder (Inventar, Fahrzeuge, Kits …) wirken in die Prognose
   const [playing, setPlaying] = useState(false);
   const [tick, setTick] = useState(0); // verstrichene Minuten (Simulationszeit)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(3);
@@ -55,6 +55,7 @@ export default function ShiftLiveCard() {
                   ⏱ <b>Zeitmangel:</b> {p.neededHours?.toFixed(1)} h nötig, nur {p.budgetHours?.toFixed(1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
                 </div>
               )}
+              {!!p.gearLack?.length && <div className="mb-1 text-xs text-amber-300" data-testid="gear-lack">🧰 Inventar anderweitig im Einsatz: {p.gearLack.join(', ')} – dieser Einsatz arbeitet ohne deren Bonus.</div>}
               {p.torchToday && <div className="mb-1 text-xs font-bold text-rose-300" data-testid="torch-today">🔦 Heute Kontrolle! Dieser Einsatz wird mit der Taschenlampe geprüft.</div>}
               {p.torchObject && <div className="mb-2 text-xs text-amber-300" data-testid="torch-hint">🔦 Strenger Kunde: Taschenlampen-Kontrolle möglich – Ecken, Sockelleisten, Sanitär und Fugen müssen sitzen (jeder Raum ≥ 62 %). Bestehen: Ruf +0,3; Durchfallen: Zufriedenheit −16.</div>}
               {(p.kitFatigueMult ?? 1) < 1 && <div className="mb-2 text-xs text-emerald-300" data-testid="kit-forecast">🎁 Geräte-Paket im Fahrzeug: Ermüdung {Math.round(((p.kitFatigueMult ?? 1) - 1) * 100)} %, Geräteverschleiß {Math.round(((p.kitWearMult ?? 1) - 1) * 100)} %</div>}

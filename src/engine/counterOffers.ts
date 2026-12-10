@@ -8,10 +8,10 @@ import type { ChemicalBrandId, CompetitorFirm, JobOffer, PhGroup, PricingPackage
 import type { GameData } from '../types/state';
 import { marketRate } from '../data/catalog';
 import { cloneData, estimateHours, officeBonus } from './simulation';
-import { book } from './ledger';
+import { book, areaNote } from './ledger';
 import { liveCompetitor, reactToPlayer } from './competitors';
 import { makeContract, validateAssignment } from './tenderEngine';
-import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
+import { chance, clamp, pick, randInt, pureId, uid, type Rng } from './rng';
 
 export type CounterKind = 'PRICE' | 'DEEP_CLEAN' | 'QUALITY_CHECK';
 export type CounterChoice = 'ACCEPT' | 'COMPROMISE' | 'REJECT';
@@ -65,7 +65,7 @@ export function maybeCounter(s: GameData, offer: JobOffer, a: CounterAssignment,
     ? `${offer.clientName} will unterschreiben, wenn du den Stundensatz um ${discountPct} % senkst (${rate.toFixed(2)} → ${(rate * (1 - discountPct / 100)).toFixed(2)} €/h).`
     : kind === 'DEEP_CLEAN' ? `${offer.clientName} verlangt zum Start eine kostenlose Grundreinigung (ca. ${cost} € Aufwand für dich).`
     : `${offer.clientName} will in den ersten 3 Monaten monatlich eine kostenlose Qualitätskontrolle vor Ort (ca. ${cost} € Aufwand).`;
-  return { id: uid('ctr'), offer, clientName: offer.clientName, kind, assignment: a, originalRate: rate, market, discountPct, cost, flex, text, createdDay: s.day, expiresDay: s.day + COUNTER_TTL_DAYS };
+  return { id: pureId('ctr', `${offer.id}|${s.day}`, (s.counters ?? []).map((x) => x.id)), offer, clientName: offer.clientName, kind, assignment: a, originalRate: rate, market, discountPct, cost, flex, text, createdDay: s.day, expiresDay: s.day + COUNTER_TTL_DAYS };
 }
 
 export const compromiseChance = (co: CounterOffer) => clamp(0.55 + 0.4 * co.flex, 0.5, 0.9);
@@ -105,7 +105,7 @@ export function signQuickBid(s: GameData, offer: JobOffer, a: CounterAssignment,
   if (o.satisfactionBonus) c.satisfaction = clamp(c.satisfaction + o.satisfactionBonus, 0, 100);
   n.contracts.push(c);
   n.offers = n.offers.filter((x) => x.id !== offer.id);
-  if (o.extraCost) { n.cash -= o.extraCost; n.monthSupplies += o.extraCost; book(n, 'CONCESSIONS', -o.extraCost, `Zugeständnis ${offer.clientName}`); log('WARNING', `Zugeständnis an ${offer.clientName} kostet ${o.extraCost} €.`); }
+  if (o.extraCost) { n.cash -= o.extraCost; areaNote(n, o.extraCost); book(n, 'CONCESSIONS', -o.extraCost, `Zugeständnis ${offer.clientName}`); log('WARNING', `Zugeständnis an ${offer.clientName} kostet ${o.extraCost} €.`); }
   if (!offer.isSubcontractFromCorp && !partner) reactToPlayer(n, { kind: 'QUICK_WIN', rate: o.rate, market }, (t, x) => log(t, x));
   log('SUCCESS', o.logText ?? `Zuschlag: ${offer.title} zu ${o.rate.toFixed(2)} €/h${partner ? ` (Partner ${partner.name})` : ''}.`);
   return n;

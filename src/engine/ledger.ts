@@ -78,9 +78,21 @@ export function pushLedger(ledger: LedgerEntry[] | undefined, day: number, shift
   return out.length > LEDGER_MAX ? out.slice(out.length - LEDGER_MAX) : out;
 }
 /** Bucht in einen veränderbaren Zustand (Engine). amount: + Einnahme, − Ausgabe. */
-export function book(s: Pick<GameData, 'day' | 'shift' | 'ledger'>, cat: LedgerCat, amount: number, label?: string) {
+export function book(s: Pick<GameData, 'day' | 'shift' | 'ledger'> & Partial<Pick<GameData, 'monthOne'>>, cat: LedgerCat, amount: number, label?: string) {
   s.ledger = pushLedger(s.ledger, s.day, s.shift, cat, amount, label);
+  if (ONE_TIME_CATS.has(cat) && amount !== 0) { const m = (s.monthOne ??= {}); m[cat] = Math.round(((m[cat] ?? 0) + amount) * 100) / 100; } // v1.30: Einmalbuchungen für den Monatsbericht
 }
+
+/** v1.30: Einmalige Buchungen, die sofort Kasse bewegen und im Monatsbericht als Sammelposten (Ergebnis) erscheinen. */
+export const ONE_TIME_CATS: ReadonlySet<LedgerCat> = new Set<LedgerCat>(['HR', 'TRAINING', 'B2B_COST', 'WORKS', 'UNION', 'EVENTS', 'FRAUD', 'FRAUD_REFUND', 'CONCESSIONS', 'BONUS']);
+export const ONE_TIME_ORDER: LedgerCat[] = ['HR', 'TRAINING', 'B2B_COST', 'WORKS', 'UNION', 'EVENTS', 'CONCESSIONS', 'FRAUD', 'FRAUD_REFUND'];
+export const ONE_TIME_LABEL: Partial<Record<LedgerCat, string>> = { HR: 'Personal (Gebühren, Prämien, Verträge)', TRAINING: 'Weiterbildung (Kurse)', B2B_COST: 'Firmen-Kooperation (Aushilfe, Boni)', WORKS: 'Betriebsrat (Wahl, Vereinbarungen)', UNION: 'Gewerkschaft & Tarif (Zuschläge)', EVENTS: 'Bußgelder, Kulanz & Ereignisse', CONCESSIONS: 'Zugeständnisse an Kunden', FRAUD: 'Betrug & Schulung', FRAUD_REFUND: 'Betrugsversicherung (Erstattung)' };
+/** v1.30: Bereichsbudget-Zähler (Objektleiter); im freien Spiel wirkungslos. */
+export function areaNote(s: { boss?: unknown; areaSpent?: number }, cost: number) { if (s.boss) s.areaSpent = Math.max(0, (s.areaSpent ?? 0) + cost); }
+/** v1.30: Sachaufwand der GuV (Chemie, Inventar, Reparaturen) + Bereichsbudget. */
+export function supplyNote(s: { boss?: unknown; areaSpent?: number; monthSupplies: number }, cost: number) { s.monthSupplies = Math.max(0, s.monthSupplies + cost); areaNote(s, cost); }
+/** v1.30: Investition (Kauf +, Verkaufserlös −) – nicht Teil des Monatsergebnisses. */
+export function capexNote(s: { monthCapex?: number }, amount: number) { s.monthCapex = Math.round(((s.monthCapex ?? 0) + amount) * 100) / 100; }
 
 export type LedgerPeriod = 'SHIFT' | 'DAY' | 'WEEK' | 'MONTH' | 'LAST_MONTH' | 'ALL';
 export const PERIOD_LABEL: Record<LedgerPeriod, string> = { SHIFT: 'Letzte Schicht', DAY: 'Tag', WEEK: 'Woche', MONTH: 'Laufender Monat', LAST_MONTH: 'Letzter Monatsabschluss', ALL: 'Alles' };

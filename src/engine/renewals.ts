@@ -10,7 +10,7 @@ import { quote, rivalRates, type Quote } from './angebot';
 import { SERVICE_OPTIONS, optionPriceFactor, withOptions, type ServiceOptionId } from './serviceOptions';
 import { stageOf } from './stage';
 import { hashStr } from './people';
-import { clamp, chance, uid, type Rng } from './rng';
+import { clamp, chance, pureId, uid, type Rng } from './rng';
 import { PUBLIC, isPublicContract, publicParts, publicCheck, type PublicCounterExtras } from './tenderRenewal';
 
 export const RENEW = { termDays: 90, leadDays: 7, minTerm: 30, maxTerm: 180, maxOpen: 5, loyaltyGain: 4, minRate: 0.8 } as const;
@@ -125,7 +125,7 @@ function mk(s: GameData, c: ActiveContract): Renewal {
   const t = clientTerms(s, c);
   if (isPublicContract(c)) { // v1.11: Neuausschreibung – Konkurrenz bietet mit
     const rv = publicCheck(s, c).rivals; const best = rv[0]?.rate ?? null; const base = baseRateOf(c);
-    return { id: uid('ren'), contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, createdDay: s.day, expiresDay: c.endDay ?? s.day, baseRate: Math.round((best !== null ? Math.min(base, best * 1.02) : base) * 100) / 100, oldBase: base, termDays: 180, options: optionsOf(c), reason: best !== null ? `Neuausschreibung: ${rv[0].name} bietet ${best.toFixed(2)} €/h. Die Vergabestelle erwartet Nachweise, Tariftreue und höchstens ~${PUBLIC.indexExpect} % Indexierung.` : 'Neuausschreibung der Vergabestelle.', rivalRate: best, pub: true };
+    return { id: pureId('ren', `${c.id}|${s.day}`, (s.renewals ?? []).map((x) => x.id)), contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, createdDay: s.day, expiresDay: c.endDay ?? s.day, baseRate: Math.round((best !== null ? Math.min(base, best * 1.02) : base) * 100) / 100, oldBase: base, termDays: 180, options: optionsOf(c), reason: best !== null ? `Neuausschreibung: ${rv[0].name} bietet ${best.toFixed(2)} €/h. Die Vergabestelle erwartet Nachweise, Tariftreue und höchstens ~${PUBLIC.indexExpect} % Indexierung.` : 'Neuausschreibung der Vergabestelle.', rivalRate: best, pub: true };
   }
-  return { id: uid('ren'), contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, createdDay: s.day, expiresDay: c.endDay ?? s.day, baseRate: t.baseRate, oldBase: baseRateOf(c), termDays: RENEW.termDays, options: optionsOf(c), reason: t.reason, rivalRate: t.rivalRate };
+  return { id: pureId('ren', `${c.id}|${s.day}`, (s.renewals ?? []).map((x) => x.id)), contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, createdDay: s.day, expiresDay: c.endDay ?? s.day, baseRate: t.baseRate, oldBase: baseRateOf(c), termDays: RENEW.termDays, options: optionsOf(c), reason: t.reason, rivalRate: t.rivalRate };
 }

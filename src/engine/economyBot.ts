@@ -11,7 +11,7 @@ import { defaultScheduleDays, generateOffer } from './jobGenerator';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
 import { advanceShift, chemLitersNeeded, ECON } from './simulation';
 import { monthlyCosts, runway } from './insights';
-import { book } from './ledger';
+import { book, supplyNote } from './ledger';
 import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
 import { autoPolicy, resolveEvent } from './events';
 import { mulberry32, type Rng } from './rng';
@@ -24,6 +24,8 @@ import { initialUnion } from './union';
 import { initialCrew } from './crew';
 
 export interface EconomyResult {
+  /** v1.30: größte Abweichung der Monats-Überleitung (Rundung & Sonstiges), € */
+  reconMax?: number;
   seed: number;
   days: number;
   gameOver: string | null;
@@ -51,7 +53,7 @@ export function newEconomyState(seed: number): { s: GameData; r: Rng } {
     setup: { scenarioId: 'FREIES_SPIEL', companyName: 'Bot GmbH', founderName: 'Bot', hasAusbildung: true, hasExperience: false, capitalTier: 'MITTELWEG', germanLevel: 'B2_C1', taxStatus: 'REGELBESTEUERUNG', hqDistrictId: 'd0', hqPremiseType: premise, ...city },
     hq: { hqDistrictId: 'd0', premiseType: premise, installedUpgrades: [] },
     day: 0, shift: 'FRUEH', weather: 'SONNE', cash: tier.cash - HQ_PREMISES[premise].baseRent * 2, debt: tier.debt, reputation: 40,
-    vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
+    vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0, areaSpent: 0,
     founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
     employees: [founderAsEmployee('Bot', true, false, true)],
     applicants: Array.from({ length: 5 }, () => generateApplicant(r, 0)),
@@ -61,6 +63,7 @@ export function newEconomyState(seed: number): { s: GameData; r: Rng } {
     fleet: [{ id: 'privat', dealerName: 'Privat', modelName: 'Privat-PKW (Kombi)', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 12, condition: 60 }],
     log: [], lastReport: null, gameOver: null,
   };
+  s.monthStartCash = s.cash;
   return { s, r };
 }
 
@@ -90,7 +93,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
       const packs = Math.max(1, Math.ceil((need * 8 - have) / 10));
       const cost = CHEMICAL_BY_ID[c.selectedBrand].pricePer10L * packs;
       if (s.cash > cost + 300) {
-        s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost);
+        s.cash -= cost; supplyNote(s, cost); book(s, 'CHEMICALS', -cost);
         if (st) st.litersRemaining += packs * 10; else s.chemicals.push({ brandId: c.selectedBrand, phGroup: c.selectedPh, litersRemaining: packs * 10 });
       }
     }
@@ -160,8 +163,8 @@ export function botShouldHire(s: GameData, missed: number): boolean {
 
 /** v1.28: Der Bot ist je Seed reproduzierbar – auch Stellen mit `Math.random`-Vorgabe (uid, Standard-Rng) ziehen aus dem Seed-Strom. */
 export function runEconomy(seed: number, days = 180, mode?: ModeId): EconomyResult {
-  const prev = Math.random, prevNow = Date.now; const { r: seeded } = newEconomyState(seed ^ 0x5bd1e995); Math.random = seeded; Date.now = () => 1_700_000_000_000 + seed * 1000; // uid() mischt die Uhrzeit in IDs → Hash-Zufälle
-  try { return runEconomyInner(seed, days, mode); } finally { Math.random = prev; Date.now = prevNow; }
+  const prev = Math.random; const { r: seeded } = newEconomyState(seed ^ 0x5bd1e995); Math.random = seeded; // v1.30: uid() ohne Zeitstempel – kein Date.now-Stub mehr nötig
+  try { return runEconomyInner(seed, days, mode); } finally { Math.random = prev; }
 }
 function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResult {
   let { s, r } = newEconomyState(seed);
@@ -174,6 +177,7 @@ function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResu
     s = advanceShift(s, r);
     if (s.lastReport && s.lastReport.month !== lastReportMonth) {
       lastReportMonth = s.lastReport.month;
+      { const rs = s.lastReport.recon?.items.find((x) => x.label.startsWith('Rundung'))?.amount ?? 0; res.reconMax = Math.max(res.reconMax ?? 0, Math.abs(rs)); } // v1.30: Überleitung Ergebnis → Kasse
       res.profit += s.lastReport.profit; res.lastMonthProfit = s.lastReport.profit;
       res.months.push({ revenue: s.lastReport.lines.find((l) => l.label.startsWith('Umsatz'))?.amount ?? 0, profit: s.lastReport.profit });
       for (const l of s.lastReport.lines) { res.lines[l.label] = (res.lines[l.label] ?? 0) + l.amount; if (l.label.startsWith('Umsatz')) res.revenue += l.amount; }

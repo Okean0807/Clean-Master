@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
 import { Badge, Btn } from './ui';
+import { confirmThen } from './ConfirmModal';
 import type { Employee, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
 import { SKILLS, SKILL_INFO, ceilXp, ensureSkills } from '../engine/skills';
@@ -104,7 +105,7 @@ export function ContractPanel({ emp, run }: { emp: Employee; run: Run }) {
 
 /** ⚖️ Disziplin & Trennung. */
 export function DisciplinePanel({ emp, run }: { emp: Employee; run: Run }) {
-  const s = useGameStore() as unknown as GameData; const [reason, setReason] = useState<AbmahnReason>('BESCHWERDE'); const [days, setDays] = useState(3); const [why, setWhy] = useState('Prüfung eines Vorfalls'); const [armed, setArmed] = useState<string | null>(null);
+  const s = useGameStore() as unknown as GameData; const [reason, setReason] = useState<AbmahnReason>('BESCHWERDE'); const [days, setDays] = useState(3); const [why, setWhy] = useState('Prüfung eines Vorfalls');
   const ev = evidence(s, emp, reason); const terms = terminationOptions(s, emp); const warns = abmahnungen(s, emp);
   return (
     <>
@@ -130,7 +131,8 @@ export function DisciplinePanel({ emp, run }: { emp: Employee; run: Run }) {
           <div key={o.kind} className={`rounded-lg p-2 ring-1 ${o.allowed ? 'bg-slate-900 ring-slate-700' : 'bg-slate-900/50 ring-slate-800 opacity-60'}`}>
             <div className="font-medium text-slate-100">{o.label}</div>
             <ul className="text-slate-400">{o.notes.map((n) => <li key={n}>• {n}</li>)}</ul>
-            {!o.allowed ? <div className="text-rose-300">{o.reason}</div> : <Btn size="sm" tone={armed === o.kind ? 'danger' : 'ghost'} className="mt-1" data-testid={`term-${o.kind}`} onClick={() => { if (armed === o.kind) { setArmed(null); run('terminate', emp.id, o.kind); } else setArmed(o.kind); }}>{armed === o.kind ? 'Wirklich? Nochmal tippen' : `Wählen${o.cost ? ` · ${eur(o.cost)}` : ''}`}</Btn>}
+            {o.status && <div className={`mt-1 rounded px-1.5 py-1 ${/Frist verstrichen|Kein belegter|zu spät/.test(o.status) ? 'bg-rose-950/50 text-rose-200' : 'bg-slate-800 text-slate-300'}`} data-testid={`term-status-${o.kind}`}>⚖️ {o.status}</div>}
+            {!o.allowed ? <div className="text-rose-300">{o.reason}</div> : <Btn size="sm" tone="ghost" className="mt-1" disabled={o.step === 'HEARING_WAIT'} data-testid={`term-${o.kind}`} onClick={() => confirmThen({ title: o.step === 'HEARING_START' ? `Betriebsrat anhören: ${o.label}?` : `${o.label}: ${emp.name}`, lines: [...o.notes, ...(o.step === 'HEARING_START' ? ['Die Kündigung selbst folgt erst nach der Anhörung.'] : [])], cost: o.cost ? eur(o.cost) : undefined, danger: o.kind !== 'AUFHEBUNG', okLabel: o.step === 'HEARING_START' ? 'Anhörung einleiten' : 'Kündigen' }, () => run('terminate', emp.id, o.kind))}>{o.step === 'HEARING_START' ? 'Anhörung einleiten' : o.step === 'HEARING_WAIT' ? 'Anhörung läuft …' : `Wählen${o.cost ? ` · ${eur(o.cost)}` : ''}`}</Btn>}
           </div>))}</div>
         <p className="text-slate-500">Frist ordentlich {noticeDays(emp)} T · Abfindung (Aufhebung) {eur(severance(emp))}.</p>
       </Sec>

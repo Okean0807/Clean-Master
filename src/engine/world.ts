@@ -12,14 +12,14 @@ import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { MINIJOB_LIMIT, plannedMonthlyPay } from './tenderEngine';
 import { liveCompetitors } from './competitors';
-import { book } from './ledger';
+import { book, areaNote, supplyNote } from './ledger';
 import { cloneData } from './clone';
 import { generateOffer } from './jobGenerator';
 import { makeSpecialist } from './specialist';
 import { cityMessage } from './union';
 import { postMessage, channelOpen, type Message } from './commsCore';
 import { PROFILE, TIER_REL, initialWorld, stanceOf, worldAsCompetitor, type FirmProfile, type Stance, type WorldFirm } from './worldTypes';
-import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
+import { chance, clamp, pick, randInt, pureId, uid, type Rng } from './rng';
 import { spendArea, areaCheck } from './spend';
 
 export const MAX_ACTIVE_FIRMS = 4;
@@ -213,7 +213,7 @@ export function resolvePoach(s: GameData, m: Message, action: string, r: Rng): {
   if (action === 'bonus' || action === 'course') {
     const cost = action === 'bonus' ? 300 : 180; const b = bossAllows(s, cost);
     if (s.cash < cost || !b.ok) return { ok: false, message: !b.ok ? b.message : `Kasse reicht nicht (${cost} €).` };
-    s.cash -= cost; book(s, 'HR', -cost, action === 'bonus' ? `Bleibeprämie ${e.name}` : `Weiterbildung zur Bindung ${e.name}`); if (s.boss) s.monthSupplies += cost;
+    s.cash -= cost; book(s, 'HR', -cost, action === 'bonus' ? `Bleibeprämie ${e.name}` : `Weiterbildung zur Bindung ${e.name}`); areaNote(s, cost);
     if (action === 'course' && e.skills) { const top = (Object.entries(e.skills.xp) as [string, number][]).sort((a, b2) => b2[1] - a[1])[0]; if (top) (e.skills.xp as Record<string, number>)[top[0]] = top[1] + 30; }
     const stay = chance(r, action === 'bonus' ? 0.8 : 0.85);
     if (stay) { e.loyalty = clamp(e.loyalty + (action === 'bonus' ? 10 : 12), 0, 100); e.morale = clamp(e.morale + 4, 0, 100); return { ok: true, message: `${e.name} bleibt (${action === 'bonus' ? 'Bleibeprämie 300 €' : 'Weiterbildung 180 €'}).` }; }
@@ -272,7 +272,7 @@ export function resolveB2b(s: GameData, m: Message, action: string): { ok: boole
     if (e.employmentType === 'MINIJOB' && Math.max(e.monthlyEarningsGross, plannedMonthlyPay(s, e)) + (e.monthlyBonus ?? 0) + hours * e.hourlyGross > MINIJOB_LIMIT) return { ok: false, message: `${e.name} ist Minijobber – die Grenze (${MINIJOB_LIMIT} €) würde überschritten.` }; // v1.29
     e.exhaustion = clamp(e.exhaustion + hours * 4, 0, 100);
     if (e.employmentType !== 'INHABER') { e.monthlyHoursWorked += hours; e.monthlyEarningsGross += hours * e.hourlyGross; }
-    s.invoices.push({ id: uid('b2b'), clientName: fname, amountNet: pay, vatAmount: vatOf(s, pay), dueDay: s.day + 7, segment: 'KLEINGEWERBE', cat: 'B2B' });
+    s.invoices.push({ id: pureId('b2b', `${fname}|${s.day}|${pay}`, s.invoices.map((x) => x.id)), clientName: fname, amountNet: pay, vatAmount: vatOf(s, pay), dueDay: s.day + 7, segment: 'KLEINGEWERBE', cat: 'B2B' });
     if (fid) adjustRel(s, fid, 8);
     return { ok: true, message: `${e.name} hilft ${fname} aus: ${pay} € netto in 7 Tagen, Beziehung +8.` };
   }
@@ -280,7 +280,7 @@ export function resolveB2b(s: GameData, m: Message, action: string): { ok: boole
     if (action !== 'join') return { ok: true, message: 'Nicht mitbestellt.' };
     const cost = Number(m.data?.cost ?? 0);
     if (s.cash < cost) return { ok: false, message: 'Nicht genug Geld.' };
-    s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost, `Sammelbestellung mit ${fname}`);
+    s.cash -= cost; supplyNote(s, cost); book(s, 'CHEMICALS', -cost, `Sammelbestellung mit ${fname}`);
     const st = s.chemicals.find((x) => x.brandId === m.data?.brand && x.phGroup === m.data?.ph);
     if (st) st.litersRemaining += 30; else s.chemicals.push({ brandId: m.data!.brand as never, phGroup: m.data!.ph as never, litersRemaining: 30 });
     if (fid) adjustRel(s, fid, 6);
@@ -291,7 +291,7 @@ export function resolveB2b(s: GameData, m: Message, action: string): { ok: boole
     const mc = s.machines.find((x) => x.id === m.data?.machine); if (!mc || mc.brokenDown) return { ok: false, message: 'Gerät nicht mehr verfügbar.' };
     const pay = Number(m.data?.pay ?? 100);
     mc.condition = Math.max(5, Math.round((mc.condition - 8) * 10) / 10);
-    s.invoices.push({ id: uid('b2b'), clientName: fname, amountNet: pay, vatAmount: vatOf(s, pay), dueDay: s.day + 5, segment: 'KLEINGEWERBE', cat: 'B2B' });
+    s.invoices.push({ id: pureId('b2b', `${fname}|${s.day}|${pay}`, s.invoices.map((x) => x.id)), clientName: fname, amountNet: pay, vatAmount: vatOf(s, pay), dueDay: s.day + 5, segment: 'KLEINGEWERBE', cat: 'B2B' });
     if (fid) adjustRel(s, fid, 5);
     return { ok: true, message: `${mc.name} vermietet: ${pay} € netto in 5 Tagen, Verschleiß −8 %, Beziehung +5.` };
   }

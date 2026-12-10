@@ -5,7 +5,7 @@
  */
 import type { ActiveContract, CertificateType, Employee, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
-import { book } from './ledger';
+import { book, areaNote } from './ledger';
 import { bossAllows } from './hardcore';
 import { MINIJOB_LIMIT } from './tenderEngine';
 import { ECON, normalVisitHours } from './simulation';
@@ -40,7 +40,7 @@ export function spendCheck(s: GameData, amount: number): string | null {
   if (s.cash < amount) return `Kasse reicht nicht (${eur0(amount)}).`;
   const b = bossAllows(s, amount); return b.ok ? null : b.message;
 }
-function spend(s: GameData, amount: number, label: string): void { if (amount <= 0) return; s.cash -= amount; book(s, 'HR', -amount, label); if (s.boss) s.monthSupplies += amount; }
+function spend(s: GameData, amount: number, label: string): void { if (amount <= 0) return; s.cash -= amount; book(s, 'HR', -amount, label); areaNote(s, amount); }
 const climate = (s: GameData, d: number) => { s.teamClimate = clamp(s.teamClimate + d, 0, 100); };
 const othersMorale = (s: GameData, id: string, d: number) => { for (const o of crewOf(s)) if (o.id !== id) o.morale = clamp(o.morale + d, 0, 100); };
 
@@ -58,7 +58,7 @@ export function bookCourseChecked(s: GameData, id: string, courseId: CourseId, s
   const c = COURSES[courseId]; if (!c) return bad('Kurs unbekannt.');
   const b = bossAllows(s, c.cost); if (!b.ok) return bad(b.message);
   const r = bookCourse(s, id, courseId, start); if (!r.ok) return bad(r.message);
-  Object.assign(s, r.state); if (s.boss) s.monthSupplies += c.cost; return good(r.message);
+  Object.assign(s, r.state); areaNote(s, c.cost); return good(r.message);
 }
 export function courseFor(s: GameData, id: string, courseId: CourseId): R {
   const e = emp(s, id); const c = COURSES[courseId]; if (!e || !c) return bad('Person oder Kurs unbekannt.');
@@ -141,7 +141,7 @@ export function discipline(s: GameData, id: string, kind: 'ERMAHNUNG' | 'ABMAHNU
   }
   e.warningsCount += 1; e.morale = clamp(e.morale - 8, 0, 100); e.loyalty = clamp(e.loyalty - 6, 0, 100); e.grievance = (e.grievance ?? 0) + 1.5; e.focusUntil = s.day + 30; if (worksActive(s)) for (const o of crewOf(s)) if (o.id !== id) o.grievance = (o.grievance ?? 0) + 0.5;
   logTo(e, s.day, `Abmahnung: ${REASON_LABEL[reason]}`);
-  return good(`Abmahnung in der Personalakte (Beleg: ${ev.proof}). 30 Tage Fokus (Qualität +0,8). Moral −8, Treue −6. Abmahnungen: ${abmahnungen(s, e)} – ab 2 ist eine fristlose Kündigung gedeckt.`);
+  return good(`Abmahnung in der Personalakte (Beleg: ${ev.proof}). 30 Tage Fokus (Qualität +0,8). Moral −8, Treue −6. Abmahnungen: ${abmahnungen(s, e)} – ab 2 ist eine fristlose Kündigung gedeckt – aber nur binnen ${FRISTLOS_DAYS} Tagen ab Kenntnis (§ 626 Abs. 2 BGB).`);
 }
 /** Freistellung ab morgen (bezahlt, Lohn läuft über Garantiestunden). Betriebsratsmitglieder sind geschützt. */
 export function suspend(s: GameData, id: string, days: number, reason: string): R {
@@ -156,21 +156,60 @@ export function suspend(s: GameData, id: string, days: number, reason: string): 
 }
 
 export type TerminationKind = 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS' | 'AUFHEBUNG';
-export interface TermOption { kind: TerminationKind; label: string; allowed: boolean; reason: string; days: number; cost: number; notes: string[] }
+export interface TermOption { kind: TerminationKind; label: string; allowed: boolean; reason: string; days: number; cost: number; notes: string[]; /** v1.30: Rechtsstand (Frist/Anhörung) im Klartext */ status?: string; /** nächster Schritt: Anhörung einleiten / abwarten / Kündigung aussprechen */ step?: 'HEARING_START' | 'HEARING_WAIT' | 'GO' }
+/** § 626 Abs. 2 BGB: Die fristlose Kündigung ist nur binnen 2 Wochen ab Kenntnis des Kündigungsgrundes wirksam. */
+export const FRISTLOS_DAYS = 14;
+/** § 102 BetrVG: Anhörung des Betriebsrats vor jeder Kündigung – Stellungnahme bis 1 Woche (ordentlich) bzw. 3 Tage (außerordentlich). */
+export const HEARING_DAYS: Record<'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS', number> = { ORDENTLICH: 7, PROBEZEIT: 7, FRISTLOS: 3 };
+export interface FristlosState { grounds: boolean; inTime: boolean; known?: number; deadline?: number; left?: number; source?: string }
+/** Kündigungsgrund + Zwei-Wochen-Frist: Kenntnis = jüngster belegter Anlass (Abmahnung bei ≥ 2 wirksamen, bestätigter Zeitbetrug). */
+export function fristlosState(s: GameData, e: Employee): FristlosState {
+  const cands: { day: number; source: string }[] = [];
+  const warns = (e.discipline ?? []).filter((d) => d.kind === 'ABMAHNUNG' && d.valid && s.day - d.day <= OPS.abmahnWindow).sort((a, b) => a.day - b.day);
+  if (warns.length >= 2) cands.push({ day: warns[warns.length - 1].day, source: `${warns.length}. Abmahnung` });
+  const f = (s.fraud?.cases ?? []).filter((c) => c.kind === 'TIMESHEET' && c.employeeId === e.id && c.status === 'DONE' && c.fraud && s.day - c.day <= 90).sort((a, b) => (a.resolvedDay ?? a.day) - (b.resolvedDay ?? b.day)).pop();
+  if (f) cands.push({ day: f.resolvedDay ?? f.day, source: 'bestätigter Zeitbetrug' });
+  if (!cands.length) return { grounds: false, inTime: false };
+  const best = cands.sort((a, b) => b.day - a.day)[0]; const deadline = best.day + FRISTLOS_DAYS;
+  return { grounds: true, inTime: s.day <= deadline, known: best.day, deadline, left: deadline - s.day, source: best.source };
+}
+/** Stand der Betriebsrat-Anhörung zur gewünschten Kündigungsart (nur bei aktivem Betriebsrat). */
+export function hearingStep(s: GameData, e: Employee, kind: 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS'): { step: 'GO' | 'HEARING_START' | 'HEARING_WAIT'; readyDay?: number } {
+  if (!worksActive(s)) return { step: 'GO' };
+  const h = e.hearing; if (!h || h.kind !== kind) return { step: 'HEARING_START' };
+  const readyDay = h.day + HEARING_DAYS[kind];
+  return s.day >= readyDay ? { step: 'GO', readyDay } : { step: 'HEARING_WAIT', readyDay };
+}
 const monthlyPay = (e: Employee) => Math.round(e.hourlyGross * Math.max(ECON.guaranteedHours[e.employmentType] ?? 0, e.monthlyHoursWorked, 40));
 /** v1.29: nach der Probezeit gilt mindestens die gesetzliche Frist von 4 Wochen (§ 622 BGB); Probezeit-Kündigung separat (7 Tage). */
 export const noticeDays = (e: Employee): number => (e.shiftsWorked < 360 ? 28 : 56);
 export const severance = (e: Employee): number => Math.round(e.hourlyGross * 40 * Math.min(4, 0.5 + e.shiftsWorked / 240));
 export function terminationOptions(s: GameData, e: Employee): TermOption[] {
-  const member = validMembers(s).includes(e.id); const w = worksOnFire(s, e.id); const grounds = abmahnungen(s, e) >= 2 || evidence(s, e, 'STUNDEN').valid;
-  const note = worksActive(s) ? ['Betriebsrat wird angehört (§ 102 BetrVG).'] : [];
+  const member = validMembers(s).includes(e.id); const w = worksOnFire(s, e.id); const fr = fristlosState(s, e); const grounds = fr.grounds && fr.inTime;
+  const br = worksActive(s);
+  const stepOf = (k: 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS') => hearingStep(s, e, k);
+  const hearingNote = (k: 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS'): { notes: string[]; step?: TermOption['step']; line: string } => {
+    if (!br) return { notes: [], line: '' };
+    const h = stepOf(k); const wait = HEARING_DAYS[k];
+    if (h.step === 'GO') return { notes: [`Betriebsrat angehört (§ 102 BetrVG) – Kündigung kann ausgesprochen werden.`], step: 'GO', line: 'Anhörung abgeschlossen.' };
+    if (h.step === 'HEARING_WAIT') return { notes: [`Betriebsrat-Anhörung läuft bis Tag ${(h.readyDay ?? 0) + 1} (§ 102 BetrVG).`], step: 'HEARING_WAIT', line: `Anhörung läuft bis Tag ${(h.readyDay ?? 0) + 1}.` };
+    return { notes: [`Vor der Kündigung muss der Betriebsrat angehört werden (§ 102 BetrVG, ${wait} Tage Frist für die Stellungnahme). Ohne Anhörung wäre die Kündigung unwirksam.`], step: 'HEARING_START', line: `Anhörung nötig (${wait} Tage).` };
+  };
   const out: TermOption[] = [];
-  out.push({ kind: 'ORDENTLICH', label: 'Ordentliche Kündigung', allowed: !w.error, reason: w.error ?? '', days: noticeDays(e), cost: w.cost, notes: [`Frist ${noticeDays(e)} Tage (Stand: ${e.shiftsWorked} Schichten).`, ...(w.cost ? [`Abfindung nach Betriebsrat-Anhörung ${eur0(w.cost)}.`] : note), 'Team-Stimmung −2.'] });
-  const prob = e.shiftsWorked < OPS.probationShifts;
-  out.push({ kind: 'PROBEZEIT', label: 'Probezeit-Kündigung', allowed: prob && !member, reason: !prob ? `Probezeit vorbei (≥ ${OPS.probationShifts} Schichten).` : member ? 'Betriebsratsmitglied geschützt.' : '', days: 7, cost: 0, notes: ['Frist 7 Tage, keine Abfindung.', ...note] });
-  out.push({ kind: 'FRISTLOS', label: 'Fristlose Kündigung', allowed: !member, reason: member ? 'Betriebsratsmitglied: nur mit Zustimmung des Betriebsrats.' : '', days: 0, cost: grounds ? 0 : monthlyPay(e) * 3, notes: grounds ? ['Wichtiger Grund belegt (≥ 2 Abmahnungen oder bestätigter Zeitbetrug).', 'Sofort, keine Kosten.'] : ['⚠ Kein belegter wichtiger Grund: Kündigungsschutzklage – Vergleich ≈ 3 Monatsgehälter, Ruf −1, Team −6.'] });
+  const hO = hearingNote('ORDENTLICH');
+  out.push({ kind: 'ORDENTLICH', label: 'Ordentliche Kündigung', allowed: !w.error, reason: w.error ?? '', days: noticeDays(e), cost: w.cost, notes: [`Frist ${noticeDays(e)} Tage (Stand: ${e.shiftsWorked} Schichten).`, ...(w.cost ? [`Abfindung nach Betriebsrat-Anhörung ${eur0(w.cost)}.`] : []), ...hO.notes, 'Team-Stimmung −2.'], step: hO.step, status: hO.line || undefined });
+  const prob = e.shiftsWorked < OPS.probationShifts; const hP = hearingNote('PROBEZEIT');
+  out.push({ kind: 'PROBEZEIT', label: 'Probezeit-Kündigung', allowed: prob && !member, reason: !prob ? `Probezeit vorbei (≥ ${OPS.probationShifts} Schichten).` : member ? 'Betriebsratsmitglied geschützt.' : '', days: 7, cost: 0, notes: ['Frist 7 Tage, keine Abfindung.', ...hP.notes], step: hP.step, status: hP.line || undefined });
+  const hF = hearingNote('FRISTLOS');
+  const frNotes: string[] = [];
+  let frStatus = '';
+  if (fr.grounds && fr.inTime) { frStatus = `Kenntnis am Tag ${(fr.known ?? 0) + 1} (${fr.source}) – Kündigung noch bis Tag ${(fr.deadline ?? 0) + 1} möglich (${Math.max(0, fr.left ?? 0)} T, § 626 Abs. 2 BGB).`; frNotes.push('Wichtiger Grund belegt.', frStatus, 'Sofort, keine Kosten.'); }
+  else if (fr.grounds) { frStatus = `Frist verstrichen: Kenntnis am Tag ${(fr.known ?? 0) + 1} (${fr.source}), Zwei-Wochen-Frist endete am Tag ${(fr.deadline ?? 0) + 1} (§ 626 Abs. 2 BGB).`; frNotes.push(`⚠ ${frStatus}`, `Ohne wirksamen Grund droht eine Kündigungsschutzklage – nur per Vergleich: ${eur0(monthlyPay(e) * 3)}, Ruf −1, Team −6.`); }
+  else { frStatus = 'Kein belegter wichtiger Grund (≥ 2 Abmahnungen oder bestätigter Zeitbetrug).'; frNotes.push(`⚠ ${frStatus}`, `Kündigungsschutzklage droht – nur per Vergleich: ${eur0(monthlyPay(e) * 3)}, Ruf −1, Team −6.`); }
+  if (br && hF.step === 'HEARING_START' && fr.grounds && fr.inTime && (fr.left ?? 0) < HEARING_DAYS.FRISTLOS) frNotes.push(`⚠ Anhörung braucht ${HEARING_DAYS.FRISTLOS} Tage, die Frist endet früher – die fristlose Kündigung würde zu spät kommen.`);
+  out.push({ kind: 'FRISTLOS', label: 'Fristlose Kündigung', allowed: !member, reason: member ? 'Betriebsratsmitglied: nur mit Zustimmung des Betriebsrats.' : '', days: 0, cost: grounds ? 0 : monthlyPay(e) * 3, notes: [...frNotes, ...hF.notes], step: hF.step, status: [frStatus, hF.line].filter(Boolean).join(' ') });
   const ab = severance(e);
-  out.push({ kind: 'AUFHEBUNG', label: 'Aufhebungsvertrag', allowed: true, reason: '', days: 7, cost: ab, notes: [`Abfindung ${eur0(ab)}, Ende in 7 Tagen.`, 'Kein Streit, Ruf unberührt, kein Betriebsrat-Konflikt.'] });
+  out.push({ kind: 'AUFHEBUNG', label: 'Aufhebungsvertrag', allowed: true, reason: '', days: 7, cost: ab, notes: [`Abfindung ${eur0(ab)}, Ende in 7 Tagen.`, 'Kein Streit, Ruf unberührt, keine Anhörung nötig.'], step: 'GO' });
   return out;
 }
 /** Person endgültig entfernen (Verträge/Crews/Anleitung/Kurse bereinigen). */
@@ -183,13 +222,24 @@ export function removeEmployee(s: GameData, id: string): void {
 export function terminate(s: GameData, id: string, kind: TerminationKind): R {
   const e = emp(s, id); if (!e || e.employmentType === 'INHABER') return bad('Nicht möglich.'); if (e.leavesDay !== undefined) return bad('Das Arbeitsverhältnis ist bereits beendet/gekündigt.');
   const o = terminationOptions(s, e).find((x) => x.kind === kind); if (!o) return bad('Unbekannte Art.'); if (!o.allowed) return bad(o.reason);
+  if (kind !== 'AUFHEBUNG' && worksActive(s)) { // v1.30: § 102 BetrVG – erst anhören, dann kündigen
+    const hs = hearingStep(s, e, kind);
+    if (hs.step === 'HEARING_START') {
+      const fr0 = fristlosState(s, e);
+      e.hearing = { day: s.day, kind }; logTo(e, s.day, `Betriebsrat-Anhörung (${o.label}) eingeleitet`);
+      const until = s.day + HEARING_DAYS[kind];
+      const late = kind === 'FRISTLOS' && fr0.grounds && fr0.inTime && until > (fr0.deadline ?? Infinity);
+      return good(`Betriebsrat angehört (§ 102 BetrVG): Stellungnahme bis Tag ${until + 1}. Danach kannst du ${o.label.toLowerCase()} aussprechen.${late ? ` ⚠ Die Zwei-Wochen-Frist (§ 626 BGB) endet am Tag ${(fr0.deadline ?? 0) + 1} – dann wäre der Grund verfristet.` : ''}`);
+    }
+    if (hs.step === 'HEARING_WAIT') return bad(`Betriebsrat-Anhörung läuft noch bis Tag ${(hs.readyDay ?? 0) + 1} (§ 102 BetrVG).`);
+  }
   if (o.cost > 0) { const err = spendCheck(s, o.cost); if (err) return bad(err); }
-  const grounds = abmahnungen(s, e) >= 2 || evidence(s, e, 'STUNDEN').valid; const n = s.contracts.filter((c) => c.assignedEmployeeId === id).length;
+  const frS = fristlosState(s, e); const grounds = frS.grounds && frS.inTime; e.hearing = undefined; const n = s.contracts.filter((c) => c.assignedEmployeeId === id).length;
   if (o.cost > 0) spend(s, o.cost, `${o.label} ${e.name}${kind === 'AUFHEBUNG' ? ' – Abfindung' : kind === 'FRISTLOS' ? ' – Vergleich' : ''}`);
   if (kind === 'FRISTLOS') {
     if (!grounds) { s.reputation = clamp(s.reputation - 1, 0, 100); climate(s, -6); othersMorale(s, id, -3); } else { climate(s, -1); }
     const name = e.name; removeEmployee(s, id);
-    return good(`${name}: fristlos beendet${grounds ? '' : `, Vergleich ${eur0(o.cost)} (Ruf −1, Team −6)`}. ${n ? `⚠ ${n} Vertrag/Verträge neu besetzen.` : ''}`);
+    return good(`${name}: fristlos beendet${grounds ? '' : `, Vergleich ${eur0(o.cost)} (Ruf −1, Team −6${frS.grounds ? ', Frist § 626 BGB verstrichen' : ''})`}. ${n ? `⚠ ${n} Vertrag/Verträge neu besetzen.` : ''}`);
   }
   e.leavesDay = s.day + o.days; e.leaveKind = kind === 'ORDENTLICH' ? 'ORDENTLICH' : kind === 'PROBEZEIT' ? 'PROBEZEIT' : 'AUFHEBUNG'; e.loyalty = clamp(e.loyalty - 10, 0, 100); e.morale = clamp(e.morale - 6, 0, 100);
   climate(s, kind === 'AUFHEBUNG' ? -1 : -2); othersMorale(s, id, kind === 'AUFHEBUNG' ? -0.5 : -1.5); logTo(e, s.day, `${o.label}: Ende Tag ${e.leavesDay + 1}`);

@@ -125,9 +125,9 @@ function initBoss(s: GameData, r: Rng): void {
 
 // ---------- Bereichsbudget ----------
 export const bossLimit = (s: Pick<GameData, 'boss'> & Partial<Pick<GameData, 'style'>>): number => (s.boss ? Math.round(s.boss.budget * (s.boss.trust < 35 ? 0.75 : s.boss.trust >= 80 ? 1.15 : 1) * LEVELS[bossLevel(s)].budgetK * styleMods(s).budget) : Infinity);
-export const bossLeft = (s: Pick<GameData, 'boss' | 'monthSupplies'>): number => (s.boss ? Math.max(0, bossLimit(s) - s.monthSupplies) : Infinity);
-export const bossAllows = (s: Pick<GameData, 'boss' | 'monthSupplies'>, cost: number): { ok: boolean; message: string } =>
-  !s.boss || s.monthSupplies + cost <= bossLimit(s) ? { ok: true, message: '' } : { ok: false, message: `Bereichsbudget überschritten: ${Math.round(bossLeft(s))} € von ${bossLimit(s)} € frei diesen Monat (Ausgabe ${Math.round(cost)} €).` };
+export const bossLeft = (s: Pick<GameData, 'boss' | 'areaSpent'>): number => (s.boss ? Math.max(0, bossLimit(s) - (s.areaSpent ?? 0)) : Infinity);
+export const bossAllows = (s: Pick<GameData, 'boss' | 'areaSpent'>, cost: number): { ok: boolean; message: string } =>
+  !s.boss || (s.areaSpent ?? 0) + cost <= bossLimit(s) ? { ok: true, message: '' } : { ok: false, message: `Bereichsbudget überschritten: ${Math.round(bossLeft(s))} € von ${bossLimit(s)} € frei diesen Monat (Ausgabe ${Math.round(cost)} €).` };
 
 // ---------- Fortschritt & Bedingungen ----------
 export interface ModeRow { label: string; now: string; target: string; ratio: number; done: boolean }
@@ -207,14 +207,14 @@ function bossTick(s: GameData, r: Rng, log: Log): void {
     cut(clamp((sat - 70) / 6, -4, 4), `Kundenzufriedenheit Ø ${Math.round(sat)} %`, kpi);
     const compl = s.events.filter((e) => e.kind === 'COMPLAINT').length; cut(-Math.min(3, compl), `${compl} offene Beschwerde(n)`, kpi);
     const viol = inspectionViolations(s, 'ZOLL_SCHWARZARBEIT').violations.length; cut(-Math.min(4, viol * 2), viol ? `${viol} Verstoß/Verstöße gegen Stundennormen (Minijob/Arbeitszeit)` : '', kpi);
-    const over = s.monthSupplies > bossLimit(s); cut(over ? -3 : 0.5, over ? 'Bereichsbudget überschritten' : 'Budget eingehalten', kpi);
+    const over = (s.areaSpent ?? 0) > bossLimit(s); cut(over ? -3 : 0.5, over ? 'Bereichsbudget überschritten' : 'Budget eingehalten', kpi);
     cut(s.reputation >= 70 ? 1 : s.reputation < 50 ? -2 : 0, `Ruf ${Math.round(s.reputation)} %`, kpi);
     cut(s.cash < 0 ? -3 : 0, 'Bereichskasse im Minus', kpi);
     if (LV.contracts) cut(s.contracts.length >= LV.contracts ? 1 : s.contracts.length < LV.contracts - 2 ? -1.5 : 0, `Portfolio ${s.contracts.length}/${LV.contracts} Objekte`, kpi); // v1.15: Karriere-KPI
     if (bossLevel(s) >= 5) concernWeekly(s, (d, label) => cut(d, label, kpi)); // v1.21: Vorstands-Kennzahlen
     { const f = s.employees.find((e) => e.id === 'founder'); cut(hasRole(s, 'FOREMAN') ? 1 : 0, 'Stellvertretung (Brigadier) entlastet die Leitung', kpi); cut(f && (isSpec(f, 'COMM') || isSpec(f, 'LOGISTICS')) ? 1 : 0, 'Führungserfahrung (Spezialisierung)', kpi); } // v1.20
     ensurePeers(s); peersWeekly(s); { const pk = peersKpi(s); cut(pk.delta, pk.label, kpi); } // v1.26
-    if (s.style?.id === 'MARGE' && s.monthSupplies <= bossLimit(s) * 0.9) cut(0.5, 'Kostendisziplin (Marge-Stil)', kpi);
+    if (s.style?.id === 'MARGE' && (s.areaSpent ?? 0) <= bossLimit(s) * 0.9) cut(0.5, 'Kostendisziplin (Marge-Stil)', kpi);
     if (s.style?.id === 'TEAM' && sat >= 75) cut(0.5, 'Zufriedene Kunden (Team-Stil)', kpi);
     const crew = crewOf(s); const tired = crew.filter((e) => e.exhaustion >= 85).length; cut(-Math.min(2, tired), tired ? `${tired} überlastete Kraft/Kräfte` : '', kpi);
     const total = Math.round(kpi.reduce((a, k) => a + k.delta, 0) * 10) / 10;

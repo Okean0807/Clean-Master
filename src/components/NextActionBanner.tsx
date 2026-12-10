@@ -1,4 +1,4 @@
-import { useGameStore } from '../store/useGameStore';
+import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { requestAdvance } from './StartGuard';
 import { useUiStore } from '../store/useUiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -9,7 +9,7 @@ import Hint from './Hint';
 /** „Was jetzt?“ – führt durch Auftrag → Mitarbeiter → Bereitschaft → Schicht starten. */
 export function NextActionBanner() {
   const s = useGameStore(); const setTab = useUiStore((u) => u.setTab); const goPlan = useUiStore((u) => u.goPlan);
-  const g = guideNext(s);
+  const g = useGameMemo(s, () => guideNext(s));
   const act = () => { if (g.start) requestAdvance(1); else if (g.sub) goPlan(g.sub); else if (g.tab) setTab(g.tab); };
   return (
     <section aria-label="Was jetzt?" className="rounded-xl border border-sky-700 bg-gradient-to-br from-sky-950 to-slate-900 p-3 sm:p-4">
@@ -54,7 +54,7 @@ function Lamp({ icon, title, hint, l, onGo, disabled }: { icon: string; title: s
 export function TrafficLights() {
   const s = useGameStore(); const setTab = useUiStore((u) => u.setTab); const goPlan = useUiStore((u) => u.goPlan);
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
-  const t = trafficLights(s);
+  const t = useGameMemo(s, () => trafficLights(s));
   return (
     <div className="grid grid-cols-3 gap-2" role="group" aria-label="Ampeln">
       <Lamp icon="💶" title="Geld" l={t.money} hint="Wie viele Tage deine Kasse bei laufenden Kosten reicht. Tippen öffnet die Buchhaltung." onGo={() => setTab('books')} disabled={!tabVisible('books', stage)} />

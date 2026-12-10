@@ -5,7 +5,8 @@ import { runway } from './insights';
 import { shiftGear } from './guide';
 import { vehStatus } from './vehGear';
 import { siteFx, SITE_INFO } from './dynamics';
-import { bestIn } from './gear';
+import { bestIn, gearShortages } from './gear';
+import { needsPsa } from './loadout';
 import { bondedNow, runsNow } from './crew';
 import { activeChallenge } from './challenges';
 import { SKILLS, skillLevel } from './skills';
@@ -38,6 +39,8 @@ export function startRisks(s: GameData): StartRisk[] {
     if (now.length >= 3 && !s.fleet.length) out.push({ id: 'X:nocar', icon: '🚗', text: `${now.length} Einsätze ohne Fahrzeug – lange Wege, hoher Fahrtlohn.`, fix: { id: 'GO_BUY_CAR', label: 'Fahrzeug kaufen' } });
     const glass = now.filter((c) => c.offer.serviceType === 'GLAS' || c.offer.serviceType === 'FASSADE_SOLAR');
     if (glass.length && s.gear) { const lad = bestIn(s.gear, 'LADDER'); if (!lad || (s.gear.stock[lad.id] ?? 0) < 1) out.push({ id: 'X:ladder', icon: '🪜', text: `${glass.length} Glas-/Fassaden-Einsatz ohne Leiter – langsamer und ermüdender.`, fix: { id: 'GO_BUY_GEAR', label: 'Leiter kaufen' } }); }
+    { const LAB: Record<string, string> = { MOP: 'Mopp', BUCKET: 'Eimer', CART: 'Wagen', BROOM: 'Besen', SQUEEGEE: 'Abzieher', LADDER: 'Leiter', PSA: 'PSA' };
+      for (const sh of gearShortages(s, now.filter((c) => !c.subcontractedToPartner && !!c.assignedEmployeeId), needsPsa)) out.push({ id: `X:short:${sh.cat}`, icon: '🧰', text: `${LAB[sh.cat] ?? sh.cat}: ${sh.units}× vorhanden, aber ${sh.need} gleichzeitige Einsätze – ${sh.need - sh.units} Einsatz/Einsätze arbeiten ohne Bonus.`, fix: { id: 'GO_BUY_GEAR', label: 'Inventar kaufen' } }); }
     for (const c of now) { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e || e.exhaustion < 85 || !SKILLS.some((k) => skillLevel(e, k) >= 3)) continue; out.push({ id: `X:fat:${e.id}`, icon: '😵', text: `${e.name} (Fachkraft) ist stark erschöpft (${Math.round(e.exhaustion)} %) – Qualität und Tempo leiden.`, fix: { id: 'GO_STAFF', label: 'Team prüfen' } }); break; } }
   const rw = runway(s);
   if (s.cash < 0) out.push({ id: 'C:neg', icon: '💸', text: `Kasse im Minus (${Math.round(s.cash)} €) – bald werden Löhne nicht mehr gedeckt.`, fix: { id: 'GO_BOOKS', label: 'Zur Buchhaltung' } });

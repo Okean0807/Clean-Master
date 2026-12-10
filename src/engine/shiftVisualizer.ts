@@ -3,7 +3,8 @@
  * Die Prognose (Qualität ohne Zwischenfall) nutzt dieselbe Formel wie `runVisit`; zusätzlich je Raum das Risiko
  * für Oberflächenschaden/Kreuzkontamination. Ohne Zufallseinfluss und ohne Zwischenfall ist Prognose = Ergebnis.
  */
-import { gearProfile } from './gear';
+import { gearProfile, gearLackFor, withGearLack } from './gear';
+import { needsPsa } from './loadout';
 import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -45,22 +46,24 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
     const pm = s.machines.find((m) => m.id === prev.assignedMachineId);
     if (pm && !pm.brokenDown && !busy.has(pm.id)) busy.add(pm.id);
   }
+  const parallel = contractsInCurrentShift(s).filter((x) => !x.subcontractedToPartner && !!x.assignedEmployeeId);
+  const lack = !partner ? gearLackFor(s, c, parallel, needsPsa) : new Set<never>(); const sv = withGearLack(s, lack); // v1.30: wie runVisit
   const inp = !partner && emp ? visitInputs(s, c, emp, { busy, veh: tourVeh0 }) : null;
   const machine = inp ? inp.machine : c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId && !m.brokenDown) : undefined;
   const need = inp ? inp.need : 0;
   const stock = inp ? inp.have : 0;
   const chemShare = need > 0 ? Math.min(1, Math.min(stock, need * (inp?.gear.chemShare ?? 1)) / need) : 1;
-  let hours = partner || !emp || !inp ? c.estimatedHoursPerVisit : visitHours(s, o, emp, machine, brand);
-  if (!partner && inp) hours = Math.round((hours * (1 + (1 - hoursFactor(s, o.serviceType)) * inp.gearShare) + inp.gearHours + liveHours(c) + microHours(c, hours)) * 10) / 10;
+  let hours = partner || !emp || !inp ? c.estimatedHoursPerVisit : visitHours(sv, o, emp, machine, brand);
+  if (!partner && inp) hours = Math.round((hours * (1 + (1 - hoursFactor(sv, o.serviceType)) * inp.gearShare) + inp.gearHours + liveHours(c) + microHours(c, hours)) * 10) / 10;
   if (!partner && need > 0 && chemShare < 1) hours = Math.round(hours * (1 + 0.3 * (1 - chemShare)) * 10) / 10; // wie in runVisit
   const travel = travelMinutes(s, o.districtId);
   const budgetHours = emp && !partner ? visitBudgetHours(s, c, emp) : hours;
   const total = Math.round(Math.min(hours, partner ? hours : budgetHours) * 60 + travel);
   const chemPenalty = partner || need <= 0 ? 0 : 30 * (1 - chemShare);
-  const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(s).crossMult * (inp ? inp.fx.cross : 1), order: effOrder(c) });
+  const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(sv).crossMult * (inp ? inp.fx.cross : 1), order: effOrder(c) });
   if (inp) for (const re of evals) { if (inp.gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; } if (inp.gearDamage > 0 && re.damageChance >= 0) re.damageChance += inp.gearDamage; }
   applyMicro(evals, c); // v1.28
-  const base = emp && !partner ? baseQuality(s, o, emp, brand, traitMod(emp, o.requiredShift).q) : 60;
+  const base = emp && !partner ? baseQuality(sv, o, emp, brand, traitMod(emp, o.requiredShift).q) : 60;
   const plan = partner ? planRoomTimes(evals, 0, 1) : planRoomTimes(evals, hours, budgetHours, !!effOrder(c)?.length);
   const rooms: ObjectRoom[] = evals.map((re, i) => {
     const skip = plan.skipped[i];
@@ -78,7 +81,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const kitF = partner ? 1 : kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
   const kitW = partner ? 1 : kitWear(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
   return {
-    torchObject: torchObject(o), torchToday: !partner && torchDue(c, s.day, s.shift), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
+    gearLack: [...lack] as string[], torchObject: torchObject(o), torchToday: !partner && torchDue(c, s.day, s.shift), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
     contractId: c.id, contractTitle: o.title, clientName: o.clientName, districtName: district, employeeName: c.subcontractedToPartner ? 'Subunternehmer' : emp?.name ?? 'kein Mitarbeiter',
     hasChemieSkeptiker: !!emp?.traits.includes('CHEMIESKEPTIKER'), brandName: brand?.name ?? c.selectedBrand, phGroup: c.selectedPh, totalMinutesBudget: total, forecastQuality: forecast, rooms,
     neededHours: hours, budgetHours, missedMinutes: plan.missedMinutes, complaintRiskPct: Math.round(plan.complaintRisk * 100),

@@ -1,7 +1,7 @@
 import { confirmThen } from './ConfirmModal';
 import { notify } from '../store/notify';
 import { useState } from 'react';
-import { useGameStore } from '../store/useGameStore';
+import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { CLASS_LABEL, VEHICLE_CAP, vehicleCap } from '../engine/loadout';
 import { UPGRADES, crewList, crewOfVehicle, dealerStock, leaseExitFee, loadPlan, resaleValue, weekOf, type UpgradeId } from '../engine/fleetOps';
 import { groupTours } from '../engine/routing';
@@ -45,8 +45,8 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
   const s = useGameStore(); const assignKit = useGameStore((x) => x.assignKit);
   const [name, setName] = useState('');
   const stock = dealerStock(s.day); const crews = crewList(s);
-  const groups = groupTours(s);
-  const plan = loadPlan(s, groups.flatMap((g) => g.tour.order), (c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e) return null; const n = buildNeeds(s, c, e, c.assignedMachineId); return { contractId: c.id, machineId: n.machineId, chemLiters: n.chemLiters, machineKg: 0 }; });
+  const groups = useGameMemo(s, () => groupTours(s));
+  const plan = useGameMemo(s, () => loadPlan(s, groups.flatMap((g) => g.tour.order), (c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e) return null; const n = buildNeeds(s, c, e, c.assignedMachineId); return { contractId: c.id, machineId: n.machineId, chemLiters: n.chemLiters, machineKg: 0 }; }));
   const free = (id: string) => !crews.some((c) => c.memberIds.includes(id));
   return (
     <div>

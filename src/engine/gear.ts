@@ -8,7 +8,7 @@
 import type { ClothColor } from '../types/game';
 import type { GameData } from '../types/state';
 import { mulberry32, clamp } from './rng';
-import { book } from './ledger';
+import { book, supplyNote } from './ledger';
 import { spendArea, areaCheck } from './spend';
 
 export type GearCat = 'CLOTH' | 'MOP' | 'BUCKET' | 'CART' | 'BROOM' | 'SQUEEGEE' | 'LADDER' | 'PSA';
@@ -195,7 +195,7 @@ export function buyGear(s: GameData, id: string, packs: number, color?: ClothCol
   if (p.cat === 'CLOTH' && !color) return { ok: false, message: 'Farbe wählen.' };
   const o = gearOrder(s, id, packs); if (!o.ok) return { ok: false, message: o.reason ?? 'Nicht bestellbar.' };
   const g = (s.gear ??= initialGear(s.day)); const k = stockKey(id, p.cat === 'CLOTH' ? color : undefined);
-  s.cash -= o.total; s.monthSupplies += o.total; g.spent += o.total; g.stock[k] = (g.stock[k] ?? 0) + o.pieces;
+  s.cash -= o.total; supplyNote(s, o.total); g.spent += o.total; g.stock[k] = (g.stock[k] ?? 0) + o.pieces;
   const f = firmOf(s, p.firm); ledger?.('GEAR', -o.total, `${p.name}${color ? ` ${color}` : ''} ×${o.packs}${o.pct ? ` (−${Math.round(o.pct * 100)} %)` : ''} – ${f?.name ?? ''}`);
   return { ok: true, message: `${o.pieces}× ${p.name}${color ? ` (${CLOTH_LABEL[color]})` : ''} für ${Math.round(o.total)} € gekauft${o.saved > 0 ? ` – du sparst ${Math.round(o.saved)} €` : ''}.` };
 }
@@ -208,11 +208,12 @@ const score = (p: GearProduct) => (1 - (p.hoursMult ?? 1)) * 3 + (1 - (p.fatigue
 export function bestIn(g: GearState, cat: GearCat, color?: ClothColor): GearProduct | undefined {
   return g.products.filter((p) => p.cat === cat && !g.banned?.[p.id] && (g.stock[stockKey(p.id, cat === 'CLOTH' ? color : undefined)] ?? 0) >= 1).sort((a, b) => score(b) - score(a))[0];
 }
-export function gearProfile(s: Pick<GameData, 'gear'>): GearProfile {
+export function gearProfile(s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }): GearProfile {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return NEUTRAL;
+  const lack = s.gearLack;
   const out: GearProfile = { hoursMult: 1, fatigueMult: 1, crossMult: 1, qBonus: 0, glassMult: 1, active: [] };
-  const take = (p: GearProduct | undefined) => { if (!p) return; out.hoursMult *= p.hoursMult ?? 1; out.fatigueMult *= p.fatigueMult ?? 1; out.qBonus += p.qBonus ?? 0; out.glassMult *= p.glassMult ?? 1; out.active.push({ id: p.id, name: p.name, cat: p.cat }); };
-  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'LADDER', 'PSA'] as GearCat[]) take(bestIn(g, cat));
+  const take = (p: GearProduct | undefined, cat?: GearCat) => { if (!p || (cat && lack?.has(cat))) return; out.hoursMult *= p.hoursMult ?? 1; out.fatigueMult *= p.fatigueMult ?? 1; out.qBonus += p.qBonus ?? 0; out.glassMult *= p.glassMult ?? 1; out.active.push({ id: p.id, name: p.name, cat: p.cat }); };
+  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'LADDER', 'PSA'] as GearCat[]) take(bestIn(g, cat), cat);
   // Tücher: Mittel über die 4 Farben (fehlende Farbe = neutral); Qualität (Dichte) wirkt gedeckelt
   let cross = 0; let q = 0;
   for (const c of CLOTH_COLORS) { const p = bestIn(g, 'CLOTH', c); cross += p?.crossMult ?? 1; q += p?.qBonus ?? 0; if (p && !out.active.some((a) => a.id === p.id)) out.active.push({ id: p.id, name: p.name, cat: 'CLOTH' }); }
@@ -222,7 +223,35 @@ export function gearProfile(s: Pick<GameData, 'gear'>): GearProfile {
   return out;
 }
 /** Einsatzdauer-Faktor (Glas/Fassade zusätzlich Abzieher). */
-export const hoursFactor = (s: Pick<GameData, 'gear'>, serviceType: string): number => { const p = gearProfile(s); return p.hoursMult * (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR' ? p.glassMult : 1); };
+export const hoursFactor = (s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }, serviceType: string): number => { const p = gearProfile(s); return p.hoursMult * (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR' ? p.glassMult : 1); };
+
+/**
+ * v1.30: Mehrere Bereiche/Crews arbeiten in einer Schicht gleichzeitig. Ein Inventarstück (bestes Produkt der Kategorie) kann nur
+ * einen Einsatz beschleunigen: Stückzahl < gleichzeitige Einsätze ⇒ die Einsätze mit niedrigster Priorität arbeiten ohne den Bonus
+ * dieser Kategorie. Priorität: Glas/Fassade zuerst (Leiter/Abzieher gehören dorthin), sonst größere Fläche, dann ID. Rein/deterministisch.
+ */
+export const SHARED_CATS = ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'LADDER', 'PSA'] as GearCat[];
+type ParCtr = { id: string; offer: { serviceType: string; areaM2: number } };
+const isGlass = (c: ParCtr) => c.offer.serviceType === 'GLAS' || c.offer.serviceType === 'FASSADE_SOLAR';
+export function gearUsers(cat: GearCat, parallel: ParCtr[], usesPsa: (c: never) => boolean): ParCtr[] {
+  const us = parallel.filter((c) => (cat === 'SQUEEGEE' || cat === 'LADDER' ? isGlass(c) : cat === 'PSA' ? usesPsa(c as never) : true));
+  return us.sort((a, b) => Number(isGlass(b)) - Number(isGlass(a)) || b.offer.areaM2 - a.offer.areaM2 || a.id.localeCompare(b.id));
+}
+export function gearUnits(g: GearState | undefined, cat: GearCat): number { const p = g ? bestIn(g, cat) : undefined; return p && g ? g.stock[stockKey(p.id)] ?? 0 : 0; }
+export function gearLackFor(s: Pick<GameData, 'gear'>, c: ParCtr, parallel: ParCtr[], usesPsa: (c: never) => boolean): ReadonlySet<GearCat> {
+  const out = new Set<GearCat>(); const g = s.gear; if (!g || !Object.keys(g.stock).length) return out;
+  for (const cat of SHARED_CATS) { const users = gearUsers(cat, [...parallel], usesPsa); const i = users.findIndex((x) => x.id === c.id); if (i >= 0 && i >= gearUnits(g, cat)) out.add(cat); }
+  return out;
+}
+/** Engpässe der Schicht (für Start-Check): Kategorie, Stückzahl, Bedarf. */
+export function gearShortages(s: Pick<GameData, 'gear'>, parallel: ParCtr[], usesPsa: (c: never) => boolean): { cat: GearCat; units: number; need: number }[] {
+  const g = s.gear; if (!g || !Object.keys(g.stock).length) return [];
+  const out: { cat: GearCat; units: number; need: number }[] = [];
+  for (const cat of SHARED_CATS) { if (!bestIn(g, cat)) continue; const need = gearUsers(cat, [...parallel], usesPsa).length; const units = gearUnits(g, cat); if (need > units) out.push({ cat, units, need }); }
+  return out;
+}
+/** Lesesicht auf den Zustand mit Inventar-Engpass (nur für reine Lese-Funktionen wie `visitHours`/`baseQuality`). */
+export const withGearLack = <T extends object>(s: T, lack: ReadonlySet<string>): T & { gearLack: ReadonlySet<string> } => (lack.size ? Object.create(s, { gearLack: { value: lack } }) : s) as T & { gearLack: ReadonlySet<string> };
 
 /** Verschleiß nach einem Einsatz: je aktive Kategorie 1/Haltbarkeit eines Stücks; ist es verbraucht, sinkt der Bestand. Tücher je genutzter Farbe. */
 export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, glass: boolean, skip: string[] = []): number {
@@ -300,7 +329,7 @@ export function supplyTick(s: GameData, allow: (cost: number) => boolean, log: (
     if (s.cash < total) { fail(`Kasse reicht nicht (${Math.round(total)} € nötig)`); continue; }
     if (!allow(total)) { fail('Bereichsbudget erschöpft'); continue; }
     const k = stockKey(c.productId, p.cat === 'CLOTH' ? c.color : undefined);
-    s.cash -= total; s.monthSupplies += total; g.spent += total; g.stock[k] = (g.stock[k] ?? 0) + o.pieces; c.delivered += 1; c.spent += total; c.fails = 0; c.note = undefined; c.nextDay = s.day + c.every;
+    s.cash -= total; supplyNote(s, total); g.spent += total; g.stock[k] = (g.stock[k] ?? 0) + o.pieces; c.delivered += 1; c.spent += total; c.fails = 0; c.note = undefined; c.nextDay = s.day + c.every;
     book(s, 'GEAR', -total, `Rahmenvertrag ${p.name}${c.color ? ` ${c.color}` : ''} ×${c.packs} (−${Math.round((1 - (1 - o.pct) * (1 - SUPPLY.discount)) * 100)} %${ratio !== 1 ? `, Preisbindung ${ratio < 1 ? 'spart' : 'kostet'} ${Math.abs(Math.round((1 - ratio) * 100))} %` : ''})`);
   }
 }
@@ -330,8 +359,8 @@ export function resolveRecall(s: GameData, id: string, choice: RecallChoice, log
   const done = (text: string) => { r.status = 'DONE'; r.choice = choice; r.result = text; msg = text; };
   if (forced) { removeStock(g, r.productId); delete g.banned?.[r.productId]; s.reputation = clamp(s.reputation - 1, 0, 100); done(`Frist verstrichen: ${name} (${r.batch}) behördlich eingezogen und entsorgt, Ruf −1.`); log('WARNING', `📢 ${msg}`); return { ok: true, message: msg }; }
   switch (choice) {
-    case 'REPLACE': if (s.cash < opt.cost) return { ok: false, message: `Kasse reicht nicht für die Gebühr (${opt.cost} €).` }; s.cash -= opt.cost; s.monthSupplies += opt.cost; if (opt.cost) book(s, 'GEAR', -opt.cost, `Rückruf ${name}: Ersatz-Gebühr`); delete g.banned?.[r.productId]; done(`${name}: ${r.units} Stück ersetzt (Gebühr ${opt.cost} €).`); break;
-    case 'RETURN': removeStock(g, r.productId); if (opt.refund) { s.cash += opt.refund; s.monthSupplies = Math.max(0, s.monthSupplies - opt.refund); book(s, 'GEAR_REFUND', opt.refund, `Rückruf ${name}: Erstattung`); } delete g.banned?.[r.productId]; done(`${name}: zurückgegeben, ${opt.refund} € erstattet.`); break;
+    case 'REPLACE': if (s.cash < opt.cost) return { ok: false, message: `Kasse reicht nicht für die Gebühr (${opt.cost} €).` }; s.cash -= opt.cost; supplyNote(s, opt.cost); if (opt.cost) book(s, 'GEAR', -opt.cost, `Rückruf ${name}: Ersatz-Gebühr`); delete g.banned?.[r.productId]; done(`${name}: ${r.units} Stück ersetzt (Gebühr ${opt.cost} €).`); break;
+    case 'RETURN': removeStock(g, r.productId); if (opt.refund) { s.cash += opt.refund; supplyNote(s, -opt.refund); book(s, 'GEAR_REFUND', opt.refund, `Rückruf ${name}: Erstattung`); } delete g.banned?.[r.productId]; done(`${name}: zurückgegeben, ${opt.refund} € erstattet.`); break;
     case 'WRITEOFF': removeStock(g, r.productId); delete g.banned?.[r.productId]; done(`${name}: ${r.units} Stück entsorgt (kein Ersatz).`); break;
     case 'BAN': g.banned ??= {}; r.banUntil = s.day + RECALL_BAN_DAYS; g.banned[r.productId] = r.banUntil; r.expiresDay = r.banUntil; r.choice = 'BAN'; r.result = `Gesperrt bis Tag ${r.banUntil + 1} – Prüfung läuft.`; msg = r.result; log('INFO', `📢 ${name} (${r.batch}) gesperrt – Prüfung läuft ${RECALL_BAN_DAYS} Tage.`); return { ok: true, message: msg };
     case 'USE': g.flagged ??= []; if (r.reason === 'DEFEKT') { if (!g.flagged.includes(r.productId)) g.flagged.push(r.productId); s.reputation = clamp(s.reputation - 1.5, 0, 100); } else { spendArea(s, 150, 'EVENTS', `Bußgeld: Rückruf-Charge ${name} weiter genutzt`); s.reputation = clamp(s.reputation - 1, 0, 100); } done(r.reason === 'DEFEKT' ? `${name}: mangelhafte Charge bleibt im Einsatz (Qualität −2, Ruf −1,5).` : `${name}: Weiternutzung trotz Normänderung – Bußgeld 150 €, Ruf −1.`); break;
@@ -345,7 +374,7 @@ export function recallTick(s: GameData, log: (t: 'INFO' | 'SUCCESS' | 'WARNING',
   for (const rc of g.recalls) if (rc.status === 'OPEN' && rc.choice === 'BAN' && rc.banUntil !== undefined && s.day >= rc.banUntil) {
     const p = productOf(s, rc.productId); const name = p?.name ?? 'Produkt'; delete g.banned?.[rc.productId];
     if (rc.reason === 'NORM') { rc.status = 'DONE'; rc.result = `${name}: Prüfung bestanden, Charge freigegeben.`; log('SUCCESS', `📢 ${rc.result}`); }
-    else { const refund = Math.round(rc.value * 0.7); removeStock(g, rc.productId); s.cash += refund; s.monthSupplies = Math.max(0, s.monthSupplies - refund); book(s, 'GEAR_REFUND', refund, `Rückruf ${name}: Erstattung nach Prüfung`); rc.status = 'DONE'; rc.result = `${name}: Mangel bestätigt, ${refund} € erstattet (70 %).`; log('WARNING', `📢 ${rc.result}`); }
+    else { const refund = Math.round(rc.value * 0.7); removeStock(g, rc.productId); s.cash += refund; supplyNote(s, -refund); book(s, 'GEAR_REFUND', refund, `Rückruf ${name}: Erstattung nach Prüfung`); rc.status = 'DONE'; rc.result = `${name}: Mangel bestätigt, ${refund} € erstattet (70 %).`; log('WARNING', `📢 ${rc.result}`); }
   }
   // Fristablauf (unbeantwortet = schlechteste Folge)
   for (const rc of g.recalls) if (rc.status === 'OPEN' && rc.choice !== 'BAN' && s.day >= rc.expiresDay) resolveRecall(s, rc.id, 'WRITEOFF', log, true);

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useGameStore } from '../store/useGameStore';
+import { useShallow } from 'zustand/react/shallow';
+import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { SHIFT_LABEL, SHIFTS, DAYS_PER_MONTH } from '../engine/simulation';
 import { SERVICES } from '../data/catalog';
 import { MINIJOB_LIMIT } from '../engine/tenderEngine';
@@ -32,7 +33,7 @@ function MapPanel() {
   const [shift, setShift] = useState<ShiftType>(s.shift);
   const [sel, setSel] = useState<string | null>(null);
   const layout = useMemo(() => districtLayout(s), [s.setup, s.hq]);
-  const cmp = tourCompare(s, wd, shift);
+  const cmp = useGameMemo(s, () => tourCompare(s, wd, shift), [wd, shift]);
   const tour = s.routeMode === 'MANUAL' ? cmp.manual : cmp.auto;
   const pos = (id: string) => layout.find((l) => l.id === id) ?? { x: 50, y: 50 };
   const offersIn = (id: string) => s.offers.filter((o) => o.districtId === id).length;
@@ -110,7 +111,7 @@ function MapPanel() {
 
 function WeekPanel() {
   const s = useGameStore();
-  const grid = weekGrid(s);
+  const grid = useGameMemo(s, () => weekGrid(s));
   const emp = (id: string) => s.employees.find((e) => e.id === id);
   const est = (e: (typeof s.employees)[number]) => {
     const cs = s.contracts.filter((c) => c.assignedEmployeeId === e.id && !c.subcontractedToPartner);
@@ -151,7 +152,7 @@ function WeekPanel() {
 }
 
 function MonthPanel() {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ contracts: x.contracts, day: x.day, employees: x.employees, invoices: x.invoices })));
   const start = s.day - (s.day % DAYS_PER_MONTH); const [pick, setPick] = useState(s.day);
   const days = Array.from({ length: DAYS_PER_MONTH }, (_, i) => start + i);
   const visits = (d: number) => s.contracts.filter((c) => !c.subcontractedToPartner && (c.offer.frequencyPerWeek === 0 ? d === s.day : c.scheduledDays.includes(d % 7)));

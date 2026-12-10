@@ -1,4 +1,5 @@
 import { confirmThen } from './ConfirmModal';
+import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
 import { useState } from 'react';
 import { SearchBar, SiteChips } from './Dynamics';
@@ -183,7 +184,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
 }
 
 function CounterCard({ co, onResult }: { co: CounterOffer; onResult: (r: { ok: boolean; message: string }) => void }) {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ day: x.day, resolveCounter: x.resolveCounter })));
   const left = Math.max(0, co.expiresDay - s.day);
   const tone: Tone = left <= 1 ? 'red' : 'amber';
   return (
@@ -210,7 +211,7 @@ function CounterCard({ co, onResult }: { co: CounterOffer; onResult: (r: { ok: b
 }
 
 function TenderPanel() {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ abortTender: x.abortTender, advanceTender: x.advanceTender, answerTenderCounter: x.answerTenderCounter, tender: x.tender })));
   const t = s.tender;
   const [rate, setRate] = useState<number | null>(null);
   if (!t) return null;

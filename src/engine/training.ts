@@ -10,7 +10,7 @@ import { book } from './ledger';
 import { cloneData } from './clone';
 import { postMessage } from './commsCore';
 import { MINIJOB_LIMIT, plannedMonthlyPay } from './tenderEngine';
-import { clamp, uid, type Rng } from './rng';
+import { clamp, pureId, uid, type Rng } from './rng';
 import { gainXp, revealApt, COURSE_SKILL, COURSE_XP } from './skills';
 
 export type CourseId = 'CHEMIE' | 'HYGIENE' | 'HOEHE' | 'MASCHINEN' | 'KUNDEN' | 'PSA';
@@ -97,7 +97,7 @@ export function bookCourse(data: GameData, empId: string, courseId: CourseId, st
   const s = cloneData(data);
   const e = s.employees.find((x) => x.id === empId)!; const c = COURSES[courseId];
   s.cash -= c.cost; book(s, 'TRAINING', -c.cost, `Kurs ${c.label}`);
-  s.training = [...(s.training ?? []), { id: uid('trn'), empId, courseId, startDay, endDay: startDay + c.days - 1, cost: c.cost }];
+  s.training = [...(s.training ?? []), { id: pureId('trn', `${empId}|${courseId}|${startDay}`, (s.training ?? []).map((x) => x.id)), empId, courseId, startDay, endDay: startDay + c.days - 1, cost: c.cost }];
   const clash = trainingConflicts(s, empId, startDay, c.days).length;
   return { state: s, ok: true, message: `${c.icon} ${e.name}: „${c.label}“ ab Tag ${startDay + 1} gebucht (${c.cost} €).${clash ? ` ⚠ ${clash} Einsatz/Einsätze fallen in die Kurszeit – neu besetzen!` : ''}` };
 }

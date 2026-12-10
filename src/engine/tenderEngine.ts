@@ -11,11 +11,11 @@ import type {
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
 import { cloneData, estimateHours, firmSubCut } from './simulation';
-import { book } from './ledger';
+import { book, areaNote, capexNote } from './ledger';
 import { liveCompetitor, liveCompetitors, reactToPlayer, worldCompetitors } from './competitors';
 import { certMatch } from './training';
 import { skillTender, founderBidBonus } from './skills';
-import { clamp, shuffle, uid, type Rng } from './rng';
+import { clamp, shuffle, pureId, uid, type Rng } from './rng';
 import { makeTenderCounter } from './tenderCounter';
 import { optionLoyalty, optionPriceFactor } from './serviceOptions';
 
@@ -234,7 +234,7 @@ export function makeContract(s: GameData, offer: JobOffer, i: Pick<TenderInput, 
   const emp = s.employees.find((e) => e.id === i.employeeId);
   const machine = i.machineId ? s.machines.find((m) => m.id === i.machineId) : undefined;
   return {
-    id: uid('con'), offer, pricingPackage: i.pricingPackage, agreedHourlyRateNet: i.effectiveRate,
+    id: pureId('con', `${offer.id}|${s.day}`, s.contracts.map((x) => x.id)), offer, pricingPackage: i.pricingPackage, agreedHourlyRateNet: i.effectiveRate,
     estimatedHoursPerVisit: estimateHours(offer, emp, machine), selectedBrand: i.brandId, selectedPh: i.phGroup,
     assignedMachineId: i.partnerId ? null : i.machineId, assignedEmployeeId: i.partnerId ? '' : i.employeeId, scheduledDays: i.scheduledDays,
     subcontractedToPartner: !!i.partnerId, partnerCutPercent: i.partnerId ? firmSubCut(s, i.partnerId) : 0, partnerId: i.partnerId,
@@ -262,7 +262,7 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
   const emp = n.employees.find((e) => e.id === session.employeeId);
   if (session.playerFreeDeepCleanAdded) {
     const cost = Math.round(estimateHours(o, emp) * ((emp?.hourlyGross || 15) * 1.21 + 4));
-    n.cash -= cost; n.monthSupplies += cost; book(n, 'CONCESSIONS', -cost, 'Gratis-Grundreinigung');
+    n.cash -= cost; areaNote(n, cost); book(n, 'CONCESSIONS', -cost, 'Gratis-Grundreinigung');
     log('WARNING', `Gratis-Grundreinigung kostet ${cost} €.`);
   }
   const c = makeContract(n, o, { pricingPackage: session.pricingPackage, brandId: session.brandId, phGroup: session.phGroup, employeeId: session.employeeId, machineId: session.machineId, scheduledDays: session.scheduledDays, partnerId: session.partnerId, effectiveRate: me.hourlyRateNet, loyaltyBonus: 10 });
@@ -292,7 +292,7 @@ export function applyBuyout(s: GameData, firmId: string): GameData {
   if (!chk.ok) return s;
   const f = liveCompetitor(s, firmId)!;
   const n = cloneData(s);
-  n.cash -= chk.price; book(n, 'ACQUISITIONS', -chk.price, `Übernahme ${f.name}`);
+  n.cash -= chk.price; capexNote(n, chk.price); book(n, 'ACQUISITIONS', -chk.price, `Übernahme ${f.name}`);
   n.ownedFirms.push(firmId);
   n.reputation = clamp(n.reputation + (f.tier === 'DUMPING' ? -3 : f.reputation > 70 ? 3 : 1), 0, 100);
   n.log = [{ day: n.day, type: 'SUCCESS' as const, text: `${f.name} übernommen (${chk.price.toLocaleString('de-DE')} €). Gewinnanteil ca. ${Math.round(f.monthlyProfit * 0.5)} €/Monat; als Subunternehmer nur 10 % Abzug.` }, ...n.log].slice(0, 120);

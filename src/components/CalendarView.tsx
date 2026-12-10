@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useGameStore } from '../store/useGameStore';
+import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { DAYS_PER_MONTH } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
@@ -33,6 +33,7 @@ export default function CalendarView() {
   const byDay = (d: number) => events.filter((e) => e.day === d);
   const card = useMemo(() => dayCard(s, pick), [s.day, s.shift, s.invoices, s.contracts, s.events, s.offers, s.employees, s.chemicals, s.machines, s.fleet, s.loadouts, s.packMode, s.ledger, pick]);
   const days = Array.from({ length: span }, (_, i) => start + i);
+  const risks = useGameMemo(s, () => { const m = new Map<number, ReturnType<typeof worstRisk>>(); for (let d = Math.max(s.day, start); d <= end; d++) m.set(d, worstRisk(dayCard(s, d).risks)); return m; }, [start, end]); // v1.30: nicht je Render und Zelle neu
   const go = (d: number) => { if (d >= 0) setOffset(d); };
   const legend = (['INCOME', 'MONTH_END', 'URGENT', 'TENDER', 'INSPECTION', 'STAFF', 'SHIFTS'] as const);
   const sample: Record<string, string> = { INCOME: '💶', MONTH_END: '📕', URGENT: '⚖️', TENDER: '🏛', INSPECTION: '🔍', STAFF: '👪', SHIFTS: '🧹' };
@@ -48,7 +49,7 @@ export default function CalendarView() {
         </div>}
         subtitle={`Tag ${start + 1} – ${end + 1}`}>
         <div className={`grid gap-1.5 ${mode === 'week' ? 'grid-cols-4 sm:grid-cols-7' : 'grid-cols-5 sm:grid-cols-10'}`}>
-          {days.map((d) => { const ev = byDay(d); const risk = d >= s.day ? worstRisk(dayCard(s, d).risks) : null; return <Cell key={d} day={d} events={ev} today={d === s.day} selected={d === pick} risk={risk === 'INFO' ? null : risk} onPick={() => setPick(d)} />; })}
+          {days.map((d) => { const ev = byDay(d); const risk = d >= s.day ? (risks.get(d) ?? null) : null; return <Cell key={d} day={d} events={ev} today={d === s.day} selected={d === pick} risk={risk === 'INFO' ? null : risk} onPick={() => setPick(d)} />; })}
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">{legend.map((k) => <Badge key={k}>{sample[k]} {KIND_LABEL[k]}</Badge>)}</div>
       </Card>

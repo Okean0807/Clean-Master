@@ -95,6 +95,15 @@ export default function BuchhaltungView() {
         <Card title={`🗓 Monatsabschluss ${s.lastReport.month}`} subtitle="Kennzahlen des letzten Abschlusses (inkl. bereits während des Monats gebuchter Posten)">
           <ul className="divide-y divide-slate-800 text-sm">{s.lastReport.lines.map((l) => <li key={l.label} className="flex justify-between gap-2 py-1.5"><span className="text-slate-300">{l.label}</span><span className={`font-mono ${l.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(l.amount)}</span></li>)}</ul>
           <div className="mt-2 flex justify-between border-t border-slate-700 pt-2 text-sm font-semibold"><span>Ergebnis</span><span className={s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{money(s.lastReport.profit)}</span></div>
+          {s.lastReport.recon && (
+            <div className="mt-3 rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 text-sm" data-testid="month-recon">
+              <div className="mb-1 text-xs font-semibold text-slate-400">Von Ergebnis zur Kasse (stimmt mit dem Journal überein)</div>
+              <div className="flex justify-between gap-2 py-0.5"><span className="text-slate-400">Kasse am Monatsanfang</span><span className="font-mono">{money(s.lastReport.recon.startCash)}</span></div>
+              <div className="flex justify-between gap-2 py-0.5"><span className="text-slate-300">Ergebnis</span><span className={`font-mono ${s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(s.lastReport.profit)}</span></div>
+              {s.lastReport.recon.items.map((x) => <div key={x.label} className="flex justify-between gap-2 py-0.5"><span className="text-slate-400">{x.label}</span><span className={`font-mono ${x.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(x.amount)}</span></div>)}
+              <div className="mt-1 flex justify-between gap-2 border-t border-slate-700 pt-1 font-semibold"><span>Kasse nach Abschluss</span><span className="font-mono">{money(s.lastReport.recon.endCash)}</span></div>
+            </div>
+          )}
         </Card>
       )}
     </div>

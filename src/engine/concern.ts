@@ -36,7 +36,7 @@ export function concernRows(s: GameData): { label: string; have: number; need: n
 export function concernWeekly(s: GameData, push: (d: number, label: string) => void): void {
   const b = s.boss!; b.board = b.board ?? CONCERN.boardStart;
   const prof = lastProfit(s); const peace = peaceOf(s);
-  const d = (prof >= CONCERN.profitMin ? 3 : prof > 0 ? 1 : -3) + (peace < 40 ? -2 : peace >= 65 ? 1 : 0) + (s.monthSupplies > (b.budget || 1e9) * 2 ? -1 : 0);
+  const d = (prof >= CONCERN.profitMin ? 3 : prof > 0 ? 1 : -3) + (peace < 40 ? -2 : peace >= 65 ? 1 : 0) + ((s.areaSpent ?? 0) > (b.budget || 1e9) * 2 ? -1 : 0);
   b.board = clamp(b.board + d, 0, 100);
   push(prof >= CONCERN.profitMin ? 1 : prof > 0 ? 0 : -1, `Vorstand: Ergebnis ${Math.round(prof)} €, Zufriedenheit ${Math.round(b.board)} %`);
 }

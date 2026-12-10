@@ -17,7 +17,7 @@ const sgn = (n: number) => `${n >= 0 ? '+' : '−'}${eur(Math.abs(n))}`;
 
 /** v1.26: Bilanz des letzten Vorlaufs (Schicht/Tag/Woche). */
 export function SummaryCard() {
-  const s = useGameStore() as unknown as GameData; const m = s.summary; if (!m) return null;
+  const m = useGameStore((x) => x.summary); if (!m) return null;
   return (
     <Card title={<span data-testid="summary-card">📊 {m.title}</span>} tone={m.cash >= 0 ? 'green' : 'amber'} right={<Badge tone={m.cash >= 0 ? 'green' : 'red'}>{sgn(m.cash)}</Badge>}>
       <div className="grid grid-cols-3 gap-2 text-center text-xs"><div className="subcard p-2"><div className="text-slate-400">Einnahmen</div><b className="text-emerald-300">{eur(m.income)}</b></div><div className="subcard p-2"><div className="text-slate-400">Ausgaben</div><b className="text-rose-300">{eur(m.expense)}</b></div><div className="subcard p-2"><div className="text-slate-400">Kasse Δ</div><b>{sgn(m.cash)}</b></div></div>

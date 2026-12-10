@@ -11,7 +11,7 @@ import { applicantToEmployee } from './applicantGenerator';
 import { makeSpecialist } from './specialist';
 import { makeContract } from './tenderEngine';
 import { cloneData } from './clone';
-import { book } from './ledger';
+import { book, capexNote } from './ledger';
 import { machineSlots } from './suppliers';
 import { activeWorldFirms, adjustRel, relOf } from './world';
 import { clamp, uid, type Rng } from './rng';
@@ -40,7 +40,7 @@ export function acquireWorldFirm(data: GameData, firmId: string, r: Rng): { stat
   const info = acquireInfo(data, firmId); if (!info) return { state: data, ok: false, message: 'Diese Firma steht nicht zum Verkauf.' };
   if (!info.ok) return { state: data, ok: false, message: info.reasons[0] };
   const s = cloneData(data); const f = s.world.firms.find((x) => x.id === firmId)!;
-  s.cash -= info.price; book(s, 'ACQUISITIONS', -info.price, `Übernahme ${f.name}`);
+  s.cash -= info.price; capexNote(s, info.price); book(s, 'ACQUISITIONS', -info.price, `Übernahme ${f.name}`);
   const hired: Employee[] = [];
   for (let i = 0; i < info.staff; i++) { const a = makeSpecialist(s, r, f.name); const e = applicantToEmployee(a, 'VOLLZEIT'); if (s.union?.wageBonus) e.hourlyGross = Math.round((e.hourlyGross + s.union.wageBonus) * 100) / 100; s.employees.push(e); hired.push(e); }
   let m = 0; const free = Math.max(0, machineSlots(s) - s.machines.length);

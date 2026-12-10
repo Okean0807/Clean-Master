@@ -1,6 +1,6 @@
 import { ModeCard } from './ModeCard';
 import { notify } from '../store/notify';
-import { useGameStore } from '../store/useGameStore';
+import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { requestAdvance } from './StartGuard';
 import GoalsCard from './GoalsCard';
 import { useUiStore } from '../store/useUiStore';
@@ -27,7 +27,7 @@ export default function DashboardView() {
   const customers = Object.values(s.customers).sort((a, b) => b.jobsDone - a.jobsDone);
   const goal = scenarioGoal(s);
   const rw = runway(s);
-  const actions = nextActions(s);
+  const actions = useGameMemo(s, () => nextActions(s));
   const rwTone: Tone = rw.level === 'OK' ? 'green' : rw.level === 'WARN' ? 'amber' : 'red';
   const climate = Math.round(s.teamClimate);
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));

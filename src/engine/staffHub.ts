@@ -6,7 +6,7 @@
  */
 import type { CertificateType, Employee, JobOffer, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
-import { book } from './ledger';
+import { book, areaNote } from './ledger';
 import { bossAllows } from './hardcore';
 import { MINIJOB_LIMIT, validateAssignment, plannedMonthlyPay } from './tenderEngine';
 import { bondOf, chemistry, workingNow } from './crew';
@@ -137,7 +137,7 @@ export function giveBonus(s: GameData, id: string, amount: number): { ok: boolea
   const e = s.employees.find((x) => x.id === id); if (!e) return { ok: false, message: 'Mitarbeiter nicht gefunden.' };
   const a = Math.round(amount); const err = bonusCheck(s, e, a); if (err) return { ok: false, message: err };
   const fx = bonusEffect(e, s.day, a);
-  s.cash -= a; book(s, 'HR', -a, `Prämie ${e.name}`); if (s.boss) s.monthSupplies += a;
+  s.cash -= a; book(s, 'HR', -a, `Prämie ${e.name}`); areaNote(s, a);
   e.morale = clamp(e.morale + fx.morale, 0, 100); e.loyalty = clamp(e.loyalty + fx.loyalty, 0, 100); e.lastBonusDay = s.day; e.monthlyBonus = (e.monthlyBonus ?? 0) + a;
   e.contractLog = [...(e.contractLog ?? []), { day: s.day, text: `Prämie ${eur0(a)}` }].slice(-8);
   return { ok: true, message: `${e.name}: Prämie ${eur0(a)} gezahlt (Moral +${fx.morale}, Treue +${fx.loyalty}${s.boss ? ', zählt gegen das Bereichsbudget' : ''}).` };

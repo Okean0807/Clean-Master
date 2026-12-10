@@ -131,7 +131,7 @@ function freshState(): GameData {
   return {
     setup: { scenarioId: 'FREIES_SPIEL', companyName: 'Bot GmbH', founderName: 'Bot', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG', germanLevel: 'B2_C1', taxStatus: 'REGELBESTEUERUNG', hqDistrictId: 'd0', hqPremiseType: 'LAGERHALLE_BUERO', ...city },
     hq: { hqDistrictId: 'd0', premiseType: 'LAGERHALLE_BUERO', installedUpgrades: [] },
-    day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 60000, debt: 0, reputation: 55, vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0,
+    day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 60000, debt: 0, reputation: 55, vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0, areaSpent: 0, monthStartCash: 60000,
     founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
     employees: [founderAsEmployee('Bot', true, true, true), ...Array.from({ length: 3 }, () => applicantToEmployee(generateApplicant(r, 0)))],
     applicants: [], offers: Array.from({ length: 8 }, () => generateOffer(r, city.districts)), contracts: [], invoices: [], zusatz: [], poaching: [], customers: {},
@@ -1453,8 +1453,8 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   const ob = mkMode('OBJEKTLEITER'); const b0 = ob.boss!;
   assert(!!b0 && ob.contracts.length >= 4 && ob.contracts.length <= 6 && ob.employees.length >= 3 && ob.world.firms.some((f) => f.id === b0.companyId) && ob.debt === 0, 'Objektleiter: Zentrale (Welt-Firma), 4–6 Objekte, Team');
   const dset = new Set(ob.contracts.map((c) => c.offer.districtId)); assert(dset.size >= 1 && dset.size <= 2, 'Objekte in höchstens 2 Stadtteilen');
-  assert(bossLimit(ob) === b0.budget && !bossAllows({ ...ob, monthSupplies: b0.budget - 10 } as GameData, 50).ok && bossAllows({ ...ob, monthSupplies: 0 } as GameData, 50).ok, 'Bereichsbudget begrenzt Ausgaben');
-  gs2.setState({ ...ob, monthSupplies: b0.budget - 5, cash: 5000 }); assert(!gs2.getState().buyChemicals('KIEFER', 'NEUTRAL', 3).ok && !gs2.getState().sellFirm('x').ok && !gs2.getState().switchTax('REGELBESTEUERUNG').ok && !gs2.getState().buyFirm('x').ok, 'Objektleiter: Budgetsperre, kein Verkauf/Steuerwechsel/M&A');
+  assert(bossLimit(ob) === b0.budget && !bossAllows({ ...ob, areaSpent: b0.budget - 10 } as GameData, 50).ok && bossAllows({ ...ob, areaSpent: 0 } as GameData, 50).ok, 'Bereichsbudget begrenzt Ausgaben');
+  gs2.setState({ ...ob, areaSpent: b0.budget - 5, cash: 5000 }); assert(!gs2.getState().buyChemicals('KIEFER', 'NEUTRAL', 3).ok && !gs2.getState().sellFirm('x').ok && !gs2.getState().switchTax('REGELBESTEUERUNG').ok && !gs2.getState().buyFirm('x').ok, 'Objektleiter: Budgetsperre, kein Verkauf/Steuerwechsel/M&A');
   // 70 Tage simulieren: Ledger-Invariante, Vertrauen, Ereignisse, Prüfungen
   let o = JSON.parse(JSON.stringify(ob)) as GameData; o.cash = 4000; o.employees = o.employees.map((e) => ({ ...e, exhaustion: 10 })); const c00 = o.cash, l00 = o.ledger.reduce((a, e) => a + e.amount, 0); const rr = mulberry32(77); let seenBoss = false, reviews = 0;
   for (let i = 0; i < 3 * 70 && !o.gameOver && o.mode!.status === 'RUN'; i++) { o = advanceShift(o, rr); if (o.events.some((e) => e.kind === 'BOSS')) seenBoss = true; for (const e of [...o.events]) if (e.kind === 'BOSS') o = resolveEvent(o, e.id, e.options[0].id, rr).state; }
@@ -1468,7 +1468,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   const w2 = JSON.parse(JSON.stringify(win)) as GameData; const cw = w2.cash; assert(finishMode(w2, 'OWN').ok && !w2.boss && w2.cash === cw + 600 && w2.ledger.some((e) => e.cat === 'BONUS'), 'Eigene Firma: Prämien als Startkapital (Journal)');
   const lose = JSON.parse(JSON.stringify(ob)) as GameData; lose.boss!.trust = 0; modeTick(lose, mulberry32(2), () => undefined); assert(lose.mode!.status === 'LOST' && /gekündigt/.test(lose.mode!.reason ?? ''), 'Objektleiter: Kündigung bei Vertrauen 0');
   const strike = JSON.parse(JSON.stringify(ob)) as GameData; strike.union.strikes += 1; modeTick(strike, mulberry32(2), () => undefined); assert(strike.mode!.status === 'LOST', 'Objektleiter: Streik → Niederlage');
-  const f2 = JSON.parse(JSON.stringify(ob)) as GameData; f2.boss!.trust = 55; f2.monthSupplies = 99999; f2.day = f2.boss!.lastReview + 7; modeTick(f2, mulberry32(2), () => undefined); assert(f2.boss!.trust < 55 && f2.boss!.kpi.some((k) => /udget/.test(k.label) && k.delta < 0), 'Budget-Überschreitung senkt Vertrauen');
+  const f2 = JSON.parse(JSON.stringify(ob)) as GameData; f2.boss!.trust = 55; f2.areaSpent = 99999; f2.day = f2.boss!.lastReview + 7; modeTick(f2, mulberry32(2), () => undefined); assert(f2.boss!.trust < 55 && f2.boss!.kpi.some((k) => /udget/.test(k.label) && k.delta < 0), 'Budget-Überschreitung senkt Vertrauen');
   ok(`Objektleiter: Portfolio, Budget, Prüfungen, Ereignisse, Ledger, Ausgang (Vertrauen ${Math.round(o.boss!.trust)} %)`);
 
   // --- Store-Integration & Migration ---
@@ -1507,7 +1507,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     const b1 = gs2.getState().buyGear('f_pro:mf', 3, 'ROT'), b2 = gs2.getState().buyGear('f_pro:mop', 2), b3 = gs2.getState().buyGear('f_pro:mf', 1); const st = gs2.getState();
     assert(b1.ok && b2.ok && !b3.ok && /Farbe/.test(b3.message) && st.gear.stock['f_pro:mf|ROT'] === 30 && st.gear.stock['f_pro:mop'] === 4, 'Kauf: Bestand je Farbe, Farbe Pflicht');
     assert(Math.round(st.ledger.reduce((a: number, e: { amount: number }) => a + e.amount, 0) - l0) === Math.round(st.cash - c0) && st.ledger.some((e: { cat: string }) => e.cat === 'GEAR') && st.monthSupplies > ms0, 'Journal = Kassenänderung (Inventar), Monatsmaterial gebucht');
-    gs2.setState({ ...ob, cash: 5000, monthSupplies: ob.boss!.budget - 3, gear: initialGear(0) }); assert(!gs2.getState().buyGear('f_pro:mop', 1).ok, 'Objektleiter: Bereichsbudget sperrt Inventarkauf');
+    gs2.setState({ ...ob, cash: 5000, areaSpent: ob.boss!.budget - 3, gear: initialGear(0) }); assert(!gs2.getState().buyGear('f_pro:mop', 1).ok, 'Objektleiter: Bereichsbudget sperrt Inventarkauf');
     ok('Inventar-Einkauf: Rabatt, Kasse, Lager, Fahrzeug, Vorsteuer, Journal, Budgetsperre');
   }
   { // Wirkung in der Simulation
@@ -1988,8 +1988,8 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
       const mo = e.morale; assert(giveBonus(x, e.id, 100).ok && e.morale - mo < 4 + 1, 'Zweite Prämie in kurzer Zeit wirkt schwächer');
       assert(!giveBonus(x, e.id, 10).ok && !giveBonus(x, e.id, 9999).ok && !giveBonus(x, 'founder', 100).ok && !giveBonus({ ...x, cash: 10 } as GameData, e.id, 100).ok, 'Prämie: Grenzen, Inhaber, Kasse');
       const mj = x.employees.find((q) => q.employmentType === 'TEILZEIT')!; mj.employmentType = 'MINIJOB'; mj.monthlyEarningsGross = 580; assert(!giveBonus(x, mj.id, 100).ok && /Minijob/.test(bonusCheck(x, mj, 100) ?? ''), 'Minijob-Grenze gilt für Prämien');
-      const bx = JSON.parse(JSON.stringify(wz)) as GameData; for (const q of bx.employees) { q.loyalty = 70; q.exhaustion = 10; } const be = bx.employees.find((q) => q.employmentType === 'VOLLZEIT')!; bx.monthSupplies = bossLimit(bx) - 60; const bc0 = bx.cash;
-      assert(!giveBonus(bx, be.id, 100).ok && /Bereichsbudget/.test(bonusCheck(bx, be, 100) ?? ''), 'Objektleiter: Prämie über Bereichsbudget gesperrt'); bx.monthSupplies = 0; const ms = bx.monthSupplies; assert(giveBonus(bx, be.id, 100).ok && bx.monthSupplies === ms + 100 && bx.cash === bc0 - 100, 'Objektleiter: Prämie zählt gegen das Bereichsbudget');
+      const bx = JSON.parse(JSON.stringify(wz)) as GameData; for (const q of bx.employees) { q.loyalty = 70; q.exhaustion = 10; } const be = bx.employees.find((q) => q.employmentType === 'VOLLZEIT')!; bx.areaSpent = bossLimit(bx) - 60; const bc0 = bx.cash;
+      assert(!giveBonus(bx, be.id, 100).ok && /Bereichsbudget/.test(bonusCheck(bx, be, 100) ?? ''), 'Objektleiter: Prämie über Bereichsbudget gesperrt'); bx.areaSpent = 0; const ms = bx.areaSpent; assert(giveBonus(bx, be.id, 100).ok && bx.areaSpent === ms + 100 && bx.cash === bc0 - 100, 'Objektleiter: Prämie zählt gegen das Bereichsbudget');
       const mc = mk(); const ee = mc.employees.find((q) => q.employmentType === 'VOLLZEIT')!; giveBonus(mc, ee.id, 50); assert(ee.monthlyBonus === 50, 'Monatsprämie notiert'); }
     // E) Gehalt-Vorschau
     { const x = mk(); const e = x.employees.find((q) => q.employmentType === 'VOLLZEIT')!; const p = raisePreview(x, e, 1); assert(p.error === null && p.newRate === Math.round((e.hourlyGross + 1) * 100) / 100 && p.monthlyDelta > 100, 'Vorschau: Kosten pro Monat');
@@ -2028,7 +2028,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     // A) Weiterbildung & Förderung
     { const x = mk(); const e = who(x)[0]; e.certificates = e.certificates.filter((c) => c !== 'RKI' && c !== 'PSA_BIO'); const r = inv(x, () => runStaffOp(x, 'course', e.id, 'HYGIENE')); assert(r.ok && x.training.some((q) => q.empId === e.id && q.courseId === 'HYGIENE') && x.ledger.some((q) => q.cat === 'TRAINING'), 'Kurs aus der Karte gebucht');
       assert(!runStaffOp(x, 'course', e.id, 'HYGIENE').ok && !runStaffOp(x, 'course', 'founder', 'HYGIENE').ok, 'Doppelbuchung/Inhaber gesperrt'); assert(!runStaffOp({ ...x, cash: 1 } as GameData, 'course', who(x)[1].id, 'CHEMIE').ok, 'Kurs: Kasse');
-      const bx = JSON.parse(JSON.stringify(base)) as GameData; const be = who(bx)[0]; bx.monthSupplies = bossLimit(bx) - 5; assert(!runStaffOp(bx, 'course', be.id, 'PSA').ok, 'Objektleiter: Kurs über Bereichsbudget gesperrt');
+      const bx = JSON.parse(JSON.stringify(base)) as GameData; const be = who(bx)[0]; bx.areaSpent = bossLimit(bx) - 5; assert(!runStaffOp(bx, 'course', be.id, 'PSA').ok, 'Objektleiter: Kurs über Bereichsbudget gesperrt');
       const y = mk(); const [a, m] = who(y); m.role = 'SENIOR'; const sh = y.contracts.find((c) => c.assignedEmployeeId === m.id); const ca = y.contracts.find((c) => c.assignedEmployeeId === a.id);
       if (sh && ca) { ca.offer.requiredShift = sh.offer.requiredShift; assert(runStaffOp(y, 'pair', a.id, m.id, 7).ok && a.pairWith!.until === y.day + 7, 'Hospitation gestartet'); const q0 = skillFx({ ...y, employees: y.employees.map((q) => (q.id === a.id ? { ...q, pairWith: undefined } : q)) }, { ...a, pairWith: undefined }, ca.offer); const q1 = skillFx(y, a, ca.offer); assert(q1.q > q0.q && q1.hours > q0.hours, 'Hospitation: Qualität ↑, Dauer ↑ (Prognose = Simulation)');
         const xp = (q: Employee) => Object.values(q.skills!.xp).reduce((u, v) => u + v, 0); const b0 = xp(a); gainXp(y, a, 'OFFICE', 10); const dp = xp(a) - b0; a.pairWith = undefined; const b1 = xp(a); gainXp(y, a, 'OFFICE', 10); assert(dp > xp(a) - b1, 'Hospitation: XP ×1,5'); assert(!runStaffOp(y, 'pair', a.id, a.id).ok, 'Hospitation: nicht mit sich selbst'); }
@@ -2100,10 +2100,10 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     for (const g of ['AUTO', 'EINSTEIGER', 'VOLL'] as const) assert(tabVisible('crew', stageOf(0, g)), `Mitarbeiter-Tab sichtbar (Spielhilfe ${g}, Tag 1)`);
     const base = mkMode('OBJEKTLEITER'); const x = JSON.parse(JSON.stringify(base)) as GameData; x.day = 40; x.cash = 5000;
     const e = x.employees.find((q) => q.employmentType !== 'INHABER')!;
-    x.monthSupplies = bossLimit(x) - 5; gs2.setState({ ...x }); const st = gs2.getState();
+    x.areaSpent = bossLimit(x) - 5; gs2.setState({ ...x }); const st = gs2.getState();
     const r = st.bookCourse(e.id, 'PSA', 41); assert(!r.ok, 'Weiterbildungs-Tab: Kurs über Bereichsbudget gesperrt (einheitlicher Handler)');
     const y = JSON.parse(JSON.stringify(freshState())) as GameData; const f = y.employees.find((q) => q.employmentType !== 'INHABER');
-    if (f) { gs2.setState({ ...y }); const s2 = gs2.getState(); const m0 = s2.monthSupplies, c0 = s2.cash, l0 = s2.ledger.reduce((a: number, q: { amount: number }) => a + q.amount, 0); const rr = s2.bookCourse(f.id, 'CHEMIE', 45); const n = gs2.getState(); assert(!rr.ok || (n.cash < c0 && Math.round(n.ledger.reduce((a: number, q: { amount: number }) => a + q.amount, 0) - l0) === Math.round(n.cash - c0) && n.monthSupplies === m0), 'Freie Firma: Kursbuchung Journal = Kasse'); }
+    if (f) { gs2.setState({ ...y }); const s2 = gs2.getState(); const m0 = s2.areaSpent, c0 = s2.cash, l0 = s2.ledger.reduce((a: number, q: { amount: number }) => a + q.amount, 0); const rr = s2.bookCourse(f.id, 'CHEMIE', 45); const n = gs2.getState(); assert(!rr.ok || (n.cash < c0 && Math.round(n.ledger.reduce((a: number, q: { amount: number }) => a + q.amount, 0) - l0) === Math.round(n.cash - c0) && n.areaSpent === m0), 'Freie Firma: Kursbuchung Journal = Kasse'); }
     ok('v1.24: Mitarbeiter ab Stufe 1, Kursbuchung einheitlich');
   }
 
@@ -2381,11 +2381,11 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   }
   // 2) Bereichsbudget: Objektleiter darf nichts ausgeben, was nicht ins Budget zählt
   {
-    const b = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; b.cash = 5000; b.monthSupplies = 0;
+    const b = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; b.cash = 5000; b.areaSpent = 0;
     const { areaCheck, spendArea } = await import('./spend');
     assert(areaCheck(b, 100) === null, 'areaCheck: im Budget erlaubt');
-    spendArea(b, 100, 'HR', 'Test'); assert(b.cash === 4900 && b.monthSupplies === 100 && b.ledger[b.ledger.length - 1].amount === -100, 'spendArea: Kasse, Budget, Journal');
-    b.monthSupplies = 1e6; assert(areaCheck(b, 10) !== null, 'areaCheck: Budget erschöpft → gesperrt');
+    spendArea(b, 100, 'HR', 'Test'); assert(b.cash === 4900 && b.areaSpent === 100 && b.ledger[b.ledger.length - 1].amount === -100, 'spendArea: Kasse, Budget, Journal');
+    b.areaSpent = 1e6; assert(areaCheck(b, 10) !== null, 'areaCheck: Budget erschöpft → gesperrt');
     gs4.setState({ ...JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))), cash: 5000 });
     assert(!gs4.getState().installUpgrade('REGAL').ok && !gs4.getState().trainFraud().ok, 'Objektleiter: Standort-Ausbau/Betrugsschulung gesperrt');
   }
@@ -2414,6 +2414,102 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   { const a = JSON.parse(JSON.stringify(freshState())) as GameData; assert(Array.isArray(a.log), 'Log vorhanden'); }
   ok('v1.29: Rehydrate, Bereichsbudget, Minijob, Rollen, Kündigungsfrist, visitInputs');
 }
+
+// ===== 4f) v1.30: Inventar mehrere Crews, Monatsbericht = Kasse, uid-Determinismus, Fristlos §626/§102, Migration =====
+console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos, Migration');
+{
+  const g4 = useGameStore as unknown as { setState: (x: object) => void; getState: () => any };
+  const { gearLackFor, gearShortages, withGearLack, gearUnits } = await import('./gear');
+  const { monthlyClosing } = await import('./simulation');
+  const { book, capexNote, supplyNote, ONE_TIME_CATS } = await import('./ledger');
+  const { uid, pureId } = await import('./rng');
+  const { fristlosState, hearingStep, FRISTLOS_DAYS, HEARING_DAYS } = await import('./staffOps');
+  const { worksActive } = await import('./betriebsrat');
+  const { spendArea } = await import('./spend');
+  // 1) Inventar: eine Leiter für zwei gleichzeitige Glas-Einsätze – nur der größere Auftrag bekommt den Bonus
+  {
+    const s = JSON.parse(JSON.stringify(freshState())) as GameData; s.gear = initialGear(0); const lad = s.gear.products.find((q) => q.cat === 'LADDER')!; const sq = s.gear.products.find((q) => q.cat === 'SQUEEGEE')!;
+    s.gear.stock = { [lad.id]: 1, [sq.id]: 1 };
+    const par = [{ id: 'a', offer: { serviceType: 'GLAS', areaM2: 80 } }, { id: 'b', offer: { serviceType: 'GLAS', areaM2: 200 } }, { id: 'c', offer: { serviceType: 'BUERO', areaM2: 400 } }];
+    const no = () => false;
+    assert(gearUnits(s.gear, 'LADDER') === 1, 'Leiter: 1 Stück im Lager');
+    assert(gearLackFor(s, par[0], par, no).has('LADDER') && !gearLackFor(s, par[1], par, no).has('LADDER') && !gearLackFor(s, par[2], par, no).has('LADDER'), 'Leiter: nur der größte Glas-Auftrag bekommt sie, Büro braucht keine');
+    assert(gearShortages(s, par, no).some((x) => x.cat === 'LADDER' && x.need === 2 && x.units === 1), 'Engpass-Liste nennt Leiter (Bedarf 2, Bestand 1)');
+    const lack = gearLackFor(s, par[0], par, no); assert(hoursFactor(withGearLack(s, lack), 'GLAS') > hoursFactor(s, 'GLAS'), 'Ohne Leiter/Abzieher: Zeitbonus entfällt (langsamer)');
+    s.gear.stock[lad.id] = 2; assert(!gearLackFor(s, par[0], par, no).has('LADDER'), 'Zweite Leiter: beide bekommen den Bonus');
+    const n = JSON.parse(JSON.stringify(freshState())) as GameData; assert(gearLackFor(n, par[0], par, no).size === 0 && gearShortages(n, par, no).length === 0, 'Ohne Inventar: neutral (Balancing unverändert)');
+  }
+  // 2) Monatsbericht: Einmalposten im Ergebnis, Überleitung Ergebnis → Kasse, getrenntes Bereichsbudget
+  {
+    const base0 = freshState(); const mkClose = (extra: (s: GameData) => void) => { const s = JSON.parse(JSON.stringify(base0)) as GameData; s.day = 30; s.cash = 20000; s.monthStartCash = 20000; s.monthOne = {}; s.monthCapex = 0; extra(s); const r = monthlyClosing(s, mulberry32(3)); return { s, r }; };
+    const A = mkClose(() => undefined);
+    const B = mkClose((s) => { s.cash -= 100; book(s, 'HR', -100, 'Prämie'); s.cash -= 40; book(s, 'TRAINING', -40, 'Kurs'); s.cash -= 60; book(s, 'EVENTS', -60, 'Bußgeld'); });
+    assert(B.r.oneTime && B.r.oneTime.some((x) => /Personal/.test(x.label) && x.amount === -100) && B.r.oneTime.some((x) => /Weiterbildung/.test(x.label)) && B.r.oneTime.some((x) => /Bußgelder/.test(x.label)), 'Monatsbericht: Einmalposten (HR/Kurs/Bußgeld) als Sammelposten');
+    const d = A.r.profit - B.r.profit; assert(d >= 155 && d <= 201, `Ergebnis sinkt um die Einmalposten (${d} €)`);
+    const rest = (r: typeof A.r) => Math.abs(r.recon!.items.find((x) => /Rundung/.test(x.label))?.amount ?? 0);
+    assert(!!A.r.recon && rest(A.r) <= 1 && rest(B.r) <= 1, `Überleitung Ergebnis → Kasse geht auf (Rest ${rest(A.r)}/${rest(B.r)} €)`);
+    const C = mkClose((s) => { s.cash -= 500; capexNote(s, 500); book(s, 'MACHINES', -500, 'Gerätekauf'); s.cash -= 80; supplyNote(s, 80); book(s, 'CHEMICALS', -80); });
+    assert(C.r.recon!.items.some((x) => /Investitionen/.test(x.label) && x.amount === -500) && rest(C.r) <= 1, 'Investitionen stehen in der Überleitung, nicht im Ergebnis');
+    assert(C.r.lines.some((l) => /Chemie/.test(l.label) && l.amount === -80), 'Sachaufwand (monthSupplies) bleibt GuV-Position');
+    assert(A.s.monthOne && Object.keys(A.s.monthOne).length === 0 && A.s.monthCapex === 0 && A.s.areaSpent === 0 && A.s.monthStartCash === A.s.cash, 'Monatszähler nach Abschluss zurückgesetzt');
+    assert(ONE_TIME_CATS.has('HR') && !ONE_TIME_CATS.has('WAGES'), 'Einmal-Kategorien');
+    // Objektleiter: Budgetzähler getrennt von der GuV-Position
+    const b = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; b.cash = 5000; b.areaSpent = 0; b.monthSupplies = 0; spendArea(b, 100, 'HR', 'Test');
+    assert(b.areaSpent === 100 && b.monthSupplies === 0, 'Objektleiter: Bereichsbudget zählt, GuV-Sachaufwand nicht');
+    supplyNote(b, 50); assert(b.areaSpent === 150 && b.monthSupplies === 50, 'Chemie/Reparatur zählt in beiden');
+    const f = JSON.parse(JSON.stringify(freshState())) as GameData; supplyNote(f, 50); assert((f.areaSpent ?? 0) === 0 && f.monthSupplies === 50, 'Freies Spiel: kein Bereichszähler');
+  }
+  // 3) Deterministische IDs (kein Date.now)
+  {
+    const r1 = mulberry32(9), r2 = mulberry32(9); const dn = Date.now; let ids: string[];
+    try { Date.now = () => 1; const a = uid('inv', r1); Date.now = () => 9_999_999_999_999; const b = uid('inv', r2); ids = [a, b]; } finally { Date.now = dn; }
+    assert(ids[0] === ids[1], 'uid(): Zeit fließt nicht mehr ein');
+    assert(pureId('con', 'o1|5', ['x']) === pureId('con', 'o1|5', ['x']) && pureId('con', 'o1|5', [pureId('con', 'o1|5')]) !== pureId('con', 'o1|5'), 'pureId: stabil, Kollision wird aufgelöst');
+    const mkS = () => ({ ...JSON.parse(JSON.stringify(freshState())), cash: 80000 });
+    const run = (now: number) => { const dn2 = Date.now; try { Date.now = () => now; g4.setState(mkS()); g4.getState().createCrew('Crew A'); g4.getState().createCrew('Crew B'); return g4.getState().crews.map((c: { id: string }) => c.id).join(','); } finally { Date.now = dn2; } };
+    assert(run(1) === run(2_000_000_000_000) && run(1).split(',').length === 2, 'Store: gleicher Stand + gleiche Aktionen ⇒ gleiche IDs');
+    const ids2 = new Set<string>(); for (let i = 0; i < 300; i++) ids2.add(pureId('x', `k${i % 150}`, ids2)); assert(ids2.size === 300, 'pureId: 300 Aufrufe, keine Duplikate');
+  }
+  // 4) Fristlos: Zwei-Wochen-Frist (§ 626 Abs. 2 BGB) und Betriebsrat-Anhörung (§ 102 BetrVG)
+  {
+    const base = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData;
+    const mk = (): GameData => { const x = JSON.parse(JSON.stringify(base)) as GameData; x.boss = undefined; x.mode = undefined; x.cash = 20000; x.day = 60; x.works = { ...x.works, status: 'KEINER' } as never; for (const e of x.employees) { e.shiftsWorked = 120; e.leavesDay = undefined; } return x; };
+    const who = (x: GameData) => x.employees.filter((q) => q.employmentType !== 'INHABER');
+    { const x = mk(); const e = who(x)[0]; e.discipline = [{ day: x.day - 5, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: x.day - 2, kind: 'ABMAHNUNG', reason: 'b', valid: true }];
+      const fr = fristlosState(x, e); assert(fr.grounds && fr.inTime && fr.known === x.day - 2 && fr.deadline === x.day - 2 + FRISTLOS_DAYS && fr.left === FRISTLOS_DAYS - 2, 'Fristlos: Kenntnis = letzte Abmahnung, 14 Tage Frist');
+      const o = terminationOptions(x, e).find((q) => q.kind === 'FRISTLOS')!; assert(o.cost === 0 && /§ 626/.test(o.notes.join(' ')) && /möglich/.test(o.status ?? ''), 'Fristlos in der Frist: kostenlos, Frist im Klartext'); }
+    { const x = mk(); const e = who(x)[0]; e.discipline = [{ day: x.day - 30, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: x.day - 20, kind: 'ABMAHNUNG', reason: 'b', valid: true }];
+      const fr = fristlosState(x, e); assert(fr.grounds && !fr.inTime, 'Fristlos: Grund da, aber Frist verstrichen');
+      const o = terminationOptions(x, e).find((q) => q.kind === 'FRISTLOS')!; assert(o.cost > 0 && /Frist verstrichen/.test(o.status ?? '') && /Kündigungsschutzklage/.test(o.notes.join(' ')), 'Verfristet: nur teurer Vergleich + Erklärung');
+      const rep = x.reputation; const r = runStaffOp(x, 'terminate', e.id, 'FRISTLOS'); assert(r.ok && /verstrichen/.test(r.message) && x.reputation < rep, 'Verfristet: Vergleich, Ruf −1'); }
+    { const x = mk(); const e = who(x)[0]; const f0 = fristlosState(x, e); assert(!f0.grounds && !f0.inTime, 'Ohne Beleg: kein Kündigungsgrund');
+      x.fraud = { cases: [{ id: 'f1', kind: 'TIMESHEET', day: x.day - 3, expiresDay: x.day, title: 't', text: 't', amount: 0, clues: [], fraud: true, status: 'DONE', employeeId: e.id, resolvedDay: x.day - 1 }], victims: 0, saved: 0, lost: 0, trained: false, lastCase: 0, reported: 0 } as never;
+      const f1 = fristlosState(x, e); assert(f1.grounds && f1.inTime && f1.known === x.day - 1 && /Zeitbetrug/.test(f1.source ?? ''), 'Zeitbetrug: Kenntnis = Tag der Entscheidung'); }
+    // Betriebsrat: erst anhören, dann kündigen
+    { const x = mk(); const [a, b] = who(x); x.works = { ...x.works, status: 'AKTIV', members: [b.id] } as never; assert(worksActive(x), 'Betriebsrat aktiv');
+      assert(hearingStep(x, a, 'ORDENTLICH').step === 'HEARING_START', 'Anhörung nötig');
+      const o0 = terminationOptions(x, a).find((q) => q.kind === 'ORDENTLICH')!; assert(o0.step === 'HEARING_START' && /§ 102/.test(o0.notes.join(' ')), 'Option zeigt Anhörungspflicht');
+      const r1 = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); assert(r1.ok && a.leavesDay === undefined && a.hearing?.kind === 'ORDENTLICH' && /Anhörung|angehört/.test(r1.message), 'Erster Schritt: Anhörung eingeleitet, noch keine Kündigung');
+      const r2 = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); assert(!r2.ok && /Anhörung läuft/.test(r2.message) && a.leavesDay === undefined, 'Während der Anhörung keine Kündigung');
+      x.day += HEARING_DAYS.ORDENTLICH; assert(hearingStep(x, a, 'ORDENTLICH').step === 'GO', 'Nach 7 Tagen: Kündigung möglich');
+      const r3 = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); assert(r3.ok && a.leavesDay !== undefined && a.hearing === undefined, 'Zweiter Schritt: Kündigung ausgesprochen');
+      const ab = runStaffOp(x, 'terminate', who(x)[2]?.id ?? who(x)[0].id, 'AUFHEBUNG'); assert(ab.ok || /bereits/.test(ab.message), 'Aufhebungsvertrag braucht keine Anhörung'); }
+    { const x = mk(); const [a, b] = who(x); x.works = { ...x.works, status: 'AKTIV', members: [b.id] } as never; a.discipline = [{ day: x.day - 14, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: x.day - 13, kind: 'ABMAHNUNG', reason: 'b', valid: true }];
+      assert(fristlosState(x, a).left === 1, 'Frist endet morgen');
+      const r1 = runStaffOp(x, 'terminate', a.id, 'FRISTLOS'); assert(r1.ok && /endet am Tag/.test(r1.message) && a.hearing?.kind === 'FRISTLOS', 'Warnung: Anhörung (3 Tage) dauert länger als die Frist');
+      x.day += HEARING_DAYS.FRISTLOS; const o = terminationOptions(x, a).find((q) => q.kind === 'FRISTLOS')!; assert(o.step === 'GO' && o.cost > 0 && /Frist verstrichen/.test(o.status ?? ''), 'Nach der Anhörung ist die Frist verstrichen → nur Vergleich'); }
+  }
+  // 5) Migration 1.30
+  {
+    assert(SAVE_VERSION === '1.30', 'SAVE_VERSION 1.30');
+    const o = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as Record<string, unknown>; delete o.areaSpent; delete o.monthOne; delete o.monthCapex; delete o.monthStartCash; o.monthSupplies = 700; (o.lastReport as unknown) = { month: 1, lines: [], profit: 0, cashAfter: 4321 };
+    const m = migrateData(o as never); assert(m.areaSpent === 700 && m.monthCapex === 0 && Object.keys(m.monthOne ?? {}).length === 0 && m.monthStartCash === 4321, 'Migration: Objektleiter-Zähler aus monthSupplies, Monatsstart aus letztem Bericht');
+    const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete f.areaSpent; f.monthSupplies = 300; assert(migrateData(f as never).areaSpent === 0, 'Migration: freies Spiel ohne Bereichszähler');
+    const h = JSON.parse(JSON.stringify(freshState())) as GameData; h.employees[0].hearing = { day: Number.NaN, kind: 'X' as never }; assert(migrateData(h as never).employees[0].hearing === undefined, 'Migration: ungültige Anhörung entfernt');
+    const nan = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; nan.areaSpent = Number.NaN; nan.monthCapex = Number.POSITIVE_INFINITY; const mn = migrateData(nan as never); assert(Number.isFinite(mn.areaSpent) && Number.isFinite(mn.monthCapex), 'Migration: NaN/Infinity in neuen Zählern bereinigt');
+  }
+  ok('v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos §626/§102, Migration');
+}
 }
 
 if (process.env.BOT_MODES) {
@@ -2433,6 +2529,7 @@ console.log('4) Ökonomie über mehrere Seeds');
   console.log('  seed | Umsatz/Mon | Gewinn/Mon | Endkasse | Mindestkasse | Rep | Verträge | MA | Status');
   for (const x of results) console.log(`  ${String(x.seed).padStart(4)} | ${fmt(x.revenue / (x.days / 30))} | ${fmt(x.profit / (x.days / 30))} | ${fmt(x.finalCash)} | ${fmt(x.minCash)}     | ${String(x.reputation).padStart(4)} | ${String(x.contracts).padStart(3)} | ${x.employees} | ${x.gameOver ? `PLEITE Tag ${x.gameOverDay}` : 'läuft'}`);
   const sum = summarize(results);
+  { const rm = Math.max(...results.map((x) => x.reconMax ?? 0)); console.log(`  Überleitung Ergebnis → Kasse: größte Restabweichung ${rm.toFixed(1)} €`); assert(rm <= 2, `Monatsbericht: Ergebnis + Posten = Kassenänderung (Rest ${rm.toFixed(1)} €)`); }
   const rev = results.reduce((a, x) => a + x.revenue, 0);
   const mix = new Map<string, number>();
   for (const x of results) for (const [k, v] of Object.entries(x.lines)) mix.set(k, (mix.get(k) ?? 0) + v);

@@ -224,6 +224,7 @@ export interface Employee {
   /** v1.22 Anleitung: diese Person arbeitet unter der Anleitung von … (Mentor/Brigadier). */ mentorId?: string;
   /** v1.23 Personalakte & Maßnahmen */
   discipline?: { day: number; kind: 'ERMAHNUNG' | 'ABMAHNUNG' | 'FREISTELLUNG'; reason: string; valid: boolean }[];
+  /** v1.30: laufende Betriebsrat-Anhörung (§ 102 BetrVG) vor einer Kündigung */ hearing?: { day: number; kind: 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS' };
   focusUntil?: number; suspendedFrom?: number; suspendedUntil?: number; leaveFrom?: number; leaveUntil?: number; leaveWish?: { day: number }; lastLeaveDay?: number;
   goal?: { skill: SkillId; start: number; until: number; xp0: number; target: number };
   pairWith?: { mentorId: string; until: number };
@@ -592,6 +593,8 @@ export interface LiveShiftPreview {
   microFatigueMult?: number;
   /** v1.28: Objekt kann streng mit der Taschenlampe geprüft werden. */
   torchObject?: boolean;
+  /** v1.30: Inventar-Kategorien, die in dieser Schicht für diesen Einsatz fehlen (anderweitig im Einsatz) */
+  gearLack?: string[];
   /** v1.29: heute (deterministisch) Taschenlampen-Kontrolle fällig */
   torchToday?: boolean;
   kitWearMult?: number;

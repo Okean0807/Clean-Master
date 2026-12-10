@@ -19,6 +19,7 @@ export interface FraudCase {
   checked?: boolean; verdict?: 'BETRUG' | 'ECHT'; choice?: FraudChoice; result?: string;
   /** v1.19: betroffener Mitarbeiter (TIMESHEET) bzw. offene Rechnung (DEADBEAT) */ employeeId?: string; invoiceId?: string; clientName?: string; hours?: number;
   /** v1.19: Erstattung durch die Betrugsversicherung (€) */ refund?: number;
+  /** v1.30: Tag, an dem der Fall entschieden (Kenntnis) wurde */ resolvedDay?: number;
 }
 export interface FraudState {
   cases: FraudCase[]; victims: number; saved: number; lost: number; trained: boolean; lastCase: number; reported: number;
@@ -105,7 +106,7 @@ export function answerFraud(s: GameData, id: string, choice: FraudChoice, log: L
     return { ok: true, message: `Prüfergebnis: ${c.verdict === 'BETRUG' ? 'sieht nach Betrug aus' : 'scheint echt zu sein'} (Trefferquote ${Math.round(checkAccuracy(s) * 100)} %).` };
   }
   let msg = '';
-  const done = (text: string) => { c.status = 'DONE'; c.choice = choice; c.result = text; msg = text; };
+  const done = (text: string) => { c.status = 'DONE'; c.resolvedDay = s.day; c.choice = choice; c.result = text; msg = text; };
   const emp = c.employeeId ? s.employees.find((e) => e.id === c.employeeId) : undefined;
   const inv = c.invoiceId ? s.invoices.find((i) => i.id === c.invoiceId) : undefined;
   const bump = (e: typeof emp, m: number, l: number) => { if (e) { e.morale = clamp(e.morale + m, 0, 100); e.loyalty = clamp(e.loyalty + l, 0, 100); } };

@@ -8,7 +8,7 @@ import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMP
 import { generateApplicant } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
-import { book } from './ledger';
+import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
 import { ROUTE, legMinutes, planTour, dueContracts, groupTours } from './routing';
 import { optionChemFactor, optionHoursFactor, optionLoyalty } from './serviceOptions';
 import { chemUseFactor, suppliersWeekly } from './suppliers';
@@ -38,7 +38,8 @@ import { clientLifeTick } from './clientLife';
 import { challengeTick, challengeMods, challengeNote } from './challenges';
 import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
 import { careerTick } from './career';
-import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear } from './gear';
+import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear, gearLackFor, withGearLack } from './gear';
+const GEAR_CAT_LABEL: Record<string, string> = { MOP: 'Mopp', BUCKET: 'Eimer', CART: 'Wagen', BROOM: 'Besen', SQUEEGEE: 'Abzieher', LADDER: 'Leiter', PSA: 'PSA' };
 import { stageOf } from './stage';
 import { kitFatigue, kitWear } from './kits';
 import { torchApply } from './torch';
@@ -121,7 +122,7 @@ export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: s
 };
 
 /** Deterministischer Teil der Einsatzqualität (ohne Zufall) – Grundlage für Simulation und Visualizer-Prognose. */
-export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'employees'> & Partial<Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'style'>>, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
+export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'employees'> & Partial<Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'style'>> & { gearLack?: ReadonlySet<string> }, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
   let q = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod - emp.exhaustion * 0.15;
   if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) q += 4;
   q += (s.teamClimate - 50) * 0.08;
@@ -136,7 +137,7 @@ export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'e
 }
 
 /** Tatsächliche Einsatzdauer (h) ohne Chemie-Engpass: Tempo, Erschöpfung, Eigenschaften, Marke, Gerät. Gemeinsam für Simulation und Visualizer. */
-export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'> & Partial<Pick<GameData, 'weather'>>, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
+export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'> & Partial<Pick<GameData, 'weather'>> & { gearLack?: ReadonlySet<string> }, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
   let hours = Math.round(estimateHours(o, emp, machine) * traitMod(emp, o.requiredShift).t * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
   if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
   if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
@@ -189,7 +190,8 @@ interface VisitCtx {
   legs: Map<string, number>; // Fahrminuten je Vertrag (Tour)
   stop: Map<string, number>; // Stopp-Nummer in der Tour (für Fahrzeugwahl)
   extraMin: Map<string, number>; // Panne-Verzögerung
-  veh: Map<string, FleetVehicle | null>; // v1.8: Fahrzeug je Einsatz (Crew → Fahrzeug)
+  veh: Map<string, FleetVehicle | null>;
+  parallel: ActiveContract[]; // v1.30: gleichzeitige Einsätze der Schicht (Inventar-Verteilung)
 }
 
 function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng) {
@@ -344,20 +346,22 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   // v1.9: Entscheidung bei fehlenden Tüchern (Reservetücher kaufen oder auswaschen)
   if (inp.clothN) {
     const n = inp.clothN;
-    if (c.clothPlan === 'NACHKAUFEN') { const cost = n * CLOTH_REBUY; s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost, `Reservetücher (${o.clientName})`); addLog(s, 'INFO', `🧺 ${o.title}: ${n} Reservetuch/-tücher gekauft (−${cost} €).`); }
+    if (c.clothPlan === 'NACHKAUFEN') { const cost = n * CLOTH_REBUY; s.cash -= cost; supplyNote(s, cost); book(s, 'CHEMICALS', -cost, `Reservetücher (${o.clientName})`); addLog(s, 'INFO', `🧺 ${o.title}: ${n} Reservetuch/-tücher gekauft (−${cost} €).`); }
     else addLog(s, 'INFO', `🧺 ${o.title}: Tücher zwischendurch ausgewaschen (+${Math.round(CLOTH_WASH_H * n * 60)} min).`);
   }
   c.clothPlan = undefined;
-  if (protocolOf(o) === 'STRIKT') { const cost = PROTOCOLS.STRIKT.extraCost; s.cash -= cost; s.monthSupplies += cost; book(s, 'CHEMICALS', -cost, `Tuchwäsche Strikt-Protokoll (${o.clientName})`); }
+  if (protocolOf(o) === 'STRIKT') { const cost = PROTOCOLS.STRIKT.extraCost; s.cash -= cost; supplyNote(s, cost); book(s, 'CHEMICALS', -cost, `Tuchwäsche Strikt-Protokoll (${o.clientName})`); }
   if (gear.keyMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Schlüssel vergessen – 45 min verloren, bis er gebracht wird.`);
   if (gear.toolMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`);
   if (gear.machineMissing && inp.machineSel) { addLog(s, 'WARNING', `🎒 ${o.title}: ${inp.machineSel.name} nicht eingeladen – Einsatz von Hand.`); ctx.busyMachines.delete(inp.machineSel.id); }
   const { gearHours, gearDamage, gearShare } = inp;
+  const lack = gearLackFor(s, c, ctx.parallel, needsPsa); const sv = withGearLack(s, lack); // v1.30: Inventar nur für so viele gleichzeitige Einsätze wie Stücke vorhanden
+  if (lack.size) addLog(s, 'INFO', `🧰 ${o.title}: ${[...lack].map((k) => GEAR_CAT_LABEL[k] ?? k).join(', ')} bereits anderweitig im Einsatz – ohne deren Bonus.`);
   if (gear.gearMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Inventar nicht eingeladen (${gear.gearMissing.join(', ')}) – Zeit- und Ermüdungsvorteile entfallen.`);
-  let hours = Math.round((visitHours(s, o, emp, machine, brand) * (1 + (1 - hoursFactor(s, o.serviceType)) * gearShare) + gearHours + liveHours(c) + microHours(c, visitHours(s, o, emp, machine, brand))) * 10) / 10;
+  let hours = Math.round((visitHours(sv, o, emp, machine, brand) * (1 + (1 - hoursFactor(sv, o.serviceType)) * gearShare) + gearHours + liveHours(c) + microHours(c, visitHours(sv, o, emp, machine, brand))) * 10) / 10;
   const travelH = travelH0;
 
-  const baseQ = baseQuality(s, o, emp, brand, qMod) + (r() - 0.5) * 16;
+  const baseQ = baseQuality(sv, o, emp, brand, qMod) + (r() - 0.5) * 16;
   let chemPenalty = 0;
   let visitPenalty = 0;
 
@@ -377,7 +381,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
 
   // ---- Räume: pH-Verträglichkeit & Oberflächenrisiko je Raum (gemeinsames Modell mit dem Visualizer) ----
-  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(s).crossMult * fx.cross, order: effOrder(c) });
+  const roomEvals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp, crossMult: gearProfile(sv).crossMult * fx.cross, order: effOrder(c) });
   for (const re of roomEvals) {
     if (gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; }
     if (gearDamage > 0 && re.damageChance >= 0) re.damageChance += gearDamage;
@@ -429,8 +433,8 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   emp.monthlyEarningsGross += wage;
   if (emp.employmentType === 'MINIJOB' && emp.monthlyEarningsGross + (emp.monthlyBonus ?? 0) > MINIJOB_LIMIT && emp.minijobWarnMonth !== Math.floor(s.day / 30)) { emp.minijobWarnMonth = Math.floor(s.day / 30); addLog(s, 'WARNING', `⚠ ${emp.name}: Minijob-Grenze (${MINIJOB_LIMIT} €) überschritten – Einsätze umplanen oder auf Teilzeit wechseln (Zoll-Prüfung!).`); } // v1.29
   emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
-  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', gear.gearMissing); // v1.15: Inventar-Verschleiß
+  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(sv).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...gear.gearMissing, ...lack]); // v1.15: Inventar-Verschleiß
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
     // Verbrauch aus dem gepackten Gepäck (Rucksack zuerst, dann Fahrzeug) – nachpacken nötig!
@@ -449,7 +453,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 function executeShift(s: GameData, r: Rng) {
   s.shiftResults = [];
   const busy = new Set<string>();
-  const ctx: VisitCtx = { busyMachines: new Set(), legs: new Map(), stop: new Map(), extraMin: new Map(), veh: new Map() };
+  const ctx: VisitCtx = { busyMachines: new Set(), legs: new Map(), stop: new Map(), extraMin: new Map(), veh: new Map(), parallel: [] };
   const done: string[] = [];
   const workers: string[] = [];
   // Tour der Schicht: Firmensitz → Stopps (manuell oder automatisch geordnet) → zurück; Fahrzeit, Kraftstoff, Verschleiß
@@ -467,6 +471,7 @@ function executeShift(s: GameData, r: Rng) {
       if (v.condition < ROUTE.breakdownBelow && chance(r, ROUTE.breakdownChance)) { ctx.extraMin.set(c.id, ROUTE.breakdownMinutes); addLog(s, 'DANGER', `🚐 Panne: ${v.modelName} (Zustand ${v.condition.toFixed(0)} %) – ${ROUTE.breakdownMinutes} min verloren. Werkstatt im Büro-Tab.`); }
     });
   }
+  ctx.parallel = order;
   const partner = s.contracts.filter((c) => c.subcontractedToPartner && c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 || c.scheduledDays.includes(weekday(s.day))));
   for (const c of [...partner, ...order]) {
     const o = c.offer;
@@ -624,8 +629,14 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);
   add('Werbung', -s.monthMarketing); add('Kreditzinsen', -interest);
   add('Betriebsrat (Freistellung, Sachkosten)', -works); add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
+  // v1.30: Einmalbuchungen des Monats (sofort bezahlt) als Sammelposten – damit Ergebnis und Kasse zusammenpassen
+  const one = s.monthOne ?? {};
+  const oneTime: { label: string; amount: number }[] = [];
+  for (const cat of ONE_TIME_ORDER) { const a = Math.round((one[cat] ?? 0) * 100) / 100; if (Math.abs(a) > 0.5) { oneTime.push({ label: ONE_TIME_LABEL[cat] ?? cat, amount: Math.round(a) }); add(ONE_TIME_LABEL[cat] ?? cat, a); } }
+  const oneSum = ONE_TIME_ORDER.reduce((a, cat) => a + (one[cat] ?? 0), 0);
+  const bonusIn = one.BONUS ?? 0; // Prämien/Starthilfe: Kasse, aber kein Betriebsergebnis
 
-  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest;
+  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest + oneSum;
   const drawPaid = own ? Math.round(s.founder.monthlyPersonalDraw * (month <= 1 ? ECON.firstMonthDraw : 1)) : 0; // v1.11: Anlaufmonat – halbe Entnahme
   const incomeTax = own ? Math.max(0, (profitBeforeTax - drawPaid) * 0.2) : 0;
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
@@ -654,21 +665,35 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   mergerTick(s, r, (t, x) => addLog(s, t, x)); // v1.13: Übernahmen
 
   // Privatleben
+  let privateCost = 0;
   const draw = s.founder.monthlyPersonalDraw;
   s.founder.stressLevel = clamp(s.founder.stressLevel + (draw < 1500 ? 8 : draw > 2000 ? -5 : 0) + (s.cash < 2000 ? 6 : -2), 0, 100);
   s.founder.familyHappiness = clamp(s.founder.familyHappiness + (draw >= 1500 ? 3 : -6), 0, 100);
   if (own && s.founder.stressLevel > 70 && chance(r, 0.4)) {
     const cost = randInt(r, 300, 900);
-    s.cash -= cost; book(s, 'PRIVATE', -cost); add('Privater Notfall (Auto/Familie)', -cost);
+    s.cash -= cost; book(s, 'PRIVATE', -cost); add('Privater Notfall (Auto/Familie)', -cost); privateCost += cost;
     addLog(s, 'WARNING', `Privater Notfall kostet ${cost} €.`);
   }
 
   const profit = Math.round(profitBeforeTax - incomeTax);
   const report: MonthReport = { month, lines, profit, cashAfter: Math.round(s.cash) };
+  if (oneTime.length) report.oneTime = oneTime;
+  const startCash = s.monthStartCash ?? s.lastReport?.cashAfter; // v1.30: Überleitung Ergebnis → Kassenänderung
+  if (startCash !== undefined) {
+    const items: { label: string; amount: number }[] = [];
+    const push = (label: string, amount: number) => { if (Math.abs(amount) > 0.5) items.push({ label, amount: Math.round(amount) }); };
+    const vatIn = s.vatLiability;
+    push('Umsatzsteuer vereinnahmt (durchlaufend)', vatIn); push('Umsatzsteuer-Zahllast', -vatPay); push('Kredittilgung', -repay); push('Privatentnahme', -drawPaid); push('Privater Notfall', -privateCost);
+    push('Prämien & Starthilfe (kein Betriebsergebnis)', bonusIn); push('Investitionen (Geräte, Fahrzeuge, Module, Übernahmen)', -(s.monthCapex ?? 0));
+    const known = profit + items.reduce((a, x) => a + x.amount, 0);
+    const delta = Math.round(s.cash - startCash);
+    push('Rundung & Sonstiges', delta - known);
+    report.recon = { startCash: Math.round(startCash), endCash: Math.round(s.cash), items };
+  }
   s.lastReport = report;
   addLog(s, profit >= 0 ? 'SUCCESS' : 'DANGER', `Monatsabschluss ${month}: Ergebnis ${profit} €, Kasse ${Math.round(s.cash)} €.`);
   pushHistory(s, report, s.monthRevenue); // v1.8: Entwicklung je Monat
-  s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
+  s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.areaSpent = 0; s.monthOne = {}; s.monthCapex = 0; s.monthStartCash = s.cash; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
   return report;
 }
 
