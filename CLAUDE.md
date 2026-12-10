@@ -240,6 +240,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `SAVE_VERSION 1.27` (keine Datenumformung, keine Ziel-Nachzahlung). Test-Sektion 4c. Balance n=24: Marge ≈ 14 %, Seeds < 1.000 € 8 %, keine Pleiten (Bot nicht deterministisch).
 - **Nicht umgesetzt (Roadmap):** Live-Eingriff mitten im Raum, neue Objekt-Eigenheiten „Taschenlampen-Kontrolle“, Saison-Spitzen-Challenge, Erfolgs-/Misserfolgsgeschichte als eigener Dialog (vorhanden: `buildRetro`/Chronik).
 
+## v1.28 — Mikro-Eingriffe, Taschenlampen-Kontrolle, Saison-Spitze, Lauf-Ende-Dialog, Bot-Stabilität
+- **Mikro-Eingriff (`engine/micro.ts`, `ActiveContract.micro`):** je offenem Raum ⚡ TEMPO / 🧽 CARE / 🔦 FOCUS (Zeit/Qualität/Schadens-/Kreuzrisiko/Ermüdung), max. 3 je Schicht (`MICRO.maxPerShift`), ein Eingriff je Raum, rücknehmbar; `applyMicro`/`microHours`/`microFatigue` in `runVisit` **und** `buildShiftPreview` (Prognose = Ergebnis). Nach der Schicht gelöscht. Store `microAct`, UI in `LiveOrderPanel` (`micro-<MODE>-<i>`).
+- **Taschenlampen-Kontrolle (`engine/torch.ts`):** anspruchsvolle Objekte (`torchObject`, deterministisch per Hash), je Einsatz 22 % (`torchDue`); bestanden = alle Räume ≥ 62 %, keine übersprungen/beschädigt/kontaminiert → Ruf +0,9, Zufriedenheit/Treue +8; durchgefallen → Zufriedenheit −16, Treue −10, Ruf −0,6, Beschwerde 60 %. Vorschau-Hinweis `torch-hint`, 🔦-Badge am Objekt.
+- **Saison-Spitze (`challenges.ts` `SPITZE`):** nur Saison-Mitte, mehr Dreck (`seasonFx`: Zeit ×1,06, Chemie ×1,2, Ermüdung ×1,04), Chemie-Limit, 3 Tage Personalausfall; Sieg (0 Beschwerden, Limit, Zufriedenheit ≥ 65) +450 €/Ruf +2,5, sonst −150 €/Ruf −1,5.
+- **Lauf-Ende-Dialog (`RunEndDialog`):** bei Verkauf/`gameOver`/Karriere-Finale; `buildRetro` (Einnahmequellen, Kosten, Schlüsselpersonal, Risiken, Lehren); Buttons Hall of Fame (`run-end-hall`), Neues Spiel (`run-end-new`), Schließen.
+- **Bot-Stabilität:** `runEconomy` deterministisch je Seed (seeded `Math.random`, `Date.now` gestubbt, da `uid()` Zeit einmischt); `ECON.earlyShieldDays` 28 (Beschwerdedämpfung im Anlaufmonat, `BOT_NO_SHIELD=1` schaltet ab); Bot stellt vorsichtiger ein (max. 7 MA, Kasse > max(5000, 0,9×Kosten)) und bremst im Verlust. n=48: Marge ≈ 14,6 %, Seeds < 1.000 € 8 %, Pleiten 0 %.
+- `SAVE_VERSION 1.28` (`migrateData` entfernt `micro`, keine Nachzahlung). Test-Sektion 4d in botTest.ts; Playwright `v131_e2e.cjs`.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool; Kit-Tempo-Bonus auch in der Prognose.
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.
