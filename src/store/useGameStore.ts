@@ -68,6 +68,7 @@ import { initialWorld } from '../engine/worldTypes';
 import { initialComms } from '../engine/commsCore';
 import { initialUnion } from '../engine/union';
 import { initialCrew } from '../engine/crew';
+import { assignCrew as assignCrewEngine } from '../engine/teamAssign';
 
 export const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
@@ -167,6 +168,9 @@ interface GameActions {
   createCrew: (name: string) => ActionResult;
   deleteCrew: (id: string) => void;
   setCrewMember: (crewId: string, empId: string, on: boolean) => ActionResult;
+  renameCrew: (crewId: string, name: string) => ActionResult;
+  setCrewLeader: (crewId: string, empId: string | null) => ActionResult;
+  assignCrewToContract: (contractId: string, crewId: string) => ActionResult;
   setCrewVehicle: (crewId: string, vehicleId: string | null) => ActionResult;
   answerTenderCounter: (choice: TenderCounterChoice) => ActionResult;
   sellFirm: (buyerId: string) => ActionResult;
@@ -615,6 +619,18 @@ export const useGameStore = create<GameStore>()(
         set({ crews });
         return ok(on ? 'Zur Crew hinzugefügt.' : 'Aus der Crew entfernt.');
       },
+      renameCrew: (crewId, name) => {
+        const s = get(); const nm = name.trim().slice(0, 24); if (!nm) return fail('Bitte einen Namen eingeben.');
+        if (!crewList(s).some((c) => c.id === crewId)) return fail('Crew nicht gefunden.');
+        set({ crews: crewList(s).map((c) => (c.id === crewId ? { ...c, name: nm } : c)) }); return ok(`Umbenannt in „${nm}“.`);
+      },
+      setCrewLeader: (crewId, empId) => {
+        const s = get(); const c = crewList(s).find((x) => x.id === crewId); if (!c) return fail('Crew nicht gefunden.');
+        if (empId && !c.memberIds.includes(empId)) return fail('Teamleiter muss Mitglied der Crew sein.');
+        set({ crews: crewList(s).map((x) => (x.id === crewId ? { ...x, leaderId: empId } : x)) });
+        return ok(empId ? `${s.employees.find((e) => e.id === empId)?.name ?? 'Person'} leitet jetzt „${c.name}“.` : 'Teamleiter entfernt.');
+      },
+      assignCrewToContract: (contractId, crewId) => { const d = cloneData(get() as GameData); const res = assignCrewEngine(d, contractId, crewId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setCrewVehicle: (crewId, vehicleId) => {
         const s = get(); const err = setCrewVehicleError(s, crewId, vehicleId); if (err) return fail(err);
         set({ crews: crewList(s).map((c) => (c.id === crewId ? { ...c, vehicleId } : c)) });
@@ -701,7 +717,7 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'clean-master-save-v0.9',
-      version: 31,
+      version: 32,
       // v1.29: der Autosave von zustand läuft durch dieselbe Migration wie Slots/Import (Sanitizer, keine Nachzahlung von Zielen).
       migrate: (persisted) => persisted as GameStore,
       merge: (persisted, current) => { const p = persisted as Partial<GameStore> | undefined; return p && p.setup ? ({ ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore) : ({ ...current, ...(p ?? {}) }); },

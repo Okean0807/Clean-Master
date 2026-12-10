@@ -21,6 +21,7 @@ import FuhrparkView from './components/FuhrparkView';
 import InventarView from './components/InventarView';
 import KundenView from './components/KundenView';
 import WeiterbildungView from './components/WeiterbildungView';
+import { TeamsView } from './components/TeamsView';
 import MitarbeiterView from './components/MitarbeiterView';
 import { stageOf, tabVisible } from './engine/guide';
 import { useSettingsStore } from './store/useSettingsStore';
@@ -57,6 +58,7 @@ const TABS: { id: PageId; icon: string; label: string }[] = [
   { id: 'pack', icon: '🎒', label: 'Beladung' },
   { id: 'crew', icon: '👥', label: 'Team' },
   { id: 'staff', icon: '👷', label: 'Bewerbungen' },
+  { id: 'teams', icon: '🧑‍🤝‍🧑', label: 'Teams' },
   { id: 'train', icon: '🎓', label: 'Weiterbildung' },
   { id: 'plan', icon: '🗺', label: 'Stadtplan' },
   { id: 'menu', icon: '☰', label: 'Menü' },
@@ -135,6 +137,7 @@ export default function App() {
         {tab === 'pack' && <LoadoutPanel />}
         {tab === 'crew' && <MitarbeiterView />}
         {tab === 'staff' && <LagerPersonalView />}
+        {tab === 'teams' && <TeamsView />}
         {tab === 'train' && <WeiterbildungView />}
         {tab === 'plan' && <PlanView />}
         {tab === 'menu' && <MenuView />}

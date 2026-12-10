@@ -5,6 +5,7 @@
  */
 import type { Aptitude, Applicant, CertificateType, Employee, EmployeeStats, EmployeeTrait, JobOffer, ServiceType, SkillId, SkillState, StaffRole } from '../types/game';
 import type { GameData } from '../types/state';
+import { teamFx, teamXpMult } from './teams';
 
 export const SKILLS: SkillId[] = ['HYGIENE', 'OFFICE', 'GLASS', 'DEEP', 'LOGISTICS', 'COMM'];
 export const SKILL_INFO: Record<SkillId, { icon: string; label: string; spec: string; plain: string; effects: string[] }> = {
@@ -110,11 +111,12 @@ const H_RED = [0, 0.005, 0.012, 0.03, 0.045, 0.06]; const Q_ADD = [0, 0.4, 1, 2,
 const CROSS_M = [1, 1, 1, 0.8, 0.7, 0.6]; const CHEM_M = [1, 1, 1, 0.95, 0.92, 0.88];
 export const hasRole = (s: Pick<GameData, 'employees'>, role: StaffRole): boolean => s.employees.some((e) => e.role === role);
 /** Wirkung von Erfahrung, Mentoren und Rollen auf einen Einsatz. Gemeinsame Quelle für Simulation und Visualizer. */
-export function skillFx(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crew' | 'day'>>, emp: Employee, o: JobOffer): SkillFx {
+export function skillFx(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crew' | 'day' | 'crews'>>, emp: Employee, o: JobOffer): SkillFx {
   const day = s.day ?? 0; const extra = (emp.focusUntil !== undefined && day <= emp.focusUntil) || (!!emp.pairWith && day <= emp.pairWith.until) || (!!emp.homeOfferId && emp.homeOfferId === o.id) || !!emp.perks?.gear;
   const guide = emp.mentorId ? (s.employees ?? []).find((x) => x.id === emp.mentorId && x.id !== emp.id) : undefined;
   const mentor = emp.shiftsWorked < 25 && (s.employees ?? []).some((x) => x.id !== emp.id && (x.role === 'SENIOR' || (x.role === undefined && x.employmentType !== 'INHABER' && isSpec(x, 'COMM'))));
-  if (!emp.skills && !mentor && !guide && !extra) return NEUTRAL;
+  const tf = teamFx(s, emp); const teamed = (tf.hours !== 1 || tf.q !== 0 || tf.cross !== 1 || tf.chem !== 1 || tf.fatigue !== 1);
+  if (!emp.skills && !mentor && !guide && !extra && !teamed) return NEUTRAL;
   let red = 0, q = 0;
   for (const [id, w] of jobSkills(o)) { const L = skillLevel(emp, id); red += H_RED[L] * w; q += Q_ADD[L] * w; }
   const fx: SkillFx = { hours: 1 - Math.min(0.08, red), q: Math.min(4.5, q), cross: CROSS_M[skillLevel(emp, 'HYGIENE')], chem: CHEM_M[skillLevel(emp, 'DEEP')], fatigue: emp.id === 'founder' && hasRole(s, 'FOREMAN') ? 0.9 : 1 };
@@ -128,6 +130,7 @@ export function skillFx(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 
   if (emp.pairWith && day <= emp.pairWith.until) { fx.q += 1.5; fx.hours *= 1.04; }
   if (emp.homeOfferId && emp.homeOfferId === o.id) fx.q += 0.8;
   if (emp.perks?.gear) fx.fatigue *= 0.97;
+  fx.hours *= tf.hours; fx.q += tf.q; fx.cross *= tf.cross; fx.chem *= tf.chem; fx.fatigue *= tf.fatigue; // v1.32: Crew (Hierarchie, Eingespieltheit, Chemie)
   return fx;
 }
 /** Zusatz für Ausschreibungs-Qualität: Spezialisierung auf den Auftrag. */
@@ -135,11 +138,11 @@ export const skillTender = (emp: Employee | undefined, o: JobOffer): number => (
 /** Verhandlung (Gründer): Kommunikation erhöht die Zuschlagschance minimal. */
 export const founderBidBonus = (s: Pick<GameData, 'employees'>): number => { const f = (s.employees ?? []).find((e) => e.id === 'founder'); return f?.skills ? Math.min(0.04, skillLevel(f, 'COMM') * 0.01) : 0; };
 /** Beschwerde-Faktor: Qualitäts-Rolle und Kommunikations-Spezialisten senken die Chance. */
-export const complaintFactor = (s: Pick<GameData, 'employees'>, emp?: Employee): number => (hasRole(s, 'QUALITY') ? 0.85 : 1) * (emp && isSpec(emp, 'COMM') ? 0.9 : 1);
+export const complaintFactor = (s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crews'>>, emp?: Employee): number => (hasRole(s, 'QUALITY') ? 0.85 : 1) * (emp && isSpec(emp, 'COMM') ? 0.9 : 1) * (emp ? teamFx(s, emp).complaint : 1);
 
 /** XP für einen abgeschlossenen Einsatz. Keine Zufallsziehung. */
 export function awardVisitXp(s: GameData, emp: Employee, o: JobOffer, quality: number, ctx: { machine: boolean; gearOk: boolean; satisfaction: number }): void {
-  const f = quality < 40 ? 0.4 : quality < 60 ? 0.7 : quality < 80 ? 1 : 1.2;
+  const f = (quality < 40 ? 0.4 : quality < 60 ? 0.7 : quality < 80 ? 1 : 1.2) * teamXpMult(s, emp);
   for (const [id, w] of jobSkills(o)) { gainXp(s, emp, id, 7 * f * w); if (w >= 0.5) { emp.lastUse = { ...emp.lastUse, [id]: s.day }; if (w === 1) profileHit(s, emp, id); } }
   if (ctx.gearOk) gainXp(s, emp, 'LOGISTICS', ctx.machine ? 2 : 1);
   gainXp(s, emp, 'COMM', ctx.satisfaction >= 80 ? 2 : 1);

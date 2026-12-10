@@ -3,6 +3,10 @@ import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { assignError, fitFor, rankFor } from '../engine/staffHub';
 import type { GameData } from '../types/state';
+import { crewList } from '../engine/fleetOps';
+import { crewCheck } from '../engine/teamAssign';
+import { RANK_INFO, hierarchy } from '../engine/teams';
+import Tip from './Tip';
 import { Badge, Btn } from './ui';
 
 /** v1.31: Zuweisung direkt am Vertrag. Zeigt, wer eingeteilt ist (oder eine klare Warnung), und öffnet mit einem Klick eine Auswahl mit Eignung, Frische und Minijob-/Regel-Prüfung. */
@@ -18,13 +22,25 @@ export function ContractAssign({ contractId }: { contractId: string }) {
     <div className={`mt-2 rounded-lg p-2 ring-1 ${emp || partner ? 'bg-slate-950/60 ring-slate-800' : 'bg-amber-950/40 ring-amber-700'}`} data-testid={`assign-${c.id}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {partner ? <span>🤝 Läuft über Partner-Firma</span>
-          : emp ? <span>👷 <b>{emp.name}</b> <Badge tone="sky" title="So gut passt die Person aktuell zu diesem Auftrag (Erfahrung, Neigung, Erschöpfung, Zertifikate).">Eignung {fitFor(s, emp, c.offer, { contractId: c.id }).score} %</Badge></span>
+          : emp ? <span>👷 <b>{emp.name}</b> <Badge tone="sky" title="So gut passt die Person aktuell zu diesem Auftrag (Erfahrung, Neigung, Erschöpfung, Zertifikate).">Eignung {fitFor(s, emp, c.offer, { contractId: c.id }).score} %</Badge>{c.crewId && crewList(s).some((x) => x.id === c.crewId && x.memberIds.includes(emp.id)) && <Tip title="Crew-Auftrag" text="Dieser Auftrag gehört einer ganzen Crew. Ausführend ist diese Person; Eingespieltheit und Hierarchie der Crew wirken auf Tempo und Qualität."><Badge tone="green">🧑‍🤝‍🧑 {crewList(s).find((x) => x.id === c.crewId)?.name} · 🤝 {Math.round(crewList(s).find((x) => x.id === c.crewId)?.sync ?? 0)} %</Badge></Tip>}</span>
           : <span className="font-medium text-amber-300" data-testid={`assign-none-${c.id}`}>⚠ Niemand zugewiesen – der Einsatz fällt aus!</span>}
         {emp && !partner && <Btn size="sm" tone="ghost" data-testid={`unassign-${c.id}`} onClick={() => run(act().unassignContract(c.id))}>Entfernen</Btn>}
       </div>
       {!partner && <Btn size="lg" tone={emp ? 'ghost' : 'primary'} className="mt-2 w-full" data-testid={`assign-open-${c.id}`} onClick={() => setOpen((o) => !o)}>👥 {open ? 'Auswahl schließen' : emp ? 'Anderen Mitarbeiter zuweisen' : 'Mitarbeiter zuweisen'}</Btn>}
       {open && (
         <ul className="mt-2 space-y-1.5" aria-label="Mitarbeiter-Auswahl">
+          {crewList(s).length > 0 && (
+            <li className="rounded-lg bg-slate-950/50 p-2 ring-1 ring-sky-900" data-testid={`crew-pick-${c.id}`}>
+              <div className="text-xs font-semibold text-sky-300">🧑‍🤝‍🧑 Ganze Crew einteilen <span className="font-normal text-slate-400">– für große Objekte (Büro, Praxis, Bauendreinigung, Konzern)</span></div>
+              <ul className="mt-1.5 space-y-1.5">{crewList(s).map((cr) => { const chk = crewCheck(s, cr, c.id); const okN = chk.filter((m) => !m.err).length; const h = hierarchy(s, cr);
+                return (<li key={cr.id} className="subcard p-2 text-xs" data-testid={`crew-opt-${c.id}-${cr.id}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 flex-1"><b className="text-sm text-slate-100">{cr.name}</b> <Tip title="Eingespieltheit" text="Wächst mit jedem gemeinsamen Arbeitstag bei gleicher Besetzung und verbessert Tempo, Qualität und Ermüdung."><Badge tone={(cr.sync ?? 0) >= 60 ? 'green' : 'amber'}>🤝 {Math.round(cr.sync ?? 0)} %</Badge></Tip> {h.needsLeader && <Tip title="Teamleiter fehlt" text="Ab 3 Personen ohne Leiter: Koordinationsabzug (Dauer +4 %, Qualität −1,5)."><Badge tone="red">⚠ Leiter fehlt</Badge></Tip>}</span>
+                    <Btn size="sm" disabled={!okN || cr.memberIds.length === 0} data-testid={`crew-assign-${c.id}-${cr.id}`} onClick={() => { run(act().assignCrewToContract(c.id, cr.id)); setOpen(false); }}>Crew zuweisen</Btn></div>
+                  <div className="mt-1 flex flex-wrap gap-1">{chk.map((m) => <Badge key={m.emp.id} tone={m.err ? 'red' : m.fit >= 65 ? 'green' : 'amber'} title={m.err ?? `${RANK_INFO[m.rank].label}: Eignung ${m.fit} %${m.emp.employmentType === 'MINIJOB' ? ' · Minijob ≤ 603 € geprüft' : ''}`}>{RANK_INFO[m.rank].icon} {m.emp.name.split(' ')[0]} {m.err ? '✕' : `${m.fit} %`}</Badge>)}</div>
+                  {chk.some((m) => m.err && !m.current) && <div className="mt-0.5 text-rose-300">{chk.find((m) => m.err)?.err}</div>}
+                  {cr.memberIds.length === 0 && <div className="mt-0.5 text-slate-400">Noch keine Mitglieder (Mitarbeiter → Teams).</div>}
+                </li>); })}</ul>
+            </li>)}
           {ranked.length === 0 && <li className="text-xs text-slate-400">Noch kein Team – stelle zuerst jemanden ein (Mitarbeiter → Bewerbungen).</li>}
           {ranked.map(({ emp: e, fit }) => {
             const err = e.id === c.assignedEmployeeId ? 'Bereits eingeteilt.' : (fit.blocked ? fit.warns[0] ?? 'Nicht verfügbar.' : assignError(s, c.id, e.id));

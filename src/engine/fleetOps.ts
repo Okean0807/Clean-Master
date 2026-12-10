@@ -10,7 +10,8 @@ import { mulberry32 } from './rng';
 import { vehLoadInfo } from './vehGear';
 import { vehicleCap, backpackCap, usage, kgOf, type Capacity } from './loadout';
 
-export interface FleetCrew { id: string; name: string; vehicleId: string | null; driverId: string | null; memberIds: string[] }
+/** v1.32: `leaderId` Teamleiter, `sync` Eingespieltheit 0–100, `sig`/`lead` Besetzungs-Signatur für Umbesetzungs-Abzug. */
+export interface FleetCrew { id: string; name: string; vehicleId: string | null; driverId: string | null; memberIds: string[]; leaderId?: string | null; sync?: number; sig?: string; lead?: string }
 export const MAX_CREW_SIZE = 4;
 
 export type UpgradeId = 'REGALE' | 'LADEBODEN' | 'WARTUNG' | 'SPARPAKET';

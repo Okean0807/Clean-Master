@@ -1,6 +1,7 @@
 import { confirmThen } from './ConfirmModal';
 import { notify } from '../store/notify';
 import { useState } from 'react';
+import { useUiStore } from '../store/useUiStore';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { CLASS_LABEL, VEHICLE_CAP, vehicleCap } from '../engine/loadout';
 import { UPGRADES, crewList, crewOfVehicle, dealerStock, leaseExitFee, loadPlan, resaleValue, weekOf, type UpgradeId } from '../engine/fleetOps';
@@ -104,20 +105,15 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
         </div>
         )}
         {part === 'stock' && (
-        <Card title={`👥 Crews (${crews.length}/6)`} subtitle="Eine Crew gehört zu einem Fahrzeug; wer fährt, braucht einen Führerschein." className="lg:col-span-2">
-          <div className="mb-3 flex gap-2"><input className="field max-w-xs" placeholder="Name der Crew (z. B. Nord)" value={name} onChange={(e) => setName(e.target.value)} /><Btn size="sm" onClick={() => { say(s.createCrew(name)); setName(''); }}>+ Crew anlegen</Btn></div>
+        <Card title={`👥 Crews & Fahrzeuge (${crews.length}/6)`} subtitle="Teams, Hierarchie und Eingespieltheit pflegst du unter Mitarbeiter → Teams. Hier nur die Fahrzeug-Bindung." className="lg:col-span-2">
+          <div className="mb-2"><Btn size="sm" tone="ghost" data-testid="goto-teams" onClick={() => useUiStore.getState().setTab('teams')}>🧑‍🤝‍🧑 Zu Mitarbeiter → Teams</Btn></div>
           {!crews.length && <Empty icon="👥">Noch keine Crew – Einsätze werden reihum auf die Fahrzeuge verteilt.</Empty>}
           <div className="grid gap-3 md:grid-cols-2">
             {crews.map((c) => (
-              <div key={c.id} className="subcard p-2.5 text-sm">
-                <div className="flex items-center justify-between"><b>{c.name}</b><Btn size="sm" tone="ghost" onClick={() => s.deleteCrew(c.id)}>Auflösen</Btn></div>
-                <div className="mt-2 flex flex-wrap gap-2">{c.memberIds.map((id) => { const e = s.employees.find((x) => x.id === id); if (!e) return null; return (
-                  <span key={id} className="flex items-center gap-1 rounded-full bg-slate-800 py-0.5 pl-0.5 pr-2 text-xs ring-1 ring-slate-700"><Avatar name={e.name} size={22} age={e.age} exhaustion={e.exhaustion} morale={e.morale} /> {e.name.split(' ')[0]}{e.hasDrivingLicense ? ' 🚗' : ''}{c.driverId === id ? ' (Fahrer)' : ''}
-                    <button aria-label={`${e.name} entfernen`} className="ml-1 text-slate-400 hover:text-rose-300" onClick={() => say(s.setCrewMember(c.id, id, false))}>✕</button></span>); })}</div>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <select aria-label="Mitglied hinzufügen" className="field" value="" onChange={(e) => e.target.value && say(s.setCrewMember(c.id, e.target.value, true))}><option value="">+ Mitglied…</option>{s.employees.filter((e) => free(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
-                  <select aria-label="Fahrzeug der Crew" className="field" value={c.vehicleId ?? ''} onChange={(e) => say(s.setCrewVehicle(c.id, e.target.value || null))}><option value="">Kein Fahrzeug</option>{s.fleet.map((v) => <option key={v.id} value={v.id}>{v.modelName.slice(0, 28)}{crewOfVehicle(s, v.id) && crewOfVehicle(s, v.id)!.id !== c.id ? ' (belegt)' : ''}</option>)}</select>
-                </div>
+              <div key={c.id} className="subcard p-2.5 text-sm" data-testid={`fleet-crew-${c.id}`}>
+                <div className="flex items-center justify-between"><b>{c.name}</b><span className="text-xs text-slate-400">{c.memberIds.length} Pers. · 🤝 {Math.round(c.sync ?? 0)} %</span></div>
+                <div className="mt-1 flex flex-wrap gap-1.5 text-xs">{c.memberIds.map((id) => { const e = s.employees.find((x) => x.id === id); return e ? <span key={id} className="flex items-center gap-1 rounded-full bg-slate-800 py-0.5 pl-0.5 pr-2 ring-1 ring-slate-700"><Avatar name={e.name} size={20} age={e.age} exhaustion={e.exhaustion} morale={e.morale} /> {e.name.split(' ')[0]}</span> : null; })}</div>
+                <select aria-label="Fahrzeug der Crew" className="field mt-2" value={c.vehicleId ?? ''} onChange={(e) => say(s.setCrewVehicle(c.id, e.target.value || null))}><option value="">Kein Fahrzeug</option>{s.fleet.map((v) => <option key={v.id} value={v.id}>{v.modelName.slice(0, 28)}</option>)}</select>
               </div>
             ))}
           </div>

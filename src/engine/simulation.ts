@@ -38,6 +38,7 @@ import { clientLifeTick } from './clientLife';
 import { challengeTick, challengeMods, challengeNote } from './challenges';
 import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
 import { careerTick } from './career';
+import { teamTick } from './teams';
 import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear, gearLackFor, withGearLack } from './gear';
 const GEAR_CAT_LABEL: Record<string, string> = { MOP: 'Mopp', BUCKET: 'Eimer', CART: 'Wagen', BROOM: 'Besen', SQUEEGEE: 'Abzieher', LADDER: 'Leiter', PSA: 'PSA' };
 import { stageOf } from './stage';
@@ -137,7 +138,7 @@ export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'e
 }
 
 /** Tatsächliche Einsatzdauer (h) ohne Chemie-Engpass: Tempo, Erschöpfung, Eigenschaften, Marke, Gerät. Gemeinsam für Simulation und Visualizer. */
-export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'> & Partial<Pick<GameData, 'weather'>> & { gearLack?: ReadonlySet<string> }, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
+export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day' | 'shift' | 'employees' | 'gear'> & Partial<Pick<GameData, 'crews'>> & Partial<Pick<GameData, 'weather'>> & { gearLack?: ReadonlySet<string> }, o: JobOffer, emp: Employee, machine: MachineItem | undefined, brand: ChemicalBrand | undefined): number {
   let hours = Math.round(estimateHours(o, emp, machine) * traitMod(emp, o.requiredShift).t * (1 + emp.exhaustion / 250) * (brand ? 1 / brand.speedFactor : 1) * 10) / 10;
   if (emp.traits.includes('TECHNIK_MUFFEL') && machine) hours = Math.round(hours * 1.1 * 10) / 10;
   if (s.hq?.installedUpgrades.includes('SCHWERLASTREGALE')) hours = Math.round(hours * 0.96 * 10) / 10;
@@ -548,6 +549,7 @@ function nextDay(s: GameData, r: Rng) {
   fraudTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.17: Betrugsversuche (eigener Zufallsstrom)
   if (s.day % 7 === 0) skillsWeekly(s); // v1.20: Führungserfahrung (ohne Zufall)
   careerTick(s, r); // v1.20: Gehaltswünsche
+  teamTick(s, (t, x) => addLog(s, t, x)); // v1.32: Eingespieltheit der Teams
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)
   gearTick(s, (t, x) => addLog(s, t, x), stageOf(s.day, s.guidance)); // v1.15: Inventar-Markt (wöchentlich) + v1.16 Rückrufe
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter

@@ -41,7 +41,9 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   for (const e of d.employees) if ((e.employmentType as string) === 'VORARBEITER') { e.employmentType = 'VOLLZEIT'; if (!e.role) e.role = 'FOREMAN'; }
   // v1.8: Crews, Hersteller-Markt, Betriebsrat, Historie, Verkauf, Gesicht
   if (!Array.isArray(d.crews)) d.crews = [];
-  d.crews = d.crews.filter((c) => c && Array.isArray(c.memberIds)).map((c) => ({ ...c, memberIds: c.memberIds.filter((id) => d.employees.some((e) => e.id === id)), vehicleId: c.vehicleId && d.fleet.some((v) => v.id === c.vehicleId) ? c.vehicleId : null, driverId: c.driverId && d.employees.some((e) => e.id === c.driverId) ? c.driverId : null }));
+  d.crews = d.crews.filter((c) => c && Array.isArray(c.memberIds)).map((c) => ({ ...c, memberIds: c.memberIds.filter((id) => d.employees.some((e) => e.id === id)), vehicleId: c.vehicleId && d.fleet.some((v) => v.id === c.vehicleId) ? c.vehicleId : null, driverId: c.driverId && d.employees.some((e) => e.id === c.driverId) ? c.driverId : null, name: typeof c.name === 'string' && c.name ? c.name.slice(0, 24) : 'Crew',
+    leaderId: c.leaderId && c.memberIds.includes(c.leaderId) && d.employees.some((e) => e.id === c.leaderId) ? c.leaderId : null, sync: Number.isFinite(c.sync) ? Math.min(100, Math.max(0, Math.round(c.sync as number))) : 0, sig: typeof c.sig === 'string' ? c.sig : undefined, lead: typeof c.lead === 'string' ? c.lead : undefined }));
+  d.contracts = (d.contracts ?? []).map((k) => (k.crewId !== undefined && !(d.crews.some((c) => c.id === k.crewId && c.memberIds.includes(k.assignedEmployeeId))) ? { ...k, crewId: undefined } : k));
   d.suppliers = { ...initialSuppliers(), ...(raw.suppliers ?? {}) };
   for (const k of ['firms', 'releases', 'machines', 'news'] as const) if (!Array.isArray(d.suppliers[k])) (d.suppliers as unknown as Record<string, unknown>)[k] = initialSuppliers()[k];
   for (const k of ['priceIdx', 'shortage', 'chemGen'] as const) if (!d.suppliers[k] || typeof d.suppliers[k] !== 'object') (d.suppliers as unknown as Record<string, unknown>)[k] = {};

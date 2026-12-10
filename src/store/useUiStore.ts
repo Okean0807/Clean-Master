@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /** v1.26 (ClMa_030): 7 Ordner-Reiter (Büro · Kunden · Einkauf · Lager · Mitarbeiter · Stadtplan · Menü), Unterseiten = TabId. */
-export type PageId = 'dash' | 'cal' | 'events' | 'offers' | 'comms' | 'books' | 'admin' | 'clients' | 'jobs' | 'buy_chem' | 'buy_gear' | 'buy_tech' | 'buy_car' | 'st_chem' | 'st_gear' | 'st_tech' | 'st_fleet' | 'pack' | 'crew' | 'staff' | 'train' | 'plan' | 'menu';
+export type PageId = 'dash' | 'cal' | 'events' | 'offers' | 'comms' | 'books' | 'admin' | 'clients' | 'jobs' | 'buy_chem' | 'buy_gear' | 'buy_tech' | 'buy_car' | 'st_chem' | 'st_gear' | 'st_tech' | 'st_fleet' | 'pack' | 'crew' | 'teams' | 'staff' | 'train' | 'plan' | 'menu';
 /** Alte Tab-Namen (Engine-Hinweise, alte Nachrichten in Spielständen) werden auf die neuen Seiten umgeleitet. */
 export type TabId = PageId | 'store' | 'gear' | 'fleet' | 'office' | 'firm' | 'market';
 export type AdminSub = 'firm' | 'hq' | 'market';

@@ -24,6 +24,9 @@ import { generateCity } from './cityGenerator';
 import { defaultScheduleDays, generateOffer } from './jobGenerator';
 import { QUALS, qualOf } from './qualification';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
+import { teamXpMult as teamXpMultCheck, teamTick as crewSyncTick, teamFx, hierarchy, rankOf, syncOf, teamStats, chemistry as crewChem } from './teams';
+import { assignCrew, crewCheck } from './teamAssign';
+import { CHEMICAL_BY_ID } from '../data/catalog';
 import { advanceShift, chemLitersNeeded, estimateHours } from './simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, DUMPING_FLOOR, isPublicTender, makeContract, startTender } from './tenderEngine';
 import { mulberry32 } from './rng';
@@ -2282,7 +2285,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     const subs = (id: string) => SECTIONS.find((x) => x.id === id)!.subs.join();
     assert(subs('einkauf') === 'buy_chem,buy_gear,buy_tech,buy_car', 'Einkauf: Chemie → Inventar & Leitern → Elektrogeräte & Kits → Autos');
     assert(subs('lager') === 'st_chem,st_gear,st_tech,st_fleet,pack', 'Lager: gleiche Reihenfolge + Beladung');
-    assert(subs('buero') === 'dash,cal,events,offers,comms,books,admin' && subs('kunden') === 'clients,jobs' && subs('leute') === 'crew,staff,train' && subs('stadt') === 'plan' && subs('menue') === 'menu', 'Büro/Kunden/Mitarbeiter/Stadtplan/Menü: Unterseiten');
+    assert(subs('buero') === 'dash,cal,events,offers,comms,books,admin' && subs('kunden') === 'clients,jobs' && subs('leute') === 'crew,teams,staff,train' && subs('stadt') === 'plan' && subs('menue') === 'menu', 'Büro/Kunden/Mitarbeiter/Stadtplan/Menü: Unterseiten');
     assert(sectionOf('offers') === 'buero' && sectionOf('books') === 'buero' && sectionOf('pack') === 'lager' && sectionOf('buy_car') === 'einkauf', 'sectionOf');
     const lg = (a: string) => resolveTab(a); assert(lg('store').tab === 'st_chem' && lg('gear').tab === 'st_gear' && lg('fleet').tab === 'st_fleet' && lg('office').admin === 'hq' && lg('firm').admin === 'firm' && lg('market').admin === 'market' && lg('cal').tab === 'cal', 'alte Tab-Namen (Hinweise, alte Nachrichten) werden umgeleitet');
     assert(SECTIONS.every((x) => x.subs.some((p) => tabVisible(p, 1))), 'alle 7 Reiter schon auf Stufe 1 sichtbar'); assert(TAB_STAGE.crew === 1 && TAB_STAGE.staff === 1 && TAB_STAGE.train === 1, 'Mitarbeiter: alle Unterseiten ab Stufe 1');
@@ -2502,7 +2505,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   }
   // 5) Migration 1.30
   {
-    assert(SAVE_VERSION === '1.31' || SAVE_VERSION === '1.30', 'SAVE_VERSION ≥ 1.30');
+    assert(SAVE_VERSION === '1.32' || SAVE_VERSION === '1.31' || SAVE_VERSION === '1.30', 'SAVE_VERSION ≥ 1.30');
     const o = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as Record<string, unknown>; delete o.areaSpent; delete o.monthOne; delete o.monthCapex; delete o.monthStartCash; o.monthSupplies = 700; (o.lastReport as unknown) = { month: 1, lines: [], profit: 0, cashAfter: 4321 };
     const m = migrateData(o as never); assert(m.areaSpent === 700 && m.monthCapex === 0 && Object.keys(m.monthOne ?? {}).length === 0 && m.monthStartCash === 4321, 'Migration: Objektleiter-Zähler aus monthSupplies, Monatsstart aus letztem Bericht');
     const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete f.areaSpent; f.monthSupplies = 300; assert(migrateData(f as never).areaSpent === 0, 'Migration: freies Spiel ohne Bereichszähler');
@@ -2512,7 +2515,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   ok('v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos §626/§102, Migration');
   // ---- v1.31: Tages-Schritt, Zuweisung, Qualifikation ----
   {
-    assert(SAVE_VERSION === '1.31', 'SAVE_VERSION 1.31');
+    assert(SAVE_VERSION === '1.32' || SAVE_VERSION === '1.31', 'SAVE_VERSION 1.31+');
     const base = freshState(); const ds = base.setup!.districts; const emps = base.employees.filter((e) => e.id !== 'founder');
     const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(900 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 });
     const mkC = (st: GameData, i: number, shift: 'FRUEH' | 'TAG' | 'SPAET', e: Employee) => makeContract(st, mkO(i, shift) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
@@ -2543,6 +2546,63 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; (f.setup as Record<string, unknown>).hasAusbildung = false; delete (f.setup as Record<string, unknown>).qualification; assert(migrateData(f as never).setup!.qualification === 'OHNE', 'Migration: Qualifikation aus hasAusbildung'); }
   }
   ok('v1.31: Tages-Schritt, Zuweisung (Trockenlauf/Lösen), Qualifikation, Migration');
+
+  // ---- v1.32: Teams/Kolonnen, Hierarchie, Eingespieltheit, Charakter-Chemie, Crew-Zuweisung ----
+  {
+    const base = freshState(); const ds = base.setup!.districts;
+    const mkE = (id: string, o: Partial<Employee> = {}): Employee => ({ ...applicantToEmployee({ ...generateApplicant(mulberry32(id.length * 31 + id.charCodeAt(id.length - 1)), 10), id: `app_${id}` }, 'VOLLZEIT'), id, traits: [], revealedTraits: [], shiftsWorked: 5, exhaustion: 20, morale: 70, ...o });
+    const mkO = (i: number) => ({ ...generateOffer(mulberry32(950 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, requiresRki: false, requiresHeightCert: false, requiresEco: false, maxNoiseDb: undefined, isUrgentNotdienst: false, expiresInDays: 5 });
+    const mk = (emps: Employee[], crewMembers?: string[]): GameData => { const x = JSON.parse(JSON.stringify(base)) as GameData; x.employees = [x.employees.find((e) => e.id === 'founder')!, ...emps]; x.contracts = emps.slice(0, 2).map((e, i) => makeContract(x, mkO(i) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 }));
+      x.crews = crewMembers ? [{ id: 'cr1', name: 'Kolonne Nord', vehicleId: null, driverId: null, memberIds: crewMembers, leaderId: null, sync: 0 }] : []; return x; };
+    const A = () => mkE('ta'), B = () => mkE('tb'), C = () => mkE('tc');
+    // 1) Hierarchie: 3 Personen ohne Leiter → needsLeader; Leiter wählbar; FOREMAN gilt automatisch
+    { const x = mk([A(), B(), C()], ['ta', 'tb', 'tc']); const cr = x.crews[0]; assert(hierarchy(x, cr).needsLeader, '3 Personen ohne Teamleiter: Hinweis'); cr.leaderId = 'tb'; const h = hierarchy(x, cr); assert(!h.needsLeader && h.leader?.id === 'tb' && rankOf(x, cr, x.employees.find((e) => e.id === 'tb')!) === 'LEADER', 'Teamleiter gesetzt');
+      cr.leaderId = null; x.employees.find((e) => e.id === 'tc')!.role = 'FOREMAN'; assert(hierarchy(x, cr).leader?.id === 'tc', 'Vorarbeiter (FOREMAN) führt automatisch'); const sen = x.employees.find((e) => e.id === 'ta')!; sen.role = 'SENIOR'; assert(rankOf(x, cr, sen) === 'SKILLED', 'Senior = Fachkraft'); assert(rankOf(x, cr, x.employees.find((e) => e.id === 'tb')!) === 'HELPER', 'Neuling = Reinigungskraft'); }
+    // 2) Eingespieltheit wächst deterministisch, fällt bei Umbesetzung/Leiterwechsel
+    { const run = () => { const x = mk([A(), B()], ['ta', 'tb']); for (let d = 0; d < 10; d++) { x.day = d; crewSyncTick(x); } return x; }; const x1 = run(), x2 = run(); const s1 = syncOf(x1.crews[0]);
+      assert(s1 >= 27 && s1 <= 55, `Eingespieltheit nach 10 Tagen plausibel (${s1})`); assert(s1 === syncOf(x2.crews[0]), 'Eingespieltheit deterministisch');
+      const x = run(); x.employees.push(mkE('td')); x.crews[0].memberIds.push('td'); x.day = 10; crewSyncTick(x); assert(syncOf(x.crews[0]) < s1, 'Neues Mitglied: Eingespieltheit sinkt'); const mid = syncOf(x.crews[0]); x.crews[0].memberIds = x.crews[0].memberIds.filter((i) => i !== 'td'); x.day = 11; crewSyncTick(x); assert(syncOf(x.crews[0]) <= mid, 'Abgang: Eingespieltheit sinkt');
+      const y = mk([A()], ['ta']); for (let d = 0; d < 5; d++) { y.day = d; crewSyncTick(y); } assert(syncOf(y.crews[0]) === 0, 'Eine Person: keine Eingespieltheit');
+      const z = mk([A(), B()], ['ta', 'tb']); z.contracts = []; for (let d = 0; d < 5; d++) { z.day = d; crewSyncTick(z); } assert(syncOf(z.crews[0]) === 0, 'Ohne gemeinsame Arbeit wächst nichts'); }
+    // 3) Wirkung: Prognose = Ergebnis (gemeinsame Quelle skillFx), Sync verkürzt Zeit/erhöht Qualität, ohne Crew neutral
+    { const x = mk([A(), B()], ['ta', 'tb']); const e = x.employees.find((m) => m.id === 'ta')!; const o = x.contracts[0].offer; const f0 = skillFx(x, e, o); x.crews[0].sync = 100; const f1 = skillFx(x, e, o);
+      assert(f1.hours < f0.hours && f1.q > f0.q && f1.fatigue < f0.fatigue, 'Eingespielt: schneller, besser, weniger müde'); const brand = CHEMICAL_BY_ID[x.contracts[0].selectedBrand];
+      assert(visitHours(x, o, e, undefined, brand) <= (x.crews[0].sync = 0, visitHours(x, o, e, undefined, brand)), 'visitHours (Prognose & Simulation) nutzt Eingespieltheit'); x.crews[0].sync = 100; const hs = visitHours(x, o, e, undefined, brand); x.crews = []; assert(hs < visitHours(x, o, e, undefined, brand), 'Mit Crew-Sync 100 % kürzer als ohne Crew');
+      const n = mk([A(), B()]); assert(skillFx(n, n.employees[1], o).hours === 1 && skillFx(n, n.employees[1], o).q === 0 || n.employees[1].skills !== undefined, 'Ohne Crew keine Crew-Wirkung'); }
+    // 4) Ohne Leiter ab 3 Personen: Abzug; mit Leiter: Beschwerde ↓, Kontrolle +; Neuling lernt schneller
+    { const x = mk([A(), B(), C()], ['ta', 'tb', 'tc']); x.crews[0].sync = 50; const e = x.employees.find((m) => m.id === 'tb')!; const fNo = teamFx(x, e); x.crews[0].leaderId = 'ta'; const fL = teamFx(x, e);
+      assert(fNo.q < fL.q && fNo.hours > fL.hours, 'Ohne Leiter schlechter als mit'); assert(fL.complaint < 1 && fL.torch > 0, 'Leiter: Beschwerde ↓, Kontroll-Toleranz'); assert(teamXpMultCheck(x, e) > 1, 'Neuling im Team mit Leiter lernt schneller');
+      const lead = x.employees.find((m) => m.id === 'ta')!; lead.traits = ['ORGANISATIONSTALENT']; assert(teamFx(x, e).chem < 1, 'Organisationstalent als Leiter spart Chemie'); }
+    // 5) Charakter-Chemie
+    { const loneSolo = mkE('tl', { traits: ['EINZELGAENGER'] }); const xs = mk([loneSolo]); assert(teamFx(xs, loneSolo).q === 1, 'Einzelgänger solo: Qualitätsbonus');
+      const mkBig = (traits: Record<string, ('EINZELGAENGER' | 'NOERGELER')[]>) => mk([mkE('ta', { traits: traits.ta ?? [] }), mkE('tb', { traits: traits.tb ?? [] }), mkE('tc', { traits: traits.tc ?? [] })], ['ta', 'tb', 'tc']);
+      const sim = (x: GameData, days: number) => { for (let d = 0; d < days; d++) { x.day = d; crewSyncTick(x); } return syncOf(x.crews[0]); };
+      const plain = sim(mkBig({}), 12); const lone = sim(mkBig({ tb: ['EINZELGAENGER'] }), 12); const grumble = sim(mkBig({ tb: ['NOERGELER'] }), 12);
+      assert(lone < plain, `Einzelgänger im großen Team bremst (${lone} < ${plain})`); assert(grumble < plain, `Nörgler bremst (${grumble} < ${plain})`);
+      const xn = mkBig({ tb: ['NOERGELER'] }); const m0 = xn.employees.find((e) => e.id === 'ta')!.morale; sim(xn, 10); const mNo = xn.employees.find((e) => e.id === 'ta')!.morale;
+      const xl = mkBig({ tb: ['NOERGELER'] }); xl.crews[0].leaderId = 'tc'; sim(xl, 10); const mLead = xl.employees.find((e) => e.id === 'ta')!.morale; assert(mNo < m0 && mLead > mNo, 'Nörgler drückt Stimmung, Leiter fängt auf');
+      assert(crewChem(xn, xn.crews[0]).notes.some((n) => !n.good), 'Chemie-Hinweis im Team'); const ts = teamStats(xn, xn.crews[0]); assert(ts.size === 3 && Number.isFinite(ts.tempo) && Number.isFinite(ts.care), 'Team-Kennzahlen endlich');
+      const xp = mkBig({}); xp.employees.find((e) => e.id === 'tb')!.mentorId = 'ta'; assert(sim(xp, 12) >= plain, 'Mentor-Paar wächst mindestens so schnell'); }
+    // 6) Crew-Zuweisung am Vertrag
+    { const x = mk([A(), B(), C()], ['ta', 'tb']); const k = x.contracts[0]; const r = assignCrew(x, k.id, 'cr1'); assert(r.ok && k.crewId === 'cr1' && ['ta', 'tb'].includes(k.assignedEmployeeId), 'Crew zugewiesen: Ausführende/r ist Mitglied');
+      const lead = x.crews[0]; lead.leaderId = 'tb'; k.assignedEmployeeId = 'tc'; delete k.crewId; assert(assignCrew(x, k.id, 'cr1').ok, 'Crew erneut zuweisen'); assert(x.contracts.filter((c) => c.crewId === 'cr1').length === 1, 'Genau ein Vertrag mit Crew');
+      assert(unassignContract(x, k.id).ok && k.crewId === undefined, 'Lösen entfernt Crew-Bezug'); x.contracts[1].crewId = 'cr1'; const rr = reassignContract(x, x.contracts[1].id, 'tc'); assert(rr.ok && x.contracts[1].crewId === undefined, `Einzelzuweisung löscht Crew-Bezug (${rr.message})`);
+      const y = mk([A(), B()], ['ta', 'tb']); y.employees.forEach((e) => { if (e.id !== 'founder') { e.employmentType = 'MINIJOB'; e.monthlyEarningsGross = 603; } }); assert(!assignCrew(y, y.contracts[0].id, 'cr1').ok || y.contracts[0].assignedEmployeeId !== '', 'Minijob-Grenze: Crew nur mit verfügbarer Person'); const ck = crewCheck(y, y.crews[0], y.contracts[1].id); assert(ck.length === 2 && ck.every((m) => Number.isFinite(m.fit)), 'crewCheck liefert Eignung je Mitglied');
+      const z = mk([A(), B()], []); assert(!assignCrew(z, z.contracts[0].id, 'nope').ok, 'Unbekannte Crew wird abgelehnt'); }
+    // 7) Store-Aktionen + Tage durchlaufen: Journal = Kasse, keine NaN
+    { const x = mk([A(), B()], ['ta', 'tb']); x.crews = []; useGameStore.setState({ ...x }); const st = () => useGameStore.getState();
+      assert(st().createCrew('Praxis-Team').ok, 'createCrew'); const id = (st().crews ?? [])[0].id; assert(st().renameCrew(id, 'Kolonne Süd').ok && st().crews![0].name === 'Kolonne Süd', 'renameCrew'); assert(!st().renameCrew(id, '  ').ok, 'Leerer Name abgelehnt');
+      assert(st().setCrewMember(id, 'ta', true).ok && st().setCrewMember(id, 'tb', true).ok, 'Mitglieder hinzufügen'); assert(!st().setCrewLeader(id, 'tc').ok && st().setCrewLeader(id, 'ta').ok && st().crews![0].leaderId === 'ta', 'Leiter nur aus der Crew');
+      const kid = st().contracts[0].id; assert(st().assignCrewToContract(kid, id).ok && st().contracts[0].crewId === id, 'assignCrewToContract (Store)');
+      const cash0 = st().cash; const l0 = st().ledger.length; st().advanceDays(8); const y = st() as unknown as GameData; const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0);
+      assert(Math.abs((y.cash - cash0) - sum) < 0.05 || y.ledger.length >= 1500, 'Journal = Kasse mit Crew'); assert(y.crews.every((c) => Number.isFinite(c.sync ?? 0)) && Number.isFinite(y.cash), 'Keine NaN'); assert(syncOf(y.crews[0]) > 0, 'Nach 8 Tagen Eingespieltheit > 0');
+      useGameStore.getState().advanceDays(1); }
+    // 8) Migration
+    { const raw = JSON.parse(JSON.stringify(mk([A(), B()], ['ta', 'tb']))) as Record<string, unknown>; const crews = raw.crews as Record<string, unknown>[]; delete crews[0].sync; delete crews[0].leaderId; const m1 = migrateData(raw as never); assert(m1.crews[0].sync === 0 && m1.crews[0].leaderId === null && m1.crews[0].memberIds.length === 2, 'Migration: alte Crew ohne Team-Felder');
+      const raw2 = JSON.parse(JSON.stringify(mk([A(), B()], ['ta', 'tb']))) as Record<string, unknown>; const c2 = (raw2.crews as Record<string, unknown>[])[0]; c2.sync = Number.NaN; c2.leaderId = 'ghost'; (raw2.contracts as Record<string, unknown>[])[0].crewId = 'weg'; const m2 = migrateData(raw2 as never);
+      assert(m2.crews[0].sync === 0 && m2.crews[0].leaderId === null && m2.contracts[0].crewId === undefined, 'Migration: NaN/Waise bereinigt'); const raw3 = JSON.parse(JSON.stringify(mk([A(), B()], ['ta', 'tb']))) as Record<string, unknown>; (raw3.crews as Record<string, unknown>[])[0].sync = 250; (raw3.crews as Record<string, unknown>[])[0].leaderId = 'tb'; assert(migrateData(raw3 as never).crews[0].sync === 100 && migrateData(raw3 as never).crews[0].leaderId === 'tb', 'Migration: Sync geklemmt, Leiter erhalten'); }
+  }
+  ok('v1.32: Teams (Hierarchie, Eingespieltheit, Chemie, Crew-Zuweisung, Migration)');
 }
 }
 

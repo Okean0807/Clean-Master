@@ -79,7 +79,7 @@ const ACTIONS: Record<string, () => unknown> = {
     };
     (globalThis as any).__op = op + JSON.stringify(a[op]); return st().staffOp(op, ...(a[op] ?? [e.id]));
   },
-  crew: () => (R() < 0.5 ? st().createCrew('Fuzz') : (() => { const c = pick(st().crews ?? []) as any; const e = anyEmp(); const v = pick(st().fleet) as any; if (c && e) st().setCrewMember(c.id, e.id, R() < 0.7); if (c && v) st().setCrewVehicle(c.id, v.id); })()),
+  crew: () => (R() < 0.5 ? st().createCrew('Fuzz') : (() => { const c = pick(st().crews ?? []) as any; const e = anyEmp(); const v = pick(st().fleet) as any; if (c && e) st().setCrewMember(c.id, e.id, R() < 0.7); if (c && v) st().setCrewVehicle(c.id, v.id); if (c && e && R() < 0.4) st().setCrewLeader(c.id, R() < 0.8 ? e.id : null); if (c && R() < 0.3) st().renameCrew(c.id, `Fuzz ${Math.floor(R() * 99)}`); const k = pick(st().contracts) as any; if (c && k && R() < 0.5) st().assignCrewToContract(k.id, c.id); })()),
   protocol: () => { const c = con(); return c && st().setProtocol(c.contractId ?? c.id, pick(['STRIKT', 'STANDARD', 'SCHNELL'])); },
   cloth: () => { const c = con(); return c && st().setClothPlan(c.contractId ?? c.id, pick(['WASCHEN', 'NACHKAUFEN', null] as any)); },
   micro: () => { const c = con(); return c && st().microAct(c.contractId ?? c.id, 'x', pick(['TEMPO', 'CARE', 'FOCUS']), 0); },

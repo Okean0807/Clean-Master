@@ -369,6 +369,7 @@ export interface ActiveContract {
   selectedPh: PhGroup;
   assignedMachineId: string | null;
   assignedEmployeeId: string;
+  /** v1.32: ganze Crew zugewiesen (Ausführende/r = assignedEmployeeId, Crew-Wirkung über Eingespieltheit) */ crewId?: string;
   scheduledDays: number[];
   subcontractedToPartner: boolean;
   partnerCutPercent: number;
