@@ -230,6 +230,16 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
   - `TAB_STAGE` auf `PageId`; alle 7 Reiter schon auf Stufe 1 sichtbar. Test-Sektion 4b in botTest.ts; Playwright `v130_e2e.cjs` (390×844/1400×1000).
 - **Balance-Hinweis:** `BALANCE.marginMax` 0,18 (Bot ist run-to-run nicht deterministisch); Seeds < 1.000 € leicht höher als v1.25 (≈ 13 % statt 9 %).
 
+## v1.27 — Abschluss-Update (Kit-Prognose, ConfirmModal, Tagesbilanz, Checkliste, Bleibe-Gegenangebote)
+- **Kit-Prognose:** `LiveShiftPreview.kitFatigueMult/kitWearMult` (shiftVisualizer nutzt `kitFatigue`/`kitWear` mit dem Tourfahrzeug aus `groupTours`, dieselbe Quelle wie `runVisit`); `ShiftLiveCard` zeigt „🎁 Geräte-Paket im Fahrzeug“. Live-Umplanung (v1.21) war bereits echter Eingriff mit Sofort-Prognose, unverändert.
+- **ConfirmModal (`components/ConfirmModal.tsx`):** `askConfirm`/`confirmThen` + `ConfirmHost` (in `App.tsx`), Kosten- und Folgenvorschau; ersetzt `window.confirm` bei Vertragskündigung, Fahrzeug-Verkauf/Leasing-Ende, Firmenübernahme, Firmenverkauf, Neu beginnen/Hauptmenü. (Spielstände-Dialog nutzt weiter natives `confirm`; Kündigung von Mitarbeitern hat die eigene Vorschau in `StaffOpsPanels`.)
+- **`DaySummaryModal`:** erscheint nach einem vollen Tag (≥ 3 Schichten, aus `GameData.summary`), schließt per Klick/„Weiter“; Dashboard-`SummaryCard` bleibt.
+- **Start-Checkliste (`startGuard.ts`):** neue Hinweise `X:nocar` (≥ 3 Einsätze ohne Fahrzeug), `X:ladder` (Glas/Fassade ohne Leiter), `X:fat:<id>` (Fachkraft ≥ 85 % erschöpft); Sprünge `GO_BUY_CAR`/`GO_BUY_GEAR` → `buy_car`/`buy_gear`. Chemie leer bleibt Teil von `readiness`.
+- **FilterBar:** `FilterChips` (Dynamics.tsx) + `SearchBar`; neu im Kunden-Tab (Alle/Aktiv/Beendet/Verlängerung); Mitarbeiter und Finanz-Journal hatten Chips bereits.
+- **Bleibe-Gegenangebot (`world.ts: resolvePoach`):** zusätzlich `bonus` (300 €, ~80 %), `course` (180 €, +30 XP, ~85 %), `role` (Senior via `changeRole`); Journal `HR`, im Objektleiter-Modus gegen das Bereichsbudget (`bossAllows`). Erscheint in der Mitarbeiter-Karte (Team-Panel „Abwerbung“).
+- `SAVE_VERSION 1.27` (keine Datenumformung, keine Ziel-Nachzahlung). Test-Sektion 4c. Balance n=24: Marge ≈ 14 %, Seeds < 1.000 € 8 %, keine Pleiten (Bot nicht deterministisch).
+- **Nicht umgesetzt (Roadmap):** Live-Eingriff mitten im Raum, neue Objekt-Eigenheiten „Taschenlampen-Kontrolle“, Saison-Spitzen-Challenge, Erfolgs-/Misserfolgsgeschichte als eigener Dialog (vorhanden: `buildRetro`/Chronik).
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool; Kit-Tempo-Bonus auch in der Prognose.
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.
