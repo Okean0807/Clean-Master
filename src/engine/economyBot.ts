@@ -147,7 +147,12 @@ export function botShouldHire(s: GameData, missed: number): boolean {
   return missed >= 2 && util >= 0.5 && underused <= 2 && rw.level !== 'KRITISCH' && s.cash > Math.max(4000, costs * 0.6) && lastProfit > -300 && revPerHead > perHead * 0.75;
 }
 
+/** v1.28: Der Bot ist je Seed reproduzierbar – auch Stellen mit `Math.random`-Vorgabe (uid, Standard-Rng) ziehen aus dem Seed-Strom. */
 export function runEconomy(seed: number, days = 180, mode?: ModeId): EconomyResult {
+  const prev = Math.random; const { r: seeded } = newEconomyState(seed ^ 0x5bd1e995); Math.random = seeded;
+  try { return runEconomyInner(seed, days, mode); } finally { Math.random = prev; }
+}
+function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResult {
   let { s, r } = newEconomyState(seed);
   if (mode) initMode(s, mode, r); // v1.14: Hardcore-Szenario / Objektleiter
   const res: EconomyResult = { seed, days, gameOver: null, gameOverDay: null, finalCash: 0, minCash: s.cash, daysBelow1000: 0, revenue: 0, profit: 0, lastMonthProfit: 0, reputation: 0, contracts: 0, employees: 0, lines: {}, months: [] };
