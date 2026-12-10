@@ -3,8 +3,11 @@
  * Die Prognose (Qualität ohne Zwischenfall) nutzt dieselbe Formel wie `runVisit`; zusätzlich je Raum das Risiko
  * für Oberflächenschaden/Kreuzkontamination. Ohne Zufallseinfluss und ohne Zwischenfall ist Prognose = Ergebnis.
  */
-import { gearProfile, gearLackFor, withGearLack } from './gear';
-import { needsPsa } from './loadout';
+import { gearProfile, gearLackFor, withGearLack, wearGear } from './gear';
+import { needsPsa, holderKey, consume } from './loadout';
+import { hasCert, trainingOf } from './training';
+import { absentOf, ABSENCE_LABEL } from './absence';
+import { cloneData } from './clone';
 import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -30,12 +33,15 @@ export function contractsInCurrentShift(s: GameData): ActiveContract[] {
   return s.contracts.filter((c) => c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 || c.scheduledDays.includes(weekday(s.day))));
 }
 
-export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPreview {
+/** `commit` (nur auf einem Klon!): wendet die deterministischen Folgen des Einsatzes an (Chemie, Erschöpfung, Inventarverschleiß, Gerätezustand als Erwartungswert, Gepäck) – Grundlage des sequentiellen Tagesprognose. */
+export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false): LiveShiftPreview {
   const o = c.offer;
   const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const district = s.setup?.districts.find((d) => d.id === o.districtId)?.name ?? '–';
   const partner = c.subcontractedToPartner || !emp;
+  // v1.33: Ausfallgründe wie im Schichtlauf (deterministisch): Kurs, Abwesenheit, Erschöpfung ≥ 95 → Einsatz fällt aus
+  const outage = !partner && emp ? (trainingOf(s, emp.id, s.day) ? 'im Kurs' : absentOf(emp, s.day) ? ABSENCE_LABEL[absentOf(emp, s.day)!] : emp.exhaustion >= 95 ? 'erschöpft (meldet sich krank)' : undefined) : undefined;
   // v1.29: gleiche Vorbereitung wie runVisit (Gerät-Konflikt, Fach-Chemie, Gepäck, Fehlteile); Zufall (Schlüssel vergessen) nicht prognostizierbar
   const tourVeh0 = groupTours(s).find((g) => g.tour.order.some((x) => x.id === c.id))?.vehicle ?? null;
   const busy = new Set<string>();
@@ -56,7 +62,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   let hours = partner || !emp || !inp ? c.estimatedHoursPerVisit : visitHours(sv, o, emp, machine, brand);
   if (!partner && inp) hours = Math.round((hours * (1 + (1 - hoursFactor(sv, o.serviceType)) * inp.gearShare) + inp.gearHours + liveHours(c) + microHours(c, hours)) * 10) / 10;
   if (!partner && need > 0 && chemShare < 1) hours = Math.round(hours * (1 + 0.3 * (1 - chemShare)) * 10) / 10; // wie in runVisit
-  const travel = travelMinutes(s, o.districtId);
+  const grp = groupTours(s).find((g) => g.tour.order.some((x) => x.id === c.id)); const travel = grp ? grp.tour.legs[grp.tour.order.findIndex((x) => x.id === c.id)] : travelMinutes(s, o.districtId); // v1.33: Tour-Fahrzeit wie in runVisit (inkl. Organisationstalent)
   const budgetHours = emp && !partner ? visitBudgetHours(s, c, emp) : hours;
   const total = Math.round(Math.min(hours, partner ? hours : budgetHours) * 60 + travel);
   const chemPenalty = partner || need <= 0 ? 0 : 30 * (1 - chemShare);
@@ -80,8 +86,17 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const tourVeh = tourVeh0;
   const kitF = partner ? 1 : kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
   const kitW = partner ? 1 : kitWear(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
+  if (commit && inp && emp && !partner && !outage) { // v1.33: Folgen für die nachfolgenden Einsätze desselben Tages (wie runVisit)
+    const worked = Math.round((hours - plan.missedMinutes / 60) * 10) / 10; const tv = tourVeh0;
+    const stk = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh); const used = Math.min(inp.have, need * inp.gear.chemShare);
+    if (stk) stk.litersRemaining = Math.round((inp.have - used) * 100) / 100;
+    emp.exhaustion = Math.min(100, Math.max(0, emp.exhaustion + worked * 4 * (1 - (1 - gearProfile(sv).fatigueMult) * (1 - inp.gearShare)) * kitF * microFatigue(c) * inp.fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0)));
+    if (machine) { const m = s.machines.find((x) => x.id === machine.id); if (m) m.condition = Math.max(0, Math.round((m.condition - 2.25 * (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * kitW) * 10) / 10); }
+    wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack]);
+    if (inp.manual) { const fromBody = Math.min(used, inp.body.filter((x) => x.kind === 'CHEM' && x.ref === inp.needs.chemRef).reduce((a, x) => a + x.qty, 0)); s.loadouts[holderKey('emp', emp.id)] = consume(inp.body, inp.needs, { chem: fromBody }); if (tv) s.loadouts[holderKey('veh', tv.id)] = consume(inp.car, { ...inp.needs, colors: [] }, { chem: used - fromBody }); }
+  }
   return {
-    gearLack: [...lack] as string[], torchObject: torchObject(o), torchToday: !partner && torchDue(c, s.day, s.shift), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
+    outage, gearLack: [...lack] as string[], torchObject: torchObject(o), torchToday: !partner && torchDue(c, s.day, s.shift), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
     contractId: c.id, contractTitle: o.title, clientName: o.clientName, districtName: district, employeeName: c.subcontractedToPartner ? 'Subunternehmer' : emp?.name ?? 'kein Mitarbeiter',
     hasChemieSkeptiker: !!emp?.traits.includes('CHEMIESKEPTIKER'), brandName: brand?.name ?? c.selectedBrand, phGroup: c.selectedPh, totalMinutesBudget: total, forecastQuality: forecast, rooms,
     neededHours: hours, budgetHours, missedMinutes: plan.missedMinutes, complaintRiskPct: Math.round(plan.complaintRisk * 100),
@@ -90,5 +105,12 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
 
 export const buildShiftPreviews = (s: GameData): LiveShiftPreview[] => contractsInCurrentShift(s).map((c) => buildShiftPreview(s, c));
 /** v1.31: Vorschau für den ganzen restlichen Tag (alle noch offenen internen Slots nacheinander). */
-export const buildDayPreviews = (s: GameData): LiveShiftPreview[] => SHIFTS.slice(SHIFTS.indexOf(s.shift)).flatMap((sh) => buildShiftPreviews(sh === s.shift ? s : { ...s, shift: sh }));
+export function buildDayPreviews(s: GameData): LiveShiftPreview[] {
+  const cur = cloneData(s); const out: LiveShiftPreview[] = [];
+  for (const sh of SHIFTS.slice(SHIFTS.indexOf(s.shift))) {
+    cur.shift = sh;
+    for (const c of contractsInCurrentShift(cur)) out.push(buildShiftPreview(cur, c, true));
+  }
+  return out;
+}
 export const roomMinutes = (r: ObjectRoom): number => r.minutes ?? 5;

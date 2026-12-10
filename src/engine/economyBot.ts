@@ -12,6 +12,7 @@ import { applicantToEmployee, founderAsEmployee, generateApplicant } from './app
 import { advanceShift, chemLitersNeeded, ECON } from './simulation';
 import { monthlyCosts, runway } from './insights';
 import { book, supplyNote } from './ledger';
+import { buyGear, initialGear, stockKey, CLOTH_COLORS, type GearCat } from './gear';
 import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
 import { autoPolicy, resolveEvent } from './events';
 import { mulberry32, type Rng } from './rng';
@@ -24,6 +25,8 @@ import { initialUnion } from './union';
 import { initialCrew } from './crew';
 
 export interface EconomyResult {
+  /** v1.33: Inventar-Bilanz des Bots (Ausgaben, Leitern, Mopps, Tücher im Lager am Ende) */
+  gear?: { spent: number; ladders: number; mops: number; cloths: number };
   /** v1.30: größte Abweichung der Monats-Überleitung (Rundung & Sonstiges), € */
   reconMax?: number;
   seed: number;
@@ -98,6 +101,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
       }
     }
   }
+  botGear(s);
   // Abwerbung: immer Preis anpassen
   for (const p of [...s.poaching]) {
     const c = s.contracts.find((x) => x.id === p.contractId);
@@ -146,6 +150,25 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
 }
 
 
+/**
+ * v1.33: Bot kauft Basis-Inventar (günstigstes Produkt je Kategorie, Tücher je Farbe) und Leitern, sobald das Geschäft wächst
+ * (≥ 4 Verträge, Puffer in der Kasse). Menge wächst mit der Zahl der Objekte (je 6 Verträge ein weiterer Satz). Journal = Kasse über `book`.
+ */
+export function botGear(s: GameData): void {
+  if (s.contracts.length < 4 || s.day % 7 !== 0) return;
+  if (s.cash < 6000) return;
+  s.gear ??= initialGear(s.day);
+  const g = s.gear; const sets = 1 + Math.floor(s.contracts.length / 6);
+  const cheapest = (cat: GearCat) => g.products.filter((p) => p.cat === cat && !g.banned?.[p.id]).sort((a, b) => a.price / a.pack - b.price / b.pack)[0];
+  const stockOf = (id: string, color?: (typeof CLOTH_COLORS)[number]) => g.stock[stockKey(id, color)] ?? 0;
+  const ledger = (cat: 'GEAR', amount: number, label: string) => book(s, cat, amount, label);
+  const needs: GearCat[] = ['MOP', 'BUCKET', 'BROOM'];
+  if (s.contracts.some((c) => c.offer.serviceType === 'GLAS' || c.offer.serviceType === 'FASSADE_SOLAR')) needs.push('LADDER', 'SQUEEGEE');
+  for (const cat of needs) { const p = cheapest(cat); if (p && stockOf(p.id) < sets && s.cash > 4000) buyGear(s, p.id, 1, undefined, ledger); }
+  const cl = cheapest('CLOTH');
+  if (cl) for (const col of CLOTH_COLORS) if (stockOf(cl.id, col) < 4 * sets && s.cash > 4000) buyGear(s, cl.id, 1, col, ledger);
+}
+
 /** v1.12: Einstellung nur bei echter Auslastung, tragbarer Lohnsumme und ausreichender Liquidität (kein Vorrats-Personal). */
 export function botShouldHire(s: GameData, missed: number): boolean {
   const crew = s.employees.filter((e) => e.employmentType !== 'INHABER'); if (s.employees.length >= 7) return false;
@@ -187,6 +210,7 @@ function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResu
     if (s.gameOver) { res.gameOver = s.gameOver; res.gameOverDay = s.day; break; }
   }
   if (s.mode && res.modeStatus === undefined) res.modeStatus = 'RUN';
+  { const g = s.gear; if (g) { const cnt = (cat: GearCat) => g.products.filter((p) => p.cat === cat).reduce((a, p) => a + (g.stock[p.id] ?? 0), 0); res.gear = { spent: Math.round(g.spent), ladders: cnt('LADDER'), mops: cnt('MOP'), cloths: Object.entries(g.stock).filter(([k]) => k.includes(':')).reduce((a, [, v]) => a + v, 0) }; } }
   res.trust = s.boss ? Math.round(s.boss.trust) : undefined;
   res.finalCash = Math.round(s.cash); res.reputation = Math.round(s.reputation * 10) / 10; res.contracts = s.contracts.length; res.employees = s.employees.length;
   return res;

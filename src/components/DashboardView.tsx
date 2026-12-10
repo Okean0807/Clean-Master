@@ -1,3 +1,5 @@
+import Tip from './Tip';
+import { WEATHER_HELP } from '../engine/explain';
 import { ModeCard } from './ModeCard';
 import { notify } from '../store/notify';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
@@ -61,7 +63,7 @@ export default function DashboardView() {
         <Stat icon="🛟" label="Runway" value={`${rw.days} Tage`} tone={rwTone} hint="So lange reicht die Kasse bei laufenden Fixkosten ohne neue Einnahmen (offene Rechnungen zu 80 % gezählt)." sub={`Kosten ca. ${eur(rw.costs)}/Monat`}>
           <Bar value={Math.min(100, (rw.days / 90) * 100)} tone={rwTone} />
         </Stat>
-        <Stat icon="📅" label="Tag" value={`Tag ${s.day + 1}`} sub={`${WEEKDAY_NAMES[weekday(s.day)]} · ${WEATHER[s.weather]}`}>
+        <Stat icon="📅" label="Tag" value={`Tag ${s.day + 1}`} sub={<>{WEEKDAY_NAMES[weekday(s.day)]} · <Tip title={`Wetter: ${WEATHER[s.weather]}`} text={WEATHER_HELP[s.weather]?.text ?? 'Das Wetter beeinflusst Fahrzeit, Schmutz und Ausfälle.'}><span>{WEATHER[s.weather]}</span></Tip></>}>
           <Bar value={(monthDay / DAYS_PER_MONTH) * 100} tone="sky" label={<><Term k="Monatsabschluss" /></>} right={`in ${DAYS_PER_MONTH - monthDay} T`} height="h-1.5" />
         </Stat>
         <Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} sub={s.reputation >= 70 ? 'Top-Ruf: bessere Zuschläge' : s.reputation >= 40 ? 'solide – weiter liefern' : 'schwach – Qualität sichern'}>

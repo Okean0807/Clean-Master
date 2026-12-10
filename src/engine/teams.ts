@@ -50,6 +50,7 @@ export function chemistry(s: Pick<GameData, 'employees'> & Partial<Pick<GameData
   const notes: Chem[] = [];
   if (loners.length) notes.push({ good: false, text: `${loners.map((e) => e.name).join(', ')}: Einzelgänger – im großen Team langsamere Abstimmung und sinkende Stimmung.` });
   if (noergler.length) notes.push({ good: false, text: `${noergler.map((e) => e.name).join(', ')}: Nörgler – drückt Stimmung und Eingespieltheit${hasLead ? ' (Teamleiter fängt 60 % auf)' : ''}.` });
+  const ld = leaderOf(s, c); if (ld?.traits.includes('ORGANISATIONSTALENT') && ms.length >= 2) notes.push({ good: true, text: `${ld.name} (Organisationstalent): Wegezeit der Crew −15 %, Chemie −3 %.` });
   if (pairs) notes.push({ good: true, text: `${pairs} Anleitungs-Paar${pairs > 1 ? 'e' : ''}: Team wächst schneller zusammen.` });
   if (bondAdd) notes.push({ good: true, text: 'Gute Bindungen im Team beschleunigen die Eingespieltheit.' });
   return { notes, growthMult: loners.length ? 0.5 : 1, growthAdd: Math.min(2, pairs + bondAdd), noergler, loners, pairs };
@@ -99,7 +100,7 @@ export function teamFx(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, '
   if (h.leader) {
     f.complaint = 0.9; f.torch = 4;
     if (rank !== 'LEADER') { f.q += 0.6; f.cross *= 0.95; }
-    if (h.leader.traits.includes('ORGANISATIONSTALENT')) { f.chem *= 0.97; f.hours *= 0.99; }
+    if (h.leader.traits.includes('ORGANISATIONSTALENT')) f.chem *= 0.97; // Wegezeit −15 % separat über `travelCut` (Touren)
   } else if (h.needsLeader) { f.hours *= 1.04; f.q -= 1.5; }
   if (rank === 'HELPER' && emp.shiftsWorked < 25 && (h.leader || h.skilled.length)) { f.q += 1; f.cross *= 0.9; } // Anfängerfehler gedämpft
   if (lone && c.memberIds.length >= 3) { f.fatigue *= 1.05; f.q -= 0.5; }
@@ -122,3 +123,11 @@ export function teamStats(s: GameData, c: FleetCrew): TeamStats {
 }
 export { MAX_CREW_SIZE };
 export const crewTeams = (s: Pick<GameData, 'crews'>): FleetCrew[] => crewList(s);
+
+/** v1.33: Organisationstalent als Teamleiter plant die Wege der Crew besser: Fahrzeit der Mitglieder −15 % (Touren, Fahrtlohn, Kraftstoff, Prognose). */
+export const TRAVEL_CUT = 0.85;
+export function travelCut(s: Partial<Pick<GameData, 'employees' | 'crews'>>, empId: string): number {
+  if (!s.employees || !Array.isArray(s.crews)) return 1;
+  const c = crewOfEmployee({ crews: s.crews }, empId); if (!c || c.memberIds.length < 2) return 1;
+  return leaderOf({ employees: s.employees }, c)?.traits.includes('ORGANISATIONSTALENT') ? TRAVEL_CUT : 1;
+}

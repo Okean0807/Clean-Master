@@ -54,6 +54,7 @@ export default function ShiftLiveCard() {
                   ⏱ <b>Zeitmangel:</b> {p.neededHours?.toFixed(1)} h nötig, nur {p.budgetHours?.toFixed(1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
                 </div>
               )}
+              {p.outage && <div className="mb-1 rounded border border-rose-600/50 bg-rose-950/40 p-1.5 text-xs text-rose-200" data-testid="outage-hint">⛔ Dieser Einsatz fällt voraussichtlich aus: {p.employeeName} ist {p.outage}. Neu besetzen oder Pause einplanen.</div>}
               {!!p.gearLack?.length && <div className="mb-1 text-xs text-amber-300" data-testid="gear-lack">🧰 Inventar anderweitig im Einsatz: {p.gearLack.join(', ')} – dieser Einsatz arbeitet ohne deren Bonus.</div>}
               {p.torchToday && <div className="mb-1 text-xs font-bold text-rose-300" data-testid="torch-today">🔦 Heute Kontrolle! Dieser Einsatz wird mit der Taschenlampe geprüft.</div>}
               {p.torchObject && <div className="mb-2 text-xs text-amber-300" data-testid="torch-hint">🔦 Strenger Kunde: Taschenlampen-Kontrolle möglich – Ecken, Sockelleisten, Sanitär und Fugen müssen sitzen (jeder Raum ≥ 62 %). Bestehen: Ruf +0,3; Durchfallen: Zufriedenheit −16.</div>}

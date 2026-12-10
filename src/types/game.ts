@@ -596,6 +596,8 @@ export interface LiveShiftPreview {
   microFatigueMult?: number;
   /** v1.28: Objekt kann streng mit der Taschenlampe geprüft werden. */
   torchObject?: boolean;
+  /** v1.33: Einsatz fällt voraussichtlich aus (Kurs, Abwesenheit, Erschöpfung ≥ 95) – Grund im Klartext. */
+  outage?: string;
   /** v1.30: Inventar-Kategorien, die in dieser Schicht für diesen Einsatz fehlen (anderweitig im Einsatz) */
   gearLack?: string[];
   /** v1.29: heute (deterministisch) Taschenlampen-Kontrolle fällig */

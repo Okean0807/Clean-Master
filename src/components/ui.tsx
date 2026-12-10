@@ -1,3 +1,4 @@
+import { explainBadge } from '../engine/explain';
 import Hint from './Hint';
 import Tip from './Tip';
 import type { ReactNode } from 'react';
@@ -67,9 +68,11 @@ export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
 export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => {
   const el = <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>;
   // v1.31: jedes Badge mit Beschreibung erklärt sich per Tippen (Tap-to-Explain)
-  if (!title) return el;
-  const head = typeof children === 'string' ? children : Array.isArray(children) ? children.filter((x) => typeof x === 'string' || typeof x === 'number').join('').trim() : undefined;
-  return <Tip title={head || undefined} text={title}>{el}</Tip>;
+  const head = typeof children === 'string' ? children : Array.isArray(children) ? children.filter((x) => typeof x === 'string' || typeof x === 'number').join('').trim() : typeof children === 'number' ? String(children) : undefined;
+  // v1.33: ohne eigenes `title` erklärt das zentrale Wörterbuch (`explainBadge`) gängige Beschriftungen automatisch
+  const auto = !title && head ? explainBadge(head) : null;
+  if (!title && !auto) return el;
+  return <Tip title={auto?.title ?? (head || undefined)} text={title ?? auto!.text}>{el}</Tip>;
 };
 
 /** Kennzahl-Kachel: Wert groß, Einordnung klein, Farbe nach Status. */

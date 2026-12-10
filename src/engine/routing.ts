@@ -1,6 +1,7 @@
 import type { ActiveContract, FleetVehicle, ShiftType } from '../types/game';
 import type { GameData } from '../types/state';
 import { clamp } from './rng';
+import { travelCut } from './teams';
 import { assignVehicles, crewOfEmployee, type FleetCrew } from './fleetOps';
 
 /** v1.5 Routenplanung: Schicht-Tour (Firmensitz → Stopps → zurück), manuell oder automatisch. Rein, ohne Mutation. */
@@ -16,7 +17,7 @@ export const ROUTE = {
   breakdownMinutes: 30,
 };
 
-type Pick = Pick_<GameData, 'setup' | 'hq' | 'fleet' | 'weather' | 'officeStaff'>;
+type Pick = Pick_<GameData, 'setup' | 'hq' | 'fleet' | 'weather' | 'officeStaff'> & Partial<Pick_<GameData, 'employees' | 'crews'>>;
 type Pick_<T, K extends keyof T> = { [P in K]: T[P] };
 
 /** Faktor für Fahrzeug, Wetter und Disposition – gemeinsam mit `travelMinutes`. */
@@ -56,8 +57,9 @@ export function planTour(s: Pick, stops: ActiveContract[], mode: RouteMode, manu
   const idx = (c: ActiveContract) => { const i = manualOrder.indexOf(c.id); return i < 0 ? 1e6 : i; };
   const order = mode === 'AUTO' ? nearestNeighbour(s, stops) : [...stops].sort((a, b) => idx(a) - idx(b)); // stabil: Unbekannte behalten Vertragsreihenfolge
   let at: string | null = null; const legs: number[] = [];
-  for (const c of order) { legs.push(legMinutes(s, at, c.offer.districtId)); at = c.offer.districtId; }
-  const returnMin = order.length ? legMinutes(s, at, s.hq?.hqDistrictId ?? '') : 0;
+  const cut = (m: number, c: ActiveContract) => Math.max(1, Math.round(m * travelCut(s, c.assignedEmployeeId))); // v1.33: Organisationstalent als Teamleiter
+  for (const c of order) { legs.push(cut(legMinutes(s, at, c.offer.districtId), c)); at = c.offer.districtId; }
+  const returnMin = order.length ? cut(legMinutes(s, at, s.hq?.hqDistrictId ?? ''), order[order.length - 1]) : 0;
   return { order, legs, returnMin, total: legs.reduce((a, b) => a + b, 0) + returnMin, mode };
 }
 

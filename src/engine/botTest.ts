@@ -40,7 +40,9 @@ import { scenarioGoal, startingCash } from './scenarios';
 import { MINIJOB_LIMIT, validateAssignment, plannedMonthlyPay } from './tenderEngine';
 import { visitInputs } from './simulation';
 import { createComplaint, inspectionViolations, resolveEvent, autoPolicy, expireEvents, maybeInspection, runDueInspections } from './events';
-import { buildShiftPreviews, CLOTH } from './shiftVisualizer';
+import { buildShiftPreviews, buildDayPreviews, CLOTH } from './shiftVisualizer';
+import { travelCut, TRAVEL_CUT } from './teams';
+import { botGear } from './economyBot';
 import { liveCompetitors, updateCompetitors, reactToPlayer } from './competitors';
 import { initialWorld } from './worldTypes';
 import { initialComms } from './commsCore';
@@ -105,6 +107,7 @@ import { stageOf, tabVisible, planSubsFor, guideNext, readiness, trafficLights, 
 import { calendarEvents, dayCard, worstRisk } from './calendar';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { cloneData } from './clone';
+import { explainBadge, WEATHER_HELP, SEASON_HELP } from './explain';
 import { postMessage, MAX_INFO, MAX_OPEN_ASKS, openAsks, type Message } from './commsCore';
 import { autoAction, expireMessages, resolveMessage } from './comms';
 import { BOND, bondOf, chemistry, crewTempo, findSubstitute, MEDIATION_COST, pairKey, teamTick, updateBonds } from './crew';
@@ -2505,7 +2508,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   }
   // 5) Migration 1.30
   {
-    assert(SAVE_VERSION === '1.32' || SAVE_VERSION === '1.31' || SAVE_VERSION === '1.30', 'SAVE_VERSION ≥ 1.30');
+    assert(['1.33','1.32','1.31','1.30'].includes(SAVE_VERSION), 'SAVE_VERSION ≥ 1.30');
     const o = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as Record<string, unknown>; delete o.areaSpent; delete o.monthOne; delete o.monthCapex; delete o.monthStartCash; o.monthSupplies = 700; (o.lastReport as unknown) = { month: 1, lines: [], profit: 0, cashAfter: 4321 };
     const m = migrateData(o as never); assert(m.areaSpent === 700 && m.monthCapex === 0 && Object.keys(m.monthOne ?? {}).length === 0 && m.monthStartCash === 4321, 'Migration: Objektleiter-Zähler aus monthSupplies, Monatsstart aus letztem Bericht');
     const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete f.areaSpent; f.monthSupplies = 300; assert(migrateData(f as never).areaSpent === 0, 'Migration: freies Spiel ohne Bereichszähler');
@@ -2515,7 +2518,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   ok('v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos §626/§102, Migration');
   // ---- v1.31: Tages-Schritt, Zuweisung, Qualifikation ----
   {
-    assert(SAVE_VERSION === '1.32' || SAVE_VERSION === '1.31', 'SAVE_VERSION 1.31+');
+    assert(['1.33','1.32','1.31'].includes(SAVE_VERSION), 'SAVE_VERSION 1.31+');
     const base = freshState(); const ds = base.setup!.districts; const emps = base.employees.filter((e) => e.id !== 'founder');
     const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(900 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 });
     const mkC = (st: GameData, i: number, shift: 'FRUEH' | 'TAG' | 'SPAET', e: Employee) => makeContract(st, mkO(i, shift) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
@@ -2603,6 +2606,53 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       assert(m2.crews[0].sync === 0 && m2.crews[0].leaderId === null && m2.contracts[0].crewId === undefined, 'Migration: NaN/Waise bereinigt'); const raw3 = JSON.parse(JSON.stringify(mk([A(), B()], ['ta', 'tb']))) as Record<string, unknown>; (raw3.crews as Record<string, unknown>[])[0].sync = 250; (raw3.crews as Record<string, unknown>[])[0].leaderId = 'tb'; assert(migrateData(raw3 as never).crews[0].sync === 100 && migrateData(raw3 as never).crews[0].leaderId === 'tb', 'Migration: Sync geklemmt, Leiter erhalten'); }
   }
   ok('v1.32: Teams (Hierarchie, Eingespieltheit, Chemie, Crew-Zuweisung, Migration)');
+
+  // ---- v1.33: Tages-Trockenlauf (sequentiell), Organisationstalent → Wegezeit, Bot-Inventar ----
+  {
+    const base = freshState(); const ds = base.setup!.districts;
+    const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(1300 + i), ds), districtId: ds[0].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, isUrgentNotdienst: false, frequencyPerWeek: 7, areaM2: 400, requiresRki: false, requiresEco: false, requiresHeightCert: false });
+    // 1) Sequentieller Tageslauf: gleiche Person in FRUEH + TAG + SPAET, Prognose je Slot = tatsächliches Ergebnis; Ermüdung/Chemie werden mitgenommen
+    { const x = JSON.parse(JSON.stringify(base)) as GameData; const emp = x.employees.find((e) => e.id !== 'founder') ?? x.employees[0];
+      emp.traits = []; emp.exhaustion = 55; x.shift = 'FRUEH'; x.day = 1; x.weather = 'SUNNY' as never;
+      x.contracts = (['FRUEH', 'TAG', 'SPAET'] as const).map((sh, i) => { const c = makeContract(x, mkO(i, sh) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); return c; });
+      const pv = buildDayPreviews(x); assert(pv.length === 3, `Tagesprognose: 3 Einsätze (${pv.length})`);
+      const real: number[] = []; let y = x; const r = mulberry32(77); for (let i = 0; i < 3; i++) { y = advanceShift(y, r); real.push(y.shiftResults[0]?.neededHours ?? Number.NaN); if (process.env.DBG133) console.log(i, y.shift, y.day, y.shiftResults.length, y.log.slice(-4).map((l) => l.text)); }
+      for (let i = 0; i < 3; i++) { if (pv[i].outage) { assert(Number.isNaN(real[i]), `Prognose sagt Ausfall (${pv[i].outage}) – real ebenfalls kein Einsatz`); } else assert(Number.isFinite(real[i]) && Math.abs((pv[i].neededHours ?? 0) - real[i]) <= 0.11, `Tagesprognose Slot ${i}: ${pv[i].neededHours} ≈ ${real[i]}`); }
+      assert(pv.some((q) => q.outage) , 'Erschöpfung ≥ 95 im Tagesverlauf wird als Ausfall prognostiziert');
+      { const z = cloneData(x); const e0 = z.employees.find((e) => e.id === emp.id)!; const st0 = z.chemicals.reduce((a, q) => a + q.litersRemaining, 0); buildShiftPreview(z, z.contracts[0], true); assert(e0.exhaustion > 55 && z.chemicals.reduce((a, q) => a + q.litersRemaining, 0) < st0, 'commit: Ermüdung ↑ und Chemie ↓ für Folgeeinsätze'); }
+      // Prognose verändert den Spielstand nicht
+      assert(x.employees.find((e) => e.id === emp.id)!.exhaustion === 55 && x.shift === 'FRUEH', 'Tagesprognose mutiert nichts'); }
+    // 2) Organisationstalent des Teamleiters: Wegezeit −15 % für die Crew (planTour/Prognose), nicht für andere
+    { const x = JSON.parse(JSON.stringify(base)) as GameData; const mkEmp = (id: string, traits: string[]) => ({ ...applicantToEmployee({ ...generateApplicant(mulberry32(id.length * 17 + id.charCodeAt(1)), 10), id: `app_${id}` }, 'TEILZEIT'), id, traits: traits as never });
+      const L = mkEmp('lx', ['ORGANISATIONSTALENT']), M = mkEmp('mx', []);
+      x.employees = [x.employees.find((e) => e.id === 'founder')!, L, M]; x.crews = [{ id: 'cr1', name: 'K', vehicleId: null, driverId: null, memberIds: ['lx', 'mx'], leaderId: 'lx', sync: 0 }];
+      assert(travelCut(x, 'mx') === TRAVEL_CUT && travelCut(x, 'founder') === 1, 'travelCut: Crew-Mitglied −15 %, Fremde 1');
+      const fresh = JSON.parse(JSON.stringify(x)) as GameData; fresh.employees.find((e) => e.id === 'lx')!.traits = [];
+      x.shift = 'FRUEH'; fresh.shift = 'FRUEH';
+      const mk = (z: GameData) => { z.contracts = [0, 1].map((i) => makeContract(z, { ...mkO(i, 'FRUEH'), districtId: ds[i % ds.length].id } as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: 'mx', machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 })); return z; };
+      mk(x); mk(fresh); const tx = groupTours(x).flatMap((g) => g.tour.legs).reduce((a, b) => a + b, 0); const tf = groupTours(fresh).flatMap((g) => g.tour.legs).reduce((a, b) => a + b, 0);
+      assert(tf > 0 && tx < tf && tx >= Math.floor(tf * 0.8), `Organisationstalent verkürzt Fahrzeit (${tx} < ${tf})`);
+      const p1 = buildShiftPreview(x, x.contracts[0]); const p2 = buildShiftPreview(fresh, fresh.contracts[0]); assert(p1.totalMinutesBudget <= p2.totalMinutesBudget, 'Prognose nutzt Tour-Wegezeit mit Abzug'); }
+    // 3) Wirtschafts-Bot kauft Inventar/Leitern bei Wachstum und bleibt im Journal = Kasse
+    { const rs = Array.from({ length: 6 }, (_, i) => runEconomy(1000 + i * 37, 120));
+      const withGear = rs.filter((q) => q.gear && q.gear.spent > 0); assert(withGear.length >= 3, `Bot kauft Inventar in ≥ 3 von 6 Läufen (${withGear.length})`);
+      assert(withGear.every((q) => q.gear!.mops >= 1 && q.gear!.cloths >= 4), 'Bot-Bestand: Mopp + Tücher'); assert(rs.every((q) => (q.reconMax ?? 0) <= 2.01), 'Bot: Monats-Überleitung stimmt (Inventar gebucht)');
+      const cheap = rs.filter((q) => q.gear && q.gear.spent > 0).map((q) => q.gear!.spent); assert(Math.max(...cheap) < 3000, `Inventarausgaben des Bots bleiben moderat (${Math.max(...cheap)} €)`);
+      // Leitern: nur wenn Glas/Fassade-Verträge laufen
+      const s0 = freshState(); s0.day = 7; s0.cash = 20000; s0.contracts = [0, 1, 2, 3].map((i) => makeContract(s0, mkO(i, 'FRUEH') as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s0.employees[0].id, machineId: null, scheduledDays: [0], effectiveRate: 30 }));
+      botGear(s0); const lad0 = Object.entries(s0.gear?.stock ?? {}).filter(([k]) => s0.gear!.products.find((p) => p.id === k.split('|')[0])?.cat === 'LADDER').length; assert(lad0 === 0 && (s0.gear?.spent ?? 0) > 0, 'Ohne Glasverträge keine Leiter');
+      const s1 = freshState(); s1.day = 7; s1.cash = 20000; s1.contracts = [0, 1, 2, 3].map((i) => makeContract(s1, { ...mkO(i, 'FRUEH'), serviceType: i === 0 ? 'GLAS' : 'TREPPENHAUS' } as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s1.employees[0].id, machineId: null, scheduledDays: [0], effectiveRate: 30 }));
+      botGear(s1); const lad1 = Object.entries(s1.gear?.stock ?? {}).filter(([k]) => s1.gear!.products.find((p) => p.id === k.split('|')[0])?.cat === 'LADDER').length; assert(lad1 >= 1, 'Mit Glasvertrag kauft der Bot eine Leiter');
+      const sum = s1.ledger.reduce((a, e) => a + e.amount, 0); assert(Math.abs(sum - (s1.cash - 20000)) < 0.05, 'Bot-Inventarkauf: Journal = Kasse'); }
+    // 3b) Tap-to-Explain: zentrales Wörterbuch erklärt gängige Badge-Beschriftungen (auch dynamische), Unbekanntes bleibt still
+    { const labels = ['🐺 Einzelgänger', '😒 Nörgler', '⚠ Leiter fehlt', '✓ komplett', '⚠ in der Krise', '🤝 übernommen', '📈 wächst', '🌿 Eco-zertifiziert', '✚ RKI-Desinfektion', 'allergenarm', 'leer', 'Nachkontrolle', 'vorbereitet', 'abwesend', 'getrennt', 'gleiche Schicht', 'Abmahnung', '🏖 Urlaubswunsch', '💶 Gehaltswunsch', 'ohne Crew', '🚐 schwer', '🚫 gesperrt', '⏸ pausiert', '🔒 Preis gebunden bis Tag 12', '🚚 2× Verzug', 'Mengenrabatt −9 %', '☣ Kreuzrisiko 22 %', 'Ø Anfahrt 14 min', '12/24 Slots', 'Tempo ×0.9', '71 dB', 'pH 7 · neutral', 'Leasing', 'Keine USt auf Rechnungen', 'Vorjahr 12.000 €', 'Risiko hoch', 'bis Tag 15', '💶 −120/Woche', 'defekt', 'knapp', 'insolvent'];
+      const miss = labels.filter((l) => !explainBadge(l)); assert(miss.length === 0, `Badge-Wörterbuch deckt gängige Labels ab (fehlt: ${miss.join(' | ')})`);
+      assert(explainBadge('Xyzzy foo') === null && explainBadge('') === null, 'Unbekanntes Label: keine Scheinerklärung'); assert(Object.keys(WEATHER_HELP).length === 4 && Object.keys(SEASON_HELP).length === 4, 'Wetter/Jahreszeit erklärt');
+      const e = explainBadge('🐺 Einzelgänger')!; assert(e.title === 'Einzelgänger' && e.text.length > 20, 'Erklärung hat Titel und Text'); }
+    // 4) Migration 1.33 (keine Datenumformung): alter Stand lädt, Version aktuell
+    { assert(SAVE_VERSION === '1.33', 'SAVE_VERSION 1.33'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
+  }
+  ok('v1.33: Tagesprognose sequentiell, Organisationstalent → Wegezeit, Bot-Inventar');
 }
 }
 
