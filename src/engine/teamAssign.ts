@@ -1,5 +1,5 @@
 /** v1.32: Zuweisung einer ganzen Crew an einen Vertrag. Ausführende/r = bestgeeignetes Mitglied (Teamleiter bevorzugt bei ähnlicher Eignung);
- *  die Crew wirkt über Eingespieltheit/Hierarchie (`teamFx`). Bezahlt wird wie bisher nur die ausführende Person (keine Gratis-Arbeit, keine Mehrkosten). */
+ *  seit v1.34 arbeiten **alle verfügbaren Mitglieder** mit (`crewVisit.crewPlan`): kürzere Dauer, jede Person bekommt Stunden, Fahrtlohn, Lohn, Erschöpfung und XP. */
 import type { Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { crewList, type FleetCrew } from './fleetOps';

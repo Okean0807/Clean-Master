@@ -2653,6 +2653,34 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
     { assert(SAVE_VERSION === '1.33', 'SAVE_VERSION 1.33'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
   }
   ok('v1.33: Tagesprognose sequentiell, Organisationstalent → Wegezeit, Bot-Inventar');
+
+  // ---- v1.34: Crew-Einsatz mit allen Mitgliedern ----
+  {
+    const base = freshState(); const ds = base.setup!.districts;
+    const mkOff = (i: number) => ({ ...generateOffer(mulberry32(1500 + i), ds), districtId: ds[0].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: 'FRUEH' as const, isUrgentNotdienst: false, frequencyPerWeek: 7, areaM2: 900, requiresRki: false, requiresEco: false, requiresHeightCert: false });
+    const mkEmp = (id: string, o: Partial<Employee> = {}): Employee => ({ ...applicantToEmployee({ ...generateApplicant(mulberry32(id.length * 13 + id.charCodeAt(1) * 7), 10), id: `app_${id}` }, 'TEILZEIT'), id, traits: [], exhaustion: 20, monthlyEarningsGross: 0, monthlyHoursWorked: 0, monthlyBonus: 0, ...o });
+    const setup = (members: Employee[], contracts = 1) => { const x = JSON.parse(JSON.stringify(base)) as GameData; x.employees = [x.employees.find((e) => e.id === 'founder')!, ...members]; x.shift = 'FRUEH'; x.day = 1; x.weather = 'SUNNY' as never;
+      x.crews = [{ id: 'cr1', name: 'K', vehicleId: null, driverId: null, memberIds: members.map((m) => m.id), leaderId: members[0].id, sync: 60 }];
+      x.contracts = Array.from({ length: contracts }, (_, i) => { const k = makeContract(x, mkOff(i) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: members[0].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); if (i === 0) k.crewId = 'cr1'; return k; }); return x; };
+    // 1) Dauer sinkt, jede Person bekommt Stunden/Lohn/Erschöpfung/XP; Prognose = Ergebnis (Stunden, Lohn)
+    { const solo = setup([mkEmp('ca'), mkEmp('cb'), mkEmp('cc')]); delete solo.contracts[0].crewId; const crew = setup([mkEmp('ca'), mkEmp('cb'), mkEmp('cc')]);
+      const pv = buildDayPreviews(crew)[0]; assert(!!pv.crew && pv.crew.members.length === 3, 'Prognose: Crew mit 3 Personen'); const pvSolo = buildDayPreviews(solo)[0]; assert((pv.neededHours ?? 9) < (pvSolo.neededHours ?? 0) * 0.6, `Crew arbeitet deutlich schneller (${pv.neededHours} < ${pvSolo.neededHours})`);
+      const y = advanceShift(crew, mulberry32(5)); const res = y.shiftResults[0]; assert(!!res?.crew && res.crew.length === 3, 'Ergebnis: Crew mit 3 Personen');
+      for (let i = 0; i < 3; i++) { assert(Math.abs(res.crew![i].hours - pv.crew!.members[i].hours) <= 0.11, `Stunden Person ${i}: Prognose ${pv.crew!.members[i].hours} = Ergebnis ${res.crew![i].hours}`); assert(Math.abs(res.crew![i].wage - pv.crew!.members[i].wage) <= 2, `Lohn Person ${i}: Prognose ${pv.crew!.members[i].wage} ≈ Ergebnis ${res.crew![i].wage}`); }
+      for (const id of ['ca', 'cb', 'cc']) { const e = y.employees.find((m) => m.id === id)!; assert(e.monthlyHoursWorked > 0 && e.monthlyEarningsGross > 0 && e.exhaustion > 20 && e.shiftsWorked >= 1, `Person ${id}: Stunden, Lohn, Erschöpfung`); }
+      assert(Math.abs((y.employees.find((m) => m.id === 'cb')!.monthlyEarningsGross) - res.crew![1].wage) < 0.05, 'Gebuchter Lohn = Ergebnis'); const xpOf = (g: GameData, id: string) => JSON.stringify(g.employees.find((m) => m.id === id)!.skills); assert(xpOf(y, 'cb') !== xpOf(crew, 'cb'), 'Kollegen bekommen Erfahrung (XP)');
+      assert(Math.abs((y.employees.find((m) => m.id === 'ca')!.monthlyEarningsGross) - (y.employees.find((m) => m.id === 'cc')!.monthlyEarningsGross)) < 60, 'Ähnliche Löhne bei ähnlichen Personen'); }
+    // 2) Ausschluss: Minijob-Grenze (hart), Urlaub, doppelt verplant
+    { const mj = mkEmp('cb', { employmentType: 'MINIJOB', monthlyEarningsGross: 590 }); const x = setup([mkEmp('ca'), mj, mkEmp('cc')]); const pv = buildDayPreviews(x)[0]; assert(pv.crew!.members.length === 2 && pv.crew!.excluded.some((e) => /Minijob/.test(e.why)), 'Minijob-Mitglied über der Grenze bleibt draußen');
+      const y = advanceShift(x, mulberry32(6)); assert(y.employees.find((m) => m.id === 'cb')!.monthlyEarningsGross === 590, 'Ausgeschlossener Minijobber bekommt keinen Lohn'); assert(y.employees.every((e) => e.employmentType !== 'MINIJOB' || e.monthlyEarningsGross <= 603), 'Minijob ≤ 603 €');
+      const v = setup([mkEmp('ca'), mkEmp('cb', { leaveFrom: 0, leaveUntil: 9 }), mkEmp('cc')]); const pv2 = buildDayPreviews(v)[0]; assert(pv2.crew!.members.length === 2 && pv2.crew!.excluded.some((e) => /Urlaub/.test(e.why)), 'Urlaub: bleibt draußen');
+      const d = setup([mkEmp('ca'), mkEmp('cb'), mkEmp('cc')], 2); d.contracts[1].crewId = undefined; d.contracts[1].assignedEmployeeId = 'cb'; d.contracts[1].offer = { ...d.contracts[1].offer, requiredShift: 'FRUEH' }; const order = groupTours(d).flatMap((g) => g.tour.order).map((k) => k.id); const pv3 = buildDayPreviews(d); const crewPv = pv3.find((q) => q.crew); const n = crewPv?.crew?.members.length ?? 0; assert(n >= 2 && n <= 3 && (order[0] === d.contracts[0].id ? n === 3 : n === 2), 'Doppelbelegung: wer schon anderswo arbeitet, fehlt in der Crew (Reihenfolge der Tour)'); }
+    // 3) Eingespieltheit/Leiter machen die Crew produktiver
+    { const lo = setup([mkEmp('ca'), mkEmp('cb'), mkEmp('cc')]); lo.crews[0].sync = 0; lo.crews[0].leaderId = null; const hi = setup([mkEmp('ca'), mkEmp('cb'), mkEmp('cc')]); hi.crews[0].sync = 100; const a = buildDayPreviews(lo)[0], b = buildDayPreviews(hi)[0]; assert((b.neededHours ?? 9) < (a.neededHours ?? 0) && b.crew!.coord > a.crew!.coord, 'Mit Leiter und Eingespieltheit schneller'); }
+    // 4) Mehrere Tage: Journal = Kasse, keine NaN
+    { const x = setup([mkEmp('ca'), mkEmp('cb'), mkEmp('cc')]); useGameStore.setState({ ...x }); const cash0 = useGameStore.getState().cash; const l0 = useGameStore.getState().ledger.length; useGameStore.getState().advanceDays(6); const y = useGameStore.getState() as unknown as GameData; const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0); assert(Math.abs((y.cash - cash0) - sum) < 0.05 || y.ledger.length >= 1500, 'Journal = Kasse (Crew-Einsätze)'); assert(y.employees.every((e) => Number.isFinite(e.monthlyEarningsGross) && Number.isFinite(e.exhaustion)), 'Keine NaN'); }
+  }
+  ok('v1.34: Crew-Einsatz (alle Mitglieder: Dauer, Lohn, Minijob, XP, Prognose = Ergebnis)');
 }
 }
 

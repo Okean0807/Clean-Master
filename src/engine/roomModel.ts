@@ -94,6 +94,8 @@ export interface ShiftResult {
   contractId: string; clientName: string; title: string; employeeName: string; quality: number; rooms: RoomResult[];
   /** Zeitbudget des Einsatzes (h), benötigte Zeit (h) und nicht geschaffte Minuten. */
   budgetHours?: number; neededHours?: number; missedMinutes?: number; complaintRisk?: number;
+  /** v1.34: Crew-Einsatz – Arbeitsstunden und Lohn je beteiligter Person */
+  crew?: { name: string; hours: number; wage: number }[];
 }
 
 // ---- v1.4: Zeitbudget je Einsatz ----

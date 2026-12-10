@@ -31,7 +31,7 @@ export function ContractAssign({ contractId }: { contractId: string }) {
         <ul className="mt-2 space-y-1.5" aria-label="Mitarbeiter-Auswahl">
           {crewList(s).length > 0 && (
             <li className="rounded-lg bg-slate-950/50 p-2 ring-1 ring-sky-900" data-testid={`crew-pick-${c.id}`}>
-              <div className="text-xs font-semibold text-sky-300">🧑‍🤝‍🧑 Ganze Crew einteilen <span className="font-normal text-slate-400">– für große Objekte (Büro, Praxis, Bauendreinigung, Konzern)</span></div>
+              <div className="text-xs font-semibold text-sky-300">🧑‍🤝‍🧑 Ganze Crew einteilen <span className="font-normal text-slate-400">– für große Objekte: alle verfügbaren Mitglieder arbeiten mit (kürzere Dauer), jede Person wird bezahlt (Minijob-Grenze wird je Person geprüft)</span></div>
               <ul className="mt-1.5 space-y-1.5">{crewList(s).map((cr) => { const chk = crewCheck(s, cr, c.id); const okN = chk.filter((m) => !m.err).length; const h = hierarchy(s, cr);
                 return (<li key={cr.id} className="subcard p-2 text-xs" data-testid={`crew-opt-${c.id}-${cr.id}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 flex-1"><b className="text-sm text-slate-100">{cr.name}</b> <Tip title="Eingespieltheit" text="Wächst mit jedem gemeinsamen Arbeitstag bei gleicher Besetzung und verbessert Tempo, Qualität und Ermüdung."><Badge tone={(cr.sync ?? 0) >= 60 ? 'green' : 'amber'}>🤝 {Math.round(cr.sync ?? 0)} %</Badge></Tip> {h.needsLeader && <Tip title="Teamleiter fehlt" text="Ab 3 Personen ohne Leiter: Koordinationsabzug (Dauer +4 %, Qualität −1,5)."><Badge tone="red">⚠ Leiter fehlt</Badge></Tip>}</span>

@@ -36,6 +36,7 @@ import { dynQ, siteFx, siteRoll, dynamicsWeekly } from './dynamics';
 import { seasonFx } from './season';
 import { clientLifeTick } from './clientLife';
 import { challengeTick, challengeMods, challengeNote } from './challenges';
+import { crewPlan } from './crewVisit';
 import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
 import { careerTick } from './career';
 import { teamTick } from './teams';
@@ -193,6 +194,7 @@ interface VisitCtx {
   extraMin: Map<string, number>; // Panne-Verzögerung
   veh: Map<string, FleetVehicle | null>;
   parallel: ActiveContract[]; // v1.30: gleichzeitige Einsätze der Schicht (Inventar-Verteilung)
+  busyEmp?: Set<string>; workers?: string[]; // v1.34: Personen, die in dieser Schicht schon arbeiten (Crew-Einsätze reservieren Mitglieder)
 }
 
 function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng) {
@@ -361,6 +363,10 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (gear.gearMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Inventar nicht eingeladen (${gear.gearMissing.join(', ')}) – Zeit- und Ermüdungsvorteile entfallen.`);
   let hours = Math.round((visitHours(sv, o, emp, machine, brand) * (1 + (1 - hoursFactor(sv, o.serviceType)) * gearShare) + gearHours + liveHours(c) + microHours(c, visitHours(sv, o, emp, machine, brand))) * 10) / 10;
   const travelH = travelH0;
+  // v1.34: Crew-Einsatz – alle verfügbaren Mitglieder arbeiten mit (Dauer sinkt, jede Person wird bezahlt)
+  const cp = crewPlan(s, c, emp, ctx.busyEmp ?? new Set<string>(), (e) => visitHours(s, o, e, undefined, brand), travelH0, ECON.setupHoursPerVisit);
+  const team = cp && cp.members.length > 1 ? cp : null;
+  if (team) { hours = Math.round(hours * team.factor * 10) / 10; for (const m of team.members) { ctx.busyEmp?.add(m.id); if (m.id !== emp.id) ctx.workers?.push(m.id); } }
 
   const baseQ = baseQuality(sv, o, emp, brand, qMod) + (r() - 0.5) * 16;
   let chemPenalty = 0;
@@ -399,7 +405,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     else if (machine.condition < 25) addLog(s, 'WARNING', `${machine.name}: Zustand nur noch ${machine.condition}% – bald Ausfall.`);
   }
   // ---- Zeitbudget: Pflichträume zuerst, Rest bei Zeitmangel SKIPPED_TIME_OUT ----
-  const budgetHours = visitBudgetHours(s, c, emp);
+  const budgetHours = team ? Math.round(visitBudgetHours(s, c, emp) * team.factor * 10) / 10 : visitBudgetHours(s, c, emp);
   const plan = planRoomTimes(roomEvals, hours, budgetHours, !!effOrder(c)?.length);
   const roomResults: RoomResult[] = roomEvals.map((re, i) => {
     if (plan.skipped[i]) return { name: re.name, color: re.color, surface: re.surface, quality: TIME.skippedQuality, damaged: false, crossContaminated: false, skipped: true };
@@ -421,20 +427,23 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
   const skippedNames = roomResults.filter((x) => x.skipped).map((x) => x.name);
   const workedHours = Math.round((hours - plan.missedMinutes / 60) * 10) / 10;
-  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: emp.name, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100) });
+  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: team ? `${emp.name} +${team.members.length - 1}` : emp.name, crew: team ? team.members.map((m) => ({ name: m.name, hours: Math.round((hours - plan.missedMinutes / 60) * 10) / 10, wage: m.employmentType === 'INHABER' ? 0 : Math.round((Math.round((hours - plan.missedMinutes / 60) * 10) / 10 + travelH + ECON.setupHoursPerVisit) * m.hourlyGross * 100) / 100 })) : undefined, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100) });
   if (skippedNames.length) addLog(s, 'WARNING', `⏱ ${o.title}: Zeit reicht nicht (${hours.toFixed(1)} h nötig, ${budgetHours.toFixed(1)} h Budget) – nicht gereinigt: ${skippedNames.join(', ')}.`);
 
-  const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : workedHours;
+  const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : workedHours * (team ? team.members.length : 1); // v1.34: Crew rechnet Personenstunden ab
   const { amount, deduction } = bookInvoice(s, c, billedHours * c.agreedHourlyRateNet, quality, r);
 
-  const paidHours = workedHours + travelH + ECON.setupHoursPerVisit;
-  const wage = emp.employmentType === 'INHABER' ? 0 : paidHours * emp.hourlyGross;
-  if (emp.employmentType !== 'INHABER') s.monthTravelWages = (s.monthTravelWages ?? 0) + travelH * emp.hourlyGross;
-  emp.monthlyHoursWorked += paidHours;
-  emp.monthlyEarningsGross += wage;
-  if (emp.employmentType === 'MINIJOB' && emp.monthlyEarningsGross + (emp.monthlyBonus ?? 0) > MINIJOB_LIMIT && emp.minijobWarnMonth !== Math.floor(s.day / 30)) { emp.minijobWarnMonth = Math.floor(s.day / 30); addLog(s, 'WARNING', `⚠ ${emp.name}: Minijob-Grenze (${MINIJOB_LIMIT} €) überschritten – Einsätze umplanen oder auf Teilzeit wechseln (Zoll-Prüfung!).`); } // v1.29
-  emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(sv).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  const fatBase = (1 - (1 - gearProfile(sv).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * seasonFx(s, o.serviceType).fatigue;
+  for (const m of team ? team.members : [emp]) { // v1.34: jede beteiligte Person – Stunden, Fahrtlohn, Lohn, Minijob, Erschöpfung
+    const paidHours = workedHours + travelH + ECON.setupHoursPerVisit;
+    const wage = m.employmentType === 'INHABER' ? 0 : paidHours * m.hourlyGross;
+    if (m.employmentType !== 'INHABER') s.monthTravelWages = (s.monthTravelWages ?? 0) + travelH * m.hourlyGross;
+    m.monthlyHoursWorked += paidHours;
+    m.monthlyEarningsGross += wage;
+    if (m.employmentType === 'MINIJOB' && m.monthlyEarningsGross + (m.monthlyBonus ?? 0) > MINIJOB_LIMIT && m.minijobWarnMonth !== Math.floor(s.day / 30)) { m.minijobWarnMonth = Math.floor(s.day / 30); addLog(s, 'WARNING', `⚠ ${m.name}: Minijob-Grenze (${MINIJOB_LIMIT} €) überschritten – Einsätze umplanen oder auf Teilzeit wechseln (Zoll-Prüfung!).`); }
+    m.shiftsWorked += 1;
+    m.exhaustion = clamp(m.exhaustion + workedHours * 4 * fatBase * (m.id === emp.id ? fx.fatigue : skillFx(s, m, o).fatigue) - (m.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  }
   wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...gear.gearMissing, ...lack]); // v1.15: Inventar-Verschleiß
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
@@ -448,15 +457,15 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
   torchApply(s, c, roomResults, (rr, cause) => createComplaint(s, c, quality, rr, (t, x) => addLog(s, t, x), cause), (t, x) => addLog(s, t, x)); // v1.28: Taschenlampen-Kontrolle (deterministisch)
   maybeEpisode(s, r, c, emp.id, (ty, x) => addLog(s, ty, x)); // v1.10: Situation am Einsatzort
-  awardVisitXp(s, emp, o, quality, { machine: !!machine, gearOk: !gear.gearMissing.length && !gear.toolMissing && !gear.keyMissing, satisfaction: c.satisfaction }); // v1.20: Erfahrung (deterministisch)
+  for (const m of team ? team.members : [emp]) awardVisitXp(s, m, o, quality, { machine: !!machine, gearOk: !gear.gearMissing.length && !gear.toolMissing && !gear.keyMissing, satisfaction: c.satisfaction }); // v1.20/v1.34: Erfahrung je Person (deterministisch)
 }
 
 function executeShift(s: GameData, r: Rng) {
   s.shiftResults = [];
   const busy = new Set<string>();
-  const ctx: VisitCtx = { busyMachines: new Set(), legs: new Map(), stop: new Map(), extraMin: new Map(), veh: new Map(), parallel: [] };
-  const done: string[] = [];
   const workers: string[] = [];
+  const ctx: VisitCtx = { busyMachines: new Set(), legs: new Map(), stop: new Map(), extraMin: new Map(), veh: new Map(), parallel: [], busyEmp: busy, workers };
+  const done: string[] = [];
   // Tour der Schicht: Firmensitz → Stopps (manuell oder automatisch geordnet) → zurück; Fahrzeit, Kraftstoff, Verschleiß
   const groups = groupTours(s); // v1.8: je Fahrzeug/Crew eine Tour
   const order: ActiveContract[] = [];
