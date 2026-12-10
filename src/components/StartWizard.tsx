@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import FaceEditor from './FaceEditor';
 import type { FaceSpec } from '../engine/people';
 import { QUALS, type QualId } from '../engine/qualification';
@@ -29,6 +30,7 @@ function Choice<T extends string>({ value, onChange, options }: { value: T; onCh
 }
 
 export default function StartWizard() {
+  const tw = useT();
   const startGame = useGameStore((s) => s.startGame);
   const [seed, setSeed] = useState(0);
   const city = useMemo(() => generateCity(Math.random), [seed]);
@@ -45,6 +47,7 @@ export default function StartWizard() {
   const [capitalTier, setCap] = useState<FounderSetup['capitalTier']>('MITTELWEG');
   const [germanLevel, setGer] = useState<FounderSetup['germanLevel']>('B2_C1');
   const [taxStatus, setTax] = useState<FounderSetup['taxStatus']>('KLEINUNTERNEHMER');
+  const [germanyMode, setGerMode] = useState(false);
   const [hqDistrictId, setHqD] = useState('');
   const [hqPremiseType, setPrem] = useState<HqPremiseType>('GEWERBE_BOX');
   const [transport, setTransport] = useState<NonNullable<FounderSetup['transport']>>('PRIVAT_KOMBI');
@@ -61,7 +64,7 @@ export default function StartWizard() {
   const submit = () =>
     startGame({
       scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, qualification: qual, hasExperience,
-      capitalTier, germanLevel, taxStatus, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
+      capitalTier, germanLevel, taxStatus, germanyMode, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
     }, hard ? modeId : undefined);
 
@@ -110,6 +113,7 @@ export default function StartWizard() {
           <Choice value={hasExperience ? 'E' : 'N'} onChange={(v) => setExp(v === 'E')} options={[{ v: 'E', label: 'Berufserfahrung', hint: 'Tempo & Routine +' }, { v: 'N', label: 'Keine Erfahrung' }]} />
           <Choice value={germanLevel} onChange={setGer} options={[{ v: 'B2_C1', label: 'Deutsch B2/C1', hint: 'Bessere Kundengespräche' }, { v: 'A2_B1', label: 'Deutsch A2/B1', hint: 'Kundenumgang −' }]} />
           <Choice value={taxStatus} onChange={setTax} options={[{ v: 'KLEINUNTERNEHMER', label: 'Kleinunternehmer § 19 UStG', hint: 'Keine USt. auf Rechnungen' }, { v: 'REGELBESTEUERUNG', label: '19 % Regelbesteuerung', hint: 'USt. wird durchgereicht und abgeführt' }]} />
+          {!boss && <Choice value={germanyMode ? 'DE' : 'ST'} onChange={(v) => setGerMode(v === 'DE')} options={[{ v: 'ST', label: tw('Modus: Stadt'), hint: tw('Eine Stadt, Filialen erst ab Tag 91') }, { v: 'DE', label: tw('Modus: Ganz Deutschland'), hint: tw('Filialen in 5 Städten schon ab Tag 31') }]} />}
         </div>
         {!boss && <div className="mt-3">
           <Choice value={capitalTier} onChange={setCap} options={(Object.keys(CAPITAL_TIERS) as FounderSetup['capitalTier'][]).map((k) => ({ v: k, label: CAPITAL_TIERS[k].label, hint: `Start ${eur(CAPITAL_TIERS[k].cash)}${CAPITAL_TIERS[k].debt ? ` · Schulden ${eur(CAPITAL_TIERS[k].debt)}` : ''}` }))} />

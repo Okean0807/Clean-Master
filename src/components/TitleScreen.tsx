@@ -1,3 +1,5 @@
+import { useT } from '../i18n';
+import { LangSwitch } from './V135';
 import { askConfirm } from './ConfirmModal';
 import { HallOfFame } from './ModeCard';
 import { useMemo } from 'react';
@@ -54,6 +56,7 @@ export function HelpDialog() {
 
 /** Klassischer Startbildschirm: Weiterspielen, Neues Spiel, Laden, Einstellungen, Hilfe. */
 export default function TitleScreen() {
+  const t = useT();
   const setScreen = useUiStore((s) => s.setScreen);
   const setDialog = useUiStore((s) => s.setDialog);
   const hasGame = useGameStore((s) => !!s.setup);
@@ -76,20 +79,21 @@ export default function TitleScreen() {
       <main className="relative z-10 w-full max-w-sm text-center">
         <div className="text-6xl" aria-hidden>🧹</div>
         <h1 className="mt-2 text-4xl font-extrabold tracking-tight">Clean Master</h1>
-        <p className="mt-1 text-sm text-slate-400">Das Gebäudereinigungs-Business-Spiel · v{SAVE_VERSION}</p>
+        <p className="mt-1 text-sm text-slate-400">{t('Das Gebäudereinigungs-Business-Spiel')} · v{SAVE_VERSION}</p>
         <nav className="mt-8 flex flex-col gap-2.5" aria-label="Hauptmenü">
           {last && (
             <div>
-              <Btn size="lg" onClick={cont} className="w-full" data-testid="title-continue">▶ Weiterspielen</Btn>
+              <Btn size="lg" onClick={cont} className="w-full" data-testid="title-continue">▶ {t('Weiterspielen')}</Btn>
               <div className="mt-1.5 rounded-lg bg-slate-900/80 px-3 py-1.5 text-xs text-slate-400" data-testid="title-summary">
                 <b className="text-slate-200">{last.meta.company}</b> · {modeLabel} · Tag {last.meta.day} · <span className={last.meta.cash < 0 ? 'text-rose-400' : 'text-emerald-400'}>{eur(last.meta.cash)}</span> <span className="text-slate-500">({last.src})</span>
               </div>
             </div>
           )}
-          <Btn size="lg" tone={last ? 'ghost' : 'primary'} onClick={fresh} className="w-full" data-testid="title-new">✨ Neues Spiel</Btn>
-          <Btn size="lg" tone="ghost" onClick={() => setDialog('saves')} className="w-full" data-testid="title-saves">💾 Laden / Spielstände</Btn>
-          <Btn size="lg" tone="ghost" onClick={() => setDialog('settings')} className="w-full" data-testid="title-settings">⚙️ Einstellungen</Btn>
-          <Btn size="lg" tone="ghost" onClick={() => setDialog('help')} className="w-full" data-testid="title-help">❓ Hilfe & Info</Btn>
+          <Btn size="lg" tone={last ? 'ghost' : 'primary'} onClick={fresh} className="w-full" data-testid="title-new">✨ {t('Neues Spiel')}</Btn>
+          <Btn size="lg" tone="ghost" onClick={() => setDialog('saves')} className="w-full" data-testid="title-saves">💾 {t('Laden / Spielstände')}</Btn>
+          <Btn size="lg" tone="ghost" onClick={() => setDialog('settings')} className="w-full" data-testid="title-settings">⚙️ {t('Einstellungen')}</Btn>
+          <Btn size="lg" tone="ghost" onClick={() => setDialog('help')} className="w-full" data-testid="title-help">❓ {t('Hilfe & Info')}</Btn>
+          <LangSwitch compact />
           <HallOfFame />
         </nav>
       </main>

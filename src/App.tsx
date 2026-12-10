@@ -14,7 +14,9 @@ import LagerPersonalView from './components/LagerPersonalView';
 import LagerView from './components/LagerView';
 import EreignisseView from './components/EreignisseView';
 import BuchhaltungView from './components/BuchhaltungView';
+import { useT } from './i18n';
 import PlanView from './components/PlanView';
+import { BackofficeCard, GermanyPanel, LegalCard } from './components/V135';
 import CalendarView from './components/CalendarView';
 import CommsView from './components/CommsView';
 import FuhrparkView from './components/FuhrparkView';
@@ -66,6 +68,7 @@ const TABS: { id: PageId; icon: string; label: string }[] = [
 import { SECTIONS, sectionOf, type SectionId } from './engine/nav';
 
 export default function App() {
+  const t = useT();
   const setup = useGameStore((s) => s.setup);
   const pendingEvents = useGameStore((s) => s.events.length);
   const pendingCounters = useGameStore((s) => (s.counters ?? []).length);
@@ -113,7 +116,7 @@ export default function App() {
           <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[400px]:inline">Nächster </span>Tag</button>
         </div>
         {subTabs.length > 1 && <nav className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5" aria-label="Unterseiten" data-testid="subnav">
-          {subTabs.map((s2) => { const meta = TABS.find((x) => x.id === s2)!; return <button key={s2} onClick={() => setTab(s2)} aria-current={tab === s2 ? 'page' : undefined} data-testid={`sub-${s2}`} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ring-1 ${tab === s2 ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{meta.icon} {meta.label}{badge(s2)}</button>; })}
+          {subTabs.map((s2) => { const meta = TABS.find((x) => x.id === s2)!; return <button key={s2} onClick={() => setTab(s2)} aria-current={tab === s2 ? 'page' : undefined} data-testid={`sub-${s2}`} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ring-1 ${tab === s2 ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{meta.icon} {t(meta.label)}{badge(s2)}</button>; })}
         </nav>}
       </header>
       <main>
@@ -125,7 +128,7 @@ export default function App() {
         {tab === 'books' && <BuchhaltungView />}
         {tab === 'admin' && <AdminView />}
         {tab === 'clients' && <KundenView />}
-        {tab === 'jobs' && <AuftraegeView part="contracts" />}
+        {tab === 'jobs' && <><LegalCard /><AuftraegeView part="contracts" /></>}
         {tab === 'buy_chem' && <LagerView part="chem-buy" />}
         {tab === 'buy_gear' && <InventarView part="buy" />}
         {tab === 'buy_tech' && <LagerView part="tech-buy" />}
@@ -135,11 +138,11 @@ export default function App() {
         {tab === 'st_tech' && <LagerView part="tech-stock" />}
         {tab === 'st_fleet' && <FuhrparkView part="stock" />}
         {tab === 'pack' && <LoadoutPanel />}
-        {tab === 'crew' && <MitarbeiterView />}
+        {tab === 'crew' && <><MitarbeiterView /><div className="mt-3"><BackofficeCard /></div></>}
         {tab === 'staff' && <LagerPersonalView />}
         {tab === 'teams' && <TeamsView />}
         {tab === 'train' && <WeiterbildungView />}
-        {tab === 'plan' && <PlanView />}
+        {tab === 'plan' && <GermanyPanel><PlanView /></GermanyPanel>}
         {tab === 'menu' && <MenuView />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-700 bg-slate-900 pb-[env(safe-area-inset-bottom)]" aria-label="Hauptnavigation">
@@ -152,7 +155,7 @@ export default function App() {
                 className={`relative flex min-w-0 flex-1 flex-col items-center justify-center px-1.5 leading-tight transition-colors ${k > 0 ? '-ml-2' : ''} ${on ? 'z-10 -mt-px h-[52px] bg-slate-950 text-emerald-300' : 'h-11 bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
                 {on && <span className="absolute inset-x-3 top-0 h-0.5 rounded-b bg-emerald-400" aria-hidden />}
                 <span className="text-base leading-none" aria-hidden>{x.icon}</span>
-                <span className="max-w-full truncate text-[0.5625rem] font-medium tracking-tight sm:text-xs">{x.label}</span>
+                <span className="max-w-full truncate text-[0.5625rem] font-medium tracking-tight sm:text-xs">{t(x.label)}</span>
                 {secBadge(x.id, 'absolute right-1.5 top-0.5')}
               </button>
             );
