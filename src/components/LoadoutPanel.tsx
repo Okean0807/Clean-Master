@@ -1,3 +1,4 @@
+import { empSprite, Sprite, buildingSprite } from './Sprite';
 import { VehSlotsInfo } from './VehGearPanel';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
@@ -49,7 +50,7 @@ function Holder({ id, title, sub, cap, kind, vehicle, missing = 0 }: { id: strin
   const keyContracts = s.contracts.filter((c) => (kind === 'emp' ? c.assignedEmployeeId === id.slice(4) : true) && !c.subcontractedToPartner && needsKey(c));
   return (
     <div className="subcard p-3 text-sm">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-1"><div className="flex items-center gap-2">{kind === 'emp' ? <BackpackSvg used={u.slots} cap={cap.slots} missing={missing} size={40} /> : vehicle && <VehicleSvg cls={vehicle.vehicleClass} fill={Math.min(1, u.slots / cap.slots)} broken={vehicle.condition < 25} size={96} />}<div><b>{title}</b><div className="text-[0.6875rem] text-slate-400">{sub}</div></div></div><Badge tone={u.slots > cap.slots || u.kg > cap.kg ? 'red' : 'slate'}>{u.slots}/{cap.slots} Slots · {Math.round(u.kg)}/{cap.kg} kg</Badge></div>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-1"><div className="flex items-center gap-2">{kind === 'emp' ? <Sprite name="kit_rucksack" size={42} fallback="🎒" /> : vehicle && <VehicleSvg cls={vehicle.vehicleClass} fill={Math.min(1, u.slots / cap.slots)} broken={vehicle.condition < 25} size={96} />}<div><b>{title}</b><div className="text-[0.6875rem] text-slate-400">{sub}</div></div></div><Badge tone={u.slots > cap.slots || u.kg > cap.kg ? 'red' : 'slate'}>{u.slots}/{cap.slots} Slots · {Math.round(u.kg)}/{cap.kg} kg</Badge></div>
       <SlotGrid load={load} cap={cap} machines={s.machines} onRemove={manual ? (i) => s.removeLoad(id, i) : undefined} />
       <Bar value={Math.min(100, (u.kg / cap.kg) * 100)} tone={u.kg > cap.kg * 0.9 ? 'amber' : 'sky'} label="Nutzlast" />
       {manual && (
@@ -102,8 +103,8 @@ function ShiftCheck() {
         {gears.map((g) => (
           <li key={g.contract.id} className={`subcard p-2 text-sm ${g.check?.issues.length ? '!border-amber-700' : ''}`}>
             <div className="flex items-center gap-2">
-              <RoomScene type={g.contract.offer.serviceType} size={44} />
-              {g.emp && <Avatar name={g.emp.name} exhaustion={g.emp.exhaustion} morale={g.emp.morale} size={34} />}
+              <Sprite name={buildingSprite(g.contract.offer.serviceType, g.contract.id)} size={44} fallback="🏢" />
+              {g.emp && <Avatar role={empSprite(g.emp)} name={g.emp.name} exhaustion={g.emp.exhaustion} morale={g.emp.morale} size={34} />}
               <div className="min-w-0 flex-1"><div className="truncate font-medium">{g.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{g.emp ? g.emp.name : '⚠ kein Mitarbeiter'}</div></div>
               {g.check?.issues.length ? <Badge tone="amber">⚠ {g.check.issues.length}</Badge> : <Badge tone="green">✓ komplett</Badge>}
             </div>

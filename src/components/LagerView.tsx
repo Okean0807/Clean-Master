@@ -1,3 +1,4 @@
+import { Sprite, PH_GROUP_SPRITE, machineSprite } from './Sprite';
 import { useState } from 'react';
 import { notify } from '../store/notify';
 import type { PhGroup } from '../types/game';
@@ -40,7 +41,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
               const b = CHEMICAL_CATALOG.find((x) => x.id === c.brandId)!;
               return (
                 <div key={c.brandId + c.phGroup} className="subcard p-2.5 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{b.name}</span><span className="flex gap-1"><Badge tone={PH_TONE[c.phGroup]}>pH {c.phGroup}</Badge>{c.litersRemaining < 3 && <Badge tone="red">fast leer</Badge>}</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-1"><span className="flex items-center gap-1.5 font-medium"><Sprite name={PH_GROUP_SPRITE[c.phGroup] ?? 'chem_neutral'} size={34} />{b.name}</span><span className="flex gap-1"><Badge tone={PH_TONE[c.phGroup]}>pH {c.phGroup}</Badge>{c.litersRemaining < 3 && <Badge tone="red">fast leer</Badge>}</span></div>
                   <Bar value={Math.min(100, (c.litersRemaining / 40) * 100)} tone={c.litersRemaining < 3 ? 'red' : c.litersRemaining < 10 ? 'amber' : 'green'} label="Vorrat" tip="Restmenge dieses Reinigers in Litern. Ist er leer, arbeiten Einsätze mit Zeit- und Qualitätsverlust – rechtzeitig nachkaufen." right={`${c.litersRemaining.toFixed(1)} L`} />
                   <ChemPassportView brand={b} focus={c.phGroup} />
                 </div>
@@ -60,7 +61,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
             {CHEMICAL_CATALOG.map((c) => { const od = chemOrder(s, c.id, packs); return (
               <li key={c.id} className="subcard p-2 text-sm">
                 <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1"><div className="truncate font-medium">{c.name}{chemGenOf(s, c.id) > 0 && <Badge tone="sky" title="Neue Rezeptur: −8 % Verbrauch je Generation">Gen {chemGenOf(s, c.id) + 1}</Badge>}{isShort(s, c.id) && <Badge tone="red">knapp</Badge>}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><span>1:{c.dilutionRatio}</span><span>pH {c.phTypical[ph]}</span>{c.ecoCertified && <Badge tone="green">🌿 Eco</Badge>}{c.disinfectionRki && <Badge tone="amber">✚ RKI</Badge>}{c.damageRiskModifier > 1.2 && <Badge tone="red">⚠ schadensanfällig</Badge>}</div></div>
+                <Sprite name={PH_GROUP_SPRITE[ph] ?? 'chem_neutral'} size={38} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{c.name}{chemGenOf(s, c.id) > 0 && <Badge tone="sky" title="Neue Rezeptur: −8 % Verbrauch je Generation">Gen {chemGenOf(s, c.id) + 1}</Badge>}{isShort(s, c.id) && <Badge tone="red">knapp</Badge>}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><span>1:{c.dilutionRatio}</span><span>pH {c.phTypical[ph]}</span>{c.ecoCertified && <Badge tone="green">🌿 Eco</Badge>}{c.disinfectionRki && <Badge tone="amber">✚ RKI</Badge>}{c.damageRiskModifier > 1.2 && <Badge tone="red">⚠ schadensanfällig</Badge>}</div></div>
                 <Btn size="sm" tone="ghost" disabled={!od.fitsStorage || od.short} title={!od.fitsStorage ? `Nur ${od.room.toFixed(0)} L Platz frei` : od.short ? 'Nicht lieferbar' : undefined} onClick={() => say(s.buyChemicals(c.id, ph, packs))}>+{od.liters} L · {eur(od.total)}{od.short ? ' ⚠' : ''}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="bulk-line">
@@ -83,7 +84,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
           <div className="space-y-2">
             {s.machines.map((m) => (
               <div key={m.id} className="subcard p-2.5 text-sm">
-                <div className="flex items-center justify-between gap-2"><b>{m.name}</b>{m.brokenDown ? <Badge tone="red">defekt</Badge> : <Badge tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'}>{m.condition}%</Badge>}</div>
+                <div className="flex items-center justify-between gap-2"><b className="flex items-center gap-1.5"><Sprite name={machineSprite(m.name)} size={34} />{m.name}</b>{m.brokenDown ? <Badge tone="red">defekt</Badge> : <Badge tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'}>{m.condition}%</Badge>}</div>
                 <div className="my-1.5"><Bar tip="Zustand des Geräts. Er sinkt bei jedem Einsatz; unter 30 % drohen Ausfälle und Schäden – dann warten oder ersetzen." label="Zustand" right={`${Math.round(m.condition)} %`} value={m.condition} tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'} /></div>
                 <div className="flex gap-2"><Btn size="sm" tone="ghost" onClick={() => say(s.repairMachine(m.id))}>🔧 Reparieren/Warten</Btn><Btn size="sm" tone="ghost" onClick={() => say(s.sellMachine(m.id))}>Verkaufen</Btn></div>
                 <MachinePassportView machine={m} />
@@ -128,7 +129,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
             {allMachines(s).map((m) => { const mo = machineOrder(s, m.id, qty); return (
               <li key={m.id} className="subcard p-2 text-sm">
                 <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1"><div className="truncate font-medium">{m.name}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
+                <Sprite name={machineSprite(m.name)} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.name}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
                 <Btn size="sm" tone="ghost" disabled={!mo.fitsSlots || mo.short} title={!mo.fitsSlots ? `Nur ${mo.freeSlots} Stellplätze frei` : undefined} onClick={() => say(s.buyMachine(m.id, qty))}>{qty > 1 ? `${qty}× ` : ''}{eur(mo.total)}{mo.short ? ' ⚠' : ''}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="machine-bulk-line">

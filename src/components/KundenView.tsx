@@ -1,3 +1,4 @@
+import { Sprite, buildingSprite } from './Sprite';
 import { SearchBar, SiteChips, FilterChips } from './Dynamics';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
@@ -65,7 +66,7 @@ export default function KundenView() {
                 const wage = e ? Math.round((e.hourlyGross ?? 0) * 1.21 * hours) : 0;
                 return (
                   <Card key={c.id} title={c.offer.title} subtitle={`${c.offer.areaM2} m² · ${c.offer.frequencyPerWeek}×/Woche · ${c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'}`}>
-                    <div className="flex items-start gap-3"><RoomScene type={c.offer.serviceType} size={72} /><div className="space-y-1"><SiteChips offer={c.offer} torch={c.torch} /><ReqIcons offer={c.offer} ph={c.selectedPh} />{(c.offer.options ?? []).length > 0 && <div className="flex flex-wrap gap-1">{(c.offer.options ?? []).map((o) => <Badge key={o} tone="violet">{SERVICE_OPTIONS[o as keyof typeof SERVICE_OPTIONS]?.label ?? o}</Badge>)}</div>}</div></div>
+                    <div className="flex items-start gap-3"><Sprite name={buildingSprite(c.offer.serviceType, c.id)} size={76} fallback="🏢" /><div className="space-y-1"><SiteChips offer={c.offer} torch={c.torch} /><ReqIcons offer={c.offer} ph={c.selectedPh} />{(c.offer.options ?? []).length > 0 && <div className="flex flex-wrap gap-1">{(c.offer.options ?? []).map((o) => <Badge key={o} tone="violet">{SERVICE_OPTIONS[o as keyof typeof SERVICE_OPTIONS]?.label ?? o}</Badge>)}</div>}</div></div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div><div className="text-xs text-slate-400">Satz netto</div>{eur(c.agreedHourlyRateNet)}/h</div><div><div className="text-xs text-slate-400">Umsatz/Woche</div>{eur(rev)}</div><div><div className="text-xs text-slate-400">Lohn/Woche</div>{eur(wage)}</div><div><div className="text-xs text-slate-400">Marge (grob)</div><span className={rev - wage < 0 ? 'text-rose-300' : ''}>{rev ? Math.round(((rev - wage) / rev) * 100) : 0} %</span></div></div>
                     <div className="mt-2 flex flex-wrap gap-1"><Badge>👷 {e?.name ?? '—'}</Badge>{cr && <Badge tone="green">👥 {cr.name}</Badge>}{veh && <Badge tone="sky">🚐 {veh.modelName.slice(0, 20)}</Badge>}</div>
                     <ContractAssign contractId={c.id} />

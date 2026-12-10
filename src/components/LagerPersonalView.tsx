@@ -32,7 +32,7 @@ export default function LagerPersonalView() {
               return (
                 <div key={a.id} className="subcard p-3 text-sm">
                   <div className="flex items-start gap-3">
-                    <Avatar name={a.name} neutral age={a.age} />
+                    <Avatar role="avatar_neuling" name={a.name} neutral age={a.age} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{a.name}, {a.age}</b><span className="text-xs text-slate-300">wünscht {TYPE_LABEL[a.desiredType]} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
                       <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>

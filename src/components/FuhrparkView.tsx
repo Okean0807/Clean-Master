@@ -1,3 +1,4 @@
+import { VehicleImg } from './Sprite';
 import { confirmThen } from './ConfirmModal';
 import { notify } from '../store/notify';
 import { useState } from 'react';
@@ -59,7 +60,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
             {stock.map((o) => (
               <li key={o.id} className="subcard p-2.5 text-sm">
                 <div className="flex items-start gap-2">
-                  <VehicleSvg cls={o.vehicleClass} size={72} />
+                  <VehicleImg cls={o.vehicleClass} size={72} />
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{o.modelName}</div>
                     <div className="text-xs text-slate-400">{o.dealerName}</div>
@@ -82,7 +83,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                 return (
                   <div key={v.id} className="subcard p-2.5 text-sm">
                     <div className="flex items-start gap-2">
-                      <VehicleSvg cls={v.vehicleClass} size={64} broken={v.condition < 25} />
+                      <VehicleImg cls={v.vehicleClass} size={64} broken={v.condition < 25} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1"><b className="truncate">{v.modelName}</b><span className="rounded bg-slate-800 px-1.5 text-[0.6875rem] text-slate-300 ring-1 ring-slate-600">{v.plate ?? '—'}</span></div>
                         <div className="mt-1 flex flex-wrap gap-1"><Badge tone={v.acquisitionType === 'LEASE' ? 'violet' : 'slate'}>{v.acquisitionType === 'LEASE' ? 'Leasing' : 'Eigentum'}</Badge><Badge tone="sky">{cap.slots} Slots · {cap.kg} kg</Badge>{cr ? <Badge tone="green">👥 {cr.name}</Badge> : <Badge>ohne Crew</Badge>}{(v.mileageKm ?? 0) > 0 && <Badge>{(v.mileageKm ?? 0).toLocaleString('de-DE')} km</Badge>}</div>

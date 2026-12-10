@@ -14,7 +14,10 @@ import LagerPersonalView from './components/LagerPersonalView';
 import LagerView from './components/LagerView';
 import EreignisseView from './components/EreignisseView';
 import BuchhaltungView from './components/BuchhaltungView';
+import { useShallow } from 'zustand/react/shallow';
 import { useT } from './i18n';
+import { Sprite, SECTION_SPRITE } from './components/Sprite';
+import { repBiz, repPrivate, starsOf } from './engine/reputation2';
 import PlanView from './components/PlanView';
 import { BackofficeCard, GermanyPanel, LegalCard } from './components/V135';
 import CalendarView from './components/CalendarView';
@@ -70,6 +73,7 @@ import { SECTIONS, sectionOf, type SectionId } from './engine/nav';
 export default function App() {
   const t = useT();
   const setup = useGameStore((s) => s.setup);
+  const repState = useGameStore(useShallow((s) => ({ reputation: s.reputation, repPrivOff: s.repPrivOff, repBizOff: s.repBizOff })));
   const pendingEvents = useGameStore((s) => s.events.length);
   const pendingCounters = useGameStore((s) => (s.counters ?? []).length);
   const asks = useGameStore((s) => (s.comms?.inbox ?? []).filter((m) => m.actions.length > 0).length);
@@ -106,13 +110,14 @@ export default function App() {
   };
   return (
     <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4">
-      <header className="sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
+      <header className="topbar sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1>
             <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · Tag {day + 1} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
           </div>
-          <div className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title="Kasse">{eur(cash)}</div>
+          <div className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</div>
+          <div className="flex items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep" title={`${t("Privat")}: ★ ${starsOf(repPrivate(repState)).toFixed(1)} · ${t("Gewerbe")}: ${Math.round(repBiz(repState))} %`}><Sprite name="ruf" size={26} fallback="⭐" />★ {starsOf(repPrivate(repState)).toFixed(1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></div>
           <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[400px]:inline">Nächster </span>Tag</button>
         </div>
         {subTabs.length > 1 && <nav className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5" aria-label="Unterseiten" data-testid="subnav">
@@ -145,16 +150,16 @@ export default function App() {
         {tab === 'plan' && <GermanyPanel><PlanView /></GermanyPanel>}
         {tab === 'menu' && <MenuView />}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-700 bg-slate-900 pb-[env(safe-area-inset-bottom)]" aria-label="Hauptnavigation">
+      <nav className="folder-bar fixed inset-x-0 bottom-0 z-40 border-t border-slate-700 bg-slate-900 pb-[env(safe-area-inset-bottom)]" aria-label="Hauptnavigation">
         <div className="mx-auto flex max-w-7xl items-end px-1 sm:px-4" data-testid="folder-tabs" role="tablist">
           {visibleSections.map((x, k) => {
             const on = curSection === x.id;
             return (
               <button key={x.id} role="tab" aria-selected={on} aria-current={on ? 'page' : undefined} onClick={() => goSection(x.id)} data-testid={`nav-${x.id}`}
                 style={{ clipPath: 'polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%)' }}
-                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center px-1.5 leading-tight transition-colors ${k > 0 ? '-ml-2' : ''} ${on ? 'z-10 -mt-px h-[52px] bg-slate-950 text-emerald-300' : 'h-11 bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
-                {on && <span className="absolute inset-x-3 top-0 h-0.5 rounded-b bg-emerald-400" aria-hidden />}
-                <span className="text-base leading-none" aria-hidden>{x.icon}</span>
+                className={`folder-tab relative flex min-w-0 flex-1 flex-col items-center justify-center px-1.5 leading-tight transition-colors ${k > 0 ? '-ml-2' : ''} ${on ? 'z-10 -mt-px h-[58px] bg-slate-950 text-emerald-300' : 'h-[50px] bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>
+                {on && <span className="tab-line absolute inset-x-3 top-0 h-0.5 rounded-b bg-emerald-400" aria-hidden />}
+                <Sprite name={SECTION_SPRITE[x.id]} size={on ? 32 : 28} fallback={x.icon} />
                 <span className="max-w-full truncate text-[0.5625rem] font-medium tracking-tight sm:text-xs">{t(x.label)}</span>
                 {secBadge(x.id, 'absolute right-1.5 top-0.5')}
               </button>

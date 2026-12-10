@@ -54,8 +54,8 @@ export function Bar({ value, tone = 'emerald', label, right, height = 'h-2', tip
   return (
     <div className="w-full">
       {(label || right) && <div className="mb-1 flex justify-between text-xs text-slate-400"><span>{tip && label ? <Tip title={typeof label === 'string' ? label : undefined} text={tip}>{label}<span aria-hidden className="ml-1 text-slate-500">ⓘ</span></Tip> : label}</span><span>{right}</span></div>}
-      <div className={`${height} w-full overflow-hidden rounded-full bg-slate-800`}>
-        <div className={`h-full rounded-full transition-all duration-500 ${TONE_BAR[t]}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      <div className={`bar-track ${height} w-full overflow-hidden rounded-full bg-slate-800`}>
+        <div className={`bar-fill h-full rounded-full transition-all duration-500 ${TONE_BAR[t]}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </div>
     </div>
   );

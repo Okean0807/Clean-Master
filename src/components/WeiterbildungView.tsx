@@ -1,3 +1,4 @@
+import { empSprite } from './Sprite';
 import { useState } from 'react';
 import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
@@ -50,7 +51,7 @@ export default function WeiterbildungView() {
         <div className="space-y-4 lg:col-span-2">
           <Card title="Wer soll lernen?">
             <div className="mb-3 flex items-center gap-3">
-              {emp && <Avatar name={emp.name} exhaustion={emp.exhaustion} morale={emp.morale} revealed={[]} />}
+              {emp && <Avatar role={empSprite(emp)} name={emp.name} exhaustion={emp.exhaustion} morale={emp.morale} revealed={[]} />}
               <select aria-label="Mitarbeiter wählen" className="field max-w-xs" value={emp?.id ?? ''} onChange={(e) => setEmpId(e.target.value)}>{s.employees.map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === 'founder' ? ' (du)' : ''}</option>)}</select>
             </div>
             {emp && <div className="flex flex-wrap gap-1"><CertBadges certs={emp.certificates} />{emp.certificates.filter((c) => c !== 'BASIS').length === 0 && <span className="text-xs text-slate-500">Noch keine Zusatz-Zertifikate.</span>}</div>}
@@ -76,7 +77,7 @@ export default function WeiterbildungView() {
             </ul>
           </Card>
           <Card title="Team im Überblick">
-            <ul className="space-y-2">{s.employees.map((e) => <li key={e.id} className="flex items-start gap-2 text-xs"><Avatar name={e.name} exhaustion={e.exhaustion} morale={e.morale} revealed={[]} size={30} /><div className="min-w-0"><b>{e.name.split(' ')[0]}</b><div className="flex flex-wrap gap-1"><CertBadges certs={e.certificates} /></div></div></li>)}</ul>
+            <ul className="space-y-2">{s.employees.map((e) => <li key={e.id} className="flex items-start gap-2 text-xs"><Avatar role={empSprite(e)} name={e.name} exhaustion={e.exhaustion} morale={e.morale} revealed={[]} size={30} /><div className="min-w-0"><b>{e.name.split(' ')[0]}</b><div className="flex flex-wrap gap-1"><CertBadges certs={e.certificates} /></div></div></li>)}</ul>
           </Card>
         </div>
       </div>

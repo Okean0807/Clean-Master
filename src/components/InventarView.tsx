@@ -1,3 +1,4 @@
+import { Sprite } from './Sprite';
 import VehGearPanel from './VehGearPanel';
 import { notify } from '../store/notify';
 import { useMemo, useState } from 'react';
@@ -31,6 +32,7 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
   return (
     <div className="subcard p-3" data-testid={`gear-${p.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
+        {(p.cat === 'CLOTH' || p.cat === 'LADDER' || p.cat === 'CART') && <Sprite name={p.cat === 'CLOTH' ? 'cloths_4farben' : p.cat === 'LADDER' ? 'mach_leiter' : 'mach_reinigungswagen'} size={44} />}
         <div className="min-w-0">
           <div className="font-medium">{p.name} {p.innovation && <Badge tone="violet">💡 Neu</Badge>} {gearOf(s).banned?.[p.id] && <Badge tone="red">🚫 gesperrt</Badge>}</div>
           {brand && firm && <div className="text-xs text-slate-400">{firm.name} · {PROFILE_LABEL[firm.profile]} · Güte {'★'.repeat(p.tier)}</div>}

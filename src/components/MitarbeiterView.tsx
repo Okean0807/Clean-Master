@@ -1,3 +1,4 @@
+import { empSprite } from './Sprite';
 /** v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung. */
 import { useMemo, useState } from 'react';
 import { stageOf, tabVisible } from '../engine/guide';
@@ -151,7 +152,7 @@ export default function MitarbeiterView() {
           return (
             <section key={e.id} className="card min-w-0 p-3" data-testid={`staff-card-${e.id}`}>
               <div className="flex items-start gap-3">
-                <Avatar name={e.name} age={e.age} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
+                <Avatar role={empSprite(e)} name={e.name} size={52} age={e.age} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5"><b className="truncate text-slate-100">{e.name}</b>{e.role && <Badge tone="amber">{ROLE_INFO[e.role].icon}</Badge>}<Badge tone="slate">{e.employmentType === 'VORARBEITER' ? 'Vorarbeiter' : e.employmentType === 'MINIJOB' ? 'Minijob' : e.employmentType === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}</Badge>{workingNow(s, e.id) && <Badge tone="sky">im Einsatz</Badge>}{f && <Badge tone={FIT_TONE[f.level]} title="Eignung für die gewählte Aufgabe">{f.level === 'BLOCKIERT' ? '⛔ nicht möglich' : `Eignung ${f.score} %`}</Badge>}{mine && <Badge tone="green">📌 eingeteilt</Badge>}{absenceOf(s, e) && <Badge tone="amber">abwesend</Badge>}{e.leavesDay !== undefined && <Badge tone="red">endet Tag {e.leavesDay + 1}</Badge>}{e.leaveWish && <Badge tone="amber">🏖 Urlaubswunsch</Badge>}{e.discipline?.some((d) => d.kind === 'ABMAHNUNG' && d.valid) && <Badge tone="red">Abmahnung</Badge>}</div>
                   <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-400">

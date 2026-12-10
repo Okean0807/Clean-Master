@@ -1,3 +1,4 @@
+import { Sprite, type SpriteName } from './Sprite';
 import Tip from './Tip';
 import type { Employee, JobOffer, ServiceType, PhGroup } from '../types/game';
 import type { Loadout } from '../engine/loadout';
@@ -78,11 +79,21 @@ export const sectorIcon = (t: string) => SECTOR_ICON.find(([r]) => r.test(t))?.[
 const MOOD_TEXT: Record<Mood, string> = { FIT: 'fit', GLUECKLICH: 'gut gelaunt', MUEDE: 'müde', UEBERLASTET: 'überlastet', FRUSTRIERT: 'frustriert' };
 const TRAIT_BADGE: Partial<Record<Employee['traits'][number], string>> = { MORGENMUFFEL: '😴', SCHLAMPIG: '🧻', CHEMIESKEPTIKER: '🧪', RUECKENPROBLEME: '🦴', EINZELGAENGER: '🚪', GERUCHSEMPFINDLICH: '👃', TECHNIK_MUFFEL: '🔌', QUATSCHTASSE: '💬', SCHLUESSEL_SCHUSSEL: '🔑', NOERGELER: '💢' };
 /** SVG-Gesicht (v1.8): Gesicht aus `FaceSpec` (Seed = Name/ID oder gespeichert), Ausdruck folgt Erschöpfung/Moral; nur enthüllte negative Eigenschaften erscheinen als Plakette. */
-export function Avatar({ name, exhaustion = 0, morale = 70, revealed = [], size = 44, neutral = false, face, age, seed }: { name: string; exhaustion?: number; morale?: number; revealed?: Employee['traits']; size?: number; neutral?: boolean; face?: FaceSpec | null; age?: number; seed?: string }) {
+export function Avatar({ role, name, exhaustion = 0, morale = 70, revealed = [], size = 44, neutral = false, face, age, seed }: { role?: SpriteName; name: string; exhaustion?: number; morale?: number; revealed?: Employee['traits']; size?: number; neutral?: boolean; face?: FaceSpec | null; age?: number; seed?: string }) {
   const f = face ? normalizeFace(face, seed ?? name, age) : faceFrom(seed ?? name, age ?? 35);
   const skin = FACE_OPTIONS.skin[f.skin], hair = FACE_OPTIONS.hairColor[f.hairColor], outfit = FACE_OPTIONS.outfit[f.outfit];
   const mood: Mood = neutral ? 'FIT' : moodOf({ exhaustion, morale });
   const badge = revealed.map((t) => TRAIT_BADGE[t]).find(Boolean);
+  if (role) {
+    const ring = { FIT: '#34d399', GLUECKLICH: '#34d399', MUEDE: '#fbbf24', FRUSTRIERT: '#fb923c', UEBERLASTET: '#f43f5e' }[mood] ?? '#94a3b8';
+    return (
+      <span className="relative inline-block shrink-0" style={{ width: size, height: size }} role="img" aria-label={`Avatar ${name}${neutral ? '' : `, ${MOOD_TEXT[mood]}`}`} title={neutral ? name : `${name}: ${MOOD_TEXT[mood]}`} data-role-sprite={role}>
+        <Sprite name={role} size={size} />
+        {!neutral && <span className="absolute bottom-0 left-0 h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: ring }} aria-hidden />}
+        {badge && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-slate-900 text-[0.625rem] ring-1 ring-rose-600">{badge}</span>}
+      </span>
+    );
+  }
   const rx = [10.5, 11.5, 12.5][f.head]; const my = 29;
   const mw = [5, 6, 4][f.mouth];
   const mouth = mood === 'GLUECKLICH' ? `M${20 - mw - 1} 28q${mw + 1} 6 ${2 * mw + 2} 0` : mood === 'FIT' ? `M${20 - mw} ${my}h${2 * mw}` : mood === 'MUEDE' ? `M${20 - mw} 30q${mw} -2 ${2 * mw} 0` : `M${20 - mw - 1} 31q${mw + 1} -5 ${2 * mw + 2} 0`;

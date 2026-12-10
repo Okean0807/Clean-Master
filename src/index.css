@@ -25,3 +25,32 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 }
 .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 5rem); }
 
+
+/* ===== v1.36 Soft-3D: helle, plastische Oberfläche (Referenz concept.jpg) ===== */
+[data-theme="soft3d"] { color-scheme: light; }
+[data-theme="soft3d"] body { background: radial-gradient(900px 480px at 8% -8%, #fff 0, transparent 70%), radial-gradient(700px 420px at 100% 0, #fff4d6aa 0, transparent 65%), linear-gradient(180deg, #f3f7fb, #e9eff6 60%, #e4ebf3); color: #1e293b; }
+[data-theme="soft3d"] ::-webkit-scrollbar-track { background: #e6ecf3; } [data-theme="soft3d"] ::-webkit-scrollbar-thumb { background: #b6c3d3; }
+[data-theme="soft3d"] .card { background: linear-gradient(180deg, #fff, #fbfcfe); border: 1px solid #fff; border-radius: 18px; box-shadow: 0 1px 0 #fff inset, 0 0 0 1px #dfe7f0, 0 10px 22px -10px rgba(40, 60, 95, .28), 0 2px 4px rgba(40, 60, 95, .06); }
+[data-theme="soft3d"] .subcard { background: linear-gradient(180deg, #f6f9fc, #f0f4f9); border: 1px solid #e2e9f1; border-radius: 14px; box-shadow: 0 1px 0 #fff inset, 0 2px 5px -2px rgba(40, 60, 95, .14); }
+[data-theme="soft3d"] .field { background: #fff; border-color: #cfd8e3; box-shadow: 0 2px 4px -2px rgba(40, 60, 95, .18) inset; color: #1e293b; }
+[data-theme="soft3d"] button, [data-theme="soft3d"] .btn3d { transition: transform .12s, box-shadow .12s, filter .12s; }
+[data-theme="soft3d"] button[class*="bg-accent-600"], [data-theme="soft3d"] button[class*="bg-sky-600"], [data-theme="soft3d"] button[class*="bg-emerald-600"], [data-theme="soft3d"] button[class*="bg-amber-600"], [data-theme="soft3d"] button[class*="bg-rose-700"], [data-theme="soft3d"] button[class*="bg-violet-600"] { background-image: linear-gradient(180deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .1)); box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 -2px 0 rgba(0, 0, 0, .12) inset, 0 6px 12px -6px rgba(30, 50, 90, .55); text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+[data-theme="soft3d"] button[class*="bg-slate-800"] { background-image: linear-gradient(180deg, #fff, #eef3f9); box-shadow: 0 1px 0 #fff inset, 0 3px 7px -3px rgba(40, 60, 95, .3); }
+[data-theme="soft3d"] button:active { transform: translateY(1px) scale(.985); }
+[data-theme="soft3d"] header.topbar { background: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(246, 249, 253, .92)) !important; border-bottom-color: #dfe7f0 !important; box-shadow: 0 8px 18px -12px rgba(40, 60, 95, .35); }
+/* Fortschrittsbalken: glänzend, rund, Vertiefung */
+.bar-track { position: relative; }
+[data-theme="soft3d"] .bar-track { background: linear-gradient(180deg, #d9e2ec, #e8eef5) !important; box-shadow: 0 2px 3px rgba(40, 60, 95, .22) inset, 0 1px 0 #fff; }
+[data-theme="soft3d"] .bar-fill { background-image: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .12)); box-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 0 0 1px rgba(255, 255, 255, .35) inset; }
+/* Ordner-Reiter unten: gelbe/bernsteinfarbene Korpusse, aktiver Reiter hell mit der Seitenfarbe verbunden */
+.folder-bar { position: fixed; }
+[data-theme="soft3d"] .folder-bar { background: linear-gradient(180deg, #f2f6fb, #e1e9f2) !important; border-top: 1px solid #fff !important; box-shadow: 0 -8px 20px -10px rgba(40, 60, 95, .35); }
+[data-theme="soft3d"] .folder-tab { background: linear-gradient(180deg, #ffe08a 0%, #f6bf3a 55%, #e5a41c 100%) !important; color: #5a3a00 !important; filter: drop-shadow(0 -1px 0 rgba(255, 255, 255, .7)); text-shadow: 0 1px 0 rgba(255, 255, 255, .55); }
+[data-theme="soft3d"] .folder-tab:hover { filter: brightness(1.05) drop-shadow(0 -1px 0 rgba(255, 255, 255, .7)); }
+[data-theme="soft3d"] .folder-tab[aria-selected="true"] { background: linear-gradient(180deg, #fffdf5 0%, #fff6d6 100%) !important; color: #7a4b00 !important; box-shadow: 0 -6px 14px -6px rgba(229, 164, 28, .75) inset; font-weight: 700; }
+[data-theme="soft3d"] .folder-tab[aria-selected="true"] > .tab-line { background: #f0a500 !important; }
+.sprite { display: inline-block; object-fit: contain; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 2px 2px rgba(30, 50, 90, .25)); }
+.sprite-sm { filter: drop-shadow(0 1px 1px rgba(30, 50, 90, .25)); }
+/* Diorama (Stadtplan) */
+.diorama { touch-action: pan-y; cursor: grab; }
+.diorama:active { cursor: grabbing; }

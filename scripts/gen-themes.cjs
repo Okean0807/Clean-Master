@@ -16,6 +16,10 @@ css += block('[data-theme="hell"]', (h, s) => rgb(colors[h][mirror[s]]));
 const hc = { 50: '#ffffff', 100: '#ffffff', 200: '#fafafa', 300: '#f4f4f5', 400: '#e4e4e7', 500: '#d4d4d8', 600: '#a1a1aa', 700: '#52525b', 800: '#27272a', 900: '#0c0c0c', 950: '#000000' };
 const bright = (h, s) => (h === 'slate' ? rgb(hc[s]) : s >= 300 && s <= 500 ? rgb(colors[h][s <= 300 ? 200 : s - 100 < 300 ? 300 : s - 100]) : rgb(colors[h][s]));
 css += block('[data-theme="kontrast"]', bright);
+// v1.36 Soft-3D: helle, warme Skala (Karten weiß, Rand/Spuren bläulich-grau); Farbtöne: 600/700 bleiben satt (Buttons mit weißer Schrift), Text-300/400 wird dunkler
+const soft = { 50: '#0f172a', 100: '#1e293b', 200: '#334155', 300: '#475569', 400: '#5b6b80', 500: '#7b8ba0', 600: '#9aa9bb', 700: '#cfd8e3', 800: '#e6ecf3', 900: '#ffffff', 950: '#eef3f8' };
+const softMap = { 50: 950, 100: 900, 200: 800, 300: 700, 400: 600, 500: 500, 600: 600, 700: 700, 800: 200, 900: 100, 950: 50 };
+css += block('[data-theme="soft3d"]', (h, s) => (h === 'slate' ? rgb(soft[s]) : rgb(colors[h][softMap[s]])));
 const ACC = { emerald: colors.emerald, blau: colors.blue, amber: colors.amber, violett: colors.violet, koralle: colors.rose };
 for (const [k, pal] of Object.entries(ACC)) css += `[data-accent="${k}"] {\n${SHADES.map((s) => `  --c-accent-${s}: ${rgb(pal[s])};`).join('\n')}\n}\n`;
 css += `:root {\n${SHADES.map((s) => `  --c-accent-${s}: ${rgb(colors.emerald[s])};`).join('\n')}\n}\n`;

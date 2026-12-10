@@ -1,3 +1,4 @@
+import { Sprite } from './Sprite';
 import type { CertificateType } from '../types/game';
 import { CERT_LABEL, COURSE_BY_CERT } from '../engine/training';
 import { Badge } from './ui';
@@ -6,5 +7,5 @@ import { Badge } from './ui';
 export function CertBadges({ certs, hideBasis = true }: { certs: CertificateType[]; hideBasis?: boolean }) {
   const list = certs.filter((c) => !(hideBasis && c === 'BASIS'));
   if (!list.length) return null;
-  return <>{list.map((c) => <Badge key={c} tone="sky" title={COURSE_BY_CERT[c]?.effects.join(' · ') ?? CERT_LABEL[c].label}>{CERT_LABEL[c].icon} {CERT_LABEL[c].label}</Badge>)}</>;
+  return <><Sprite name="zertifikat" size={20} />{list.map((c) => <Badge key={c} tone="sky" title={COURSE_BY_CERT[c]?.effects.join(' · ') ?? CERT_LABEL[c].label}>{CERT_LABEL[c].icon} {CERT_LABEL[c].label}</Badge>)}</>;
 }

@@ -1,3 +1,4 @@
+import { Sprite } from './Sprite';
 /** v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback. */
 import { useState } from 'react';
 import { notify } from '../store/notify';
@@ -110,7 +111,7 @@ export function DisciplinePanel({ emp, run }: { emp: Employee; run: Run }) {
   return (
     <>
       <Sec label="Personalakte" testid="file-box">
-        <H>🗂 Personalakte</H> <Badge tone={warns >= 2 ? 'red' : warns ? 'amber' : 'slate'}>Abmahnungen {warns}</Badge>
+        <H><Sprite name="abmahnung" size={22} /> Personalakte</H> <Badge tone={warns >= 2 ? 'red' : warns ? 'amber' : 'slate'}>Abmahnungen {warns}</Badge>
         {(emp.discipline ?? []).length > 0 ? <ul className="list-disc pl-4 text-slate-400">{(emp.discipline ?? []).slice(-4).reverse().map((d, i) => <li key={i}>Tag {d.day + 1}: {d.kind === 'ERMAHNUNG' ? 'Ermahnung' : d.kind === 'ABMAHNUNG' ? (d.valid ? 'Abmahnung' : 'Abmahnung (unwirksam)') : 'Freistellung'} – {d.reason}</li>)}</ul> : <p className="text-slate-500">Keine Einträge.</p>}
       </Sec>
       <Sec label="Kritikgespräch" testid="warn-box">
