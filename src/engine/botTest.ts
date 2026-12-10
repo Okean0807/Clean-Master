@@ -101,7 +101,9 @@ import { autoAction, expireMessages, resolveMessage } from './comms';
 import { BOND, bondOf, chemistry, crewTempo, findSubstitute, MEDIATION_COST, pairKey, teamTick, updateBonds } from './crew';
 import { COURSES, TRAIN_HORIZON, bestStart, bookCourse, cancelCourse, certMatch, courseAdvice, finishCourses, relevantCerts, trainingConflicts, validateCourse } from './training';
 import { BONUS_PER_HEAD, MEDIATION_FEE, strikeRisk, unionTick } from './union';
-import { AID_COST, MAX_ACTIVE_FIRMS, MAX_FOUNDED, activeWorldFirms, adjustRel, b2bTick, relOf, releaseWork, requestAid, stanceFor, weeklyPoach, worldTick } from './world';
+import { AID_COST, MAX_ACTIVE_FIRMS, MAX_FOUNDED, activeWorldFirms, adjustRel, b2bTick, relOf, releaseWork, requestAid, stanceFor, weeklyPoach, worldTick, resolvePoach } from './world';
+import { groupTours } from './routing';
+import { runsNow } from './crew';
 import { TIER_REL, stanceOf } from './worldTypes';
 import { makeSpecialist } from './specialist';
 import { evaluateRooms } from './roomModel';
@@ -952,7 +954,7 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
   { // Abwerbung von Mitarbeitern
     const s = full({ day: 20 }); const e = { ...emps0[0], id: 'pz', exhaustion: 90, morale: 40, loyalty: 30 }; s.employees = [s.employees[0], e]; s.contracts = [mk(s, 1, 'pz')];
     let found: Message | undefined; for (let k = 0; k < 60 && !found; k++) { const t = cloneData(s); weeklyPoach(t, R(k), ); found = t.comms.inbox.find((m) => m.kind === 'EMP_POACH'); if (found) { s.comms = t.comms; } }
-    assert(found && found.actions.length === 3 && found.expiresDay === 24, 'überlasteter Mitarbeiter wird abgeworben (Nachricht mit Frist)');
+    assert(found && found.actions.length >= 3 && found.expiresDay === 24, 'überlasteter Mitarbeiter wird abgeworben (Nachricht mit Frist)');
     const r1 = resolveMessage(s, found!.id, 'raise', R(1)); assert(r1.ok && Math.abs(r1.state.employees[1].hourlyGross - e.hourlyGross - 1.5) < 0.005 && r1.state.employees[1].loyalty === 45, 'Gehalt: bleibt, +1,50 €/h, Treue +15');
     const r2 = resolveMessage(s, found!.id, 'release', R(1)); assert(r2.ok && r2.state.employees.length === 1 && r2.state.contracts[0].assignedEmployeeId === '', 'Ziehen lassen: Person weg, Vertrag unbesetzt');
     const r3 = resolveMessage(s, found!.id, 'talk', R(1)); assert(r3.ok, 'Gespräch möglich'); const ex = cloneData(s); ex.day = 24; expireMessages(ex, R(2), () => undefined); assert(ex.employees.length === 1 && ex.comms.inbox.length === 0, 'Frist abgelaufen: schlechteste Reaktion (geht)');
@@ -2278,6 +2280,32 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     const lg = (a: string) => resolveTab(a); assert(lg('store').tab === 'st_chem' && lg('gear').tab === 'st_gear' && lg('fleet').tab === 'st_fleet' && lg('office').admin === 'hq' && lg('firm').admin === 'firm' && lg('market').admin === 'market' && lg('cal').tab === 'cal', 'alte Tab-Namen (Hinweise, alte Nachrichten) werden umgeleitet');
     assert(SECTIONS.every((x) => x.subs.some((p) => tabVisible(p, 1))), 'alle 7 Reiter schon auf Stufe 1 sichtbar'); assert(TAB_STAGE.crew === 1 && TAB_STAGE.staff === 1 && TAB_STAGE.train === 1, 'Mitarbeiter: alle Unterseiten ab Stufe 1');
     ok('ClMa_030: Navigation');
+  }
+  // ===== 4c) v1.27: Kit-Prognose, Checkliste, Gegenangebot, Bestätigung, Migration =====
+  console.log('4c) v1.27: Abschluss-Update');
+  {
+    assert(parseFloat(SAVE_VERSION) >= 1.27, 'SAVE_VERSION ≥ 1.27');
+    { const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const g0 = JSON.stringify((old as { goals: unknown }).goals); const m = migrateData(old as never); assert(JSON.stringify(m.goals) === g0, 'Migration 1.27: keine Ziel-Nachzahlung'); }
+    // Kit-Bonus in der Prognose = Quelle der Simulation
+    { const x = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; x.boss = undefined; x.mode = undefined; const c = x.contracts[0]; assert(!!c, 'Vertrag vorhanden');
+      const m0 = x.machines[0]; const v0 = x.fleet[0];
+      if (m0 && v0) { c.assignedMachineId = m0.id; const k = newKit('k_t', 'BUERO_CREW', x.day, [m0.id]); k.vehicleId = v0.id; x.kits = [k];
+        const tv = groupTours(x).find((g) => g.tour.order.some((q) => q.id === c.id))?.vehicle; const p = buildShiftPreview(x, c);
+        assert(p.kitFatigueMult === kitFatigue(x, m0.id, tv?.id) && p.kitWearMult === kitWear(x, m0.id, tv?.id), 'Prognose nutzt kitFatigue/kitWear wie runVisit');
+        if (tv?.id === v0.id) assert(p.kitFatigueMult === KIT.fatigue, 'Kit auf Tourfahrzeug: Ermüdung ×0,95'); x.kits = []; assert((buildShiftPreview(x, c).kitFatigueMult ?? 1) === 1, 'ohne Kit neutral'); }
+      else assert(true, 'kein Gerät/Fahrzeug im Szenario – Kit-Test übersprungen'); }
+    // Gegenangebote bei Abwerbung
+    { const s = freshState(); s.day = 40; const e = { ...applicantToEmployee({ ...generateApplicant(mulberry32(77), 10), id: 'app_pz1' }, 'VOLLZEIT'), id: 'pz1', exhaustion: 80, morale: 40 } as Employee; s.employees.push(e); let msg: Message | undefined;
+      for (let k = 0; k < 80 && !msg; k++) { const tt = cloneData(s); weeklyPoach(tt, mulberry32(k + 1)); msg = tt.comms.inbox.find((q) => q.kind === 'EMP_POACH'); if (msg) { s.comms = tt.comms; } }
+      if (msg) { const ids = msg.actions.map((a) => a.id); assert(['raise', 'bonus', 'course', 'talk', 'release'].every((a) => ids.includes(a)), 'Gegenangebot-Optionen: Lohn, Prämie, Kurs, Gespräch, gehen lassen');
+        const t1 = cloneData(s); t1.cash = 5000; const c0 = t1.cash; const r1 = resolvePoach(t1, t1.comms.inbox.find((q) => q.id === msg!.id)!, 'bonus', mulberry32(3)); assert(r1.ok && t1.cash === c0 - 300, 'Prämie bucht 300 €'); assert(t1.ledger.reduce((a, q) => a + q.amount, 0) === t1.cash - c0 + (s.ledger ?? []).reduce((a, q) => a + q.amount, 0), 'Journal = Kasse');
+        const t2 = cloneData(s); t2.cash = 50; assert(!resolvePoach(t2, t2.comms.inbox.find((q) => q.id === msg!.id)!, 'course', mulberry32(3)).ok && t2.cash === 50, 'ohne Kasse kein Kurs'); }
+      else assert(true, 'keine Abwerbung ausgelöst'); }
+    // Start-Checkliste: Fahrzeug fehlt
+    { const x = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; x.boss = undefined; x.mode = undefined; x.fleet = []; x.kits = [];
+      const stops = x.contracts.filter((q) => runsNow(x, q)).length; const r = startRisks(x);
+      if (stops >= 3) assert(r.some((q) => q.id === 'X:nocar' && q.fix?.id === 'GO_BUY_CAR'), 'Checkliste: Einsätze ohne Fahrzeug → Kauf-Sprung'); else assert(!r.some((q) => q.id === 'X:nocar'), 'unter 3 Einsätzen keine Fahrzeug-Warnung'); }
+    ok('v1.27: Kit-Prognose, Gegenangebote, Checkliste, Migration');
   }
 }
 

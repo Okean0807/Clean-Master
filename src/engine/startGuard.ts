@@ -5,10 +5,12 @@ import { runway } from './insights';
 import { shiftGear } from './guide';
 import { vehStatus } from './vehGear';
 import { siteFx, SITE_INFO } from './dynamics';
+import { bestIn } from './gear';
 import { bondedNow, runsNow } from './crew';
 import { activeChallenge } from './challenges';
+import { SKILLS, skillLevel } from './skills';
 
-export type FixId = 'PACK' | 'SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET' | 'GO_EVENTS' | 'GO_JOBS';
+export type FixId = 'PACK' | 'SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET' | 'GO_EVENTS' | 'GO_JOBS' | 'GO_BUY_GEAR' | 'GO_BUY_CAR';
 export interface StartRisk { id: string; icon: string; text: string; fix?: { id: FixId; label: string; arg?: string } }
 
 export function startRisks(s: GameData): StartRisk[] {
@@ -31,6 +33,12 @@ export function startRisks(s: GameData): StartRisk[] {
     for (const c of now) { const emp = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!emp || n >= 2) continue; const sf = siteFx(s, c, emp, s.shift); if (sf.notes.length) { n += 1; out.push({ id: `S:${c.id}`, icon: SITE_INFO[sf.notes[0].includes('Zutritt') ? 'ZUGANG' : sf.notes[0].includes('Reinigungszeit') ? 'ZEITFENSTER' : sf.notes[0].includes('Geruch') || sf.notes[0].includes('Duft') ? 'GERUCH' : 'DETAIL'].icon, text: `${c.offer.clientName}: ${sf.notes[0].replace(/^\S+\s/, '')} (${emp.name}) – Beschwerderisiko steigt.`, fix: { id: 'GO_STAFF', label: 'Wer passt?' } }); } }
     const pair = now.map((c) => c.assignedEmployeeId).find((id) => id && bondedNow(s, id, (b) => b <= -40)); if (pair) { const e = s.employees.find((x) => x.id === pair); out.push({ id: `P:${pair}`, icon: '⚡', text: `${e?.name ?? 'Ein Mitarbeiter'} arbeitet heute mit einem Konflikt-Partner – langsamer und schlechtere Qualität.`, fix: { id: 'GO_STAFF', label: 'Team prüfen' } }); } }
   { const ch = activeChallenge(s); if (ch?.id === 'MATERIAL' && ch.cap && ch.chem >= ch.cap * 0.85) out.push({ id: 'CH:mat', icon: '🧴', text: `Materialsparwoche: ${ch.chem.toFixed(1)} von ${ch.cap} L Chemie verbraucht – das Limit ist fast erreicht.`, fix: { id: 'GO_JOBS', label: 'Aufträge prüfen' } }); }
+  // v1.27: weitere Engpässe (Hinweise ohne „kritisch“): Fahrzeug, Leitern, Chemie-Vorrat, Schlüsselkräfte
+  { const now = s.contracts.filter((c) => !c.subcontractedToPartner && runsNow(s, c));
+    if (now.length >= 3 && !s.fleet.length) out.push({ id: 'X:nocar', icon: '🚗', text: `${now.length} Einsätze ohne Fahrzeug – lange Wege, hoher Fahrtlohn.`, fix: { id: 'GO_BUY_CAR', label: 'Fahrzeug kaufen' } });
+    const glass = now.filter((c) => c.offer.serviceType === 'GLAS' || c.offer.serviceType === 'FASSADE_SOLAR');
+    if (glass.length && s.gear) { const lad = bestIn(s.gear, 'LADDER'); if (!lad || (s.gear.stock[lad.id] ?? 0) < 1) out.push({ id: 'X:ladder', icon: '🪜', text: `${glass.length} Glas-/Fassaden-Einsatz ohne Leiter – langsamer und ermüdender.`, fix: { id: 'GO_BUY_GEAR', label: 'Leiter kaufen' } }); }
+    for (const c of now) { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e || e.exhaustion < 85 || !SKILLS.some((k) => skillLevel(e, k) >= 3)) continue; out.push({ id: `X:fat:${e.id}`, icon: '😵', text: `${e.name} (Fachkraft) ist stark erschöpft (${Math.round(e.exhaustion)} %) – Qualität und Tempo leiden.`, fix: { id: 'GO_STAFF', label: 'Team prüfen' } }); break; } }
   const rw = runway(s);
   if (s.cash < 0) out.push({ id: 'C:neg', icon: '💸', text: `Kasse im Minus (${Math.round(s.cash)} €) – bald werden Löhne nicht mehr gedeckt.`, fix: { id: 'GO_BOOKS', label: 'Zur Buchhaltung' } });
   else if (rw.level === 'KRITISCH' && rw.days < 10) out.push({ id: 'C:low', icon: '💸', text: `Geld reicht nur noch ca. ${rw.days} Tage – Kassenloch droht.`, fix: { id: 'GO_BOOKS', label: 'Zur Buchhaltung' } });

@@ -4,7 +4,8 @@
  * Spieler (Konkurrent · Neutral · Partner), die B2B-Angebote, Abwerbung und Reaktionen steuert.
  * Reine Funktionen auf einer Kopie; Katalog-Konkurrenz bleibt über `liveCompetitors` erreichbar.
  */
-import { modeMods } from './hardcore';
+import { modeMods, bossAllows } from './hardcore';
+import { changeRole } from './career';
 import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance, MERGER, canBuy, canBeTarget, applyMerger } from './growth';
 import type { CompetitorFirm, Employee } from '../types/game';
 import type { GameData } from '../types/state';
@@ -193,7 +194,7 @@ export function weeklyPoach(s: GameData, r: Rng) {
   const e = pick(r, cands); const f = poacher(s, r); if (!f) return;
   const why = e.exhaustion >= 75 ? 'Dauerbelastung' : e.morale < 45 ? 'schlechte Stimmung' : 'wenig Bindung';
   postMessage(s, r, { channel: 'B2B', kind: 'EMP_POACH', icon: '🎯', from: f.name, title: `${f.name} wirbt ${e.name.split(' ')[0]} ab`, text: `${f.name} lockt ${e.name} mit einem besseren Angebot (Auslöser: ${why}). Jetzt gegensteuern oder gehen lassen.`, empId: e.id, firmId: f.id, expiresDay: s.day + 4, go: 'staff',
-    actions: [{ id: 'raise', label: `💶 +${POACH_RAISE.toFixed(2).replace('.', ',')} €/h`, hint: 'Treue +15 · Moral +5 · bleibt', tone: 'good' }, { id: 'talk', label: '🗣 Gespräch & Auszeit', hint: 'Erschöpfung −20 · bleibt mit ~60 %', tone: 'neutral' }, { id: 'release', label: '🚪 Ziehen lassen', hint: 'Person geht · Klima −3', tone: 'bad' }] });
+    actions: [{ id: 'raise', label: `💶 +${POACH_RAISE.toFixed(2).replace('.', ',')} €/h`, hint: 'Treue +15 · Moral +5 · bleibt', tone: 'good' }, { id: 'bonus', label: '🎁 Prämie 300 €', hint: 'Treue +10 · bleibt mit ~80 %', tone: 'good' }, { id: 'course', label: '🎓 Kurs 180 €', hint: 'Treue +12 · +30 XP · bleibt mit ~85 %', tone: 'good' }, ...(e.role || e.employmentType === 'MINIJOB' ? [] : [{ id: 'role', label: '⭐ Senior-Rolle', hint: 'Mentor-Rolle, höherer Lohn · bleibt', tone: 'good' as const }]), { id: 'talk', label: '🗣 Gespräch & Auszeit', hint: 'Erschöpfung −20 · bleibt mit ~60 %', tone: 'neutral' }, { id: 'release', label: '🚪 Ziehen lassen', hint: 'Person geht · Klima −3', tone: 'bad' }] });
 }
 function removeEmployee(s: GameData, id: string) {
   s.employees = s.employees.filter((e) => e.id !== id);
@@ -206,6 +207,17 @@ export function resolvePoach(s: GameData, m: Message, action: string, r: Rng): {
   const f = m.firmId ? firmViews(s).find((x) => x.id === m.firmId) : undefined;
   const leave = () => { removeEmployee(s, e.id); s.teamClimate = clamp(s.teamClimate - 3, 0, 100); if (m.firmId) adjustRel(s, m.firmId, -3); return { ok: true, message: `${e.name} wechselt zu ${f?.name ?? 'einer anderen Firma'}. Verträge neu besetzen!` }; };
   if (action === 'raise') { e.hourlyGross = Math.round((e.hourlyGross + POACH_RAISE) * 100) / 100; e.loyalty = clamp(e.loyalty + 15, 0, 100); e.morale = clamp(e.morale + 5, 0, 100); return { ok: true, message: `${e.name} bleibt: +${POACH_RAISE.toFixed(2)} €/h, Treue +15.` }; }
+  // v1.27: weitere Gegenangebote (Prämie / Weiterbildung / Aufstieg) – alle über Journal `HR`, im Objektleiter-Modus gegen das Bereichsbudget
+  if (action === 'bonus' || action === 'course') {
+    const cost = action === 'bonus' ? 300 : 180; const b = bossAllows(s, cost);
+    if (s.cash < cost || !b.ok) return { ok: false, message: !b.ok ? b.message : `Kasse reicht nicht (${cost} €).` };
+    s.cash -= cost; book(s, 'HR', -cost, action === 'bonus' ? `Bleibeprämie ${e.name}` : `Weiterbildung zur Bindung ${e.name}`); if (s.boss) s.monthSupplies += cost;
+    if (action === 'course' && e.skills) { const top = (Object.entries(e.skills.xp) as [string, number][]).sort((a, b2) => b2[1] - a[1])[0]; if (top) (e.skills.xp as Record<string, number>)[top[0]] = top[1] + 30; }
+    const stay = chance(r, action === 'bonus' ? 0.8 : 0.85);
+    if (stay) { e.loyalty = clamp(e.loyalty + (action === 'bonus' ? 10 : 12), 0, 100); e.morale = clamp(e.morale + 4, 0, 100); return { ok: true, message: `${e.name} bleibt (${action === 'bonus' ? 'Bleibeprämie 300 €' : 'Weiterbildung 180 €'}).` }; }
+    return leave();
+  }
+  if (action === 'role') { const res = changeRole(s, e.id, 'SENIOR'); if (!res.ok) return res; e.loyalty = clamp(e.loyalty + 12, 0, 100); e.morale = clamp(e.morale + 6, 0, 100); return { ok: true, message: `${e.name} bleibt als Senior: ${res.message}` }; }
   if (action === 'talk') {
     e.exhaustion = clamp(e.exhaustion - 20, 0, 100);
     if (chance(r, 0.35 + e.loyalty / 200 + e.morale / 400)) { e.loyalty = clamp(e.loyalty + 6, 0, 100); e.morale = clamp(e.morale + 8, 0, 100); return { ok: true, message: `${e.name} bleibt: Gespräch hat geholfen (Erschöpfung −20, Moral +8).` }; }
