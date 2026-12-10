@@ -22,7 +22,6 @@ export const GOALS: GoalDef[] = [
 ];
 export const goalDone = (s: Pick<GameData, 'goals'>, id: GoalId) => (s.goals ?? {})[id] !== undefined;
 export const goalProgress = (s: GameData, g: GoalDef) => (goalDone(s, g.id) ? g.max : Math.min(g.max, g.progress(s)));
-export const openGoals = (s: GameData) => GOALS.filter((g) => !goalDone(s, g.id));
 /** Für alte Spielstände: bereits laufende Spiele bekommen keine Nachzahlung. */
 export const legacyGoals = (day: number): Record<string, number> => (day >= 8 ? Object.fromEntries(GOALS.map((g) => [g.id, day])) : {});
 

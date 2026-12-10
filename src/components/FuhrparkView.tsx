@@ -1,4 +1,5 @@
 import { confirmThen } from './ConfirmModal';
+import { notify } from '../store/notify';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { CLASS_LABEL, VEHICLE_CAP, vehicleCap } from '../engine/loadout';
@@ -9,7 +10,7 @@ import { KIT, canAssignKit, kitsOf, vehicleKits } from '../engine/kits';
 import { Avatar, VehicleSvg } from './Visuals';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
 
-const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
+const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 
 export function KitsCard() {
   const s = useGameStore(); const assignKit = useGameStore((x) => x.assignKit); const crews = crewList(s);

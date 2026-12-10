@@ -1,4 +1,6 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/useGameStore';
+import { notify } from '../store/notify';
 import { AUTHORITY_LABEL, type PendingEvent } from '../engine/events';
 import { Badge, Bar, Btn, Card, Empty, Impact, PageHeader, RiskBadge, pct, toneEdge, type Tone } from './ui';
 
@@ -6,8 +8,8 @@ const KIND = { COMPLAINT: { icon: '📣', label: 'Kundenbeschwerde', tone: 'ambe
 const NEGATIVE = new Set(['REJECT', 'STALL', 'PUSH', 'REFUSE', 'IGNORE', 'BLAME']);
 
 export default function EreignisseView() {
-  const s = useGameStore();
-  const act = (e: PendingEvent, optionId: string) => { const r = s.resolveEvent(e.id, optionId); if (!r.ok) alert(r.message); };
+  const s = useGameStore(useShallow((x) => ({ events: x.events, day: x.day, employees: x.employees, eventHistory: x.eventHistory, inspections: x.inspections, resolveEvent: x.resolveEvent, teamClimate: x.teamClimate })));
+  const act = (e: PendingEvent, optionId: string) => { const r = s.resolveEvent(e.id, optionId); if (!r.ok) notify(r.message, r.ok); };
   const events = [...s.events].sort((a, b) => a.expiresDay - b.expiresDay);
   return (
     <div>

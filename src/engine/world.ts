@@ -10,6 +10,7 @@ import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance, MERGER, canBuy, canB
 import type { CompetitorFirm, Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
+import { MINIJOB_LIMIT, plannedMonthlyPay } from './tenderEngine';
 import { liveCompetitors } from './competitors';
 import { book } from './ledger';
 import { cloneData } from './clone';
@@ -268,6 +269,7 @@ export function resolveB2b(s: GameData, m: Message, action: string): { ok: boole
     if (action !== 'help') { if (fid) adjustRel(s, fid, -2); return { ok: true, message: 'Abgesagt: Beziehung −2.' }; }
     const e = s.employees.find((x) => x.id === m.empId); if (!e || e.exhaustion >= 55) return { ok: false, message: 'Die Person ist inzwischen zu erschöpft.' };
     const hours = Number(m.data?.hours ?? 5); const pay = Number(m.data?.pay ?? 160);
+    if (e.employmentType === 'MINIJOB' && Math.max(e.monthlyEarningsGross, plannedMonthlyPay(s, e)) + (e.monthlyBonus ?? 0) + hours * e.hourlyGross > MINIJOB_LIMIT) return { ok: false, message: `${e.name} ist Minijobber – die Grenze (${MINIJOB_LIMIT} €) würde überschritten.` }; // v1.29
     e.exhaustion = clamp(e.exhaustion + hours * 4, 0, 100);
     if (e.employmentType !== 'INHABER') { e.monthlyHoursWorked += hours; e.monthlyEarningsGross += hours * e.hourlyGross; }
     s.invoices.push({ id: uid('b2b'), clientName: fname, amountNet: pay, vatAmount: vatOf(s, pay), dueDay: s.day + 7, segment: 'KLEINGEWERBE', cat: 'B2B' });

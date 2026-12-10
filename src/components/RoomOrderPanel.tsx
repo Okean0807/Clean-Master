@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/useGameStore';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { evaluateRooms, hygieneOrder, orderRooms, priorityOrder, roomNames, roomTemplates } from '../engine/roomModel';
@@ -6,7 +7,7 @@ import { Badge, Btn } from './ui';
 
 /** v1.18: Reihenfolge der Räume im Einsatz – Hygiene (sauber → schmutzig) gegen Pflichträume zuerst bei knapper Zeit. */
 export default function RoomOrderPanel({ contractId }: { contractId: string }) {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ contracts: x.contracts, employees: x.employees, setRoomOrder: x.setRoomOrder })));
   const c = s.contracts.find((x) => x.id === contractId); if (!c) return null;
   const emp = s.employees.find((e) => e.id === c.assignedEmployeeId); const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const names = roomNames(c.offer); if (names.length < 2) return null;

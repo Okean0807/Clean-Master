@@ -43,8 +43,6 @@ export function assignKit(s: GameData, kitId: string, vehicleId: string | null, 
   const v = vehicleId ? s.fleet.find((x) => x.id === vehicleId) : null;
   return { ok: true, message: v ? `${k.label} → ${v.modelName}${k.crewId ? ` · Crew „${(s.crews ?? []).find((c) => c.id === k.crewId)?.name}“` : ''}.` : `${k.label} zurück im Lager.` };
 }
-/** Fahrzeug- oder Crew-Löschung/Verkauf: Zuordnungen lösen. */
-export function releaseKitsOfVehicle(s: GameData, vehicleId: string) { for (const k of kitsOf(s)) if (k.vehicleId === vehicleId) { k.vehicleId = null; k.crewId = null; } }
 /** Ermüdungsfaktor eines Einsatzes: Einsatzgerät gehört zu einem Kit auf dem Tourfahrzeug. */
 export function kitFatigue(s: Pick<GameData, 'kits'>, machineId: string | undefined, vehicleId: string | undefined | null): number {
   if (!machineId || !vehicleId) return 1;

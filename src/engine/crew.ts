@@ -6,6 +6,7 @@
 import type { ActiveContract, Employee, ShiftType } from '../types/game';
 import type { GameData } from '../types/state';
 import { postMessage, type Message } from './commsCore';
+import { bossAllows } from './hardcore';
 import { bookCourse, bestStart, courseAdvice, COURSES, trainingOf } from './training';
 import { book } from './ledger';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
@@ -162,9 +163,10 @@ export function resolveTeam(s: GameData, m: Message, action: string, r: Rng): { 
   if (m.kind === 'TRAIN_REQ' && A) {
     const cid = m.data?.course as keyof typeof COURSES;
     if (action === 'book') {
+      const bk = bossAllows(s, COURSES[cid].cost); if (!bk.ok) return { ok: false, message: bk.message }; // v1.29: Bereichsbudget
       const res = bookCourse(s, A.id, cid, bestStart(s, A.id, COURSES[cid].days));
       if (!res.ok) return res;
-      Object.assign(s, res.state); bump(A, 3, 2); return res;
+      Object.assign(s, res.state); if (s.boss) s.monthSupplies += COURSES[cid].cost; bump(A, 3, 2); return res;
     }
     bump(A, -1); return { ok: true, message: 'Vertagt: Moral −1.' };
   }

@@ -64,7 +64,6 @@ export function contactOf(clientName: string, segment: CustomerSegment): Contact
 // ---------- Biografie & Sprüche ----------
 const HOBBY = ['Laufen am Morgen', 'Gärtnern auf dem Balkon', 'Fußball im Verein', 'Kochen für die Familie', 'Angeln am Wochenende', 'Hörbücher unterwegs', 'Modellbau', 'Tanzkurs am Dienstag', 'Radtouren', 'Schach online'];
 const ORIGIN = ['aus dem Nachbarviertel', 'zugezogen vor zwei Jahren', 'seit der Kindheit in der Stadt', 'pendelt aus dem Umland', 'kam über eine Empfehlung'];
-export const bioOf = (seed: string, age = 35) => { const r = mulberry32(hashStr(`bio:${seed}`)); return `${age} J., ${pick(r, ORIGIN)}; Hobby: ${pick(r, HOBBY)}.`; };
 const QUOTE: Record<string, string[]> = {
   GLUECKLICH: ['„Heute läuft es richtig gut.“', '„Das Team ist klasse!“', '„Gern mehr Objekte wie dieses.“'],
   FIT: ['„Alles im grünen Bereich.“', '„Bereit für die nächste Schicht.“'],

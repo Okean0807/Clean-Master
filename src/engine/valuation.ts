@@ -90,4 +90,3 @@ export function sellFirm(data: GameData, buyerId: string): { state: GameData; ok
   s.log = [{ day: s.day, type: 'SUCCESS' as const, text: `🏁 ${text}` }, ...s.log].slice(0, 120);
   return { state: s, ok: true, message: text };
 }
-export const _clamp = clamp;

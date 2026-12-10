@@ -69,4 +69,3 @@ export const MACHINE_PASSPORT: Record<string, MachinePassport> = {
 export function machinePassport(m: Pick<MachineItem, 'id' | 'description' | 'suitableServices' | 'speedFactor' | 'batteryMinutes'>): MachinePassport {
   return MACHINE_PASSPORT[m.id] ?? { purpose: m.description, powerW: 0, m2PerHour: Math.round(60 * m.speedFactor), power: m.batteryMinutes ? `Akku (${m.batteryMinutes} min)` : 'Netz', sectors: m.suitableServices.map((s) => SERVICES[s].label), notFor: '–' };
 }
-export const serviceLabel = (s: ServiceType) => SERVICES[s].label;

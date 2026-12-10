@@ -1,4 +1,5 @@
 import VehGearPanel from './VehGearPanel';
+import { notify } from '../store/notify';
 import { useMemo, useState } from 'react';
 import type { ClothColor } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
@@ -8,7 +9,7 @@ import { GEAR_LOAD } from '../engine/loadout';
 import { SUPPLY, openRecalls, recallOptions, supplyOf, supplyQuote, stockOfProduct, CLOTH_COLORS, CLOTH_LABEL, GEAR_CATS, PROFILE_LABEL, basicProducts, countOf, gearDiscount, gearOf, gearOrder, gearPackPrice, gearProfile, gearStorageCap, gearUsed, nextGearTier, type GearCat, type GearProduct } from '../engine/gear';
 import { Badge, Bar, Btn, Card, PageHeader, eur } from './ui';
 
-const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
+const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 const pct = (m: number | undefined) => (m === undefined || m === 1 ? null : `${m < 1 ? '−' : '+'}${Math.abs(Math.round((1 - m) * 100))} %`);
 
 function Effects({ p }: { p: GearProduct }) {

@@ -32,7 +32,6 @@ export function applyReorder(c: ActiveContract, done: number, remaining: string[
   c.liveOrder = r.order; c.liveSwitch = (c.liveSwitch ?? 0) + 1;
   return { ok: true, message: `Umgeplant: ${r.order!.slice(Math.max(0, Math.floor(done))).join(' → ')} (+${LIVE.switchHours * 60} min Umdisponieren).` };
 }
-export function resetLive(c: ActiveContract): void { delete c.liveOrder; delete c.liveSwitch; }
 
 /** Vorschau mit Wunsch-Reihenfolge, ohne den Zustand zu ändern. */
 export function previewReorder(s: GameData, c: ActiveContract, done: number, remaining: string[]): { before: LiveShiftPreview; after: LiveShiftPreview | null; check: LiveCheck } {

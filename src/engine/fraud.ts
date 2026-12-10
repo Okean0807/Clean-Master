@@ -5,6 +5,7 @@
  * Jeder Fall kann Betrug ODER echt sein – Hinweise sind nur Indizien. Reine Engine, eigener Zufallsstrom
  * (Spiel-RNG/Balancing unberührt), jeder Geldfluss über das Journal.
  */
+import { addTaxRevenue } from './tax';
 import type { GameData } from '../types/state';
 import { mulberry32, clamp } from './rng';
 import { book } from './ledger';
@@ -127,7 +128,7 @@ export function answerFraud(s: GameData, id: string, choice: FraudChoice, log: L
       if (c.fraud) { const x = lose(); done(`Stundung gewährt – der Kunde war zahlungsunwillig: Rechnung (${a} €) verloren.${x}`); log('WARNING', `🕵️ ${msg}`); }
       else { inv.dueDay += FRAUD.stayDays; done(`Stundung gewährt: ${a} € kommen ${FRAUD.stayDays} Tage später.`); }
     } else if (choice === 'REPORT') {
-      if (c.fraud) { const back = Math.round(a * FRAUD.inkassoRecover); const fee = Math.round(a * FRAUD.inkassoFee); s.invoices = s.invoices.filter((i) => i.id !== inv.id); s.cash += back - fee; s.monthRevenue += back; book(s, 'REV_INVOICE', back, `Inkasso: ${c.clientName ?? 'Kunde'} (40 %)`); book(s, 'FRAUD', -fee, `Inkassogebühr: ${c.clientName ?? 'Kunde'}`); f.saved += Math.max(0, back - fee); f.reported += 1; f.lost += a - back; done(`Inkasso: ${back} € zurück, Gebühr ${fee} €, Rest (${a - back} €) verloren.`); log('INFO', `🕵️ ${msg}`); }
+      if (c.fraud) { const back = Math.round(a * FRAUD.inkassoRecover); const fee = Math.round(a * FRAUD.inkassoFee); s.invoices = s.invoices.filter((i) => i.id !== inv.id); s.cash += back - fee; s.monthRevenue += back; addTaxRevenue(s, back); book(s, 'REV_INVOICE', back, `Inkasso: ${c.clientName ?? 'Kunde'} (40 %)`); book(s, 'FRAUD', -fee, `Inkassogebühr: ${c.clientName ?? 'Kunde'}`); f.saved += Math.max(0, back - fee); f.reported += 1; f.lost += a - back; done(`Inkasso: ${back} € zurück, Gebühr ${fee} €, Rest (${a - back} €) verloren.`); log('INFO', `🕵️ ${msg}`); }
       else { const k = s.contracts.find((x) => x.offer.clientName === c.clientName); if (k) k.satisfaction = clamp(k.satisfaction - 10, 0, 100); s.reputation = clamp(s.reputation - 1, 0, 100); done('Der Kunde hatte einen echten Engpass und ist verärgert (Zufriedenheit −10, Ruf −1). Die Rechnung läuft normal weiter.'); log('WARNING', `🕵️ ${msg}`); }
     } else if (c.fraud) { const x = lose(); done(`Nicht reagiert – der Kunde zahlt nicht: Rechnung (${a} €) verloren.${x}`); log('WARNING', `🕵️ ${msg}`); }
     else done('Nicht reagiert – der Kunde zahlt wie vereinbart.');

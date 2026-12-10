@@ -1,5 +1,6 @@
 /** v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback. */
 import { useState } from 'react';
+import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
 import { Badge, Btn } from './ui';
 import type { Employee, SkillId } from '../types/game';
@@ -144,7 +145,7 @@ export function TeamPanel({ emp, run }: { emp: Employee; run: Run }) {
   const resolve = useGameStore((x) => x.resolveMessage);
   return (
     <>
-      {poach.map((m) => <Sec key={m.id} label="Abwerbung" testid="poach-box"><H>📣 Abwerbeversuch</H><p className="text-amber-200">{m.text}</p><div className="flex flex-wrap gap-1.5">{m.actions.map((a) => <Btn key={a.id} size="sm" tone="ghost" title={a.hint} onClick={() => { const r = resolve(m.id, a.id); alert(r.message); }}>{a.label}</Btn>)}</div></Sec>)}
+      {poach.map((m) => <Sec key={m.id} label="Abwerbung" testid="poach-box"><H>📣 Abwerbeversuch</H><p className="text-amber-200">{m.text}</p><div className="flex flex-wrap gap-1.5">{m.actions.map((a) => <Btn key={a.id} size="sm" tone="ghost" title={a.hint} onClick={() => { const r = resolve(m.id, a.id); notify(r.message, r.ok); }}>{a.label}</Btn>)}</div></Sec>)}
       <Sec label="Konflikte" testid="conflict-box">
         <H>⚡ Konflikte</H>
         {conf.length === 0 ? <p className="text-slate-500">Keine Reibung bekannt.</p> : conf.map((c) => (

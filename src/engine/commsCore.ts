@@ -33,7 +33,6 @@ export type Post = (m: Omit<Message, 'id' | 'day' | 'read'>) => Message | null;
 
 export const isAsk = (m: Message) => m.actions.length > 0;
 export const openAsks = (s: Pick<GameData, 'comms'>) => (s.comms?.inbox ?? []).filter(isAsk);
-export const unreadCount = (s: Pick<GameData, 'comms'>) => (s.comms?.inbox ?? []).filter((m) => !m.read).length;
 
 /** Welche Kanäle sind in der aktuellen Einsteiger-Stufe freigeschaltet? Stufe 1: nichts; Stufe 2: Team & Markt (nur Hinweise, keine Anfragen); Stufe 3: alles. */
 export function channelOpen(s: Pick<GameData, 'day' | 'guidance'>, ch: Channel, withActions = true): boolean {

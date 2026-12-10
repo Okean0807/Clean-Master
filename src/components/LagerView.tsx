@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { notify } from '../store/notify';
 import type { PhGroup } from '../types/game';
 import { CHEMICAL_CATALOG } from '../data/catalog';
 import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots } from '../engine/suppliers';
@@ -8,7 +9,7 @@ import { KitsCard } from './FuhrparkView';
 import { ChemPassportView, MachinePassportView } from './Passport';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
 
-const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
+const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 const PH: PhGroup[] = ['SAUER', 'NEUTRAL', 'ALKALISCH'];
 const PH_TONE: Record<PhGroup, Tone> = { SAUER: 'red', NEUTRAL: 'green', ALKALISCH: 'sky' };
 

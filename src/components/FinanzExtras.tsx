@@ -1,4 +1,5 @@
 import { confirmThen } from './ConfirmModal';
+import { notify } from '../store/notify';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { SALE_MIN_DAY, histOf, saleOffers, valueFirm } from '../engine/valuation';
@@ -42,7 +43,7 @@ export function FirmWorthCard() {
                   <div className="flex justify-between gap-2"><b>{o.icon} {o.name}</b><span>{eur(o.price)}</span></div>
                   <div className="text-xs text-slate-400">{o.pitch}</div>
                   <div className="text-xs text-slate-400">Nach Darlehen ({eur(o.debt)}) und Steuer ({eur(o.tax)}): <b className="text-slate-200">{eur(o.net)}</b></div>
-                  {o.ok ? (confirmId === o.id ? <div className="mt-1.5 flex gap-2"><Btn size="sm" tone="danger" onClick={() => { const r = s.sellFirm(o.id); if (!r.ok) alert(r.message); setConfirmId(null); }}>Endgültig verkaufen</Btn><Btn size="sm" tone="ghost" onClick={() => setConfirmId(null)}>Abbrechen</Btn></div> : <div className="mt-1.5"><Btn size="sm" onClick={() => confirmThen({ title: `Firma an ${o.name} verkaufen?`, cost: `Netto-Erlös ${eur(o.net)} (Preis ${eur(o.price)} − Darlehen ${eur(o.debt)} − Steuer ${eur(o.tax)})`, effects: ['Das Spiel endet mit dem Verkauf', 'Nicht rückgängig zu machen'], danger: true, okLabel: 'Endgültig verkaufen' }, () => { const r = s.sellFirm(o.id); if (!r.ok) alert(r.message); })}>Angebot annehmen</Btn></div>) : <div className="mt-1 text-xs text-amber-300">{o.reason}</div>}
+                  {o.ok ? (confirmId === o.id ? <div className="mt-1.5 flex gap-2"><Btn size="sm" tone="danger" onClick={() => { const r = s.sellFirm(o.id); if (!r.ok) notify(r.message, r.ok); setConfirmId(null); }}>Endgültig verkaufen</Btn><Btn size="sm" tone="ghost" onClick={() => setConfirmId(null)}>Abbrechen</Btn></div> : <div className="mt-1.5"><Btn size="sm" onClick={() => confirmThen({ title: `Firma an ${o.name} verkaufen?`, cost: `Netto-Erlös ${eur(o.net)} (Preis ${eur(o.price)} − Darlehen ${eur(o.debt)} − Steuer ${eur(o.tax)})`, effects: ['Das Spiel endet mit dem Verkauf', 'Nicht rückgängig zu machen'], danger: true, okLabel: 'Endgültig verkaufen' }, () => { const r = s.sellFirm(o.id); if (!r.ok) notify(r.message, r.ok); })}>Angebot annehmen</Btn></div>) : <div className="mt-1 text-xs text-amber-300">{o.reason}</div>}
                 </div>
               ))}
             </div>

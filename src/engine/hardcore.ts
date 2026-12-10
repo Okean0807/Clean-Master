@@ -64,8 +64,6 @@ const MODS: Record<ModeId, ModeMods> = {
   OBJEKTLEITER: { ...NEUTRAL },
 };
 export const modeMods = (s: Pick<GameData, 'mode'>): ModeMods => (s.mode && s.mode.status === 'RUN' ? MODS[s.mode.id] : NEUTRAL);
-export const modeActive = (s: Pick<GameData, 'mode'>, id?: ModeId) => !!s.mode && s.mode.status === 'RUN' && (!id || s.mode.id === id);
-export const isBoss = (s: Pick<GameData, 'boss'>) => !!s.boss;
 
 // ---------- Start ----------
 export const BOSS_NAMES = ['Frau Dr. Winkler', 'Herr Brandt', 'Frau Köhler', 'Herr Albrecht'];
@@ -127,7 +125,6 @@ function initBoss(s: GameData, r: Rng): void {
 
 // ---------- Bereichsbudget ----------
 export const bossLimit = (s: Pick<GameData, 'boss'> & Partial<Pick<GameData, 'style'>>): number => (s.boss ? Math.round(s.boss.budget * (s.boss.trust < 35 ? 0.75 : s.boss.trust >= 80 ? 1.15 : 1) * LEVELS[bossLevel(s)].budgetK * styleMods(s).budget) : Infinity);
-export const bossSpent = (s: Pick<GameData, 'monthSupplies'>): number => s.monthSupplies;
 export const bossLeft = (s: Pick<GameData, 'boss' | 'monthSupplies'>): number => (s.boss ? Math.max(0, bossLimit(s) - s.monthSupplies) : Infinity);
 export const bossAllows = (s: Pick<GameData, 'boss' | 'monthSupplies'>, cost: number): { ok: boolean; message: string } =>
   !s.boss || s.monthSupplies + cost <= bossLimit(s) ? { ok: true, message: '' } : { ok: false, message: `Bereichsbudget überschritten: ${Math.round(bossLeft(s))} € von ${bossLimit(s)} € frei diesen Monat (Ausgabe ${Math.round(cost)} €).` };

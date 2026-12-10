@@ -75,4 +75,3 @@ export function resolveRival(s: GameData, m: Message, action: string, r: Rng): {
 }
 export const rivalDefault = 'let';
 export const rivalAuto = 'match';
-export const _stance = stanceFor;

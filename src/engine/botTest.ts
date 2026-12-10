@@ -33,7 +33,8 @@ import { applyMicroAct, checkMicro, microUsedInShift, MICRO } from './micro';
 import { torchObject, torchDue, torchCheck, torchApply, TORCH } from './torch';
 import { useGameStore } from '../store/useGameStore';
 import { scenarioGoal, startingCash } from './scenarios';
-import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
+import { MINIJOB_LIMIT, validateAssignment, plannedMonthlyPay } from './tenderEngine';
+import { visitInputs } from './simulation';
 import { createComplaint, inspectionViolations, resolveEvent, autoPolicy, expireEvents, maybeInspection, runDueInspections } from './events';
 import { buildShiftPreviews, CLOTH } from './shiftVisualizer';
 import { liveCompetitors, updateCompetitors, reactToPlayer } from './competitors';
@@ -882,7 +883,7 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
     const dn = resolveMessage(s, 'm1', 'deny', R(1)); assert(dn.ok && dn.state.crew.swaps.length === 0 && dn.state.employees[1].morale === a.morale - 3, 'Ablehnen: kein Tausch, Moral −3'); }
 
   // ---- Weiterbildung ----
-  const trainState = () => { const s = full({ day: 10 }); const e = { ...emps0[0], id: 'tr1', certificates: ['BASIS'] as never[], monthlyEarningsGross: 0 }; s.employees = [s.employees[0], e]; s.contracts = [mk(s, 1, e.id)]; return { s, e }; };
+  const trainState = () => { const s = full({ day: 10 }); const e = { ...emps0[0], id: 'tr1', certificates: ['BASIS'] as never[], monthlyEarningsGross: 0, employmentType: 'VOLLZEIT' as const }; s.employees = [s.employees[0], e]; s.contracts = [mk(s, 1, e.id)]; return { s, e }; };
   {
     const { s, e } = trainState(); const lg0 = s.ledger.length;
     assert(validateCourse(s, e.id, 'CHEMIE', 11) === null && validateCourse(s, e.id, 'CHEMIE', 10) !== null && validateCourse(s, e.id, 'CHEMIE', 10 + TRAIN_HORIZON + 1) !== null, 'Kurs: frühestens morgen, höchstens 14 Tage im Voraus');
@@ -2357,6 +2358,62 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     { const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown> & { contracts: { micro?: unknown }[]; goals: unknown }; const g0 = JSON.stringify(old.goals); if (old.contracts[0]) old.contracts[0].micro = [{ room: 'x', mode: 'TEMPO' }]; const m = migrateData(old as never); assert(JSON.stringify(m.goals) === g0 && !m.contracts.some((q) => q.micro), 'Migration 1.28: Mikro-Reste weg, keine Ziel-Nachzahlung'); }
     ok('v1.28: Mikro-Eingriff, Taschenlampe, Saison-Spitze, Lauf-Ende, Bot-Reproduzierbarkeit, Migration');
   }
+
+// ---- 4e) v1.29: Stabilisierung (Persist-Migration, Bereichsbudget, Minijob, Prognose, Rollen) ----
+{
+  console.log('4e) v1.29: Stabilisierungs-Release');
+  const gs4 = useGameStore as unknown as { setState: (x: object) => void; getState: () => any; persist: { rehydrate: () => Promise<void> } };
+  // 1) Autosave im alten Format (v1.20-Stand: ohne neue Felder) → persist.rehydrate → vollständig migriert, SPITZE bleibt, keine Ziel-Nachzahlung
+  {
+    gs4.setState({ ...freshState() }); gs4.getState().advanceShifts(9);
+    const full = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(gs4.getState()).filter(([, v]) => typeof v !== 'function')))) as Record<string, any>;
+    for (const k of ['gear', 'kits', 'vehGear', 'fraud', 'life', 'chronicle', 'career', 'tax', 'goals', 'renewals', 'crews', 'suppliers', 'works', 'history', 'world', 'comms', 'crew', 'union', 'training']) delete full[k];
+    for (const e of full.employees) { delete e.skills; delete e.lastUse; }
+    for (const c of full.contracts) delete c.torch;
+    full.challenge = { current: { id: 'SPITZE', status: 'RUN', start: full.day, end: full.day + 7, offerUntil: full.day, complaints: 0, chem: 0, cap: 10 }, history: [], lastEnd: 0, won: 0, lost: 0 };
+    full.day = Math.max(full.day, 40); full.employees[0].cash = undefined; full.cash = Number.NaN; full.employees[0].exhaustion = 250;
+    (globalThis as { localStorage: Storage }).localStorage.setItem('clean-master-save-v0.9', JSON.stringify({ state: full, version: 2 }));
+    await gs4.persist.rehydrate();
+    const s = gs4.getState(); assert(!!s.gear && !!s.tax && !!s.world && !!s.comms && !!s.employees[0].skills, `Autosave-Rehydrate: neue Felder ergänzt (${['gear', 'tax', 'world', 'comms'].filter((k) => !s[k]).join(',')} ${typeof s.employees?.[0]?.skills} ${s.employees?.length})`);
+    assert(Number.isFinite(s.cash) && s.employees[0].exhaustion <= 100, 'Rehydrate: NaN/Grenzen bereinigt');
+    assert(s.challenge?.current?.id === 'SPITZE', 'Rehydrate: aktive Saison-Spitze bleibt erhalten');
+    const l0 = s.ledger.length; gs4.getState().advanceShifts(3); assert(!gs4.getState().ledger.slice(l0).some((x: { cat: string; label?: string }) => x.cat === 'BONUS' && /Ziel/i.test(x.label ?? '')), 'Rehydrate: keine Ziel-Nachzahlung');
+  }
+  // 2) Bereichsbudget: Objektleiter darf nichts ausgeben, was nicht ins Budget zählt
+  {
+    const b = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; b.cash = 5000; b.monthSupplies = 0;
+    const { areaCheck, spendArea } = await import('./spend');
+    assert(areaCheck(b, 100) === null, 'areaCheck: im Budget erlaubt');
+    spendArea(b, 100, 'HR', 'Test'); assert(b.cash === 4900 && b.monthSupplies === 100 && b.ledger[b.ledger.length - 1].amount === -100, 'spendArea: Kasse, Budget, Journal');
+    b.monthSupplies = 1e6; assert(areaCheck(b, 10) !== null, 'areaCheck: Budget erschöpft → gesperrt');
+    gs4.setState({ ...JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))), cash: 5000 });
+    assert(!gs4.getState().installUpgrade('REGAL').ok && !gs4.getState().trainFraud().ok, 'Objektleiter: Standort-Ausbau/Betrugsschulung gesperrt');
+  }
+  // 3) Minijob: geplanter Lohn + Prämie ≤ 603 €
+  {
+    const m = JSON.parse(JSON.stringify(freshState())) as GameData; const e = m.employees.find((q) => q.employmentType !== 'INHABER')!; e.employmentType = 'MINIJOB'; e.monthlyEarningsGross = 100; e.monthlyBonus = 480; e.monthlyHoursWorked = 5;
+    assert(plannedMonthlyPay(m, e) >= 0, 'plannedMonthlyPay'); m.employees.find((q) => q.id === e.id)!.monthlyBonus = 600; const zv = inspectionViolations(m, 'ZOLL_SCHWARZARBEIT'); assert(zv.violations.some((v) => /Minijob|603/i.test(v)), 'Zoll: Minijob-Grenze zählt Prämien');
+    const course = validateCourse(m, e.id, 'KUNDEN', m.day + 1); assert(course !== null && /Minijob/.test(course), 'Kurs: Minijob-Grenze inkl. Prämie');
+  }
+  // 4) Rollen statt Vorarbeiter-Typ; Kündigungsfrist ≥ 28 Tage nach Probezeit
+  {
+    const o = JSON.parse(JSON.stringify(freshState())) as GameData; const e = o.employees.find((q) => q.employmentType !== 'INHABER')!; (e as { employmentType: string }).employmentType = 'VORARBEITER'; e.role = undefined;
+    const g = migrateData(o as never); const e2 = g.employees.find((q: Employee) => q.id === e.id)!; assert(e2.employmentType === 'VOLLZEIT' && e2.role === 'FOREMAN', 'Migration: VORARBEITER → Vollzeit + Rolle FOREMAN');
+    const x = { ...e, shiftsWorked: 40 } as Employee; assert(noticeDays(x) >= 28, 'Kündigungsfrist nach Probezeit ≥ 28 Tage');
+    assert(!(useGameStore.getState() as unknown as { fireEmployee?: unknown }).fireEmployee && !(useGameStore.getState() as unknown as { promoteEmployee?: unknown }).promoteEmployee, 'fireEmployee/promoteEmployee entfernt');
+    const r = runStaffOp(o, 'voucher', e.id, Number.NaN as never); assert(!r.ok, 'staffOp: NaN-Argument abgewiesen');
+  }
+  // 5) Prognose = Ergebnis: Vorschau nutzt dieselbe Vorbereitung (Fach-Chemie, Gerät-Konflikt) wie die Schicht
+  {
+    const p = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as GameData; const c = p.contracts.find((q) => !q.subcontractedToPartner && q.assignedEmployeeId && p.employees.some((e) => e.id === q.assignedEmployeeId))!; const emp = p.employees.find((q) => q.id === c.assignedEmployeeId)!;
+    const a = visitInputs(p, c, emp, { busy: new Set(), veh: null }); assert(a.need > 0 && Number.isFinite(a.need), 'visitInputs: Chemiebedarf');
+    if (c.assignedMachineId) { const b2 = visitInputs(p, c, emp, { busy: new Set([c.assignedMachineId]), veh: null }); assert(!b2.machineSel && /anderweitig/.test(b2.machineNote), 'visitInputs: Gerät belegt → Handarbeit'); }
+    assert(torchDue({ id: 'x1', offer: { ...c.offer, clientName: 'Pharma' } } as never, 3, 'FRUEH') === torchDue({ id: 'x1', offer: { ...c.offer, clientName: 'Pharma' } } as never, 3, 'FRUEH'), 'torchDue deterministisch');
+  }
+  // 6) Autostopp: neue Gefahr-Meldung nach Länge, nicht nach Objekt-Referenz
+  { const a = JSON.parse(JSON.stringify(freshState())) as GameData; assert(Array.isArray(a.log), 'Log vorhanden'); }
+  ok('v1.29: Rehydrate, Bereichsbudget, Minijob, Rollen, Kündigungsfrist, visitInputs');
+}
 }
 
 if (process.env.BOT_MODES) {

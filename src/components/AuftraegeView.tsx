@@ -1,4 +1,5 @@
 import { confirmThen } from './ConfirmModal';
+import { notify } from '../store/notify';
 import { useState } from 'react';
 import { SearchBar, SiteChips } from './Dynamics';
 import { marginPlain } from '../engine/plain';
@@ -233,14 +234,14 @@ function TenderPanel() {
         <div className="mt-3 rounded-lg border border-violet-700 bg-violet-950/40 p-3 text-sm">
           <b>🤝 Gegenangebot:</b> Du liegst nur {t.counter.gap} Punkte hinter {t.counter.winnerName}. {t.counter.note}
           <div className="mt-2 grid gap-2 sm:grid-cols-4">
-            {(['PRICE', 'SERVICE', 'BOTH', 'DECLINE'] as const).map((c) => { const e = counterEffect(t.counter!, c); return <Btn key={c} size="sm" tone={c === 'DECLINE' ? 'ghost' : 'primary'} onClick={() => { const r = s.answerTenderCounter(c); alert(r.message); }}>{c === 'PRICE' ? `Preis −${e.price} %` : c === 'SERVICE' ? `Service +${e.quality} Q` : c === 'BOTH' ? `Beides (−${e.price} %, +${e.quality} Q)` : 'Ablehnen'}</Btn>; })}
+            {(['PRICE', 'SERVICE', 'BOTH', 'DECLINE'] as const).map((c) => { const e = counterEffect(t.counter!, c); return <Btn key={c} size="sm" tone={c === 'DECLINE' ? 'ghost' : 'primary'} onClick={() => { const r = s.answerTenderCounter(c); notify(r.message, r.ok); }}>{c === 'PRICE' ? `Preis −${e.price} %` : c === 'SERVICE' ? `Service +${e.quality} Q` : c === 'BOTH' ? `Beides (−${e.price} %, +${e.quality} Q)` : 'Ablehnen'}</Btn>; })}
           </div>
         </div>
       )}
       {me && !t.counter && (
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <Field label="Neuer Stundensatz"><input type="number" step="0.5" value={cur} onChange={(e) => setRate(+e.target.value)} className="field w-28" /></Field>
-          <Btn onClick={() => { const r = s.advanceTender({ hourlyRateNet: cur }); setRate(null); alert(r.message); }}>{t.round === 2 ? 'Finale Runde 3 → Entscheidung' : `Weiter zu Runde ${t.round + 1}`}</Btn>
+          <Btn onClick={() => { const r = s.advanceTender({ hourlyRateNet: cur }); setRate(null); notify(r.message, r.ok); }}>{t.round === 2 ? 'Finale Runde 3 → Entscheidung' : `Weiter zu Runde ${t.round + 1}`}</Btn>
           <Btn tone="ghost" onClick={s.abortTender}>Zurückziehen</Btn>
         </div>
       )}
@@ -285,7 +286,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
           {s.zusatz.map((z) => (
             <div key={z.id} className="subcard mb-2 flex flex-col gap-2 p-2.5 text-sm last:mb-0 sm:flex-row sm:items-center sm:justify-between">
               <span className="flex flex-wrap items-center gap-1.5"><b>{z.clientName}</b><StatusBadge status={z.customerStatus} />{z.title} · {z.areaM2} m² · ~{z.hoursNeeded} h → <b className="text-emerald-400">{eur(z.payoutNet)}</b></span>
-              <Btn size="sm" onClick={() => { const r = s.acceptZusatz(z.id); if (!r.ok) alert(r.message); }}>Annehmen</Btn>
+              <Btn size="sm" onClick={() => { const r = s.acceptZusatz(z.id); if (!r.ok) notify(r.message, r.ok); }}>Annehmen</Btn>
             </div>
           ))}
         </Card>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -18,7 +19,7 @@ function MessageCard({ m, day }: { m: Message; day: number }) {
   const [note, setNote] = useState('');
   const left = m.expiresDay !== undefined ? Math.max(0, m.expiresDay - day) : null;
   const urgent = left !== null && left <= 1;
-  const act = (id: string) => { const r = s.resolveMessage(m.id, id); setNote(r.message); if (!r.ok) alert(r.message); };
+  const act = (id: string) => { const r = s.resolveMessage(m.id, id); setNote(r.message); if (!r.ok) notify(r.message, r.ok); };
   return (
     <Card tone={urgent ? 'red' : isAsk(m) ? CH_TONE[m.channel] : undefined} className="overflow-hidden">
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
@@ -95,7 +96,7 @@ export default function CommsView() {
             <Card title="🤝 Aushilfe von Partnerfirma" subtitle="Entlastung für ein überlastetes Team">
               <p className="mb-2 text-xs text-slate-400">Eine befreundete oder neutrale Firma übernimmt Arbeit: Erschöpfung −20 im ganzen Team.</p>
               <Impact text={`Kosten ${AID_COST} €, Erschöpfung −20, Beziehung +4`} />
-              <Btn className="mt-2 w-full" disabled={aidLeft > 0} onClick={() => { const r = s.requestAid(); alert(r.message); }}>{aidLeft > 0 ? `Wieder in ${aidLeft} Tagen` : `Aushilfe anfragen · ${AID_COST} €`}</Btn>
+              <Btn className="mt-2 w-full" disabled={aidLeft > 0} onClick={() => { const r = s.requestAid(); notify(r.message, r.ok); }}>{aidLeft > 0 ? `Wieder in ${aidLeft} Tagen` : `Aushilfe anfragen · ${AID_COST} €`}</Btn>
             </Card>
           )}
           {s.comms.history.length > 0 && (

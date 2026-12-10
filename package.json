@@ -1,14 +1,15 @@
 {
   "name": "clean-master",
   "private": true,
-  "version": "1.28.0",
+  "version": "1.29.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test:bot": "esbuild src/engine/botTest.ts --bundle --platform=node --format=esm --outfile=.bot/bot.mjs --log-level=error && node .bot/bot.mjs",
-    "verify": "tsc && vite build && npm run test:bot"
+    "verify": "tsc && vite build && npm run test:bot",
+    "test:fuzz": "esbuild src/engine/fuzzTest.ts --bundle --platform=node --format=esm --outfile=.fuzz/fuzz.mjs --log-level=error && node .fuzz/fuzz.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

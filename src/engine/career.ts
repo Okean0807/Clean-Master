@@ -87,4 +87,3 @@ export function careerTick(s: GameData, r: Rng): void {
     }
   }
 }
-export const raiseWishes = (s: Pick<GameData, 'employees'>): Employee[] => s.employees.filter((e) => e.raiseWish);

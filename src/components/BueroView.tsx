@@ -1,12 +1,14 @@
 import { HQ_PREMISES, HQ_UPGRADES, OFFICE_STAFF_CANDIDATES } from '../data/catalog';
+import { notify } from '../store/notify';
 import type { HqUpgradeId } from '../types/game';
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/useGameStore';
 import { Badge, Btn, Card, PageHeader, eur } from './ui';
 
-const say = (r: { ok: boolean; message: string }) => { if (!r.ok) alert(r.message); };
+const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 
 export default function BueroView({ part }: { part: 'hq' | 'admin' }) {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ dismissOffice: x.dismissOffice, hireOffice: x.hireOffice, hq: x.hq, installUpgrade: x.installUpgrade, marketing: x.marketing, officeStaff: x.officeStaff, toggleMarketing: x.toggleMarketing })));
   const pc = !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC');
   return (
     <div>

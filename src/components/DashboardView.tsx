@@ -1,4 +1,5 @@
 import { ModeCard } from './ModeCard';
+import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
 import { requestAdvance } from './StartGuard';
 import GoalsCard from './GoalsCard';
@@ -35,7 +36,7 @@ export default function DashboardView() {
       <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => requestAdvance(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
       <Btn onClick={() => requestAdvance(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
       <Btn onClick={() => requestAdvance(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
-      <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
+      <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) notify(r.message, r.ok); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
     </div>
   );
 
@@ -81,12 +82,7 @@ export default function DashboardView() {
             </div>
           ))}
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => requestAdvance(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
-          <Btn onClick={() => requestAdvance(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
-          <Btn onClick={() => requestAdvance(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
-          <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) alert(r.message); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
-        </div>
+        <div className="mt-3">{controls}</div>
         <p className="mt-2 text-[0.6875rem] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>
       </Card>}
 
@@ -110,7 +106,7 @@ export default function DashboardView() {
         </div> : <div className="lg:col-span-2"><details className="card p-3 text-sm"><summary className="cursor-pointer">Mehr Kennzahlen anzeigen</summary><div className="mt-2 grid grid-cols-2 gap-2"><Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} /><Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} /></div></details></div>}
 
         <Card title="Ereignisprotokoll" className="h-fit">
-          <ul className="max-h-[60vh] space-y-1.5 overflow-y-auto pr-1 text-[0.8125rem] leading-snug">
+          <ul className="space-y-1.5 md:max-h-[60vh] md:overflow-y-auto md:pr-1 text-[0.8125rem] leading-snug">
             {s.log.map((l, i) => <li key={i} className={LOGCOLOR[l.type]}><span className="mr-1 text-slate-600">T{l.day + 1}</span>{l.text}</li>)}
           </ul>
         </Card>

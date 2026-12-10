@@ -38,7 +38,6 @@ export const initialSuppliers = (): SupplierState => ({
   firms: FIRMS0.map((f, i) => ({ ...f, innovation: 10 + i * 6, health: 70, since: 0 })), priceIdx: {}, shortage: {}, releases: [], machines: [], chemGen: {}, exclusive: null, news: [], lastDeal: -99,
 });
 export const suppliersOf = (s: Pick<GameData, 'suppliers'>): SupplierState => s.suppliers ?? initialSuppliers();
-export const firmOfBrand = (s: Pick<GameData, 'suppliers'>, brandOrMachineBrand: string) => suppliersOf(s).firms.find((f) => f.brands.includes(brandOrMachineBrand));
 const MACHINE_BASE_BRAND = (m: MachineItem) => m.brand as string;
 
 export const chemGenOf = (s: Pick<GameData, 'suppliers'>, brandId: string) => suppliersOf(s).chemGen[brandId] ?? 0;
@@ -129,10 +128,6 @@ export function resolveSupplier(s: GameData, m: Message, action: string): { ok: 
   return { ok: true, message: 'Abgelehnt – du kaufst weiter frei ein.' };
 }
 
-/** Einkauf buchen (Kopie-Zustand). Gibt Fehler oder Kosten zurück. */
-export function chargePurchase(s: GameData, cost: number, label: string, cat: 'CHEMICALS' | 'MACHINES'): boolean {
-  if (s.cash < cost) return false; s.cash -= cost; s.monthSupplies += cat === 'CHEMICALS' ? cost : 0; book(s, cat, -cost, label); return true;
-}
 
 // ---------- v1.12: Mengenrabatt & Lagerkapazität (Chemie) ----------
 export const BULK_TIERS = [{ packs: 3, pct: 0.04 }, { packs: 6, pct: 0.08 }, { packs: 10, pct: 0.12 }, { packs: 20, pct: 0.16 }] as const;

@@ -239,11 +239,6 @@ export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, gl
   for (const c of colors) { const p = bestIn(g, 'CLOTH', c); if (p) wearOne(p, c); }
   return used;
 }
-export const lowStock = (s: GameData): { name: string; left: number }[] => {
-  const g = gearOf(s); const out: { name: string; left: number }[] = [];
-  for (const cat of ['MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'LADDER', 'PSA'] as GearCat[]) { const p = bestIn(g, cat); if (p) { const n = g.stock[p.id] ?? 0; if (n <= 1 && (g.wear[p.id] ?? 0) > 0.6) out.push({ name: p.name, left: n }); } }
-  return out;
-};
 /** Stage 1: Basis-Ansicht – nur die Produkte des Allrounders, ohne Markennamen/Kennwerte. */
 export const basicProducts = (s: GameData) => gearOf(s).products.filter((p) => p.firm === 'f_pro' && !p.innovation);
 

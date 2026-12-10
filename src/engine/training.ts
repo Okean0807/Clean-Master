@@ -9,7 +9,7 @@ import type { GameData } from '../types/state';
 import { book } from './ledger';
 import { cloneData } from './clone';
 import { postMessage } from './commsCore';
-import { MINIJOB_LIMIT } from './tenderEngine';
+import { MINIJOB_LIMIT, plannedMonthlyPay } from './tenderEngine';
 import { clamp, uid, type Rng } from './rng';
 import { gainXp, revealApt, COURSE_SKILL, COURSE_XP } from './skills';
 
@@ -87,7 +87,7 @@ export function validateCourse(s: GameData, empId: string, courseId: CourseId, s
   if (startDay > s.day + TRAIN_HORIZON) return `Nur bis ${TRAIN_HORIZON} Tage im Voraus buchbar.`;
   if (overlaps(s, empId, startDay, c.days)) return 'Zu diesem Zeitraum läuft schon ein Kurs.';
   if (s.cash < c.cost) return 'Nicht genug Geld für die Kursgebühr.';
-  if (e.employmentType === 'MINIJOB' && e.monthlyEarningsGross + c.days * TRAIN_HOURS_PER_DAY * e.hourlyGross > MINIJOB_LIMIT) return `Minijob-Grenze (${MINIJOB_LIMIT} €) würde durch die bezahlten Kursstunden überschritten.`;
+  if (e.employmentType === 'MINIJOB' && Math.max(e.monthlyEarningsGross, plannedMonthlyPay(s, e)) + (e.monthlyBonus ?? 0) + c.days * TRAIN_HOURS_PER_DAY * e.hourlyGross > MINIJOB_LIMIT) return `Minijob-Grenze (${MINIJOB_LIMIT} €) würde durch die bezahlten Kursstunden überschritten.`;
   return null;
 }
 

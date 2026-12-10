@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
 import { COURSE_LIST, CERT_LABEL, TRAIN_HOURS_PER_DAY, courseAdvice, hasCert, trainingConflicts, validateCourse, bestStart, type Course } from '../engine/training';
 import { Avatar } from './Visuals';
@@ -28,7 +29,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
             <Btn size="sm" tone="ghost" disabled={offset >= 6} onClick={() => setOffset(offset + 1)} aria-label="Später">▶</Btn>
           </div>
           {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {clash.length} Einsatz/Einsätze fallen in die Kurszeit: {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. Vorher neu besetzen!</div>}
-          <Btn className="w-full" disabled={!!err} onClick={() => { const r = s.bookCourse(empId, c.id, start); alert(r.message); }}>🎓 Buchen · {eur(c.cost)}</Btn>
+          <Btn className="w-full" disabled={!!err} onClick={() => { const r = s.bookCourse(empId, c.id, start); notify(r.message, r.ok); }}>🎓 Buchen · {eur(c.cost)}</Btn>
           {err && emp && <div className="mt-1 text-xs text-slate-500">{err}</div>}
         </>
       )}
@@ -68,7 +69,7 @@ export default function WeiterbildungView() {
                   <li key={t.id} className="subcard p-2 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-1"><b>{c.icon} {c.label}</b><Badge tone={running ? 'amber' : 'violet'}>{running ? 'läuft' : 'gebucht'}</Badge></div>
                     <div className="text-xs text-slate-400">{e?.name} · Tag {t.startDay + 1}–{t.endDay + 1}</div>
-                    {!running && <div className="mt-1 flex items-center justify-between gap-2"><Impact text="Storno −50 % Gebühr" /><Btn size="sm" tone="ghost" onClick={() => { const r = s.cancelCourse(t.id); alert(r.message); }}>Stornieren</Btn></div>}
+                    {!running && <div className="mt-1 flex items-center justify-between gap-2"><Impact text="Storno −50 % Gebühr" /><Btn size="sm" tone="ghost" onClick={() => { const r = s.cancelCourse(t.id); notify(r.message, r.ok); }}>Stornieren</Btn></div>}
                   </li>
                 );
               })}

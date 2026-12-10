@@ -48,7 +48,6 @@ export function dealerStock(day: number): DealerOffer[] {
   });
   return out;
 }
-export const findDealerOffer = (day: number, id: string) => dealerStock(day).find((o) => o.id === id);
 
 export const resaleValue = (v: FleetVehicle, day: number): number => {
   if (v.acquisitionType === 'LEASE') return 0;
@@ -117,4 +116,3 @@ export function loadPlan(s: Pick<GameData, 'fleet' | 'crews' | 'employees' | 'ma
     return { vehicle: v, crew: crewOfVehicle(s, v.id) ?? null, stops: list.length, usedSlots: usedS, usedKg: Math.round(usedK), cap, overloaded: usedK > cap.kg || usedS > cap.slots, kgOver: Math.max(0, Math.round(usedK - cap.kg)) };
   });
 }
-export const driverBackpack = (s: Pick<GameData, 'employees'>, c: FleetCrew) => { const e = s.employees.find((x) => x.id === (c.driverId ?? c.memberIds[0])); return e ? backpackCap(e) : null; };

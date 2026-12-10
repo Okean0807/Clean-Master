@@ -1,4 +1,5 @@
 import { confirmThen } from './ConfirmModal';
+import { notify } from '../store/notify';
 import { acquireInfo } from '../engine/acquire';
 import { useUiStore } from '../store/useUiStore';
 import { liveCompetitors } from '../engine/competitors';
@@ -71,7 +72,7 @@ export default function MarktView() {
               <div className="mt-2 flex flex-wrap justify-between gap-1 text-xs text-slate-400"><span>Gewinn {eur(f.monthlyProfit)}/Monat</span><span>{f.contractsCount} Objekte</span><span>{f.canActAsSubcontractor ? `Sub-Abzug ${owned ? 10 : f.subcontractorCutPercent} %` : 'kein Subunternehmer'}</span></div>
               {!owned && !f.acquiredBy && (
                 <div className="mt-3">
-                  <Btn className="w-full" disabled={!chk.ok} onClick={() => { const r = s.buyFirm(f.id); if (!r.ok) alert(r.message); }}>Übernehmen · {eur(f.buyoutPrice)}</Btn>
+                  <Btn className="w-full" disabled={!chk.ok} onClick={() => { const r = s.buyFirm(f.id); if (!r.ok) notify(r.message, r.ok); }}>Übernehmen · {eur(f.buyoutPrice)}</Btn>
                   {!chk.ok && <div className="mt-1 text-xs text-slate-500">{chk.reason}</div>}
                   {chk.ok && <div className="mt-1 text-xs text-slate-500">Rendite ≈ {Math.round(((f.monthlyProfit * 0.5 * 12) / f.buyoutPrice) * 100)} % pro Jahr</div>}
                 </div>

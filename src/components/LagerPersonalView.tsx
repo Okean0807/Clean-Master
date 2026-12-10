@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { notify } from '../store/notify';
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/useGameStore';
 import { NEGATIVE_TRAITS, TRAIT_LABEL } from '../engine/applicantGenerator';
 import { Bar, Badge, Btn, Card, Empty, PageHeader, Term, eur, pct } from './ui';
@@ -15,7 +17,7 @@ const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfa
 const TYPE_LABEL: Record<EmploymentType, string> = { INHABER: 'Inhaber', MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: '★ Vorarbeiter' };
 
 export default function LagerPersonalView() {
-  const s = useGameStore();
+  const s = useGameStore(useShallow((x) => ({ applicants: x.applicants, day: x.day, employees: x.employees, hireApplicant: x.hireApplicant, rejectApplicant: x.rejectApplicant, world: x.world })));
   const [types, setTypes] = useState<Record<string, Exclude<EmploymentType, 'INHABER' | 'VORARBEITER'>>>({});
   const crew = s.employees;
   return (
@@ -59,7 +61,7 @@ export default function LagerPersonalView() {
                       <option value="TEILZEIT">Teilzeit – {ECON.guaranteedHours.TEILZEIT} h/Monat garantiert</option>
                       <option value="VOLLZEIT">Vollzeit – {ECON.guaranteedHours.VOLLZEIT} h/Monat garantiert</option>
                     </select>
-                    <Btn onClick={() => { const r = s.hireApplicant(a.id, types[a.id]); if (!r.ok) alert(r.message); }}>Einstellen</Btn>
+                    <Btn onClick={() => { const r = s.hireApplicant(a.id, types[a.id]); if (!r.ok) notify(r.message, r.ok); }}>Einstellen</Btn>
                     <Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn>
                   </div>
                   <div className="mt-1 text-[0.6875rem] text-slate-500">💶 ≈ {eur(a.desiredHourlyGross * ECON.guaranteedHours[t] * (t === 'MINIJOB' ? 0 : 1 + ECON.socialRate + ECON.leaveRate))} Fixkosten/Monat durch Garantiestunden</div>

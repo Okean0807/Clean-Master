@@ -1,3 +1,4 @@
+import { askConfirm } from './ConfirmModal';
 import { useRef, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -23,22 +24,22 @@ export default function SavesDialog() {
   const say = (ok: boolean, text: string) => setMsg({ ok, text });
 
   const rows: { id: SlotId; label: string; slot: SaveSlot | null }[] = [{ id: 'auto', label: '⟳ Autosave', slot: files.auto }, ...files.slots.map((slot, i) => ({ id: i as SlotId, label: `Slot ${i + 1}`, slot }))];
-  const save = (id: SlotId, has: boolean) => {
-    if (has && !confirm(`${id === 'auto' ? 'Autosave' : `Slot ${(id as number) + 1}`} überschreiben?`)) return;
+  const save = async (id: SlotId, has: boolean) => {
+    if (has && !(await askConfirm({ title: `${id === 'auto' ? 'Autosave' : `Slot ${(id as number) + 1}`} überschreiben?`, danger: true, okLabel: 'Überschreiben' }))) return;
     const r = saveToSlot(id, dataOf(useGameStore.getState())); refresh(); say(r.ok, r.ok ? 'Gespeichert.' : r.error ?? 'Fehler');
   };
-  const load = (id: SlotId) => {
-    if (hasGame && !confirm('Aktuelles Spiel durch diesen Spielstand ersetzen? Nicht gespeicherter Fortschritt geht verloren.')) return;
+  const load = async (id: SlotId) => {
+    if (hasGame && !(await askConfirm({ title: 'Aktuelles Spiel ersetzen?', lines: ['Nicht gespeicherter Fortschritt geht verloren.'], danger: true, okLabel: 'Laden' }))) return;
     const r = loadSlot(id); say(r.ok, r.ok ? 'Geladen.' : r.error ?? 'Fehler'); if (r.ok) setDialog(null);
   };
-  const del = (id: SlotId) => { if (confirm('Spielstand endgültig löschen?')) { deleteSlot(id); refresh(); say(true, 'Gelöscht.'); } };
+  const del = async (id: SlotId) => { if (await askConfirm({ title: 'Spielstand endgültig löschen?', danger: true, okLabel: 'Löschen' })) { deleteSlot(id); refresh(); say(true, 'Gelöscht.'); } };
   const exportSlot = (slot: SaveSlot) => download(`clean-master_${slot.meta.company.replace(/[^\p{L}\p{N}]+/gu, '-')}_tag${slot.meta.day}.json`, JSON.stringify({ format: 'clean-master-save', version: slot.meta.version, meta: slot.meta, data: slot.data }, null, 1));
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     const res = parseImport(await f.text());
     if (!res.ok) { say(false, res.error); return; }
     if (importTarget === 'play') {
-      if (hasGame && !confirm(`Importierten Spielstand „${res.slot.meta.company}“ (Tag ${res.slot.meta.day}) laden und das aktuelle Spiel ersetzen?`)) return;
+      if (hasGame && !(await askConfirm({ title: `Importierten Spielstand „${res.slot.meta.company}“ (Tag ${res.slot.meta.day}) laden?`, lines: ['Das aktuelle Spiel wird ersetzt.'], danger: true, okLabel: 'Laden' }))) return;
       const r = loadData(res.slot.data); say(r.ok, r.ok ? `„${res.slot.meta.company}“ geladen.` : r.error ?? 'Fehler'); if (r.ok) setDialog(null);
     } else {
       const cur = readSlots(); if (importTarget === 'auto') cur.auto = res.slot; else cur.slots[importTarget] = res.slot;

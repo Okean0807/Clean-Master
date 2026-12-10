@@ -129,4 +129,3 @@ function mk(s: GameData, c: ActiveContract): Renewal {
   }
   return { id: uid('ren'), contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, createdDay: s.day, expiresDay: c.endDay ?? s.day, baseRate: t.baseRate, oldBase: baseRateOf(c), termDays: RENEW.termDays, options: optionsOf(c), reason: t.reason, rivalRate: t.rivalRate };
 }
-export const botRenewal = (s: GameData, c: ActiveContract, ren: Renewal): RenewalAction => (renewalQuote(s, c, { baseRate: ren.baseRate, termDays: ren.termDays, options: ren.options }).margin > 0 ? 'ACCEPT' : 'DECLINE');
