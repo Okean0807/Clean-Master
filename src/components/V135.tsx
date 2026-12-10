@@ -33,9 +33,10 @@ export function RepPair({ s }: { s: GameData }) {
 /** Büropersonal (Disposition / Buchhaltung / Vertrieb) mit Wirkung und Monatsgehalt. */
 export function BackofficeCard() {
   const t = useT(); const s = useGameStore((x) => x as GameData); const hire = useGameStore((x) => x.hireOffice); const dismiss = useGameStore((x) => x.dismissOffice);
-  const roles = backRoles(s); const staff = s.officeStaff ?? []; const monthly = staff.reduce((a, o) => a + o.monthlySalaryGross, 0);
+  const pc = !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC'); const roles = backRoles(s); const staff = s.officeStaff ?? []; const monthly = staff.reduce((a, o) => a + o.monthlySalaryGross, 0);
   return (
     <Card title={`🗂 ${t('Backoffice')}`} subtitle={t('Disposition, Buchhaltung und Vertrieb – Gehälter stehen in der Monats-GuV.')} right={<Badge tone="slate">{eur(monthly)}/{t('Monat')}</Badge>}>
+      {!pc && <p className="mb-2 text-xs text-amber-300" data-testid="back-nopc">🖥 {t('Büro-PC fehlt (Stadtplan → Standort-Module).')}</p>}
       <div className="grid gap-2 sm:grid-cols-3" data-testid="backoffice">
         {(Object.keys(BACK_INFO) as BackRole[]).map((r) => {
           const info = BACK_INFO[r]; const mine = staff.filter((o) => o.role === r); const cands = OFFICE_STAFF_CANDIDATES.filter((c) => c.role === r && !staff.some((o) => o.id === c.id));
@@ -44,7 +45,7 @@ export function BackofficeCard() {
               <div className="flex items-center justify-between"><b>{info.icon} {t(info.label)}</b><Badge tone={roles[r] ? 'green' : 'slate'}>{roles[r] ? t('aktiv') : t('leer')}</Badge></div>
               <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-300">{backofficeLines(s, r).map((l) => <li key={l}>{t(l)}</li>)}</ul>
               {mine.map((o) => <div key={o.id} className="flex items-center justify-between text-xs"><span>{o.name} · {eur(o.monthlySalaryGross)}</span><Btn size="sm" tone="ghost" onClick={() => dismiss(o.id)}>{t('Entlassen')}</Btn></div>)}
-              {cands[0] && <Btn size="sm" onClick={() => say(hire(cands[0].id))} data-testid={`hire-${r}`}>{t('Einstellen')}: {cands[0].name} ({eur(cands[0].monthlySalaryGross)})</Btn>}
+              {cands[0] && <Btn size="sm" disabled={!pc} title={pc ? undefined : t('Büro-PC fehlt (Stadtplan → Standort-Module).')} onClick={() => say(hire(cands[0].id))} data-testid={`hire-${r}`}>{t('Einstellen')}: {cands[0].name} ({eur(cands[0].monthlySalaryGross)})</Btn>}
             </div>
           );
         })}
@@ -131,8 +132,8 @@ function BranchCard({ id }: { id: string }) {
   const b = germanyOf(s).branches.find((x) => x.id === id); if (!b) return <Empty>{t('Filiale nicht gefunden.')}</Empty>;
   const city = cityOf(b.cityId)!; const p = branchPreview(s, b);
   return (
-    <Card title={`🏙 ${t('Filiale')} ${city.name}`} subtitle={city.blurb} data-testid="branch-card" right={<Badge tone={p.profit >= 0 ? 'green' : 'amber'}>{eur(p.profit)} / {t('Monat')}</Badge>}>
-      <div className="space-y-2 text-sm" data-testid={`branch-${b.cityId}`}>
+    <Card title={`🏙 ${t('Filiale')} ${city.name}`} subtitle={city.blurb} right={<Badge tone={p.profit >= 0 ? 'green' : 'amber'}>{eur(p.profit)} / {t('Monat')}</Badge>}>
+      <div className="space-y-2 text-sm" data-testid="branch-card" data-city={b.cityId}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="subcard">{t('Umsatz')}<b className="block">{eur(p.revenue)}</b></div><div className="subcard">{t('Kosten')}<b className="block">{eur(p.cost)}</b></div><div className="subcard">{t('Auslastung')}<b className="block">{p.utilization} %</b></div><div className="subcard">{t('Kräfte')}<b className="block">{b.staff} / {BRANCH.maxStaff}</b></div></div>
         <Bar value={p.utilization} tone={pct(p.utilization, 60, 40)} label={t('Kapazität {c} h · Nachfrage {d} h', { c: p.capacity, d: p.demand })} />
         <div className="flex gap-2"><Btn size="sm" onClick={() => say(hire(b.id))} data-testid="branch-hire">{t('Kraft einstellen')} (+{eur(BRANCH.staffCost)})</Btn><Btn size="sm" tone="danger" onClick={() => say(close(b.id))} data-testid="branch-close">{t('Filiale schließen')}</Btn></div>

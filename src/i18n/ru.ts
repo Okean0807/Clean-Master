@@ -119,4 +119,5 @@ export const RU: Record<string, string> = {
   'Filiale schließen': 'Закрыть филиал',
   'Vereinfachtes Filial-Modell: Nachfrage aus Marktgröße und Reputation, Verbuchung am Tag 15 jedes Monats.': 'Упрощённая модель филиала: спрос зависит от размера рынка и репутации, проводка на 15-й день каждого месяца.',
   'Hauptnavigation': 'Главная навигация',
+  'Büro-PC fehlt (Stadtplan → Standort-Module).': 'Нет офисного ПК (План города → модули офиса).',
 };
