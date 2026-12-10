@@ -6,6 +6,7 @@ import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
 import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupply, cancelSupply, resolveRecall as resolveRecallEngine, type RecallChoice } from '../engine/gear';
 import { applyReorder as applyLiveReorder } from '../engine/liveOrder';
+import { applyMicroAct, type MicroMode } from '../engine/micro';
 import { assignKit as assignKitEngine, newKit } from '../engine/kits';
 import { setVehGear as setVehGearEngine, fillVehGear as fillVehGearEngine, type VehKind } from '../engine/vehGear';
 import type { ClothColor } from '../types/game';
@@ -168,6 +169,7 @@ interface GameActions {
   setProtocol: (contractId: string, p: ProtocolId) => ActionResult;
   setRoomOrder: (contractId: string, order: string[] | null) => ActionResult;
   liveReorder: (contractId: string, done: number, remaining: string[]) => ActionResult; // v1.21
+  microAct: (contractId: string, room: string, mode: MicroMode | null, done: number) => ActionResult; // v1.28
   liveReset: (contractId: string) => ActionResult;
   setClothPlan: (contractId: string, plan: 'WASCHEN' | 'NACHKAUFEN' | null) => ActionResult;
   answerRenewal: (renId: string, action: RenewalAction, counter?: RenewalCounter) => ActionResult;
@@ -624,6 +626,10 @@ export const useGameStore = create<GameStore>()(
       liveReorder: (contractId, done, remaining) => {
         const d = cloneData(get() as GameData); const c = d.contracts.find((x) => x.id === contractId); if (!c) return fail('Vertrag nicht gefunden.');
         const res = applyLiveReorder(c, done, remaining); if (!res.ok) return fail(res.message); set({ contracts: d.contracts }); return ok(res.message);
+      },
+      microAct: (contractId, room, mode, done) => {
+        const d = cloneData(get() as GameData); const c = d.contracts.find((x) => x.id === contractId); if (!c) return fail('Vertrag nicht gefunden.');
+        const res = applyMicroAct(d, c, room, mode, done); if (!res.ok) return fail(res.message); set({ contracts: d.contracts }); return ok(res.message);
       },
       liveReset: (contractId) => { const s = get(); set({ contracts: s.contracts.map((x) => { if (x.id !== contractId) return x; const { liveOrder: _a, liveSwitch: _b, ...rest } = x; return rest as typeof x; }) }); return ok('Umplanung zurückgesetzt.'); },
       setRoomOrder: (contractId, order) => {

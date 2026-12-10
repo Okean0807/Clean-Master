@@ -25,8 +25,10 @@ const WINDOWS: ServiceType[] = ['GLAS', 'FASSADE_SOLAR'];
 /** Last-Faktoren für einen Einsatz (Tageszeit der Wetterlage spielt nur über `weather` hinein). */
 const SEASON_SCALE = 0.6; // Balancing: Saison spürbar, aber nicht die Marge drücken
 const soften = (f: SeasonFx): SeasonFx => ({ ...f, hours: 1 + (f.hours - 1) * SEASON_SCALE, chem: 1 + (f.chem - 1) * SEASON_SCALE, fatigue: 1 + (f.fatigue - 1) * SEASON_SCALE });
-export function seasonFx(s: Pick<GameData, 'day'> & Partial<Pick<GameData, 'weather'>>, st: ServiceType): SeasonFx {
-  return soften(rawFx(s, st));
+export function seasonFx(s: Pick<GameData, 'day'> & Partial<Pick<GameData, 'weather' | 'challenge'>>, st: ServiceType): SeasonFx {
+  const f = soften(rawFx(s, st));
+  if (s.challenge?.current?.status === 'RUN' && s.challenge.current.id === 'SPITZE') return { ...f, hours: f.hours * 1.06, chem: f.chem * 1.2, fatigue: f.fatigue * 1.04, why: 'Saison-Spitze' }; // v1.28 Challenge
+  return f;
 }
 function rawFx(s: Pick<GameData, 'day'> & Partial<Pick<GameData, 'weather'>>, st: ServiceType): SeasonFx {
   const se = seasonOf(s.day ?? 1); const w: WeatherType | undefined = s.weather;

@@ -1,3 +1,4 @@
+import { torchObject } from '../engine/torch';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -52,7 +53,7 @@ export function ChallengeCard() {
       <p className="text-sm text-slate-200">{info.plain}</p>
       <ul className="mt-1 list-disc pl-5 text-xs text-slate-300">{info.rules.map((r) => <li key={r}>{r}</li>)}</ul>
       <p className="mt-1 text-xs"><b>Ziel:</b> {info.goal} <b className="ml-1">Belohnung:</b> {info.reward}</p>
-      {cur.status === 'RUN' && <p className="mt-1 text-xs text-sky-300">Stand: {cur.id === 'PRUEFWELLE' ? `${cur.complaints} Beschwerde(n)` : cur.id === 'MATERIAL' ? `${cur.chem.toFixed(1)} von ${cur.cap ?? 0} L Chemie` : 'Plan halten'}</p>}
+      {cur.status === 'RUN' && <p className="mt-1 text-xs text-sky-300">Stand: {cur.id === 'PRUEFWELLE' ? `${cur.complaints} Beschwerde(n)` : cur.id === 'MATERIAL' || cur.id === 'SPITZE' ? `${cur.chem.toFixed(1)} von ${cur.cap ?? 0} L Chemie${cur.id === 'SPITZE' ? ` · ${cur.complaints} Beschwerde(n)` : ''}` : 'Plan halten'}</p>}
       {cur.status === 'OFFER' && <div className="mt-2 grid grid-cols-2 gap-2"><Btn onClick={() => { const r = s.acceptChallenge(); flash?.(r.message); }} data-testid="challenge-accept">Annehmen</Btn><Btn tone="ghost" onClick={() => { const r = s.skipChallenge(); flash?.(r.message); }} data-testid="challenge-skip">Überspringen</Btn></div>}
     </Card>
   );
@@ -109,9 +110,9 @@ export function PeerCard() {
 }
 
 /** v1.26: Eigenheiten eines Objekts (Chips). */
-export function SiteChips({ offer }: { offer: Pick<JobOffer, 'clientName' | 'segment' | 'serviceType'> }) {
-  const t = siteTraits(offer); if (!t.length) return null;
-  return <span className="inline-flex flex-wrap gap-1" data-testid="site-chips">{t.map((x) => <Badge key={x} tone="violet" title={`${SITE_INFO[x].plain} Nötig: ${SITE_INFO[x].need}`}>{SITE_INFO[x].icon} {SITE_INFO[x].label}</Badge>)}</span>;
+export function SiteChips({ offer, torch }: { offer: Pick<JobOffer, 'clientName' | 'segment' | 'serviceType'>; torch?: { pass: number; fail: number } }) {
+  const t = siteTraits(offer); const tb = torchObject(offer); if (!t.length && !tb) return null;
+  return <span className="inline-flex flex-wrap gap-1" data-testid="site-chips">{tb && <Badge tone={torch && torch.fail > torch.pass ? 'red' : 'amber'} title="Strenge Abnahme mit Taschenlampe: jeder Raum ≥ 62 %. Bestehen = Ruf +0,9, Durchfallen = Zufriedenheit −16.">🔦 Taschenlampe{torch && (torch.pass || torch.fail) ? ` ${torch.pass}✔/${torch.fail}✖` : ''}</Badge>}{t.map((x) => <Badge key={x} tone="violet" title={`${SITE_INFO[x].plain} Nötig: ${SITE_INFO[x].need}`}>{SITE_INFO[x].icon} {SITE_INFO[x].label}</Badge>)}</span>;
 }
 
 /** v1.26: Stimmungs-Hinweis eines Mitarbeiters (Frust/Talent). */

@@ -134,7 +134,7 @@ export function migrateData(raw: Partial<GameData>): GameData {
     for (const [vid, list] of Object.entries(d.vehGear)) { if (!ids.has(vid) || !Array.isArray(list)) continue; const out: VehGearItem[] = []; for (const it of list) { if (!it || !['GEAR', 'CLOTH', 'PSA'].includes(it.kind) || typeof it.ref !== 'string' || !Number.isFinite(it.qty)) continue; if (it.kind === 'GEAR' && !VEH_GEAR_REFS.includes(it.ref as never)) continue; if (it.kind === 'CLOTH' && !VEH_CLOTH_COLORS.includes(it.ref as never)) continue; if (out.some((x) => x.kind === it.kind && x.ref === it.ref)) continue; out.push({ kind: it.kind, ref: it.kind === 'PSA' ? 'set' : it.ref, qty: Math.max(1, Math.min(12, Math.floor(it.qty))) }); } if (out.length) clean[vid] = out; }
     d.vehGear = clean;
   } else d.vehGear = {};
-  d.contracts = d.contracts.map((c) => { if (!c.liveOrder && c.liveSwitch === undefined) return c; const { liveOrder: _o, liveSwitch: _w, ...rest } = c; return rest as typeof c; });
+  d.contracts = d.contracts.map((c) => { if (!c.liveOrder && c.liveSwitch === undefined && !c.micro) return c; const { liveOrder: _o, liveSwitch: _w, micro: _m, ...rest } = c; return rest as typeof c; });
   if (d.boss) { const lv = d.boss.level; if (lv !== undefined && ![1, 2, 3, 4, 5].includes(lv)) d.boss.level = 1; if ((d.boss.level ?? 1) >= 5) { d.boss.board = Number.isFinite(d.boss.board) ? Math.max(0, Math.min(100, d.boss.board!)) : 60; d.boss.branches = Number.isFinite(d.boss.branches) ? Math.max(0, Math.floor(d.boss.branches!)) : 0; } }
   d.history = d.history ?? [];
   return d;

@@ -40,6 +40,8 @@ import { careerTick } from './career';
 import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear } from './gear';
 import { stageOf } from './stage';
 import { kitFatigue, kitWear } from './kits';
+import { torchApply } from './torch';
+import { applyMicro, microFatigue, microHours } from './micro';
 import { vehBaseCar } from './vehGear';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
 import { createComplaint, maybeEpisode, expireEvents, maybeDialogue, maybeInspection, runDueInspections } from './events';
@@ -336,7 +338,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0; // v1.16: nicht eingeladenes Inventar wirkt nicht
   if (gear.gearMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Inventar nicht eingeladen (${gear.gearMissing.join(', ')}) – Zeit- und Ermüdungsvorteile entfallen.`);
-  let hours = Math.round((visitHours(s, o, emp, machine, brand) * (1 + (1 - hoursFactor(s, o.serviceType)) * gearShare) + gearHours + liveHours(c)) * 10) / 10;
+  let hours = Math.round((visitHours(s, o, emp, machine, brand) * (1 + (1 - hoursFactor(s, o.serviceType)) * gearShare) + gearHours + liveHours(c) + microHours(c, visitHours(s, o, emp, machine, brand))) * 10) / 10;
   const travelH = travelH0;
 
   const baseQ = baseQuality(s, o, emp, brand, qMod) + (r() - 0.5) * 16;
@@ -364,6 +366,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     if (gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; }
     if (gearDamage > 0 && re.damageChance >= 0) re.damageChance += gearDamage;
   }
+  applyMicro(roomEvals, c); // v1.28: Mikro-Eingriffe (gleiche Quelle wie der Visualizer)
   if (gear.clothsMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Tücher fehlen (${gear.clothsMissing.join(', ')}) – Kreuzkontaminationsgefahr.`);
 
   // ---- Geräte-Verschleiß & Risiken ----
@@ -409,7 +412,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   emp.monthlyHoursWorked += paidHours;
   emp.monthlyEarningsGross += wage;
   emp.shiftsWorked += 1;
-  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
+  emp.exhaustion = clamp(emp.exhaustion + workedHours * 4 * (1 - (1 - gearProfile(s).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * fx.fatigue * seasonFx(s, o.serviceType).fatigue - (emp.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
   wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', gear.gearMissing); // v1.15: Inventar-Verschleiß
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
@@ -421,6 +424,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
   if (hygieneIncident) { c.satisfaction = Math.round(clamp(c.satisfaction - 6, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - 4, 0, 100); if (chance(r, 0.35 * sensitivity(o))) createComplaint(s, c, quality, r, (tt, x) => addLog(s, tt, x), 'Hygiene-Mängel (verkürzte Tuch-/Zonenwechsel)'); }
   afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
+  torchApply(s, c, roomResults, (rr, cause) => createComplaint(s, c, quality, rr, (t, x) => addLog(s, t, x), cause), (t, x) => addLog(s, t, x)); // v1.28: Taschenlampen-Kontrolle (deterministisch)
   maybeEpisode(s, r, c, emp.id, (ty, x) => addLog(s, ty, x)); // v1.10: Situation am Einsatzort
   awardVisitXp(s, emp, o, quality, { machine: !!machine, gearOk: !gear.gearMissing.length && !gear.toolMissing && !gear.keyMissing, satisfaction: c.satisfaction }); // v1.20: Erfahrung (deterministisch)
 }
@@ -656,7 +660,7 @@ export function advanceShift(data: GameData, r: Rng = Math.random): GameData {
   if (data.gameOver || !data.setup) return data;
   const s = cloneData(data);
   executeShift(s, r);
-  for (const c of s.contracts) if (c.liveOrder || c.liveSwitch) { delete c.liveOrder; delete c.liveSwitch; } // v1.21: Live-Umplanung gilt nur für diesen Einsatz
+  for (const c of s.contracts) if (c.liveOrder || c.liveSwitch || c.micro) { delete c.liveOrder; delete c.liveSwitch; delete c.micro; } // v1.21: Live-Umplanung gilt nur für diesen Einsatz
   const i = SHIFTS.indexOf(s.shift);
   if (i === SHIFTS.length - 1) { s.shift = 'FRUEH'; nextDay(s, r); } else s.shift = SHIFTS[i + 1];
   goalsTick(s, (ty, x) => addLog(s, ty, x)); // v1.10: Mini-Ziele

@@ -10,7 +10,9 @@ import { CHEMICAL_BY_ID } from '../data/catalog';
 import { baseQuality, chemLitersNeeded, traitMod, travelMinutes, visitBudgetHours, visitHours, weekday } from './simulation';
 import { seasonFx } from './season';
 import { skillFx } from './skills';
+import { torchObject } from './torch';
 import { kitFatigue, kitWear } from './kits';
+import { applyMicro, microFatigue, microHours } from './micro';
 import { groupTours } from './routing';
 import { TIME, effOrder, liveHours, evaluateRooms, overallQuality, planRoomTimes } from './roomModel';
 
@@ -37,13 +39,14 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0;
   const chemShare = need > 0 ? Math.min(1, stock / need) : 1;
   let hours = partner || !emp ? c.estimatedHoursPerVisit : visitHours(s, o, emp, machine, brand);
-  if (!partner) hours = Math.round((hours + liveHours(c)) * 10) / 10; // v1.21: Umdisponieren (vor Chemie-Zuschlag wie in runVisit)
+  if (!partner) hours = Math.round((hours + liveHours(c) + microHours(c, hours)) * 10) / 10; // v1.21: Umdisponieren (vor Chemie-Zuschlag wie in runVisit)
   if (!partner && need > 0 && chemShare < 1) hours = Math.round(hours * (1 + 0.3 * (1 - chemShare)) * 10) / 10; // wie in runVisit
   const travel = travelMinutes(s, o.districtId);
   const budgetHours = emp && !partner ? visitBudgetHours(s, c, emp) : hours;
   const total = Math.round(Math.min(hours, partner ? hours : budgetHours) * 60 + travel);
   const chemPenalty = partner || need <= 0 ? 0 : 30 * (1 - Math.min(1, stock / need));
   const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(s).crossMult * (partner ? 1 : skillFx(s, emp, o).cross), order: effOrder(c) });
+  applyMicro(evals, c); // v1.28
   const base = emp && !partner ? baseQuality(s, o, emp, brand, traitMod(emp, o.requiredShift).q) : 60;
   const plan = partner ? planRoomTimes(evals, 0, 1) : planRoomTimes(evals, hours, budgetHours, !!effOrder(c)?.length);
   const rooms: ObjectRoom[] = evals.map((re, i) => {
@@ -62,7 +65,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
   const kitF = partner ? 1 : kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
   const kitW = partner ? 1 : kitWear(s, machine?.id ?? c.assignedMachineId ?? undefined, tourVeh?.id);
   return {
-    kitFatigueMult: kitF, kitWearMult: kitW,
+    torchObject: torchObject(o), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
     contractId: c.id, contractTitle: o.title, clientName: o.clientName, districtName: district, employeeName: c.subcontractedToPartner ? 'Subunternehmer' : emp?.name ?? 'kein Mitarbeiter',
     hasChemieSkeptiker: !!emp?.traits.includes('CHEMIESKEPTIKER'), brandName: brand?.name ?? c.selectedBrand, phGroup: c.selectedPh, totalMinutesBudget: total, forecastQuality: forecast, rooms,
     neededHours: hours, budgetHours, missedMinutes: plan.missedMinutes, complaintRiskPct: Math.round(plan.complaintRisk * 100),

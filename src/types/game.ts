@@ -387,6 +387,10 @@ export interface ActiveContract {
   /** v1.21: Live-Umplanung der offenen Räume (nur dieser Einsatz) und Anzahl der Wechsel (je + Umdisponier-Zeit). */
   liveOrder?: string[];
   liveSwitch?: number;
+  /** v1.28: Mikro-Eingriffe mitten im Raum (nur laufende Schicht). */
+  /** v1.28: Ergebnis der Taschenlampen-Kontrollen dieses Objekts. */
+  torch?: { pass: number; fail: number; lastDay: number };
+  micro?: { room: string; mode: 'TEMPO' | 'CARE' | 'FOCUS' }[];
   /** v1.9: Verlängerung abgelehnt/gescheitert → läuft zum Vertragsende aus. */
   ending?: boolean;
   /** v1.9: Hygiene-Vorfälle im Schnellmodus (Gesundheitsamt). */
@@ -583,6 +587,10 @@ export interface LiveShiftPreview {
   complaintRiskPct?: number;
   /** v1.27: Kit-Bonus auf dem Tourfahrzeug (Ermüdung/Geräteverschleiß, 1 = kein Bonus). */
   kitFatigueMult?: number;
+  /** v1.28: Erschöpfungsfaktor aus Mikro-Eingriffen (1 = keine). */
+  microFatigueMult?: number;
+  /** v1.28: Objekt kann streng mit der Taschenlampe geprüft werden. */
+  torchObject?: boolean;
   kitWearMult?: number;
   rooms: ObjectRoom[];
 }
