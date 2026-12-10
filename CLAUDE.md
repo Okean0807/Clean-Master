@@ -319,6 +319,11 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 ## v1.36.1 — Soft-3D-Feinschliff (ClMa_042)
 - Aktive Umschalter/Reiter in `soft3d` (`aria-pressed`, `aria-selected`, Unterseiten, `bg-slate-700 text-white`): dunkelblauer Verlauf mit weißem Text (CSS in `index.css`). TopBar: Titel eigene Zeile < 430 px, Button „▶ Tag“ erst ab 430 px lang → Kasse und ★ vollständig. Stadtplan-Karte: SVG-Klassen `pm-*` (Themen), helle Marker, Label-Halo statt durchgestrichener Linien; Untertitel „Tour des gewählten Tages“. Backoffice-Hinweis nennt Stadtplan → Standort-Module → Besprechungsraum & Büro-PC.
 
+## v1.36.2 — Soft-3D-Porträts (ClMa_043)
+- **Generator (`engine/avatar.ts`):** `portraitOf` (deterministisch aus Seed + Name + Alter, kein Spiel-RNG): `genderOf` (Anrede Hr./Fr., Vornamenlisten, Endungs-Heuristik, sonst Hash), `ageBand` JUNG/MITTEL/50+ (Grau, Falten), 8 Hauttöne, 10 Männer-/10 Frauen-Frisuren, 8 Haarfarben, Bart (nur M), Brille, Augenfarbe, Kopfform; Outfits `CLEANER/HEADSET/SHIRT/COAT/JACKET/VEST/CASUAL` (`clientOutfit(serviceType, segment)`: Praxis → Kittel, Büro/Gewerbe → Sakko/Hemd, Industrie → Weste, Privat → Freizeit), Rollen-Pin (Inhaber ★, Teamleiter T, Fachkraft F, Neuling N, Disposition D, Buchhaltung B, Vertrieb V). Stimmung HAPPY/NEUTRAL/TIRED aus Moral/Erschöpfung bzw. Kundenzufriedenheit; verborgene Negativ-Eigenschaften werden nie im Gesicht gezeigt (nur enthüllte als Plakette).
+- **Komponente (`CharacterAvatar.tsx`):** SVG mit Radial-/Linearverläufen, Glanzlichtern, weichen Schatten. `Avatar` (Visuals.tsx) delegiert an sie – gleiche Props, neu `outfit/satisfaction/personRole`; Seed = Name, daher gleiches Porträt als Bewerber und als Mitarbeiter. Eingesetzt in Kunden (Liste + Ansprechpartner), Mitarbeiter, Teams, Bewerbungen/Team-Liste, Backoffice, Rucksack, Weiterbildung.
+- **Fixes:** Unterseiten-Kontrast `sub-*` in soft3d (zusätzlicher Selektor), Leer-Hinweis in Mitarbeiter → „Zu Bewerbungen“ (`to-applicants`), doppelte Anführungszeichen im Kunden-Zitat entfernt.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

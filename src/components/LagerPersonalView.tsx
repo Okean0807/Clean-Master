@@ -8,6 +8,7 @@ import type { EmployeeStats, EmploymentType } from '../types/game';
 import { ECON } from '../engine/simulation';
 import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
+import { empSprite } from './Sprite';
 import { cvOf } from '../engine/resume';
 import Hint from './Hint';
 import { ApplicantSkills, SkillPanel } from './SkillPanel';
@@ -76,7 +77,7 @@ export default function LagerPersonalView() {
           <ul className="space-y-1.5">
             {crew.map((e) => (
               <li key={e.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm" data-testid={`roster-${e.id}`}>
-                <div className="min-w-0"><div className="truncate font-medium">{e.name}</div><div className="text-xs text-slate-400">{TYPE_LABEL[e.employmentType]} · {e.shiftsWorked} Schichten · Moral {Math.round(e.morale)} %</div></div>
+                <Avatar role={empSprite(e)} name={e.name} age={e.age} exhaustion={e.exhaustion} morale={e.morale} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{e.name}</div><div className="text-xs text-slate-400">{TYPE_LABEL[e.employmentType]} · {e.shiftsWorked} Schichten · Moral {Math.round(e.morale)} %</div></div>
                 <Btn size="sm" tone="ghost" onClick={() => { useStaffUi.getState().setOpen(e.id); goStaff(); }} data-testid={`manage-${e.id}`}>👥 Verwalten</Btn>
               </li>
             ))}

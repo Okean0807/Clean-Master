@@ -72,3 +72,4 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 [data-theme="soft3d"] button[aria-pressed="true"],
 [data-theme="soft3d"] button[role="tab"][aria-selected="true"]:not(.folder-tab),
 [data-theme="soft3d"] nav[aria-label="Unterseiten"] button[aria-current="page"]{background:linear-gradient(180deg,#2f5fd0,#1e3a8a)!important;color:#fff!important;border-color:#1e3a8a!important;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 4px 9px -4px rgba(30,58,138,.7)!important;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.3)}
+[data-theme="soft3d"] [data-testid^="sub-"][aria-current="page"]{background:linear-gradient(180deg,#2f5fd0,#1e3a8a)!important;color:#fff!important;border-color:#1e3a8a!important;font-weight:700}

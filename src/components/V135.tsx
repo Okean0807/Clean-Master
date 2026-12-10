@@ -1,3 +1,4 @@
+import { Avatar } from './Visuals';
 import { useGameStore } from '../store/useGameStore';
 import type { GameData } from '../types/state';
 import { Badge, Bar, Btn, Card, Empty, pct, eur } from './ui';
@@ -44,7 +45,7 @@ export function BackofficeCard() {
             <div key={r} className="subcard space-y-1.5 text-sm" data-testid={`back-${r}`}>
               <div className="flex items-center justify-between"><b>{info.icon} {t(info.label)}</b><Badge tone={roles[r] ? 'green' : 'slate'}>{roles[r] ? t('aktiv') : t('leer')}</Badge></div>
               <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-300">{backofficeLines(s, r).map((l) => <li key={l}>{t(l)}</li>)}</ul>
-              {mine.map((o) => <div key={o.id} className="flex items-center justify-between text-xs"><span>{o.name} · {eur(o.monthlySalaryGross)}</span><Btn size="sm" tone="ghost" onClick={() => dismiss(o.id)}>{t('Entlassen')}</Btn></div>)}
+              {mine.map((o) => <div key={o.id} className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5"><Avatar name={o.name.replace(/\s*\(.*\)/, '')} seed={o.id} age={34} neutral outfit={r === 'DISPOSITION' ? 'HEADSET' : 'SHIRT'} personRole={r === 'DISPOSITION' ? 'DISPATCH' : r === 'BUCHHALTUNG' ? 'ACCOUNTING' : 'SALES'} size={30} />{o.name} · {eur(o.monthlySalaryGross)}</span><Btn size="sm" tone="ghost" onClick={() => dismiss(o.id)}>{t('Entlassen')}</Btn></div>)}
               {cands[0] && <Btn size="sm" disabled={!pc} title={pc ? undefined : t('Büro-PC fehlt (Stadtplan → Standort-Module → Besprechungsraum & Büro-PC ausbauen).')} onClick={() => say(hire(cands[0].id))} data-testid={`hire-${r}`}>{t('Einstellen')}: {cands[0].name} ({eur(cands[0].monthlySalaryGross)})</Btn>}
             </div>
           );

@@ -1,4 +1,6 @@
 import { Sprite, type SpriteName } from './Sprite';
+import { CharacterAvatar } from './CharacterAvatar';
+import { moodFromValues, roleFromSprite, type OutfitKind, type PortraitRole } from '../engine/avatar';
 import Tip from './Tip';
 import type { Employee, JobOffer, ServiceType, PhGroup } from '../types/game';
 import type { Loadout } from '../engine/loadout';
@@ -78,58 +80,18 @@ export const sectorIcon = (t: string) => SECTOR_ICON.find(([r]) => r.test(t))?.[
 /* ---------- Avatar ---------- */
 const MOOD_TEXT: Record<Mood, string> = { FIT: 'fit', GLUECKLICH: 'gut gelaunt', MUEDE: 'müde', UEBERLASTET: 'überlastet', FRUSTRIERT: 'frustriert' };
 const TRAIT_BADGE: Partial<Record<Employee['traits'][number], string>> = { MORGENMUFFEL: '😴', SCHLAMPIG: '🧻', CHEMIESKEPTIKER: '🧪', RUECKENPROBLEME: '🦴', EINZELGAENGER: '🚪', GERUCHSEMPFINDLICH: '👃', TECHNIK_MUFFEL: '🔌', QUATSCHTASSE: '💬', SCHLUESSEL_SCHUSSEL: '🔑', NOERGELER: '💢' };
-/** SVG-Gesicht (v1.8): Gesicht aus `FaceSpec` (Seed = Name/ID oder gespeichert), Ausdruck folgt Erschöpfung/Moral; nur enthüllte negative Eigenschaften erscheinen als Plakette. */
-export function Avatar({ role, name, exhaustion = 0, morale = 70, revealed = [], size = 44, neutral = false, face, age, seed }: { role?: SpriteName; name: string; exhaustion?: number; morale?: number; revealed?: Employee['traits']; size?: number; neutral?: boolean; face?: FaceSpec | null; age?: number; seed?: string }) {
-  const f = face ? normalizeFace(face, seed ?? name, age) : faceFrom(seed ?? name, age ?? 35);
-  const skin = FACE_OPTIONS.skin[f.skin], hair = FACE_OPTIONS.hairColor[f.hairColor], outfit = FACE_OPTIONS.outfit[f.outfit];
-  const mood: Mood = neutral ? 'FIT' : moodOf({ exhaustion, morale });
+/** v1.36.2: Soft-3D-Porträt (CharacterAvatar) – Geschlecht aus Name, Alter, Rolle/Outfit, Stimmung aus Moral/Erschöpfung/Zufriedenheit; nur enthüllte Negativ-Eigenschaften als Plakette. */
+export function Avatar({ role, name, exhaustion = 0, morale = 70, revealed = [], size = 44, neutral = false, face, age, seed, outfit, satisfaction, personRole }: { role?: SpriteName; name: string; exhaustion?: number; morale?: number; revealed?: Employee['traits']; size?: number; neutral?: boolean; face?: FaceSpec | null; age?: number; seed?: string; outfit?: OutfitKind; satisfaction?: number; personRole?: PortraitRole }) {
+  const mood = neutral && satisfaction === undefined ? 'FIT' : moodOf({ exhaustion, morale });
   const badge = revealed.map((t) => TRAIT_BADGE[t]).find(Boolean);
-  if (role) {
-    const ring = { FIT: '#34d399', GLUECKLICH: '#34d399', MUEDE: '#fbbf24', FRUSTRIERT: '#fb923c', UEBERLASTET: '#f43f5e' }[mood] ?? '#94a3b8';
-    return (
-      <span className="relative inline-block shrink-0" style={{ width: size, height: size }} role="img" aria-label={`Avatar ${name}${neutral ? '' : `, ${MOOD_TEXT[mood]}`}`} title={neutral ? name : `${name}: ${MOOD_TEXT[mood]}`} data-role-sprite={role}>
-        <Sprite name={role} size={size} />
-        {!neutral && <span className="absolute bottom-0 left-0 h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: ring }} aria-hidden />}
-        {badge && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-slate-900 text-[0.625rem] ring-1 ring-rose-600">{badge}</span>}
-      </span>
-    );
-  }
-  const rx = [10.5, 11.5, 12.5][f.head]; const my = 29;
-  const mw = [5, 6, 4][f.mouth];
-  const mouth = mood === 'GLUECKLICH' ? `M${20 - mw - 1} 28q${mw + 1} 6 ${2 * mw + 2} 0` : mood === 'FIT' ? `M${20 - mw} ${my}h${2 * mw}` : mood === 'MUEDE' ? `M${20 - mw} 30q${mw} -2 ${2 * mw} 0` : `M${20 - mw - 1} 31q${mw + 1} -5 ${2 * mw + 2} 0`;
-  const ey = 21; const browTilt = mood === 'FRUSTRIERT' ? 2 : mood === 'UEBERLASTET' ? 1 : 0;
-  const style = f.hairStyle;
+  const pr = personRole ?? roleFromSprite(role);
+  const fm = neutral && satisfaction === undefined ? 'NEUTRAL' : moodFromValues(satisfaction !== undefined ? { satisfaction } : { exhaustion, morale });
+  const ring = { FIT: '#34d399', GLUECKLICH: '#34d399', MUEDE: '#fbbf24', FRUSTRIERT: '#fb923c', UEBERLASTET: '#f43f5e' }[mood] ?? '#94a3b8';
+  const kind: OutfitKind = outfit ?? (pr === 'DISPATCH' ? 'HEADSET' : pr === 'ACCOUNTING' || pr === 'SALES' ? 'SHIRT' : 'CLEANER');
   return (
-    <span className="relative inline-block shrink-0" style={{ width: size, height: size }} role="img" aria-label={`Avatar ${name}${neutral ? '' : `, ${MOOD_TEXT[mood]}`}`} title={neutral ? name : `${name}: ${MOOD_TEXT[mood]}`}>
-      <svg viewBox="0 0 40 40" width={size} height={size} className="rounded-full bg-slate-800">
-        <path d="M4 40q1-10 16-10t16 10z" fill={outfit} />
-        <path d="M15 31l5 5 5-5" fill="none" stroke="#ffffff" strokeOpacity=".7" strokeWidth="1.2" />
-        {f.accessory === 3 && <rect x="24" y="34" width="6" height="3" rx=".6" fill="#f8fafc" />}
-        {(style === 2 || style === 3) && <rect x={20 - rx - 2} y="12" width={2 * rx + 4} height="22" rx="9" fill={hair} />}
-        {style === 3 && <circle cx="20" cy="6.5" r="4" fill={hair} />}
-        <rect x="17.5" y="30" width="5" height="4" fill={skin} />
-        <ellipse cx="20" cy="21" rx={rx} ry="12.2" fill={skin} />
-        {f.beard === 2 && <path d={`M${20 - rx} 24q0 11 ${rx} 11t${rx} -11q-3 4 -${rx} 4t-${rx} -4z`} fill={hair} opacity=".92" />}
-        {f.beard === 1 && <path d={`M${20 - rx + 1} 25q1 9 ${rx - 1} 9t${rx - 1} -9q-3 5 -${rx - 1} 5t-${rx - 1} -5z`} fill={hair} opacity=".35" />}
-        {style === 0 && <path d={`M${20 - rx} 18q0-11 ${rx} -11t${rx} 11q-5-5 -${rx} -5t-${rx} 5z`} fill={hair} />}
-        {style === 1 && <path d={`M${20 - rx} 19q-1-12 ${rx} -12t${rx + 1} 12q-1-6 -${rx - 4} -6q-6 0 -${rx + 4} 6z`} fill={hair} />}
-        {(style === 2 || style === 3) && <path d={`M${20 - rx} 20q0-13 ${rx} -13t${rx} 13q-4-7 -${rx} -7t-${rx} 7z`} fill={hair} />}
-        {style === 4 && <g fill={hair}>{[10, 14.5, 20, 25.5, 30].map((x, i) => <circle key={i} cx={x} cy={i % 2 ? 9 : 11} r="4" />)}</g>}
-        {style === 6 && <g><path d={`M${20 - rx - 1} 15q0-9 ${rx + 1} -9t${rx + 1} 9z`} fill={outfit} /><rect x={20 - rx - 3} y="14" width={2 * rx + 6} height="2.4" rx="1" fill={outfit} /></g>}
-        {f.accessory === 1 && <circle cx={20 - rx - 0.5} cy="25" r="1.1" fill="#fbbf24" />}
-        {mood === 'UEBERLASTET' ? <><path d="M13 20l4 2M13 22l4-2M23 20l4 2M23 22l4-2" stroke="#1f1f1f" strokeWidth="1.2" /><circle cx="12" cy="27" r="2.2" fill="#f87171" opacity=".6" /><circle cx="28" cy="27" r="2.2" fill="#f87171" opacity=".6" /></> :
-          mood === 'MUEDE' ? <><path d="M13 21h5M22 21h5" stroke="#1f1f1f" strokeWidth="1.4" strokeLinecap="round" /><path d="M13 23q2.5 2 5 0M22 23q2.5 2 5 0" stroke="#7c5a8a" strokeWidth=".8" fill="none" opacity=".6" /></> :
-          mood === 'FRUSTRIERT' ? <><path d="M12 18l6 2M28 18l-6 2" stroke="#1f1f1f" strokeWidth="1.4" /><circle cx="16" cy="22" r="1.5" fill="#1f1f1f" /><circle cx="24" cy="22" r="1.5" fill="#1f1f1f" /></> :
-          <>{f.eyes === 2 ? <><ellipse cx="16" cy={ey} rx="2.1" ry="1.2" fill="#1f1f1f" /><ellipse cx="24" cy={ey} rx="2.1" ry="1.2" fill="#1f1f1f" /></> : <><circle cx="16" cy={ey} r={f.eyes === 1 ? 1.9 : 1.5} fill="#1f1f1f" /><circle cx="24" cy={ey} r={f.eyes === 1 ? 1.9 : 1.5} fill="#1f1f1f" /></>}
-            {f.eyes === 1 && <><circle cx="16.6" cy={ey - 0.6} r=".5" fill="#fff" /><circle cx="24.6" cy={ey - 0.6} r=".5" fill="#fff" /></>}
-            <path d={`M13 ${17.5 - browTilt}h5M22 ${17.5 - browTilt}h5`} stroke={hair} strokeWidth={[1, 1.5, 0.8][f.brows]} strokeLinecap="round" opacity=".85" /></>}
-        {f.glasses === 1 && <g fill="none" stroke="#334155" strokeWidth="1"><circle cx="16" cy={ey} r="3.4" /><circle cx="24" cy={ey} r="3.4" /><path d="M19.4 21h1.2" /></g>}
-        {f.glasses === 2 && <g fill="none" stroke="#334155" strokeWidth="1"><rect x="12.6" y="18.6" width="6.8" height="5" rx="1" /><rect x="20.6" y="18.6" width="6.8" height="5" rx="1" /><path d="M19.4 21h1.2" /></g>}
-        {f.age >= 50 && <path d="M12 23l-1.4.6M28 23l1.4.6" stroke="#6b4f3a" strokeWidth=".6" opacity=".6" />}
-        {f.accessory === 2 && <g fill="none" stroke="#1e293b" strokeWidth="1.1"><path d={`M${20 - rx - 0.5} 20q0-13 ${rx + 0.5} -13t${rx + 0.5} 13`} /><path d={`M${20 + rx + 0.5} 20v6q0 2 -4 2`} /></g>}
-        <path d={mouth} stroke={f.beard === 2 ? '#e2e8f0' : '#7a2e2e'} strokeWidth="1.5" fill="none" strokeLinecap="round" />
-        {(mood === 'MUEDE' || mood === 'UEBERLASTET') && <path d="M31 15q2 3 0 5q-2-2 0-5z" fill="#7dd3fc" />}
-      </svg>
+    <span className="relative inline-block shrink-0" style={{ width: size, height: size }} role="img" aria-label={`Avatar ${name}${neutral ? '' : `, ${MOOD_TEXT[mood]}`}`} title={neutral ? name : `${name}: ${MOOD_TEXT[mood]}`} data-role-sprite={role}>
+      <CharacterAvatar seed={seed ?? name} name={name} age={age ?? 35} face={face} role={pr} outfit={kind} mood={fm} size={size} pin={size >= 30 && !outfit} label={name} />
+      {!neutral && <span className="absolute bottom-0 left-0 h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: ring }} aria-hidden />}
       {badge && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-slate-900 text-[0.625rem] ring-1 ring-rose-600">{badge}</span>}
     </span>
   );
