@@ -134,7 +134,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
 
 /** v1.12: Einstellung nur bei echter Auslastung, tragbarer Lohnsumme und ausreichender Liquidität (kein Vorrats-Personal). */
 export function botShouldHire(s: GameData, missed: number): boolean {
-  const crew = s.employees.filter((e) => e.employmentType !== 'INHABER'); if (s.employees.length >= 8) return false;
+  const crew = s.employees.filter((e) => e.employmentType !== 'INHABER'); if (s.employees.length >= 7) return false;
   const monthFrac = Math.max(1, (s.day % 30) + 1) / 30;
   const hours = s.employees.reduce((a, e) => a + e.monthlyHoursWorked, 0) / monthFrac;
   const capacity = crew.reduce((a, e) => a + Math.max(ECON.guaranteedHours[e.employmentType] ?? 0, e.employmentType === 'MINIJOB' ? 40 : 80), 0) + 120; // Inhaber ≈ 120 h
@@ -144,7 +144,7 @@ export function botShouldHire(s: GameData, missed: number): boolean {
   const lastProfit = s.lastReport?.profit ?? 0;
   const perHead = costs / Math.max(1, s.employees.length);
   const revPerHead = (s.contracts.reduce((a, c) => a + c.agreedHourlyRateNet * c.estimatedHoursPerVisit * c.scheduledDays.length * 4.3, 0)) / Math.max(1, s.employees.length);
-  return missed >= 2 && util >= 0.5 && underused <= 2 && rw.level !== 'KRITISCH' && s.cash > Math.max(4000, costs * 0.6) && lastProfit > -300 && revPerHead > perHead * 0.75;
+  return missed >= 2 && util >= 0.5 && underused <= 2 && rw.level !== 'KRITISCH' && s.cash > Math.max(5000, costs * 0.9) && (!s.lastReport || lastProfit > 0) && revPerHead > perHead * 0.9; // v1.28: vorsichtiger – nur bei positivem Vormonat
 }
 
 /** v1.28: Der Bot ist je Seed reproduzierbar – auch Stellen mit `Math.random`-Vorgabe (uid, Standard-Rng) ziehen aus dem Seed-Strom. */
