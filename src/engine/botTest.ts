@@ -28,7 +28,7 @@ import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, DUMPING_FL
 import { mulberry32 } from './rng';
 import { ECON } from './simulation';
 import { runEconomy, summarize, median } from './economyBot';
-if (process.env.BOT_NO_SHIELD) ECON.earlyShieldDays = 1; // Messung ohne Anlaufschutz
+if (process.env.BOT_NO_SHIELD) (globalThis as { __noShield?: boolean }).__noShield = true; void ECON;
 import { applyMicroAct, checkMicro, microUsedInShift, MICRO } from './micro';
 import { torchObject, torchDue, torchCheck, torchApply, TORCH } from './torch';
 import { useGameStore } from '../store/useGameStore';
@@ -572,7 +572,7 @@ console.log('3d) Schicht-Visualizer, Ereignisse, Konkurrenz-Dynamik');
     assert(res.quality === pre.forecastQuality && res.quality < fitRes.quality, `Prognose ${pre.forecastQuality} % = Ergebnis ${res.quality} % < ausgeruht ${fitRes.quality} %`);
     assert(res.rooms.filter((x) => x.skipped).every((x) => x.quality === TIME.skippedQuality), 'Übersprungener Raum zählt als ungereinigt');
     assert(out.log.some((l) => l.text.includes('Zeit reicht nicht')), 'Schicht-Log nennt nicht gereinigte Zonen');
-    const comp = advanceShift(mk(85, 0.2), () => 0);
+    (globalThis as { __noShield?: boolean }).__noShield = false; const comp = advanceShift(mk(85, 0.2), () => 0);
     assert(comp.events.some((e) => e.kind === 'COMPLAINT' && e.text.includes('Zeitmangel')), 'Zeitmangel kann eine Beschwerde auslösen');
     assert(out.contracts[0].satisfaction < advanceShift(fit, () => 0.5).contracts[0].satisfaction, 'Zeitmangel senkt die Kundenzufriedenheit');
     ok('Zeitbudget: Prioritäten, SKIPPED_TIME_OUT, Prognose = Ergebnis, Beschwerde, Zufriedenheit');

@@ -204,7 +204,7 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
 }
 
 /** v1.28: dämpft zufällige Beschwerden in den ersten Wochen (nur Zufall, nie Qualität/Prognose). */
-export const earlyShield = (day: number): number => day >= ECON.earlyShieldDays ? 1 : 0.55 + 0.45 * Math.max(0, day - 1) / (ECON.earlyShieldDays - 1);
+export const earlyShield = (day: number): number => day >= ECON.earlyShieldDays || (globalThis as { __noShield?: boolean }).__noShield ? 1 : 0.55 + 0.45 * Math.max(0, day - 1) / (ECON.earlyShieldDays - 1);
 function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, timeout?: { skippedShare: number; complaintRisk: number; rooms: string[] }, emp?: Employee) {
   const o = c.offer;
   const pkg = PRICING_PACKAGES[c.pricingPackage];
