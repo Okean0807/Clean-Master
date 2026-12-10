@@ -330,6 +330,9 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Frisuren/Alter:** männliche Frisuren ohne Dutt/Tuch (Stil 3 = Seitenscheitel, 9 = Kurzhaar); Grau nur ab 50 J. (vorher auch 36–49).
 - Test-Sektion 4j in botTest.ts (alle Pools, Priorität, Frisurbereiche, Altersgrenze, Generatoren). Keine Änderung an Ökonomie/Speicherstand.
 
+## v1.36.4 — Beta-Preview / Meta-Tags (ClMa_045)
+- `index.html`: Titel „Clean-Master – Gebäudereinigung-Simulator“, Beschreibung, `canonical`, OpenGraph (`og:type/url/title/description/image` 1200×630, `og:image:alt`, Locale) und Twitter Card `summary_large_image`; Basis-URL `https://cleanmaster-okean0807.vercel.app` (bei anderer Domain anpassen). Favicon `public/favicon.png` + `apple-touch-icon.png` (Sprinter-Sprite auf blauem Grund) statt Emoji-Data-URI. Vorschau `public/og-preview.png` (PIL-Skript, Soft-3D-Stil mit HQ/Sprinter/Wagen/Kasse/Ruf-Sprites). Keine Logik-/UI-Änderung.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.
