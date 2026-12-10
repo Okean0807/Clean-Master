@@ -3,12 +3,12 @@ import type {
   Applicant, CertificateType, Employee, EmployeeStats, EmployeeTrait, EmploymentType, LanguageSkill, RecruitmentChannel,
 } from '../types/game';
 import { skillsOfApplicant, initSkills } from './skills';
+import { APPLICANT_FIRST } from '../data/names';
 import { chance, clamp, pick, randInt, shuffle, uid, type Rng } from './rng';
 
 /** Annahme: Branchen-Mindestlohn – an einer Stelle anpassbar. */
 export const MIN_HOURLY_WAGE = 14;
 
-const FIRST = ['Anna', 'Mehmet', 'Olga', 'Tomasz', 'Fatima', 'Jonas', 'Elena', 'Ahmad', 'Sabine', 'Dragan', 'Lea', 'Ivan', 'Nadine', 'Kemal', 'Marta', 'Paul'];
 const LAST = ['Müller', 'Kaya', 'Ivanova', 'Nowak', 'Hassan', 'Schmidt', 'Popescu', 'Demir', 'Fischer', 'Kovač', 'Wagner', 'Yıldız'];
 const STORIES = [
   'Arbeitete zuvor in einer Großküche.', 'Quereinsteiger aus dem Einzelhandel.', 'Seit 3 Jahren in der Gebäudereinigung.',
@@ -62,13 +62,14 @@ export function generateApplicant(r: Rng, day: number, channel: RecruitmentChann
 
   const avg = Object.values(hiddenStats).reduce((a, b) => a + b, 0) / 8;
   const desiredHourlyGross = Math.round((MIN_HOURLY_WAGE + (avg - 40) * 0.07 + r() * 1.2) * 100) / 100;
-  const name = `${pick(r, FIRST)} ${pick(r, LAST)}`;
+  const [first, gender] = pick(r, APPLICANT_FIRST);
+  const name = `${first} ${pick(r, LAST)}`;
   const age = randInt(r, 19, 58);
   const hasDrivingLicense = chance(r, 0.65);
   const jobHopsLastYear = chance(r, hiddenStats.zuverlaessigkeit < 45 ? 0.6 : 0.15) ? randInt(r, 2, 4) : randInt(r, 0, 1);
 
   return {
-    id: uid('app', r), name, age, backgroundStory: pick(r, STORIES), languageLevel: lang,
+    id: uid('app', r), name, gender, age, backgroundStory: pick(r, STORIES), languageLevel: lang,
     desiredType: pick(r, ['MINIJOB', 'TEILZEIT', 'VOLLZEIT', 'VOLLZEIT'] as const),
     desiredHourlyGross, hasDrivingLicense, hasOwnCar: hasDrivingLicense && chance(r, 0.5),
     hasFamily, childrenCount,
@@ -81,7 +82,7 @@ export function generateApplicant(r: Rng, day: number, channel: RecruitmentChann
 
 export function applicantToEmployee(a: Applicant, employmentType: Exclude<EmploymentType, 'INHABER'> = a.desiredType): Employee {
   return {
-    id: `emp_${a.id.replace(/^app_/, '')}`, name: a.name, age: a.age, backgroundStory: a.backgroundStory, languageLevel: a.languageLevel,
+    id: `emp_${a.id.replace(/^app_/, '')}`, name: a.name, gender: a.gender, age: a.age, backgroundStory: a.backgroundStory, languageLevel: a.languageLevel,
     employmentType, hourlyGross: a.desiredHourlyGross, hasDrivingLicense: a.hasDrivingLicense, hasOwnCar: a.hasOwnCar,
     hasFamily: a.hasFamily, childrenCount: a.childrenCount, familyNote: a.familyNote, certificates: a.certificates,
     stats: a.hiddenStats, traits: a.hiddenTraits, revealedTraits: [...a.visibleTraits], shiftsWorked: 0, exhaustion: 0,

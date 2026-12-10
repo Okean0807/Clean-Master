@@ -81,7 +81,7 @@ export const sectorIcon = (t: string) => SECTOR_ICON.find(([r]) => r.test(t))?.[
 const MOOD_TEXT: Record<Mood, string> = { FIT: 'fit', GLUECKLICH: 'gut gelaunt', MUEDE: 'müde', UEBERLASTET: 'überlastet', FRUSTRIERT: 'frustriert' };
 const TRAIT_BADGE: Partial<Record<Employee['traits'][number], string>> = { MORGENMUFFEL: '😴', SCHLAMPIG: '🧻', CHEMIESKEPTIKER: '🧪', RUECKENPROBLEME: '🦴', EINZELGAENGER: '🚪', GERUCHSEMPFINDLICH: '👃', TECHNIK_MUFFEL: '🔌', QUATSCHTASSE: '💬', SCHLUESSEL_SCHUSSEL: '🔑', NOERGELER: '💢' };
 /** v1.36.2: Soft-3D-Porträt (CharacterAvatar) – Geschlecht aus Name, Alter, Rolle/Outfit, Stimmung aus Moral/Erschöpfung/Zufriedenheit; nur enthüllte Negativ-Eigenschaften als Plakette. */
-export function Avatar({ role, name, exhaustion = 0, morale = 70, revealed = [], size = 44, neutral = false, face, age, seed, outfit, satisfaction, personRole }: { role?: SpriteName; name: string; exhaustion?: number; morale?: number; revealed?: Employee['traits']; size?: number; neutral?: boolean; face?: FaceSpec | null; age?: number; seed?: string; outfit?: OutfitKind; satisfaction?: number; personRole?: PortraitRole }) {
+export function Avatar({ role, name, exhaustion = 0, morale = 70, revealed = [], size = 44, neutral = false, face, age, seed, outfit, satisfaction, personRole, gender, title }: { gender?: 'm' | 'f' | null; title?: string; role?: SpriteName; name: string; exhaustion?: number; morale?: number; revealed?: Employee['traits']; size?: number; neutral?: boolean; face?: FaceSpec | null; age?: number; seed?: string; outfit?: OutfitKind; satisfaction?: number; personRole?: PortraitRole }) {
   const mood = neutral && satisfaction === undefined ? 'FIT' : moodOf({ exhaustion, morale });
   const badge = revealed.map((t) => TRAIT_BADGE[t]).find(Boolean);
   const pr = personRole ?? roleFromSprite(role);
@@ -90,7 +90,7 @@ export function Avatar({ role, name, exhaustion = 0, morale = 70, revealed = [],
   const kind: OutfitKind = outfit ?? (pr === 'DISPATCH' ? 'HEADSET' : pr === 'ACCOUNTING' || pr === 'SALES' ? 'SHIRT' : 'CLEANER');
   return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }} role="img" aria-label={`Avatar ${name}${neutral ? '' : `, ${MOOD_TEXT[mood]}`}`} title={neutral ? name : `${name}: ${MOOD_TEXT[mood]}`} data-role-sprite={role}>
-      <CharacterAvatar seed={seed ?? name} name={name} age={age ?? 35} face={face} role={pr} outfit={kind} mood={fm} size={size} pin={size >= 30 && !outfit} label={name} />
+      <CharacterAvatar seed={seed ?? name} name={name} gender={gender} title={title} age={age ?? 35} face={face} role={pr} outfit={kind} mood={fm} size={size} pin={size >= 30 && !outfit} label={name} />
       {!neutral && <span className="absolute bottom-0 left-0 h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: ring }} aria-hidden />}
       {badge && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-slate-900 text-[0.625rem] ring-1 ring-rose-600">{badge}</span>}
     </span>

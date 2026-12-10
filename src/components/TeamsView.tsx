@@ -69,7 +69,7 @@ function CrewCard({ c }: { c: FleetCrew }) {
       <ul className="mt-2 space-y-1.5" aria-label={`Mitglieder ${c.name}`}>
         {c.memberIds.map((id) => { const e = s.employees.find((x) => x.id === id); if (!e) return null; const rk = rankOf(s, c, e); const info = RANK_INFO[rk];
           return (<li key={id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-900/60 p-1.5" data-testid={`team-m-${c.id}-${id}`}>
-            <span className="flex min-w-0 items-center gap-2"><Avatar role={empSprite(e)} name={e.name} size={30} age={e.age} exhaustion={e.exhaustion} morale={e.morale} />
+            <span className="flex min-w-0 items-center gap-2"><Avatar role={empSprite(e)} gender={e.gender} name={e.name} size={30} age={e.age} exhaustion={e.exhaustion} morale={e.morale} />
               <span className="min-w-0"><span className="block truncate text-slate-100">{e.name}</span>
                 <span className="flex flex-wrap gap-1"><Tip title={info.label} text={info.tip}><Badge tone={rk === 'LEADER' ? 'amber' : rk === 'SKILLED' ? 'sky' : 'slate'}>{info.icon} {info.label}</Badge></Tip>
                   {e.revealedTraits.includes('EINZELGAENGER') && <Tip title="Einzelgänger" text="Arbeitet allein am besten (+1 Qualität solo). Im Team ab 3 Personen sinkt die Stimmung und die Eingespieltheit wächst nur halb so schnell."><Badge tone="slate">🐺 Einzelgänger</Badge></Tip>}

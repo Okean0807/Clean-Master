@@ -2837,4 +2837,36 @@ console.log('4) Ökonomie über mehrere Seeds');
   }
 }
 
+// ---------- 4j: Porträt-Geschlecht (v1.36.3) ----------
+{
+  console.log('\n[4j] Porträt-Geschlecht');
+  const { APPLICANT_FIRST, CONTACT_FIRST, NAME_SEX } = await import('../data/names');
+  const { portraitOf, genderOf, MALE_HAIR, FEMALE_HAIR } = await import('./avatar');
+  const { CLIENT_NAMES } = await import('../data/catalog');
+  const { contactOf } = await import('./people');
+  for (const [n, sx] of [...APPLICANT_FIRST, ...CONTACT_FIRST]) {
+    assert(NAME_SEX[n.toLowerCase()] === sx, `Wörterbuch kennt ${n}`);
+    assert(portraitOf({ seed: n, name: `${n} Test`, gender: sx, age: 30 }).gender === (sx === 'f' ? 'F' : 'M'), `explizites Geschlecht ${n}`);
+    assert(genderOf(`${n} Test`, 'zzz') === (sx === 'f' ? 'F' : 'M'), `Wörterbuch statt Hash: ${n}`);
+  }
+  for (const n of ['Oleg', 'Marek', 'Aylin', 'Önder', 'Mehmet', 'Ivan']) assert(NAME_SEX[n.toLowerCase()] !== undefined, `${n} im Wörterbuch`);
+  assert(portraitOf({ seed: 'Ivan Fischer', name: 'Ivan Fischer', age: 55 }).gender === 'M', 'Ivan Fischer = Mann');
+  assert(portraitOf({ seed: 'client:Hr. Weber', name: 'Hr. Weber', age: 32 }).gender === 'M' && portraitOf({ seed: 'client:Hr. Weber', name: 'Önder Winter', title: 'Hr. Weber', age: 32 }).gender === 'M', 'Hr. Weber / Önder Winter = Mann');
+  assert(portraitOf({ seed: 'x', name: 'Xyz Q', title: 'Fr. Nowak', gender: 'm' }).gender === 'M', 'explizit schlägt Anrede');
+  assert(portraitOf({ seed: 'x', name: 'Önder Q', title: 'Fr. Nowak' }).gender === 'F', 'Anrede schlägt Wörterbuch');
+  for (let i = 0; i < 300; i++) {
+    const m = portraitOf({ seed: `s${i}`, name: 'Hr. Test', age: 20 + (i % 45) }), f = portraitOf({ seed: `s${i}`, name: 'Fr. Test', age: 20 + (i % 45) });
+    assert(m.hairStyle < MALE_HAIR && f.hairStyle < FEMALE_HAIR && m.gender === 'M' && f.gender === 'F', 'Frisurbereiche getrennt');
+    assert(!m.gray || (20 + (i % 45)) >= 50, 'Grau nur ab 50');
+    assert(f.beard === 0, 'Frauen ohne Bart');
+  }
+  for (const seg of Object.keys(CLIENT_NAMES) as (keyof typeof CLIENT_NAMES)[]) for (const c of CLIENT_NAMES[seg]) {
+    const k = contactOf(c, seg as any); const sal = /^Hr\./.test(c) ? 'm' : /^Fr\./.test(c) ? 'f' : undefined;
+    assert(!sal || k.gender === sal, `Ansprechpartner passt zur Anrede: ${c}`);
+    assert(portraitOf({ seed: `client:${c}`, name: k.name, gender: k.gender, title: c, age: k.age }).gender === (k.gender === 'f' ? 'F' : 'M'), `Kunde ${c}`);
+  }
+  for (let i = 0; i < 200; i++) { const a = generateApplicant(mulberry32(i), 0); assert(a.gender === NAME_SEX[a.name.split(' ')[0].toLowerCase()], `Bewerber ${a.name} hat passendes gender`); }
+  ok('Porträt-Geschlecht: Wörterbuch, Priorität, Frisuren, Alter, Generatoren');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

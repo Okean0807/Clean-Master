@@ -1,6 +1,7 @@
 // v1.36.2: deterministischer Porträt-Generator (Soft-3D). Rein, ohne Spiel-RNG.
 import type { FaceSpec } from './people';
 import { hashStr, mulberry32 } from './rng';
+import { NAME_SEX, salutationSex } from '../data/names';
 
 export type Gender = 'F' | 'M';
 export type AgeBand = 'YOUNG' | 'MID' | 'SENIOR';
@@ -8,18 +9,13 @@ export type OutfitKind = 'CLEANER' | 'HEADSET' | 'SHIRT' | 'COAT' | 'JACKET' | '
 export type PortraitRole = 'OWNER' | 'LEADER' | 'SKILLED' | 'NEWBIE' | 'DISPATCH' | 'ACCOUNTING' | 'SALES';
 export type FaceMood = 'HAPPY' | 'NEUTRAL' | 'TIRED';
 
-const FEMALE = new Set(['anna', 'olga', 'fatima', 'elena', 'sabine', 'lea', 'nadine', 'marta', 'karin', 'selin', 'natalia', 'ayşe', 'daniela', 'mirela', 'birgit', 'katja', 'katrin', 'melanie', 'maria', 'julia', 'lena', 'sandra', 'petra', 'nina', 'sara', 'sarah', 'laura', 'lisa', 'eva', 'ines']);
-const MALE = new Set(['mehmet', 'tomasz', 'jonas', 'ahmad', 'dragan', 'ivan', 'kemal', 'paul', 'thomas', 'jürgen', 'markus', 'peter', 'stefan', 'holger', 'önder', 'rolf', 'andreas', 'michael', 'jan', 'luca', 'nico', 'felix', 'max', 'tim']);
-/** Geschlecht aus Anrede („Hr./Fr.“) oder Vorname; sonst deterministisch per Hash. */
-export function genderOf(name: string, seed = name): Gender {
-  const raw = name.trim();
-  if (/^(fr\.?|frau)\s/i.test(raw)) return 'F';
-  if (/^(hr\.?|herr)\s/i.test(raw)) return 'M';
-  const first = raw.replace(/^(fr\.?|hr\.?|frau|herr|dr\.?)\s+/i, '').split(/\s+/)[0]?.toLowerCase() ?? '';
-  if (FEMALE.has(first)) return 'F';
-  if (MALE.has(first)) return 'M';
-  if (/(a|e|ie|ine|ette|ia)$/.test(first) && !/(jonas|luca|nico|andrea?s)$/.test(first) && first.length > 2) return 'F';
-  if (first.length > 2 && /(us|er|an|el|ik|as|ek|im|ar|ed|ef|en|on|ob)$/.test(first)) return 'M';
+/** Reihenfolge: 1) explizites gender → 2) Anrede (Hr./Fr.) → 3) Namenswörterbuch (data/names) → 4) Notfall-Hash. */
+export function genderOf(name: string, seed = name, explicit?: 'm' | 'f' | 'M' | 'F' | null, title?: string): Gender {
+  if (explicit) return explicit.toUpperCase() as Gender;
+  for (const s of [name, title ?? '']) { const x = salutationSex(s); if (x) return x === 'f' ? 'F' : 'M'; }
+  const first = name.trim().replace(/^(fr\.?|hr\.?|frau|herr|dr\.?)\s+/i, '').split(/\s+/)[0]?.toLowerCase() ?? '';
+  const k = NAME_SEX[first];
+  if (k) return k === 'f' ? 'F' : 'M';
   return hashStr(`g:${seed}`) % 2 ? 'F' : 'M';
 }
 export const ageBand = (age: number): AgeBand => (age >= 50 ? 'SENIOR' : age >= 36 ? 'MID' : 'YOUNG');
@@ -35,17 +31,17 @@ export interface PortraitSpec {
   brows: number; nose: number; lips: number; mood: FaceMood; key: string;
 }
 export interface PortraitInput {
-  seed: string; name: string; age?: number; face?: FaceSpec | null; outfit?: OutfitKind; role?: PortraitRole; mood?: FaceMood;
+  seed: string; name: string; gender?: 'm' | 'f' | null; title?: string; age?: number; face?: FaceSpec | null; outfit?: OutfitKind; role?: PortraitRole; mood?: FaceMood;
 }
 export function portraitOf(i: PortraitInput): PortraitSpec {
-  const age = i.age ?? 35; const gender = genderOf(i.name, i.seed); const band = ageBand(age);
+  const age = i.age ?? 35; const gender = genderOf(i.name, i.seed, i.gender, i.title); const band = ageBand(age);
   const r = mulberry32(hashStr(`portrait:${i.seed}`)); const n = (m: number) => Math.floor(r() * m);
   const f = i.face;
   const skin = f ? Math.min(7, Math.round((f.skin / 5) * 7)) : [0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7][n(11)];
   const nHair = gender === 'F' ? FEMALE_HAIR : MALE_HAIR;
   let hairStyle = f ? (f.hairStyle * 3 + n(3)) % nHair : n(nHair);
   if (gender === 'M' && band === 'SENIOR' && r() < 0.28) hairStyle = 5; // lichtes Haar
-  const gray = band === 'SENIOR' ? r() < 0.8 : band === 'MID' && r() < 0.18;
+  const gray = age >= 50 ? r() < 0.8 : false;
   const hairColor = f ? f.hairColor % 8 : n(8);
   const beard = gender === 'M' && hairStyle !== 8 ? (f ? f.beard : r() < 0.4 ? 1 + n(3) : 0) : 0;
   const glasses = f ? f.glasses : r() < (band === 'SENIOR' ? 0.5 : 0.22) ? 1 + n(2) : 0;

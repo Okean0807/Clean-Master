@@ -33,7 +33,7 @@ export default function LagerPersonalView() {
               return (
                 <div key={a.id} className="subcard p-3 text-sm">
                   <div className="flex items-start gap-3">
-                    <Avatar role="avatar_neuling" name={a.name} neutral age={a.age} />
+                    <Avatar role="avatar_neuling" gender={a.gender} name={a.name} neutral age={a.age} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{a.name}, {a.age}</b><span className="text-xs text-slate-300">wünscht {TYPE_LABEL[a.desiredType]} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
                       <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>
@@ -77,7 +77,7 @@ export default function LagerPersonalView() {
           <ul className="space-y-1.5">
             {crew.map((e) => (
               <li key={e.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm" data-testid={`roster-${e.id}`}>
-                <Avatar role={empSprite(e)} name={e.name} age={e.age} exhaustion={e.exhaustion} morale={e.morale} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{e.name}</div><div className="text-xs text-slate-400">{TYPE_LABEL[e.employmentType]} · {e.shiftsWorked} Schichten · Moral {Math.round(e.morale)} %</div></div>
+                <Avatar role={empSprite(e)} gender={e.gender} name={e.name} age={e.age} exhaustion={e.exhaustion} morale={e.morale} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{e.name}</div><div className="text-xs text-slate-400">{TYPE_LABEL[e.employmentType]} · {e.shiftsWorked} Schichten · Moral {Math.round(e.morale)} %</div></div>
                 <Btn size="sm" tone="ghost" onClick={() => { useStaffUi.getState().setOpen(e.id); goStaff(); }} data-testid={`manage-${e.id}`}>👥 Verwalten</Btn>
               </li>
             ))}

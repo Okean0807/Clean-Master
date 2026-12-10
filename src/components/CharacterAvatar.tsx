@@ -44,13 +44,13 @@ function FrontHair({ p, W, fill, hl }: { p: PortraitSpec; W: number; fill: strin
     case 0: return <g><path d={cap(11, 19)} fill={fill} />{shine}</g>;
     case 1: return <g><path d={cap(11, 19)} fill={fill} /><path d={`M${a + 1} 21Q${32 - 3} 14 ${b} 20Q${32 + 4} 18 ${a + 1} 21Z`} fill={shade(fill, 1.15)} />{shine}</g>;
     case 2: return <path d={cap(13, 20)} fill={fill} opacity=".5" />;
-    case 3: return <g><path d={cap(11, 19)} fill={fill} /><ellipse cx="34" cy="10.5" rx={W - 2.5} ry="4.2" fill={fill} />{shine}</g>;
+    case 3: return <g><path d={cap(11, 19)} fill={fill} /><path d={`M${a + 1} 22Q${32 + 2} 12 ${b} 21Q${32 + 6} 16 ${a + 1} 22Z`} fill={shade(fill, 0.85)} />{shine}</g>;
     case 4: return <g fill={fill}>{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={a + 1.5 + i * ((b - a - 3) / 4)} cy={i % 2 ? 13.5 : 12} r="4.4" />)}</g>;
     case 5: return <g fill={fill}><path d={`M${a} 31C${a - 1.5} 24 ${a} 20 ${a + 2} 18C${a + 2} 22 ${a + 2} 26 ${a + 3} 29Z`} /><path d={`M${b} 31C${b + 1.5} 24 ${b} 20 ${b - 2} 18C${b - 2} 22 ${b - 2} 26 ${b - 3} 29Z`} /></g>;
     case 6: return <g><path d={cap(10, 18)} fill={fill} />{shine}</g>;
     case 7: return <g><path d={cap(11, 17)} fill={fill} />{shine}</g>;
     case 8: return <path d={cap(11, 18)} fill={fill} />;
-    default: return <g><path d={`M${a - 1} 21C${a} 8 ${b} 8 ${b + 1} 21Z`} fill="#ef4444" /><rect x={a - 3} y="19" width={b - a + 6} height="3.4" rx="1.6" fill={shade('#ef4444', 0.8)} /></g>;
+    default: return <path d={cap(12, 17)} fill={fill} opacity=".85" />;
   }
 }
 

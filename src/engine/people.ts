@@ -4,6 +4,7 @@
  */
 import type { CustomerSegment } from '../types/game';
 import { mulberry32 } from './rng';
+import { CONTACT_FIRST, salutationSex } from '../data/names';
 
 export interface FaceSpec {
   skin: number; hairStyle: number; hairColor: number; eyes: number; brows: number; mouth: number;
@@ -47,18 +48,20 @@ export function normalizeFace(f: Partial<FaceSpec> | null | undefined, seed: str
 }
 
 // ---------- Kunden-Ansprechpartner ----------
-const FIRST = ['Karin', 'Thomas', 'Selin', 'Jürgen', 'Natalia', 'Markus', 'Ayşe', 'Peter', 'Daniela', 'Stefan', 'Mirela', 'Holger', 'Birgit', 'Önder', 'Katja', 'Rolf'];
 const LAST = ['Berger', 'Köhler', 'Yilmaz', 'Hartmann', 'Lindner', 'Vogel', 'Brandt', 'Schreiber', 'Kuhn', 'Arslan', 'Roth', 'Winter'];
 const ROLE: Record<CustomerSegment, string[]> = {
   PRIVAT: ['Hausherr/in', 'Mieter/in', 'Eigentümer/in'], KLEINGEWERBE: ['Inhaber/in', 'Geschäftsführung', 'Praxismanagement'],
   HAUSVERWALTUNG: ['Objektbetreuer/in', 'Hausverwalter/in', 'Eigentümervertretung'], MITTELSTAND: ['Facility-Manager/in', 'Einkauf', 'Büroleitung'], GROSSKONZERN: ['Strategischer Einkauf', 'Facility Management', 'Vergabestelle'],
 };
 const QUIRK = ['achtet auf pünktliche Schichten', 'schreibt gern lange E-Mails', 'will jeden Monat eine Rückmeldung', 'hängt sehr an Sauberkeit im Eingang', 'verhandelt hart, bleibt aber fair', 'liebt klare Preise ohne Überraschungen', 'hat wenig Zeit – ruft nur bei Problemen an', 'lobt gern, wenn alles stimmt'];
-export interface Contact { name: string; role: string; quirk: string; age: number; face: FaceSpec }
+export interface Contact { gender: 'm' | 'f'; name: string; role: string; quirk: string; age: number; face: FaceSpec }
 export function contactOf(clientName: string, segment: CustomerSegment): Contact {
   const r = mulberry32(hashStr(`contact:${clientName}`));
   const age = 28 + Math.floor(r() * 36);
-  return { name: `${pick(r, FIRST)} ${pick(r, LAST)}`, role: pick(r, ROLE[segment]), quirk: pick(r, QUIRK), age, face: faceFrom(`client:${clientName}`, age) };
+  const sal = salutationSex(clientName); // „Hr. Weber“ → Ansprechpartner ist ein Mann
+  const pool = sal ? CONTACT_FIRST.filter((x) => x[1] === sal) : CONTACT_FIRST;
+  const [first, gender] = pick(r, pool);
+  return { gender, name: `${first} ${pick(r, LAST)}`, role: pick(r, ROLE[segment]), quirk: pick(r, QUIRK), age, face: faceFrom(`client:${clientName}`, age) };
 }
 
 // ---------- Biografie & Sprüche ----------

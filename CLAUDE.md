@@ -324,6 +324,12 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Komponente (`CharacterAvatar.tsx`):** SVG mit Radial-/Linearverläufen, Glanzlichtern, weichen Schatten. `Avatar` (Visuals.tsx) delegiert an sie – gleiche Props, neu `outfit/satisfaction/personRole`; Seed = Name, daher gleiches Porträt als Bewerber und als Mitarbeiter. Eingesetzt in Kunden (Liste + Ansprechpartner), Mitarbeiter, Teams, Bewerbungen/Team-Liste, Backoffice, Rucksack, Weiterbildung.
 - **Fixes:** Unterseiten-Kontrast `sub-*` in soft3d (zusätzlicher Selektor), Leer-Hinweis in Mitarbeiter → „Zu Bewerbungen“ (`to-applicants`), doppelte Anführungszeichen im Kunden-Zitat entfernt.
 
+## v1.36.3 — Porträt-Geschlecht aus Primärquelle (ClMa_044)
+- **`data/names.ts`:** Vornamen-Pools mit explizitem Geschlecht (`APPLICANT_FIRST`, `CONTACT_FIRST`, `NAME_SEX`, `salutationSex`). Generatoren speichern `gender: 'm'|'f'` (`Applicant`/`Employee.gender`, `Contact.gender`); Kunden-Ansprechpartner folgt der Anrede des Kunden (Hr./Fr.).
+- **`avatar.ts: genderOf`:** Priorität 1) explizites `gender` → 2) Anrede in Name/Titel → 3) Namenswörterbuch → 4) Notfall-Hash. `Avatar` bekommt `gender`/`title`; Kunden-Aufrufe übergeben Kundentitel (`Hr. Weber`) und Kontaktname.
+- **Frisuren/Alter:** männliche Frisuren ohne Dutt/Tuch (Stil 3 = Seitenscheitel, 9 = Kurzhaar); Grau nur ab 50 J. (vorher auch 36–49).
+- Test-Sektion 4j in botTest.ts (alle Pools, Priorität, Frisurbereiche, Altersgrenze, Generatoren). Keine Änderung an Ökonomie/Speicherstand.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

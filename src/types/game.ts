@@ -189,6 +189,7 @@ export interface SkillState {
   paid: number;
 }
 export interface Employee {
+  gender?: 'm' | 'f'; // v1.36.3: explizit, steuert das Porträt
   minijobWarnMonth?: number; // v1.29: Monat der letzten Minijob-Warnung
   id: string;
   name: string;
@@ -241,6 +242,7 @@ export type RecruitmentChannel = 'KLEINANZEIGEN' | 'ARBEITSAGENTUR' | 'EMPFEHLUN
 export interface Applicant {
   id: string;
   name: string;
+  gender?: 'm' | 'f';
   age: number;
   backgroundStory: string;
   languageLevel: LanguageSkill;

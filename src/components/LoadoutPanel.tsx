@@ -104,7 +104,7 @@ function ShiftCheck() {
           <li key={g.contract.id} className={`subcard p-2 text-sm ${g.check?.issues.length ? '!border-amber-700' : ''}`}>
             <div className="flex items-center gap-2">
               <Sprite name={buildingSprite(g.contract.offer.serviceType, g.contract.id)} size={44} fallback="🏢" />
-              {g.emp && <Avatar role={empSprite(g.emp)} name={g.emp.name} exhaustion={g.emp.exhaustion} morale={g.emp.morale} size={34} />}
+              {g.emp && <Avatar role={empSprite(g.emp)} gender={g.emp.gender} name={g.emp.name} exhaustion={g.emp.exhaustion} morale={g.emp.morale} size={34} />}
               <div className="min-w-0 flex-1"><div className="truncate font-medium">{g.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{g.emp ? g.emp.name : '⚠ kein Mitarbeiter'}</div></div>
               {g.check?.issues.length ? <Badge tone="amber">⚠ {g.check.issues.length}</Badge> : <Badge tone="green">✓ komplett</Badge>}
             </div>

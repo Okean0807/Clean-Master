@@ -47,7 +47,7 @@ export default function KundenView() {
           <div className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" role="list" aria-label="Kundenliste">
             {names.map((n) => { const r = s.customers[n]; const active = s.contracts.some((c) => c.offer.clientName === n); const c = contactOf(n, s.contracts.find((x) => x.offer.clientName === n)?.offer.segment ?? r?.segment ?? 'GEWERBE'); return (
               <button key={n} role="listitem" onClick={() => setSel(n)} className={`subcard flex min-w-[12rem] items-center gap-2 p-2 text-left lg:min-w-0 ${n === cur ? 'ring-2 ring-accent-500' : ''}`}>
-                <Avatar name={c.name} seed={`client:${n}`} age={c.age} neutral outfit={clientOutfit(s.contracts.find((x) => x.offer.clientName === n)?.offer.serviceType, s.contracts.find((x) => x.offer.clientName === n)?.offer.segment ?? r?.segment)} size={38} />
+                <Avatar name={c.name} title={c.name} seed={`client:${n}`} age={c.age} neutral outfit={clientOutfit(s.contracts.find((x) => x.offer.clientName === n)?.offer.serviceType, s.contracts.find((x) => x.offer.clientName === n)?.offer.segment ?? r?.segment)} size={38} />
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{n}</span><span className="block truncate text-xs text-slate-400">{(s.renewals ?? []).some((x) => x.clientName === n) ? '📄 Verlängerung · ' : ''}{active ? 'aktiv' : 'beendet'}{r ? ` · ${r.jobsDone} Einsätze` : ''}</span></span>
               </button>); })}
           </div></div>
@@ -55,7 +55,7 @@ export default function KundenView() {
             <div className="min-w-0 space-y-4">
               <Card title={cur} right={rec ? <StatusBadge status={rec.status} /> : undefined}>
                 <div className="flex items-start gap-3">
-                  <Avatar name={contact.name} seed={`client:${cur}`} age={contact.age} neutral satisfaction={contracts.length ? sat : undefined} outfit={clientOutfit(contracts[0]?.offer.serviceType, seg)} size={72} />
+                  <Avatar name={contact.name} gender={contact.gender} title={cur} seed={`client:${cur}`} age={contact.age} neutral satisfaction={contracts.length ? sat : undefined} outfit={clientOutfit(contracts[0]?.offer.serviceType, seg)} size={72} />
                   <div className="min-w-0"><div className="font-medium">{contact.name}</div><div className="text-sm text-slate-400">{contact.role} · {contact.age} J.</div><div className="mt-1 text-sm italic text-slate-300">{quoteOf(contact.name, sat >= 70 ? 'FIT' : sat >= 45 ? 'TIRED' : 'STRESSED')}</div><div className="text-xs text-slate-500">{contact.quirk}</div></div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3"><Bar value={sat} tone={pct(sat, 70, 45) === 'green' ? 'emerald' : pct(sat, 70, 45) === 'amber' ? 'amber' : 'rose'} label="Zufriedenheit" right={`${Math.round(sat)} %`} /><Bar value={loy} tone="sky" label="Treue" right={`${Math.round(loy)} %`} /></div>
