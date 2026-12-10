@@ -5,6 +5,7 @@ import type { LiveShiftPreview } from '../types/game';
 import { CLOTH, buildDayPreviews, roomMinutes } from '../engine/shiftVisualizer';
 import { Badge, Btn, Card, Empty, pct, toneText } from './ui';
 import LiveOrderPanel from './LiveOrderPanel';
+import ShiftLiveModal from './ShiftLiveModal';
 
 const SPEEDS = [1, 3, 8] as const;
 
@@ -15,6 +16,7 @@ export default function ShiftLiveCard() {
   const [playing, setPlaying] = useState(false);
   const [tick, setTick] = useState(0); // verstrichene Minuten (Simulationszeit)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(3);
+  const [modal, setModal] = useState(false);
   const done = useRef(false);
   const [lastForecast, setLastForecast] = useState<LiveShiftPreview[]>([]);
   const total = Math.max(1, ...previews.map((p) => p.rooms.reduce((a, r) => a + roomMinutes(r), 0)));
@@ -35,6 +37,7 @@ export default function ShiftLiveCard() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Btn onClick={() => { if (finished) setTick(0); setPlaying((p) => !p); }} disabled={!!s.gameOver || previews.length === 0} tone="ghost">{playing ? '⏸ Pause' : finished ? '↺ Nochmal' : '▶ Ansehen'}</Btn>
         <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-700" role="group" aria-label="Tempo">{SPEEDS.map((v) => <button key={v} onClick={() => setSpeed(v)} className={`min-h-[40px] px-3 text-xs ${speed === v ? 'bg-sky-700 text-white' : 'bg-slate-900 text-slate-300'}`}>{v}×</button>)}</div>
+        <Btn tone="ghost" onClick={() => setModal(true)} disabled={!!s.gameOver || previews.length === 0} data-testid="live-open">🎬 Live ansehen</Btn>
         <Btn onClick={finish} disabled={!!s.gameOver} className="flex-1 sm:flex-none">{finished ? '✔ Tag abschließen' : '⏭ Tag starten'}</Btn>
       </div>
       <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-slate-400" aria-label="Wischtuch-Farben">{(Object.keys(CLOTH) as (keyof typeof CLOTH)[]).map((k) => <span key={k} className="flex items-center gap-1"><i className={`inline-block h-3 w-3 rounded ${CLOTH[k].css}`} />{CLOTH[k].label}: {CLOTH[k].area}</span>)}</div>
@@ -88,6 +91,7 @@ export default function ShiftLiveCard() {
           );
         })}
       </div>
+      {modal && <ShiftLiveModal previews={previews} onClose={() => setModal(false)} onFinish={() => { setModal(false); finish(); }} />}
       {s.shiftResults.length > 0 && (
         <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-2.5">
           <div className="mb-1.5 text-sm font-semibold">Ergebnis des letzten Tages <span className="text-xs font-normal text-slate-500">(tatsächlich / Prognose)</span></div>

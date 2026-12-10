@@ -8,7 +8,7 @@ import type { Employee, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
 import { SKILLS, SKILL_INFO, ceilXp, ensureSkills } from '../engine/skills';
 import { COURSES } from '../engine/training';
-import { absenceOf, abmahnungen, conflictsOf, courseOptions, employmentPreview, evidence, goalCheck, homeContract, isApart, leaveCheck, licenseCheck, noticeDays, OPS, pairCheck, REASON_LABEL, severance, terminationOptions, type AbmahnReason, type EmpType, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
+import { absenceOf, abmahnungen, conflictsOf, courseOptions, employmentPreview, evidence, goalCheck, homeContract, isApart, leaveCheck, licenseCheck, noticeDays, OPS, pairCheck, REASON_LABEL, severance, STANCE_LABEL, terminationOptions, type AbmahnReason, type EmpType, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import { canMentor } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
 
@@ -132,7 +132,15 @@ export function DisciplinePanel({ emp, run }: { emp: Employee; run: Run }) {
             <div className="font-medium text-slate-100">{o.label}</div>
             <ul className="text-slate-400">{o.notes.map((n) => <li key={n}>• {n}</li>)}</ul>
             {o.status && <div className={`mt-1 rounded px-1.5 py-1 ${/Frist verstrichen|Kein belegter|zu spät/.test(o.status) ? 'bg-rose-950/50 text-rose-200' : 'bg-slate-800 text-slate-300'}`} data-testid={`term-status-${o.kind}`}>⚖️ {o.status}</div>}
-            {!o.allowed ? <div className="text-rose-300">{o.reason}</div> : <Btn size="sm" tone="ghost" className="mt-1" disabled={o.step === 'HEARING_WAIT'} data-testid={`term-${o.kind}`} onClick={() => confirmThen({ title: o.step === 'HEARING_START' ? `Betriebsrat anhören: ${o.label}?` : `${o.label}: ${emp.name}`, lines: [...o.notes, ...(o.step === 'HEARING_START' ? ['Die Kündigung selbst folgt erst nach der Anhörung.'] : [])], cost: o.cost ? eur(o.cost) : undefined, danger: o.kind !== 'AUFHEBUNG', okLabel: o.step === 'HEARING_START' ? 'Anhörung einleiten' : 'Kündigen' }, () => run('terminate', emp.id, o.kind))}>{o.step === 'HEARING_START' ? 'Anhörung einleiten' : o.step === 'HEARING_WAIT' ? 'Anhörung läuft …' : `Wählen${o.cost ? ` · ${eur(o.cost)}` : ''}`}</Btn>}
+            {o.opinion && <div className="mt-1 rounded bg-slate-800 px-1.5 py-1 text-slate-300" data-testid={`term-opinion-${o.kind}`}><b>{STANCE_LABEL[o.opinion.stance].icon} {STANCE_LABEL[o.opinion.stance].label}</b><ul>{o.opinion.reasons.slice(0, 4).map((r) => <li key={r.text}>{r.weight > 0 ? '▲' : '▽'} {r.text}</li>)}</ul></div>}
+            {o.allowed && o.step === 'GO' && o.opinion && o.opinion.stance !== 'ZUSTIMMUNG' && o.kind !== 'AUFHEBUNG' && (
+              <div className="mt-1 grid gap-1" data-testid={`term-choices-${o.kind}`}>
+                <Btn size="sm" tone="ghost" data-testid={`term-choice-${o.kind}-WITHDRAW`} onClick={() => run('terminate', emp.id, o.kind, 'WITHDRAW')}>↩ Kündigung zurücknehmen (Treue +4, Moral +3)</Btn>
+                <Btn size="sm" tone="ghost" data-testid={`term-choice-${o.kind}-SEVERANCE`} onClick={() => run('terminate', emp.id, o.kind, 'SEVERANCE')}>🤝 Aufhebungsvertrag anbieten (Abfindung)</Btn>
+                {abmahnungen(s, emp) === 0 && <Btn size="sm" tone="ghost" data-testid={`term-choice-${o.kind}-WARN`} onClick={() => run('terminate', emp.id, o.kind, 'WARN')}>📝 Erst ermahnen statt kündigen</Btn>}
+                <Btn size="sm" tone="warn" data-testid={`term-choice-${o.kind}-PROCEED`} onClick={() => confirmThen({ title: `Trotz ${STANCE_LABEL[o.opinion!.stance].label} kündigen?`, lines: [...o.notes, 'Vergleichskosten, Klima und Verhältnis zum Betriebsrat leiden.'], danger: true, okLabel: 'Trotzdem kündigen' }, () => run('terminate', emp.id, o.kind, 'PROCEED'))}>🚪 Trotzdem kündigen</Btn>
+              </div>)}
+            {o.allowed && o.step === 'GO' && o.opinion && o.opinion.stance !== 'ZUSTIMMUNG' && o.kind !== 'AUFHEBUNG' ? null : !o.allowed ? <div className="text-rose-300">{o.reason}</div> : <Btn size="sm" tone="ghost" className="mt-1" disabled={o.step === 'HEARING_WAIT'} data-testid={`term-${o.kind}`} onClick={() => confirmThen({ title: o.step === 'HEARING_START' ? `Betriebsrat anhören: ${o.label}?` : `${o.label}: ${emp.name}`, lines: [...o.notes, ...(o.step === 'HEARING_START' ? ['Die Kündigung selbst folgt erst nach der Anhörung.'] : [])], cost: o.cost ? eur(o.cost) : undefined, danger: o.kind !== 'AUFHEBUNG', okLabel: o.step === 'HEARING_START' ? 'Anhörung einleiten' : 'Kündigen' }, () => run('terminate', emp.id, o.kind))}>{o.step === 'HEARING_START' ? 'Anhörung einleiten' : o.step === 'HEARING_WAIT' ? 'Anhörung läuft …' : `Wählen${o.cost ? ` · ${eur(o.cost)}` : ''}`}</Btn>}
           </div>))}</div>
         <p className="text-slate-500">Frist ordentlich {noticeDays(emp)} T · Abfindung (Aufhebung) {eur(severance(emp))}.</p>
       </Sec>

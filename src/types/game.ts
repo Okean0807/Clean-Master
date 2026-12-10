@@ -224,7 +224,7 @@ export interface Employee {
   /** v1.22 Anleitung: diese Person arbeitet unter der Anleitung von … (Mentor/Brigadier). */ mentorId?: string;
   /** v1.23 Personalakte & Maßnahmen */
   discipline?: { day: number; kind: 'ERMAHNUNG' | 'ABMAHNUNG' | 'FREISTELLUNG'; reason: string; valid: boolean }[];
-  /** v1.30: laufende Betriebsrat-Anhörung (§ 102 BetrVG) vor einer Kündigung */ hearing?: { day: number; kind: 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS' };
+  /** v1.30: laufende Betriebsrat-Anhörung (§ 102 BetrVG) vor einer Kündigung */ hearing?: { day: number; kind: 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS'; /** v1.34: Stellungnahme des Betriebsrats nach Ablauf der Frist */ opinion?: HearingOpinion };
   focusUntil?: number; suspendedFrom?: number; suspendedUntil?: number; leaveFrom?: number; leaveUntil?: number; leaveWish?: { day: number }; lastLeaveDay?: number;
   goal?: { skill: SkillId; start: number; until: number; xp0: number; target: number };
   pairWith?: { mentorId: string; until: number };
@@ -619,3 +619,6 @@ export interface CustomerRecord {
   avgQuality: number;
   lastJobDay: number;
 }
+
+/** v1.34: Stellungnahme des Betriebsrats zur geplanten Kündigung (§ 102 BetrVG): Zustimmung/keine Bedenken, Bedenken oder Widerspruch. */
+export interface HearingOpinion { stance: 'ZUSTIMMUNG' | 'BEDENKEN' | 'WIDERSPRUCH'; score: number; day: number; reasons: { text: string; weight: number }[] }

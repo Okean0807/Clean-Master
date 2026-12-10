@@ -2499,6 +2499,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       const r1 = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); assert(r1.ok && a.leavesDay === undefined && a.hearing?.kind === 'ORDENTLICH' && /Anhörung|angehört/.test(r1.message), 'Erster Schritt: Anhörung eingeleitet, noch keine Kündigung');
       const r2 = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); assert(!r2.ok && /Anhörung läuft/.test(r2.message) && a.leavesDay === undefined, 'Während der Anhörung keine Kündigung');
       x.day += HEARING_DAYS.ORDENTLICH; assert(hearingStep(x, a, 'ORDENTLICH').step === 'GO', 'Nach 7 Tagen: Kündigung möglich');
+      a.discipline = [{ day: x.day - 5, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: x.day - 2, kind: 'ABMAHNUNG', reason: 'b', valid: true }]; a.loyalty = 30; a.childrenCount = 0; // v1.34: belegte Abmahnungen → Betriebsrat stimmt zu
       const r3 = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); assert(r3.ok && a.leavesDay !== undefined && a.hearing === undefined, 'Zweiter Schritt: Kündigung ausgesprochen');
       const ab = runStaffOp(x, 'terminate', who(x)[2]?.id ?? who(x)[0].id, 'AUFHEBUNG'); assert(ab.ok || /bereits/.test(ab.message), 'Aufhebungsvertrag braucht keine Anhörung'); }
     { const x = mk(); const [a, b] = who(x); x.works = { ...x.works, status: 'AKTIV', members: [b.id] } as never; a.discipline = [{ day: x.day - 14, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: x.day - 13, kind: 'ABMAHNUNG', reason: 'b', valid: true }];
@@ -2508,7 +2509,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   }
   // 5) Migration 1.30
   {
-    assert(['1.33','1.32','1.31','1.30'].includes(SAVE_VERSION), 'SAVE_VERSION ≥ 1.30');
+    assert(['1.34','1.33','1.32','1.31','1.30'].includes(SAVE_VERSION), 'SAVE_VERSION ≥ 1.30');
     const o = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as Record<string, unknown>; delete o.areaSpent; delete o.monthOne; delete o.monthCapex; delete o.monthStartCash; o.monthSupplies = 700; (o.lastReport as unknown) = { month: 1, lines: [], profit: 0, cashAfter: 4321 };
     const m = migrateData(o as never); assert(m.areaSpent === 700 && m.monthCapex === 0 && Object.keys(m.monthOne ?? {}).length === 0 && m.monthStartCash === 4321, 'Migration: Objektleiter-Zähler aus monthSupplies, Monatsstart aus letztem Bericht');
     const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete f.areaSpent; f.monthSupplies = 300; assert(migrateData(f as never).areaSpent === 0, 'Migration: freies Spiel ohne Bereichszähler');
@@ -2518,7 +2519,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   ok('v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos §626/§102, Migration');
   // ---- v1.31: Tages-Schritt, Zuweisung, Qualifikation ----
   {
-    assert(['1.33','1.32','1.31'].includes(SAVE_VERSION), 'SAVE_VERSION 1.31+');
+    assert(['1.34','1.33','1.32','1.31'].includes(SAVE_VERSION), 'SAVE_VERSION 1.31+');
     const base = freshState(); const ds = base.setup!.districts; const emps = base.employees.filter((e) => e.id !== 'founder');
     const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(900 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 });
     const mkC = (st: GameData, i: number, shift: 'FRUEH' | 'TAG' | 'SPAET', e: Employee) => makeContract(st, mkO(i, shift) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
@@ -2650,7 +2651,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       assert(explainBadge('Xyzzy foo') === null && explainBadge('') === null, 'Unbekanntes Label: keine Scheinerklärung'); assert(Object.keys(WEATHER_HELP).length === 4 && Object.keys(SEASON_HELP).length === 4, 'Wetter/Jahreszeit erklärt');
       const e = explainBadge('🐺 Einzelgänger')!; assert(e.title === 'Einzelgänger' && e.text.length > 20, 'Erklärung hat Titel und Text'); }
     // 4) Migration 1.33 (keine Datenumformung): alter Stand lädt, Version aktuell
-    { assert(SAVE_VERSION === '1.33', 'SAVE_VERSION 1.33'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
+    { assert(['1.33','1.34'].includes(SAVE_VERSION), 'SAVE_VERSION 1.33+'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
   }
   ok('v1.33: Tagesprognose sequentiell, Organisationstalent → Wegezeit, Bot-Inventar');
 
@@ -2705,6 +2706,40 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
     { const x = mk(); useGameStore.setState({ ...x }); const c0 = useGameStore.getState().cash; const l0 = useGameStore.getState().ledger.length; useGameStore.getState().advanceDays(5); const y = useGameStore.getState() as unknown as GameData; const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0); assert(Math.abs((y.cash - c0) - sum) < 0.05 || y.ledger.length >= 1500, 'Journal = Kasse (Fahrzeug-Inventar)'); assert(Object.values(y.gear!.vehWear ?? {}).every((v) => Number.isFinite(v)), 'Verschleißwerte endlich'); }
   }
   ok('v1.34: Inventar-Verschleiß je Fahrzeug (Zustand, Wartung/Ersatz, Prognose, Checkliste, Auffüllen)');
+
+  // ---- v1.34: Betriebsrat-Stellungnahme (§ 102 BetrVG) ----
+  {
+    const { hearingOpinion, hearingStep, HEARING_DAYS, STANCE_LABEL, proceedCost } = await import('./staffOps');
+    const base = JSON.parse(JSON.stringify(freshState())) as GameData;
+    const mkEmp = (id: string): Employee => ({ ...applicantToEmployee({ ...generateApplicant(mulberry32(id.length * 13 + id.charCodeAt(1) * 7), 10), id: `app_${id}` }, 'TEILZEIT'), id, traits: [], exhaustion: 20, monthlyEarningsGross: 0, monthlyHoursWorked: 0, monthlyBonus: 0 });
+    const mk = (): GameData => { const x = JSON.parse(JSON.stringify(base)) as GameData; x.cash = 20000; x.day = 60; x.contracts = []; const a = mkEmp('ha'), b = mkEmp('hb'); x.employees = [x.employees.find((e) => e.id === 'founder')!, a, b]; a.shiftsWorked = 120; b.shiftsWorked = 120; a.loyalty = 50; a.childrenCount = 0; x.works = { ...x.works, status: 'AKTIV', members: [b.id] } as never; return x; };
+    // 1) Faktoren: ohne Abmahnung → Bedenken; mit Abmahnungen, kurzer Zugehörigkeit, geringe Loyalität → Zustimmung
+    { const x = mk(); const a = x.employees.find((e) => e.id === 'ha')!; a.discipline = [{ day: 55, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: 58, kind: 'ABMAHNUNG', reason: 'b', valid: true }]; a.shiftsWorked = 100; a.loyalty = 40;
+      const o1 = hearingOpinion(x, a, 'ORDENTLICH'); assert(o1.stance === 'ZUSTIMMUNG' && o1.reasons.length > 0, 'Mit zwei Abmahnungen: Betriebsrat stimmt zu');
+      a.discipline = []; a.shiftsWorked = 800; a.loyalty = 85; a.childrenCount = 2; const o2 = hearingOpinion(x, a, 'ORDENTLICH'); assert(o2.stance === 'WIDERSPRUCH' && o2.score >= 4 && o2.reasons.some((r) => /zugehörigkeit/i.test(r.text)) && o2.reasons.some((r) => /Unterhalt/.test(r.text)), 'Ohne Abmahnung, lange dabei, Kinder, loyal: Widerspruch');
+      a.shiftsWorked = 400; a.loyalty = 50; a.childrenCount = 0; const o3 = hearingOpinion(x, a, 'ORDENTLICH'); assert(o3.stance === 'BEDENKEN', `Nur fehlende Abmahnung: Bedenken (Score ${o3.score})`);
+      assert(hearingOpinion(x, a, 'FRISTLOS').stance !== 'ZUSTIMMUNG', 'Fristlos ohne Grund: kein Einverständnis'); assert(proceedCost(a, o2) > proceedCost(a, o3) && proceedCost(a, { ...o3, stance: 'ZUSTIMMUNG' }) === 0, 'Vergleich: Widerspruch teurer als Bedenken, Zustimmung kostenlos'); }
+    // 2) Ablauf: Anhörung → Tick friert die Stellungnahme ein → Entscheidung nötig
+    { const x = mk(); const a = x.employees.find((e) => e.id === 'ha')!; a.shiftsWorked = 500;
+      assert(runStaffOp(x, 'terminate', a.id, 'ORDENTLICH').ok && a.hearing?.opinion === undefined, 'Anhörung eingeleitet, noch keine Stellungnahme');
+      x.day += HEARING_DAYS.ORDENTLICH; staffOpsTick(x); const op = a.hearing?.opinion; assert(!!op && op.stance !== 'ZUSTIMMUNG', 'Tick: Stellungnahme eingefroren'); const frozen = JSON.stringify(op); a.loyalty = 5; a.shiftsWorked = 1; staffOpsTick(x); assert(JSON.stringify(a.hearing?.opinion) === frozen, 'Stellungnahme bleibt eingefroren');
+      const o = terminationOptions(x, a).find((q) => q.kind === 'ORDENTLICH')!; assert(o.step === 'GO' && !!o.opinion && /Bedenken|Widerspruch/.test(o.notes.join(' ')), 'Option zeigt Stellungnahme');
+      const r = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); assert(!r.ok && a.leavesDay === undefined && /Entscheide/.test(r.message), 'Ohne Entscheidung keine Kündigung'); assert(STANCE_LABEL[op!.stance].label.length > 0, 'Label vorhanden'); }
+    // 3) Entscheidungen
+    const prep = (stance: 'BEDENKEN' | 'WIDERSPRUCH') => { const x = mk(); const a = x.employees.find((e) => e.id === 'ha')!; a.shiftsWorked = stance === 'WIDERSPRUCH' ? 800 : 400; a.loyalty = stance === 'WIDERSPRUCH' ? 85 : 50; a.childrenCount = stance === 'WIDERSPRUCH' ? 2 : 0; assert(runStaffOp(x, 'terminate', a.id, 'ORDENTLICH').ok, 'Anhörung'); x.day += HEARING_DAYS.ORDENTLICH; staffOpsTick(x); assert(a.hearing?.opinion?.stance === stance, `Stellungnahme ${stance} (ist ${a.hearing?.opinion?.stance})`); return { x, a }; };
+    { const { x, a } = prep('BEDENKEN'); const l0 = a.loyalty, m0 = a.morale, c0 = x.cash; const r = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH', 'WITHDRAW'); assert(r.ok && a.leavesDay === undefined && !a.hearing && a.loyalty === l0 + 4 && a.morale === m0 + 3 && x.cash === c0, 'Zurücknehmen: bleibt, Treue +4, Moral +3, kostenlos'); }
+    { const { x, a } = prep('BEDENKEN'); const c0 = x.cash; const r = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH', 'WARN'); assert(r.ok && abmahnungen(x, a) === 0 && (a.discipline ?? []).some((d) => d.kind === 'ERMAHNUNG') && !a.hearing && a.leavesDay === undefined && x.cash <= c0, 'Erst ermahnen: Ermahnung in der Akte, keine Kündigung'); }
+    { const { x, a } = prep('BEDENKEN'); const c0 = x.cash; const l0 = x.ledger.length; const r = runStaffOp(x, 'terminate', a.id, 'AUFHEBUNG'); assert(r.ok && a.leavesDay !== undefined && x.cash === c0 - severance(a) && x.ledger.length > l0, 'Aufhebungsvertrag: Abfindung gebucht'); }
+    { const { x, a } = prep('WIDERSPRUCH'); const c0 = x.cash, rep0 = x.reputation, cl0 = x.teamClimate; const extra = proceedCost(a, a.hearing!.opinion); const sumL = (g: GameData) => g.ledger.reduce((q, e) => q + (e.amount ?? 0), 0); const j0 = sumL(x);
+      const r = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH', 'PROCEED'); assert(r.ok && a.leavesDay !== undefined, 'Trotzdem kündigen: Kündigung läuft'); assert(x.cash <= c0 - extra && x.reputation === rep0 - 0.5 && x.teamClimate < cl0, 'Folgen: Vergleich, Ruf −0,5, Klima'); assert(Math.abs((sumL(x) - j0) - (x.cash - c0)) < 0.01, 'Journal = Kasse bei „Trotzdem kündigen“'); }
+    { const { x, a } = prep('BEDENKEN'); x.cash = 10; const r = runStaffOp(x, 'terminate', a.id, 'ORDENTLICH', 'PROCEED'); assert(!r.ok && a.leavesDay === undefined, 'Trotzdem kündigen ohne Kasse: abgewiesen'); }
+    // 4) Zustimmung: ganz normaler Weg ohne Entscheidung; alte Stände ohne frozen opinion berechnen lazy
+    { const x = mk(); const a = x.employees.find((e) => e.id === 'ha')!; a.discipline = [{ day: 55, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: 58, kind: 'ABMAHNUNG', reason: 'b', valid: true }]; a.shiftsWorked = 90; a.loyalty = 40; runStaffOp(x, 'terminate', a.id, 'ORDENTLICH'); x.day += HEARING_DAYS.ORDENTLICH; assert(hearingStep(x, a, 'ORDENTLICH').opinion?.stance === 'ZUSTIMMUNG' && !a.hearing?.opinion, 'Alter Stand ohne eingefrorene Stellungnahme: lazy berechnet'); assert(runStaffOp(x, 'terminate', a.id, 'ORDENTLICH').ok && a.leavesDay !== undefined, 'Zustimmung: Kündigung ohne weitere Entscheidung'); }
+    // 5) Migration: kaputte Stellungnahme wird entfernt, gültige bleibt; vehWear bereinigt
+    { const x = mk(); const a = x.employees.find((e) => e.id === 'ha')!; a.hearing = { day: 50, kind: 'ORDENTLICH', opinion: { stance: 'XXX', score: 1, day: 1, reasons: [] } } as never; x.gear = { ...(x.gear ?? {}), vehWear: { 'nope|MOP': 0.5, 'bad': 1, 'x|MOP': NaN } } as never; const m = migrateData(JSON.parse(JSON.stringify(x)));
+      assert(!m.employees.find((e) => e.id === 'ha')!.hearing?.opinion && Object.keys(m.gear!.vehWear ?? {}).length === 0, 'Migration: ungültige Stellungnahme/vehWear entfernt'); }
+  }
+  ok('v1.34: Betriebsrat-Stellungnahme (Faktoren, Einfrieren, Entscheidungen, Journal = Kasse, Migration)');
 }
 }
 
