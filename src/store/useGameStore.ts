@@ -1,5 +1,5 @@
 import { BUNDLES, bundleOrder } from '../engine/bundles';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
 import { runStaffOp, bookCourseChecked, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, unassignContract as unassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
@@ -743,6 +743,12 @@ export const useGameStore = create<GameStore>()(
  * nicht bei jedem lokalen Re-Render (Eingaben, Animations-Ticks, Tab-Wechsel).
  */
 export function useGameMemo<T>(s: object, fn: () => T, extra: readonly unknown[] = []): T {
+  // v1.34: Abhängigkeits-Array fester Länge (optionale Felder können im Spiel neu entstehen) – Version zählt hoch, wenn sich ein Feld ändert
+  const prev = useRef<{ s: Record<string, unknown>; extra: readonly unknown[]; v: number }>({ s: {}, extra: [], v: 0 });
+  const cur = s as Record<string, unknown>; const p = prev.current;
+  const ka = Object.keys(cur), kb = Object.keys(p.s);
+  const changed = ka.length !== kb.length || ka.some((k) => cur[k] !== p.s[k]) || extra.length !== p.extra.length || extra.some((x, i) => x !== p.extra[i]);
+  if (changed) prev.current = { s: cur, extra, v: p.v + 1 };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(fn, [...Object.values(s), ...extra]);
+  return useMemo(fn, [prev.current.v]);
 }
