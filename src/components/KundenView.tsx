@@ -1,4 +1,4 @@
-import { SearchBar, SiteChips } from './Dynamics';
+import { SearchBar, SiteChips, FilterChips } from './Dynamics';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { contactOf, quoteOf } from '../engine/people';
@@ -19,8 +19,9 @@ export default function KundenView() {
   const s = useGameStore() as unknown as GameData;
   const setTab = useUiStore((u) => u.setTab);
   const allNames = Array.from(new Set([...s.contracts.map((c) => c.offer.clientName), ...Object.keys(s.customers)])).sort();
-  const [sel, setSel] = useState<string | null>(null); const [kq, setKq] = useState('');
-  const names = kq.trim() ? allNames.filter((n) => n.toLowerCase().includes(kq.trim().toLowerCase())) : allNames;
+  const [sel, setSel] = useState<string | null>(null); const [kq, setKq] = useState(''); const [kf, setKf] = useState<'ALL' | 'ACTIVE' | 'ENDED' | 'RENEW'>('ALL');
+  const byChip = (n: string) => kf === 'ALL' || (kf === 'ACTIVE' ? s.contracts.some((c) => c.offer.clientName === n) : kf === 'ENDED' ? !s.contracts.some((c) => c.offer.clientName === n) : (s.renewals ?? []).some((x) => x.clientName === n));
+  const names = allNames.filter((n) => byChip(n) && (!kq.trim() || n.toLowerCase().includes(kq.trim().toLowerCase())));
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const cur = names.includes(sel ?? '') ? (sel as string) : names[0] ?? null;
   const contracts = s.contracts.filter((c) => c.offer.clientName === cur);
@@ -38,7 +39,7 @@ export default function KundenView() {
       <PageHeader title="🤝 Kunden" hint="Alle Auftraggeber mit Ansprechpartner, Vertragsdaten und Verlauf.">{names.length} Kunden · {s.contracts.length} aktive Verträge</PageHeader>
       {!names.length ? <Empty icon="🤝">Noch keine Kunden – nimm einen Auftrag an.</Empty> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-2"><SearchBar value={kq} onChange={setKq} placeholder="Kunden suchen" testid="client-search" count={names.length} total={allNames.length} />
+          <div className="min-w-0 space-y-2"><SearchBar value={kq} onChange={setKq} placeholder="Kunden suchen" testid="client-search" count={names.length} total={allNames.length} /><FilterChips value={kf} onChange={setKf} testid="client-filter" options={[['ALL', 'Alle'], ['ACTIVE', 'Aktiv'], ['ENDED', 'Beendet'], ['RENEW', 'Verlängerung']] as const} />
           <div className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible" role="list" aria-label="Kundenliste">
             {names.map((n) => { const r = s.customers[n]; const active = s.contracts.some((c) => c.offer.clientName === n); const c = contactOf(n, s.contracts.find((x) => x.offer.clientName === n)?.offer.segment ?? r?.segment ?? 'GEWERBE'); return (
               <button key={n} role="listitem" onClick={() => setSel(n)} className={`subcard flex min-w-[12rem] items-center gap-2 p-2 text-left lg:min-w-0 ${n === cur ? 'ring-2 ring-accent-500' : ''}`}>

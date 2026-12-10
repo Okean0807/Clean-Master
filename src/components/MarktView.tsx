@@ -1,3 +1,4 @@
+import { confirmThen } from './ConfirmModal';
 import { acquireInfo } from '../engine/acquire';
 import { useUiStore } from '../store/useUiStore';
 import { liveCompetitors } from '../engine/competitors';
@@ -38,7 +39,7 @@ export default function MarktView() {
                     <div className="font-medium text-amber-200">🏷 Zum Verkauf – schwach, aber mit Substanz</div>
                     <div className="mt-0.5 text-slate-300">Preis {eur(q.price)} · {q.staff} Fachkräfte · {q.machines} Gerät(e) · {q.contracts} Vertrag/Verträge</div>
                     {q.reasons.length > 0 && <ul className="mt-1 list-disc pl-4 text-rose-300">{q.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
-                    <div className="mt-1.5"><Btn size="sm" disabled={!q.ok} onClick={() => { if (confirm(`${q.name} für ${q.price} € übernehmen?`)) { const r = s.acquireFirm(v.id); useUiStore.getState().flash(r.message, r.ok ? 'green' : 'red'); } }}>Übernehmen ({eur(q.price)})</Btn></div>
+                    <div className="mt-1.5"><Btn size="sm" disabled={!q.ok} onClick={() => { confirmThen({ title: `${q.name} übernehmen?`, cost: `Kaufpreis ${eur(q.price)}`, effects: ['Übernimmt Fachkräfte, Geräte und Verträge der Firma', 'Kasse sinkt sofort'], okLabel: 'Übernehmen' }, () => { const r = s.acquireFirm(v.id); useUiStore.getState().flash(r.message, r.ok ? 'green' : 'red'); }); }}>Übernehmen ({eur(q.price)})</Btn></div>
                   </div>); })()}
               </div>
             ))}

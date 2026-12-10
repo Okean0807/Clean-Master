@@ -130,3 +130,12 @@ export function SearchBar({ value, onChange, placeholder, testid, count, total }
     </div>
   );
 }
+
+/** v1.27: kompakte Filter-Chips (zusammen mit SearchBar = FilterBar). */
+export function FilterChips<T extends string>({ value, onChange, options, testid }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; testid: string }) {
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Filter" data-testid={testid}>
+      {options.map(([k, l]) => <button key={k} type="button" onClick={() => onChange(k)} data-testid={`${testid}-${k}`} className={`min-h-[32px] rounded-lg px-2.5 text-xs ring-1 ${value === k ? 'bg-sky-700 text-white ring-sky-500' : 'bg-slate-800 text-slate-300 ring-slate-700'}`}>{l}</button>)}
+    </div>
+  );
+}

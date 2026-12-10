@@ -1,3 +1,4 @@
+import { confirmThen } from './ConfirmModal';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { CLASS_LABEL, VEHICLE_CAP, vehicleCap } from '../engine/loadout';
@@ -92,7 +93,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       <Btn size="sm" tone="ghost" onClick={() => say(s.serviceVehicle(v.id))}>🔧 Inspektion · 150 €</Btn>
-                      <Btn size="sm" tone="ghost" onClick={() => { if (confirm(v.acquisitionType === 'LEASE' ? `Leasing vorzeitig beenden (Gebühr ${eur(leaseExitFee(v))})?` : `Für ${eur(resaleValue(v, s.day))} verkaufen?`)) say(s.sellVehicle(v.id)); }}>{v.acquisitionType === 'LEASE' ? `Rückgabe · ${eur(leaseExitFee(v))}` : `Verkaufen · ${eur(resaleValue(v, s.day))}`}</Btn>
+                      <Btn size="sm" tone="ghost" onClick={() => { confirmThen(v.acquisitionType === 'LEASE' ? { title: 'Leasing vorzeitig beenden?', cost: `Gebühr ${eur(leaseExitFee(v))}`, effects: ['Fahrzeug wird zurückgegeben', 'Crew-Zuordnung und Kits werden gelöst'], danger: true } : { title: `${v.modelName} verkaufen?`, cost: `Erlös ${eur(resaleValue(v, s.day))}`, effects: ['Crew-Zuordnung und Kits werden gelöst'], danger: true }, () => say(s.sellVehicle(v.id))); }}>{v.acquisitionType === 'LEASE' ? `Rückgabe · ${eur(leaseExitFee(v))}` : `Verkaufen · ${eur(resaleValue(v, s.day))}`}</Btn>
                     </div>
                   </div>
                 );

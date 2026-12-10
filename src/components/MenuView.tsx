@@ -1,3 +1,4 @@
+import { askConfirm, confirmThen } from './ConfirmModal';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { Btn, Card, PageHeader } from './ui';
@@ -6,7 +7,7 @@ import { Btn, Card, PageHeader } from './ui';
 export default function MenuView() {
   const resetGame = useGameStore((s) => s.resetGame);
   const setDialog = useUiStore((s) => s.setDialog); const setScreen = useUiStore((s) => s.setScreen);
-  const toMenu = () => { if (confirm('Zum Hauptmenü? Nicht gespeicherter Fortschritt (seit dem letzten Autosave) kann verloren gehen – das Spiel bleibt zum Weiterspielen erhalten.')) setScreen('title'); };
+  const toMenu = () => { confirmThen({ title: 'Zum Hauptmenü?', lines: ['Das Spiel bleibt zum Weiterspielen erhalten.'], effects: ['Nicht gespeicherter Fortschritt seit dem letzten Autosave kann verloren gehen'] }, () => setScreen('title')); };
   return (
     <div className="space-y-4" data-testid="menu-page">
       <PageHeader title="☰ Menü" hint="Hier liegen Einstellungen, Spielstände, Hauptmenü und Neustart – nur an dieser Stelle.">Spiel verwalten</PageHeader>
@@ -21,7 +22,7 @@ export default function MenuView() {
           <Btn tone="ghost" onClick={toMenu} data-testid="menu-title">Zum Hauptmenü</Btn>
         </Card>
         <Card tone="red" title="🗑 Neu beginnen" subtitle="Löscht den aktuellen Spielstand und startet den Assistenten neu.">
-          <Btn tone="danger" onClick={() => confirm('Spielstand löschen und neu beginnen?') && resetGame()} data-testid="menu-new">Neu beginnen</Btn>
+          <Btn tone="danger" onClick={() => confirmThen({ title: 'Spielstand löschen und neu beginnen?', effects: ['Aktuelles Spiel wird verworfen', 'Vorher in einem Slot speichern!'], danger: true, okLabel: 'Neu beginnen' }, resetGame)} data-testid="menu-new">Neu beginnen</Btn>
         </Card>
       </div>
     </div>

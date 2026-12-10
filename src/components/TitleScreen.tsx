@@ -1,3 +1,4 @@
+import { askConfirm } from './ConfirmModal';
 import { HallOfFame } from './ModeCard';
 import { useMemo } from 'react';
 import { useGameStore } from '../store/useGameStore';
@@ -63,8 +64,8 @@ export default function TitleScreen() {
     if (!last) return;
     if (!hasGame) { const r = loadData(last.data); if (!r.ok) return; } else setScreen('game');
   };
-  const fresh = () => {
-    if (hasGame && !confirm('Laufendes Spiel verwerfen und neu beginnen? Nicht gespeicherter Fortschritt geht verloren.')) return;
+  const fresh = async () => {
+    if (hasGame && !(await askConfirm({ title: 'Laufendes Spiel verwerfen?', effects: ['Nicht gespeicherter Fortschritt geht verloren'], danger: true, okLabel: 'Neu beginnen' }))) return;
     if (hasGame) resetGame();
     setScreen('game');
   };

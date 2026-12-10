@@ -1,3 +1,4 @@
+import { confirmThen } from './ConfirmModal';
 import { useState } from 'react';
 import { SearchBar, SiteChips } from './Dynamics';
 import { marginPlain } from '../engine/plain';
@@ -304,7 +305,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
                   <Badge tone={pct(c.satisfaction, 70, 50)} title="Zufriedenheit des Kunden">😊 {c.satisfaction}%</Badge><StatusBadge status={c.customerStatus} /><PackageBadge id={c.pricingPackage} /><SiteChips offer={c.offer} />
                   {!who && <Badge tone="red">⚠ besetzen</Badge>}
                   {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <Btn size="sm" tone="ghost" className="ml-auto" data-testid={`who-fits-${c.id}`} onClick={() => goStaff(`c:${c.id}`)}>👥 Wer passt?</Btn>}
-                  <Btn size="sm" tone="ghost" className={stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 ? '' : 'ml-auto'} onClick={() => confirm(`Vertrag „${c.offer.title}“ kündigen? Das kostet 0,5 Ruf.`) && s.cancelContract(c.id)}>Kündigen</Btn>
+                  <Btn size="sm" tone="ghost" className={stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 ? '' : 'ml-auto'} onClick={() => confirmThen({ title: `Vertrag „${c.offer.title}“ kündigen?`, cost: 'Entgangener Umsatz: ca. ' + eur(c.agreedHourlyRateNet * c.estimatedHoursPerVisit * Math.max(1, c.offer.frequencyPerWeek) * 4.3) + ' pro Monat', effects: ['Ruf −0,5', 'Kunde und Objekt gehen verloren', 'Zugewiesener Mitarbeiter wird frei'], danger: true, okLabel: 'Vertrag kündigen' }, () => s.cancelContract(c.id))}>Kündigen</Btn>
                 </div>
               </div>
             );

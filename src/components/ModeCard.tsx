@@ -1,3 +1,4 @@
+import { askConfirm, confirmThen } from './ConfirmModal';
 import { concernRows } from '../engine/concern';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -60,7 +61,7 @@ export function ModeEndDialog() {
             <Btn size="lg" tone="ghost" onClick={() => go('LEGEND')} data-testid="end-legend">🌟 Branchenlegende: Prämien auszahlen, frei weiterspielen</Btn>
           </>}
           <Btn size="lg" tone={won && boss ? 'ghost' : 'primary'} onClick={() => go('FREE')}>▶ In freier Spielweise weiterspielen</Btn>
-          <Btn size="lg" tone="ghost" onClick={() => { if (confirm('Neu beginnen? Der aktuelle Stand geht verloren (Spielstand vorher speichern).')) s.resetGame(); }}>↺ Neu beginnen</Btn>
+          <Btn size="lg" tone="ghost" onClick={() => confirmThen({ title: 'Neu beginnen?', effects: ['Der aktuelle Stand geht verloren (vorher speichern)'], danger: true, okLabel: 'Neu beginnen' }, () => s.resetGame())}>↺ Neu beginnen</Btn>
         </div>
       </div>
     </div>
