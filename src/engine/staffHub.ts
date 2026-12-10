@@ -30,8 +30,8 @@ export interface Fit { score: number; level: FitLevel; reasons: string[]; warns:
 export interface HubTask { id: string; label: string; offer: JobOffer; contractId?: string }
 /** Auswahl „für welche Aufgabe?“: laufende Verträge (nächste zuerst) und offene Angebote. */
 export function hubTasks(s: GameData): HubTask[] {
-  const ct: HubTask[] = s.contracts.filter((c) => !c.subcontractedToPartner).map((c) => ({ id: `c:${c.id}`, label: `${c.offer.clientName} – ${c.offer.title}`, offer: c.offer, contractId: c.id }));
-  const of: HubTask[] = s.offers.map((o) => ({ id: `o:${o.id}`, label: `Angebot: ${o.clientName} – ${o.title}`, offer: o }));
+  const ct: HubTask[] = s.contracts.filter((c) => !c.subcontractedToPartner).map((c) => ({ id: `c:${c.id}`, label: c.offer.title, offer: c.offer, contractId: c.id }));
+  const of: HubTask[] = s.offers.map((o) => ({ id: `o:${o.id}`, label: `Angebot: ${o.title}`, offer: o }));
   return [...ct, ...of];
 }
 

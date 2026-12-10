@@ -1,3 +1,4 @@
+import { fmtDate } from '../engine/realCalendar';
 import { empSprite, Sprite, buildingSprite } from './Sprite';
 import { VehSlotsInfo } from './VehGearPanel';
 import { useState } from 'react';
@@ -144,7 +145,7 @@ export default function LoadoutPanel() {
         </div>)}
         {msg && <div role="status" className="mt-2 text-xs text-emerald-300">{msg}</div>}
       </Card>
-      <Card title="✅ Tages-Check" subtitle={`Nächster Tag: Tag ${s.day + 1}`}><ShiftCheck /></Card>
+      <Card title="✅ Tages-Check" subtitle={`Nächster Tag: Tag ${s.day + 2} · ${fmtDate(s.day + 1)}`}><ShiftCheck /></Card>
       <Card title="🚐 Fahrzeuge" subtitle="Laderaum (Slots) und Nutzlast nach Fahrzeugklasse.">
         {s.fleet.length === 0 ? <Empty icon="🚶">Kein Fahrzeug – nur Rucksack. Schwere Geräte bleiben zu Hause. Kauf im Fuhrpark-Tab.</Empty> : (
           <div className="grid gap-2 lg:grid-cols-2">{s.fleet.map((v) => { const cap = VEHICLE_CAP[v.vehicleClass]; return (

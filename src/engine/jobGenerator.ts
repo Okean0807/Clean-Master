@@ -1,5 +1,5 @@
 import type { CustomerSegment, District, JobOffer, ServiceType } from '../types/game';
-import { CLIENT_NAMES, SERVICES } from '../data/catalog';
+import { CLIENT_NAMES, MEDICAL_CLIENT, SERVICES } from '../data/catalog';
 import { chance, pick, randInt, uid, type Rng } from './rng';
 
 export function generateOffer(r: Rng, districts: District[], opts: { segments?: CustomerSegment[] } = {}): JobOffer {
@@ -16,8 +16,8 @@ export function generateOffer(r: Rng, districts: District[], opts: { segments?: 
     if (district.incomeClass === 'BRENNPUNKT' && rich.length) district = pick(r, rich);
   }
   const areaM2 = Math.round(randInt(r, def.areaRange[0], def.areaRange[1]) / 5) * 5;
-  const subFromCorp = !def.urgent && !def.oneTime && chance(r, 0.07);
-  const clientName = subFromCorp ? 'EuroFacility Group (Sub)' : pick(r, CLIENT_NAMES[segment]);
+  const subFromCorp = !def.urgent && !def.oneTime && chance(r, 0.07) && !def.rki;
+  const clientName = subFromCorp ? 'EuroFacility Group (Sub)' : pick(r, def.rki ? (CLIENT_NAMES[segment].filter((n) => MEDICAL_CLIENT.test(n)).length ? CLIENT_NAMES[segment].filter((n) => MEDICAL_CLIENT.test(n)) : CLIENT_NAMES[segment]) : CLIENT_NAMES[segment].filter((n) => !MEDICAL_CLIENT.test(n) || segment === 'PRIVAT'));
   const eco = chance(r, segment === 'GROSSKONZERN' ? 0.5 : 0.12);
   return {
     id: uid('job', r),

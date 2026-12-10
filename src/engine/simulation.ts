@@ -1,3 +1,4 @@
+import { legalMonthly } from './foundation';
 import type {
   ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, FleetVehicle, JobOffer, MachineItem, ShiftType, WeatherType,
   PendingInvoice,
@@ -638,7 +639,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   }
   const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
   const fixedIns = own ? ECON.insuranceFixed : 0; const bookk = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead : 0; // v1.14: Lohnabrechnung je Kopf ab dem 4. Mitarbeiter
-  const insurance = fixedIns + bookk + wages * ECON.bgRate;
+  const insurance = fixedIns + bookk + (own ? legalMonthly(s) : 0) + wages * ECON.bgRate;
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
   const premise = own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);

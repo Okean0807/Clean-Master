@@ -111,19 +111,16 @@ export function BackpackSvg({ used, cap, missing = 0, size = 64 }: { used: numbe
     </svg>
   );
 }
+/** v1.37: Soft-3D-Fahrzeug-Sprite + Beladungsbalken (statt flacher Silhouette). */
 export function VehicleSvg({ cls, fill = 0, size = 120, broken = false }: { cls: FleetVehicle['vehicleClass']; fill?: number; size?: number; broken?: boolean }) {
   const label = cls === 'KOMBI' ? 'Kombi' : cls === 'KASTENWAGEN' ? 'Caddy' : 'Transporter';
-  const body = broken ? 'fill-rose-800' : 'fill-slate-600';
+  const sp: SpriteName = cls === 'KOMBI' ? 'veh_kombi' : cls === 'KASTENWAGEN' ? 'veh_caddy' : 'veh_sprinter';
+  const pct = Math.round(Math.max(0, Math.min(1, fill)) * 100);
   return (
-    <svg role="img" aria-label={`${label}, ${Math.round(fill * 100)} % beladen`} viewBox="0 0 120 54" width={size} height={size * 0.45}>
-      {cls === 'KOMBI' && <path d="M6 38V28q0-3 3-4l14-3 12-10h38q4 0 6 3l10 10 10 3q4 1 4 5v6z" className={body} />}
-      {cls === 'KASTENWAGEN' && <path d="M6 38V26q0-3 3-4l12-2 10-9h14v-1h58q3 0 3 3v25z" className={body} />}
-      {cls === 'TRANSPORTER_RAMPE' && <g><path d="M6 38V24q0-3 3-4l10-1 8-9h20v28z" className={body} /><rect x="38" y="6" width="72" height="32" rx="3" className={body} /><path d="M110 38l8 6v-6z" className="fill-amber-500" /></g>}
-      <clipPath id={`vc${cls}`}><rect x={cls === 'KOMBI' ? 36 : cls === 'KASTENWAGEN' ? 40 : 42} y="10" width="72" height="26" /></clipPath>
-      <rect x={cls === 'KOMBI' ? 36 : cls === 'KASTENWAGEN' ? 40 : 42} y={10 + 26 * (1 - fill)} width="72" height={26 * fill} className="fill-emerald-400/50" clipPath={`url(#vc${cls})`} />
-      <rect x="26" y="15" width="12" height="8" rx="1.5" className="fill-sky-200/70" />
-      <circle cx="28" cy="40" r="8" className="fill-slate-900 stroke-slate-400" strokeWidth="2" /><circle cx="94" cy="40" r="8" className="fill-slate-900 stroke-slate-400" strokeWidth="2" />
-    </svg>
+    <div role="img" aria-label={`${label}, ${pct} % beladen`} data-testid="vehicle-sprite" className="inline-flex flex-col items-center gap-0.5" style={{ width: size }}>
+      <div className={broken ? 'opacity-70 grayscale' : ''}><Sprite name={sp} size={Math.round(size * 0.8)} alt={label} fallback="🚐" /></div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-700/60"><div className={`h-full rounded-full ${pct > 90 ? 'bg-rose-500' : 'bg-emerald-400'}`} style={{ width: `${pct}%` }} /></div>
+    </div>
   );
 }
 export const vehicleFill = (load: Loadout, cap: Capacity, ms: MachineItem[]) => Math.min(1, usage(load, ms).slots / Math.max(1, cap.slots));

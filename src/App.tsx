@@ -21,6 +21,8 @@ import { repBiz, repPrivate, starsOf } from './engine/reputation2';
 import PlanView from './components/PlanView';
 import { BackofficeCard, GermanyPanel, LegalCard } from './components/V135';
 import CalendarView from './components/CalendarView';
+import Tip from './components/Tip';
+import { fmtDate } from './engine/realCalendar';
 import CommsView from './components/CommsView';
 import FuhrparkView from './components/FuhrparkView';
 import InventarView from './components/InventarView';
@@ -114,10 +116,10 @@ export default function App() {
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="min-w-0 basis-full min-[430px]:basis-auto">
             <h1 className="truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1>
-            <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · Tag {day + 1} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
+            <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · <span data-testid="topbar-date">{fmtDate(day)}</span> · Tag {day + 1} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
           </div>
           <div className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</div>
-          <div className="flex items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep" title={`${t("Privat")}: ★ ${starsOf(repPrivate(repState)).toFixed(1)} · ${t("Gewerbe")}: ${Math.round(repBiz(repState))} %`}><Sprite name="ruf" size={26} fallback="⭐" />★ {starsOf(repPrivate(repState)).toFixed(1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></div>
+          <Tip title={t("Firmenruf / Bewertung (1,0 – 5,0 ★)")} text={`${t("Privatkunden")}: ★ ${starsOf(repPrivate(repState)).toFixed(1)} (${t("Reputation bei Haushalten – bestimmt, wie viele private Anfragen kommen")}). ${t("Gewerbe")}: ${Math.round(repBiz(repState))} % (${t("Vertrauen bei Firmen – wirkt auf Zuschlagschance und Ausschreibungen")}). ${t("Beschwerden, Qualität, Ausfälle und Kontrollen verändern beide Werte.")}`} inline={false}><span className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep"><Sprite name="ruf" size={26} fallback="⭐" />★ {starsOf(repPrivate(repState)).toFixed(1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></span></Tip>
           <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[430px]:inline">Nächster </span>Tag</button>
         </div>
         {subTabs.length > 1 && <nav className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5" aria-label="Unterseiten" data-testid="subnav">

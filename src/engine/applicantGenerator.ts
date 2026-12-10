@@ -91,15 +91,15 @@ export function applicantToEmployee(a: Applicant, employmentType: Exclude<Employ
   };
 }
 
-export function founderAsEmployee(name: string, hasAusbildung0: boolean, hasExperience: boolean, germanGood: boolean, qual: QualId = hasAusbildung0 ? 'GESELLE' : 'OHNE'): Employee {
+export function founderAsEmployee(name: string, hasAusbildung0: boolean, hasExperience: boolean, germanGood: boolean, qual: QualId = hasAusbildung0 ? 'GESELLE' : 'OHNE', native = false): Employee {
   const Q = QUALS[qual]; const hasAusbildung = qual !== 'OHNE';
   const b = 45 + (hasAusbildung ? 15 : 0) + (hasExperience ? 10 : 0) + Q.statBonus;
   return {
-    id: 'founder', name, age: 34, backgroundStory: 'Inhaber & Gründer', languageLevel: germanGood ? 'C2_MUTTERSPRACHE' : 'A2_BASIS',
+    id: 'founder', name, age: 34, backgroundStory: 'Inhaber & Gründer', languageLevel: germanGood || native ? 'C2_MUTTERSPRACHE' : 'A2_BASIS',
     employmentType: 'INHABER', hourlyGross: 0, hasDrivingLicense: true, hasOwnCar: true, hasFamily: true, childrenCount: 1,
     familyNote: 'Familie wartet zu Hause.', certificates: [...Q.certs],
-    stats: { tempo: b, sorgfalt: b + 5, belastbarkeit: b, zuverlaessigkeit: b + 10, chemieKompetenz: b - (hasAusbildung ? 0 : 10), kundenumgang: b + (germanGood ? 5 : -15), technikAffinitaet: b, stressresistenz: b },
+    stats: { tempo: b, sorgfalt: b + 5, belastbarkeit: b, zuverlaessigkeit: b + 10, chemieKompetenz: b - (hasAusbildung ? 0 : 10), kundenumgang: b + (native ? 8 : germanGood ? 5 : -15), technikAffinitaet: b, stressresistenz: b },
     traits: [], revealedTraits: [], shiftsWorked: 0, exhaustion: 0, morale: 80, loyalty: 100, monthlyHoursWorked: 0, monthlyEarningsGross: 0, warningsCount: 0,
-    skills: initSkills({ seed: `founder:${name}`, founder: true, age: 34, certs: [...Q.certs], stats: { tempo: b, sorgfalt: b + 5, belastbarkeit: b, zuverlaessigkeit: b + 10, chemieKompetenz: b - (hasAusbildung ? 0 : 10), kundenumgang: b + (germanGood ? 5 : -15), technikAffinitaet: b, stressresistenz: b }, traits: [], bonus: { HYGIENE: (hasAusbildung ? 30 : 0) + (Q.xp.HYGIENE ?? 0), DEEP: (hasAusbildung ? 25 : 0) + (Q.xp.DEEP ?? 0), GLASS: Q.xp.GLASS ?? 0, OFFICE: hasExperience ? 35 : 0, LOGISTICS: hasExperience ? 15 : 0, COMM: germanGood ? 15 : 0 } }),
+    skills: initSkills({ seed: `founder:${name}`, founder: true, age: 34, certs: [...Q.certs], stats: { tempo: b, sorgfalt: b + 5, belastbarkeit: b, zuverlaessigkeit: b + 10, chemieKompetenz: b - (hasAusbildung ? 0 : 10), kundenumgang: b + (native ? 8 : germanGood ? 5 : -15), technikAffinitaet: b, stressresistenz: b }, traits: [], bonus: { HYGIENE: (hasAusbildung ? 30 : 0) + (Q.xp.HYGIENE ?? 0), DEEP: (hasAusbildung ? 25 : 0) + (Q.xp.DEEP ?? 0), GLASS: Q.xp.GLASS ?? 0, OFFICE: hasExperience ? 35 : 0, LOGISTICS: hasExperience ? 15 : 0, COMM: native ? 25 : germanGood ? 15 : 0 } }),
   };
 }

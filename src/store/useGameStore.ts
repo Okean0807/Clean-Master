@@ -1,3 +1,4 @@
+import { legalOf, taxOfLegal, trustOffsets } from '../engine/foundation';
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useMemo, useRef } from 'react';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
@@ -212,10 +213,11 @@ export const useGameStore = create<GameStore>()(
       ...initialData(),
 
       startGame: (setup, modeId) => {
+        const lf = legalOf(setup); setup = { ...setup, legalForm: lf, taxStatus: taxOfLegal(lf) }; // v1.37: Rechtsform bestimmt die Besteuerung
         const tier = CAPITAL_TIERS[setup.capitalTier];
         const sc = SCENARIOS[setup.scenarioId];
         const base = initialData();
-        const founder = founderAsEmployee(setup.founderName, setup.hasAusbildung, setup.hasExperience, setup.germanLevel === 'B2_C1', qualOf(setup));
+        const founder = founderAsEmployee(setup.founderName, setup.hasAusbildung, setup.hasExperience, setup.germanLevel !== 'A2_B1', qualOf(setup), setup.germanLevel === 'NATIVE');
         const upgrades = (setup.hqUpgrades ?? []) as HqUpgradeId[];
         const transport = setup.transport ?? 'PRIVAT_KOMBI';
         const used = CAR_DEALER_OFFERS[0];
@@ -230,7 +232,7 @@ export const useGameStore = create<GameStore>()(
         set({
           ...base,
           setup,
-          germany: initialGermany(setup.germanyMode ? 'DEUTSCHLAND' : 'STADT'), legal: initialLegal(), repPrivOff: 0, repBizOff: 0,
+          germany: initialGermany(setup.germanyMode ? 'DEUTSCHLAND' : 'STADT'), legal: initialLegal(), repPrivOff: trustOffsets(setup).priv, repBizOff: trustOffsets(setup).biz,
           hq: { hqDistrictId: setup.hqDistrictId, premiseType: setup.hqPremiseType, installedUpgrades: upgrades },
           cash: startingCash({ ...setup, transport, hqUpgrades: upgrades }),
           debt: sc.cashOverride ? 0 : tier.debt,
@@ -740,7 +742,7 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'clean-master-save-v0.9',
-      version: 35,
+      version: 37,
       // v1.29: der Autosave von zustand läuft durch dieselbe Migration wie Slots/Import (Sanitizer, keine Nachzahlung von Zielen).
       migrate: (persisted) => persisted as GameStore,
       merge: (persisted, current) => { const p = persisted as Partial<GameStore> | undefined; return p && p.setup ? ({ ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore) : ({ ...current, ...(p ?? {}) }); },

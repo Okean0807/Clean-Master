@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { notify } from '../store/notify';
 import type { PhGroup } from '../types/game';
 import { CHEMICAL_CATALOG } from '../data/catalog';
-import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots } from '../engine/suppliers';
+import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots, brandLabel } from '../engine/suppliers';
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useGameStore } from '../store/useGameStore';
 import { KitsCard } from './FuhrparkView';
@@ -97,7 +97,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
         {show('chem-buy') && (
         <Card title="🏭 Herstellermarkt" subtitle="Preise schwanken wöchentlich; neue Rezepturen und Geräte erscheinen mit der Zeit." className="lg:col-span-2">
           {(() => { const sp = suppliersOf(s); return (<div className="grid gap-3 md:grid-cols-2">
-            <div className="space-y-1.5">{sp.firms.map((f) => (<div key={f.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm"><span className="min-w-0"><b>{f.kind === 'CHEM' ? '🧴' : '⚙️'} {f.name}</b><span className="block truncate text-xs text-slate-400">{f.brands.join(', ')}</span></span><span className="flex shrink-0 gap-1"><Badge tone="sky" title="Innovationskraft">💡 {Math.round(f.innovation)}</Badge><Badge tone={f.health < 35 ? 'red' : 'green'}>❤ {Math.round(f.health)}</Badge></span></div>))}</div>
+            <div className="space-y-1.5">{sp.firms.map((f) => (<div key={f.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm"><span className="min-w-0"><span className="flex items-center gap-2"><Sprite name={f.kind === 'CHEM' ? 'chem_neutral' : 'mach_scheuersaug'} size={34} fallback={f.kind === 'CHEM' ? '🧴' : '⚙️'} /><span className="min-w-0"><b>{f.name}</b><span className="block truncate text-xs text-slate-400">{f.brands.map(brandLabel).join(' · ')}</span></span></span></span><span className="flex shrink-0 gap-1"><Badge tone="sky" title="Innovationskraft">💡 {Math.round(f.innovation)}</Badge><Badge tone={f.health < 35 ? 'red' : 'green'}>❤ {Math.round(f.health)}</Badge></span></div>))}</div>
             <div>{sp.exclusive && <div className="mb-2 rounded-lg bg-violet-950/50 p-2 text-sm text-violet-200">🤝 Exklusivvertrag mit {sp.firms.find((f) => f.id === sp.exclusive!.firmId)?.name} bis Tag {sp.exclusive.until} (−{Math.round(sp.exclusive.discount * 100)} % eigene Marken)</div>}
               <ul className="space-y-1 text-xs text-slate-300">{sp.news.slice(0, 6).map((n, i) => <li key={i}>{n.icon} <span className="text-slate-500">Tag {n.day}</span> {n.text}</li>)}{!sp.news.length && <li className="text-slate-500">Noch keine Neuigkeiten.</li>}</ul></div>
           </div>); })()}

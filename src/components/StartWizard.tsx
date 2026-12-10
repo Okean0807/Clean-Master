@@ -1,3 +1,4 @@
+import { LEGAL, LANG_FX, taxOfLegal, trustOffsets, type LegalForm } from '../engine/foundation';
 import { useT } from '../i18n';
 import FaceEditor from './FaceEditor';
 import type { FaceSpec } from '../engine/people';
@@ -46,7 +47,7 @@ export default function StartWizard() {
   const [hasExperience, setExp] = useState(false);
   const [capitalTier, setCap] = useState<FounderSetup['capitalTier']>('MITTELWEG');
   const [germanLevel, setGer] = useState<FounderSetup['germanLevel']>('B2_C1');
-  const [taxStatus, setTax] = useState<FounderSetup['taxStatus']>('KLEINUNTERNEHMER');
+  const [legalForm, setLegal] = useState<LegalForm>('EU_KU'); const taxStatus = taxOfLegal(legalForm);
   const [germanyMode, setGerMode] = useState(false);
   const [hqDistrictId, setHqD] = useState('');
   const [hqPremiseType, setPrem] = useState<HqPremiseType>('GEWERBE_BOX');
@@ -54,7 +55,8 @@ export default function StartWizard() {
   const [mods, setMods] = useState<HqUpgradeId[]>([]);
 
   const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : city.districts[0].id;
-  const cashLeft = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods });
+  const cashLeft = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods, legalForm: boss ? undefined : legalForm });
+  const trust = trustOffsets({ germanLevel, qualification: qual, legalForm }); const fmtOff = (n: number) => `${n > 0 ? '+' : ''}${n}`;
   const effCompany = boss ? bossCompany : companyName;
   const valid = effCompany.trim().length > 2 && founderName.trim().length > 1 && (boss || cashLeft >= 0);
   const districtName = city.districts.find((d) => d.id === districtId)?.name ?? '';
@@ -64,7 +66,7 @@ export default function StartWizard() {
   const submit = () =>
     startGame({
       scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, qualification: qual, hasExperience,
-      capitalTier, germanLevel, taxStatus, germanyMode, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
+      capitalTier, germanLevel, taxStatus, legalForm, germanyMode, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
     }, hard ? modeId : undefined);
 
@@ -111,10 +113,22 @@ export default function StartWizard() {
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Choice value={hasExperience ? 'E' : 'N'} onChange={(v) => setExp(v === 'E')} options={[{ v: 'E', label: 'Berufserfahrung', hint: 'Tempo & Routine +' }, { v: 'N', label: 'Keine Erfahrung' }]} />
-          <Choice value={germanLevel} onChange={setGer} options={[{ v: 'B2_C1', label: 'Deutsch B2/C1', hint: 'Bessere Kundengespräche' }, { v: 'A2_B1', label: 'Deutsch A2/B1', hint: 'Kundenumgang −' }]} />
-          <Choice value={taxStatus} onChange={setTax} options={[{ v: 'KLEINUNTERNEHMER', label: 'Kleinunternehmer § 19 UStG', hint: 'Keine USt. auf Rechnungen' }, { v: 'REGELBESTEUERUNG', label: '19 % Regelbesteuerung', hint: 'USt. wird durchgereicht und abgeführt' }]} />
+          <Choice value={germanLevel} onChange={setGer} options={(Object.keys(LANG_FX) as FounderSetup['germanLevel'][]).map((k) => ({ v: k, label: LANG_FX[k].label, hint: LANG_FX[k].hint }))} />
           {!boss && <Choice value={germanyMode ? 'DE' : 'ST'} onChange={(v) => setGerMode(v === 'DE')} options={[{ v: 'ST', label: tw('Modus: Stadt'), hint: tw('Eine Stadt, Filialen erst ab Tag 91') }, { v: 'DE', label: tw('Modus: Ganz Deutschland'), hint: tw('Filialen in 5 Städten schon ab Tag 31') }]} />}
         </div>
+        {!boss && <div className="mt-3" data-testid="legal-box">
+          <div className="label">🏛 Rechtsform</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(Object.keys(LEGAL) as LegalForm[]).map((id) => { const L = LEGAL[id]; const on = legalForm === id; return (
+              <button key={id} type="button" aria-pressed={on} data-testid={`legal-${id}`} onClick={() => setLegal(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+                {on && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
+                <div className="pr-5 font-semibold">{L.icon} {L.label}</div>
+                <div className="mt-0.5 text-xs text-slate-300">{L.summary}</div>
+                <ul className="mt-1.5 space-y-0.5 text-[0.6875rem]">{L.pros.map((x) => <li key={x} className="text-emerald-300">＋ {x}</li>)}{L.cons.map((x) => <li key={x} className="text-rose-300">－ {x}</li>)}</ul>
+              </button>); })}
+          </div>
+          <div className="mt-2 text-xs text-sky-300" data-testid="trust-preview">🤝 Start-Vertrauen: Privatkunden {fmtOff(trust.priv)} · Gewerbe {fmtOff(trust.biz)} (aus Ausbildung, Sprache und Rechtsform)</div>
+        </div>}
         {!boss && <div className="mt-3">
           <Choice value={capitalTier} onChange={setCap} options={(Object.keys(CAPITAL_TIERS) as FounderSetup['capitalTier'][]).map((k) => ({ v: k, label: CAPITAL_TIERS[k].label, hint: `Start ${eur(CAPITAL_TIERS[k].cash)}${CAPITAL_TIERS[k].debt ? ` · Schulden ${eur(CAPITAL_TIERS[k].debt)}` : ''}` }))} />
         </div>}

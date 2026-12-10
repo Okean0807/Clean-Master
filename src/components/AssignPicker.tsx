@@ -76,12 +76,12 @@ export function AssignedJobs({ empId }: { empId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-100">📋 Zugewiesene Aufträge ({mine.length})</b>
         <Btn size="sm" data-testid={`job-add-${empId}`} onClick={() => setOpen((o) => !o)}>{open ? 'Schließen' : '＋ Auftrag zuweisen'}</Btn></div>
       {mine.length === 0 ? <p className="mt-1 text-slate-400">Noch keinem Auftrag zugeteilt.</p> : (
-        <ul className="mt-1 space-y-1">{mine.map((c) => <li key={c.id} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{c.offer.clientName} – {c.offer.title}</span><Btn size="sm" tone="ghost" data-testid={`job-drop-${empId}-${c.id}`} onClick={() => run(act().unassignContract(c.id))}>Lösen</Btn></li>)}</ul>)}
+        <ul className="mt-1 space-y-1">{mine.map((c) => <li key={c.id} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{c.offer.title}</span><Btn size="sm" tone="ghost" data-testid={`job-drop-${empId}-${c.id}`} onClick={() => run(act().unassignContract(c.id))}>Lösen</Btn></li>)}</ul>)}
       {open && (
         <ul className="mt-2 space-y-1.5" aria-label="Aufträge zur Auswahl">
           {others.length === 0 && <li className="text-slate-400">Keine weiteren aktiven Aufträge.</li>}
           {others.map((c) => { const err = assignError(s, c.id, empId); const f = fitFor(s, emp, c.offer, { contractId: c.id }); const cur = s.employees.find((x) => x.id === c.assignedEmployeeId);
-            return (<li key={c.id} className="subcard flex flex-wrap items-center justify-between gap-2 p-2"><span className="min-w-0 flex-1"><span className="block truncate text-slate-100">{c.offer.clientName} – {c.offer.title}</span><span className="text-slate-400">{cur ? `aktuell ${cur.name.split(' ')[0]}` : 'noch niemand'} · <Badge tone={f.score >= 65 ? 'green' : f.score >= 45 ? 'amber' : 'red'} title="Eignung dieser Person für genau diesen Auftrag.">Eignung {f.score} %</Badge></span>{err && <span className="block text-rose-300">{err}</span>}</span>
+            return (<li key={c.id} className="subcard flex flex-wrap items-center justify-between gap-2 p-2"><span className="min-w-0 flex-1"><span className="block truncate text-slate-100">{c.offer.title}</span><span className="text-slate-400">{cur ? `aktuell ${cur.name.split(' ')[0]}` : 'noch niemand'} · <Badge tone={f.score >= 65 ? 'green' : f.score >= 45 ? 'amber' : 'red'} title="Eignung dieser Person für genau diesen Auftrag.">Eignung {f.score} %</Badge></span>{err && <span className="block text-rose-300">{err}</span>}</span>
               <Btn size="sm" disabled={!!err} data-testid={`job-do-${empId}-${c.id}`} onClick={() => { run(act().reassignContract(c.id, empId)); setOpen(false); }}>Zuweisen</Btn></li>); })}
         </ul>)}
     </section>

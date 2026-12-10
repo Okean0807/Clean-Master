@@ -4,14 +4,18 @@
  * Preise schwanken, einzelne Positionen sind zeitweise knapp, Exklusiv-Angebote binden an einen Hersteller.
  * Wöchentlicher Takt (`suppliersWeekly`), Angebote als Nachrichten (B2B). Reine Funktionen auf einer Kopie.
  */
-import type { MachineItem } from '../types/game';
+import type { ChemicalBrandId, MachineItem } from '../types/game';
 import type { GameData } from '../types/state';
-import { CHEMICAL_CATALOG, MACHINE_CATALOG } from '../data/catalog';
+import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, MACHINE_CATALOG } from '../data/catalog';
 import { postMessage, type Message } from './commsCore';
 import { book } from './ledger';
 import { clamp, pick, randInt, type Rng } from './rng';
 
 export type SupplierKind = 'CHEM' | 'MACHINE';
+/** v1.37: lesbare Markennamen (statt IDs wie DREITURM_CLASSIC). */
+const MACHINE_BRAND_NAMES: Record<string, string> = { KERCHER: 'Kerscher', SPRUTZ_EX: 'Sprutz-Ex', NILSFISK: 'Nilsfisk', HAKO_MAT: 'Hako-Mat', TASKI_PRO: 'Taski Pro', NUMMY: 'Nummy', UNGAR: 'Ungar', VERMOP: 'Vermop' };
+const CHEM_BRAND_NAMES: Record<string, string> = { DREITURM_CLASSIC: 'Dreiturm Classic', TANA_GREEN: 'Tana Green', CHEMO_FORCE: 'Chemo Force', DIVERSEY_MAX: 'Diversey Max' };
+export const brandLabel = (id: string): string => MACHINE_BRAND_NAMES[id] ?? CHEM_BRAND_NAMES[id] ?? CHEMICAL_BY_ID[id as ChemicalBrandId]?.name ?? id.toLowerCase().split('_').map((w) => w[0]?.toUpperCase() + w.slice(1)).join(' ');
 export interface SupplierFirm { id: string; name: string; kind: SupplierKind; brands: string[]; innovation: number; health: number; partner?: string; since: number }
 export interface Release { id: string; day: number; kind: SupplierKind; baseId: string; firmId: string; name: string; gen: number; note: string }
 export interface SupplierNews { day: number; icon: string; text: string }

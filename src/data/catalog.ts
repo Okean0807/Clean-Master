@@ -208,11 +208,13 @@ export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment'>, dis
 
 export const CLIENT_NAMES: Record<CustomerSegment, string[]> = {
   PRIVAT: ['Fam. Becker', 'Fr. Hoffmann', 'Hr. Yılmaz', 'Fam. Schulz', 'Fr. Nowak', 'Hr. Weber', 'Fr. Petrova', 'Fam. Krüger'],
-  KLEINGEWERBE: ['Friseur Haarscharf', 'Bäckerei Korn', 'Zahnarztpraxis Dr. Lenz', 'Kanzlei Brandt', 'Fitnessstudio Vital', 'Café Lindenhof'],
+  KLEINGEWERBE: ['Friseur Haarscharf', 'Bäckerei Korn', 'Zahnarztpraxis Dr. Lenz', 'Hausarztpraxis Dr. Sommer', 'Kanzlei Brandt', 'Fitnessstudio Vital', 'Café Lindenhof'],
   HAUSVERWALTUNG: ['Immo-Verwaltung Nordwest', 'HV Stadtgrund', 'Wohnbau Süd GmbH', 'Hausverwaltung Klar'],
-  MITTELSTAND: ['Maschinenbau Kroll', 'Logistik Reimers', 'Autohaus Dreßler', 'Pharmahandel Merz'],
+  MITTELSTAND: ['Maschinenbau Kroll', 'Logistik Reimers', 'Autohaus Dreßler', 'Pharmahandel Merz', 'MVZ Gesundheitszentrum Nord'],
   GROSSKONZERN: ['Allgäu Versicherung AG', 'EnerNord SE', 'Metropol Bank AG'],
 };
+/** v1.37: Kundenart ↔ Leistung – RKI-Praxishygiene nur für medizinische Kunden (nie Maschinenbau/Logistik). */
+export const MEDICAL_CLIENT = /praxis|arzt|mvz|gesundheit|pharma|klinik|pflege|physio/i;
 
 export const COMPETITORS: CompetitorFirm[] = [
   { id: 'c1', name: 'Billig-Blitz GmbH', tier: 'DUMPING', specialty: 'Preisdumping', employeesCount: 14, priceMultiplier: 0.72, reputation: 30, buyoutPrice: 18000, monthlyProfit: 900, contractsCount: 20, canActAsSubcontractor: false, subcontractorCutPercent: 0 },

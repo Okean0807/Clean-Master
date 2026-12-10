@@ -15,6 +15,7 @@ import type { GameData } from '../types/state';
 import { NEGATIVE_TRAITS } from '../engine/applicantGenerator';
 import { bossLeft } from '../engine/hardcore';
 import { CAREER, ROLE_INFO, ROLE_LIST, raiseDue, roleReqs, wageGap } from '../engine/career';
+import TaskPicker from './TaskPicker';
 import { AssignedJobs } from './AssignPicker';
 import { HUB, TALK_INFO, assignCheck, bonusCheck, canMentor, fitFor, hubTasks, maxMentees, menteesOf, moodText, raisePreview, rankFor, recommend, relationsOf, talkCheck, type Fit, type TalkTopic } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
@@ -124,10 +125,7 @@ export default function MitarbeiterView() {
     <div className="space-y-4" data-testid="mitarbeiter-view">
       <Card title="👥 Wer passt zu welcher Aufgabe?" subtitle="Wähle einen Auftrag – die Karten zeigen Eignung, Gründe und Warnungen aus Erfahrung, Neigung, Erschöpfung und Belegung.">
         <label className="block text-xs text-slate-400">Aufgabe
-          <select className="field mt-1" value={task ?? ''} onChange={(e) => setTask(e.target.value || null)} data-testid="staff-task">
-            <option value="">– keine (nur Team ansehen) –</option>
-            {tasks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
+          <TaskPicker tasks={tasks} value={task} onChange={setTask} />
         </label>
         {cur && rec && (
           <div className="mt-3 rounded-lg bg-emerald-950/40 p-2.5 text-sm ring-1 ring-emerald-800" data-testid="staff-reco">

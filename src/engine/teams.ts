@@ -3,6 +3,7 @@
  * Alles deterministisch (Hash, kein Spiel-RNG). Die Wirkung läuft über `teamFx` → `skills.skillFx` und damit
  * für Simulation UND Visualizer (Prognose = Ergebnis). Ohne Crew oder mit Crew < 2 Personen neutral (Balance unverändert).
  */
+import { qualOf } from './qualification';
 import type { Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { crewList, crewOfEmployee, MAX_CREW_SIZE, type FleetCrew } from './fleetOps';
@@ -108,7 +109,11 @@ export function teamFx(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, '
   return f;
 }
 /** XP-Faktor für Neulinge im Team mit Leiter/Fachkraft. */
-export function teamXpMult(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crews'>>, emp: Employee): number {
+export function teamXpMult(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crews' | 'setup'>>, emp: Employee): number {
+  const meister = emp.shiftsWorked < 25 && emp.id !== 'founder' && s.setup && qualOf(s.setup) === 'MEISTER' ? 1.25 : 1; // v1.37: Meisterbetrieb – schnellere Einarbeitung
+  return meister * teamXpMult0(s, emp);
+}
+function teamXpMult0(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crews'>>, emp: Employee): number {
   const c = Array.isArray(s.crews) ? crewOfEmployee({ crews: s.crews }, emp.id) : undefined; if (!c || c.memberIds.length < 2) return 1;
   const h = hierarchy(s, c); return rankOf(s, c, emp) === 'HELPER' && (h.leader || h.skilled.length) ? 1.2 : 1;
 }

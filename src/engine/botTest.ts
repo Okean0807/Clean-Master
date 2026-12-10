@@ -1356,7 +1356,7 @@ console.log('3l) v1.12: Bot-Einstellung, Chemie-Mengenrabatt, Firmenwachstum');
   assert(wg.world.firms[2].employees <= 5 && wg.world.firms[3].employees <= 5, 'Schwache/Krisenfirmen wachsen nicht'); assert(fa.employees <= GROW.cap.GROSSOBJEKTE, 'Obergrenze je Profil');
   assert(sizeOf({ employees: 4 }) === 'KLEIN' && sizeOf({ employees: 12 }) === 'ETABLIERT' && sizeOf({ employees: 30 }) === 'GROSS', 'Größenstufen');
   const big = { ...wg, world: { ...wg.world, firms: [{ ...fa, employees: 15, status: 'AKTIV' }, { ...wg.world.firms[1], employees: 14, status: 'AKTIV' }] } } as GameData; assert(districtPressure(big, city.districts[0].id) < 0 && districtPressure(big, 'zz') === 0, 'Druck im Stadtteil');
-  const pOff = { ...bs.offers[0], districtId: city.districts[0].id, isSubcontractFromCorp: false, isUrgentNotdienst: false } as JobOffer; const noW = { ...big, world: initialWorld() } as GameData; assert([20, 25, 30, 35, 40, 50].some((rt) => { const a = quickBidWinProbability(big, pOff, rt), b = quickBidWinProbability(noW, pOff, rt); return a < b - 1e-9; }) && [20, 25, 30, 35, 40, 50].every((rt) => quickBidWinProbability(big, pOff, rt) <= quickBidWinProbability(noW, pOff, rt) + 1e-9), 'Große Konkurrenz senkt die Zuschlagschance');
+  const pOffs = bs.offers.slice(0, 8).map((o0) => ({ ...o0, districtId: city.districts[0].id, isSubcontractFromCorp: false, isUrgentNotdienst: false }) as JobOffer); const noW = { ...big, world: initialWorld() } as GameData; assert(pOffs.some((pOff) => [20, 25, 30, 35, 40, 50].some((rt) => { const a = quickBidWinProbability(big, pOff, rt), b = quickBidWinProbability(noW, pOff, rt); return a < b - 1e-9; })) && pOffs.every((pOff) => [20, 25, 30, 35, 40, 50].every((rt) => quickBidWinProbability(big, pOff, rt) <= quickBidWinProbability(noW, pOff, rt) + 1e-9)), 'Große Konkurrenz senkt die Zuschlagschance');
   assert(calendarEvents(wg, 300, wg.day).some((e) => e.id.startsWith('fg_')), 'Kalender zeigt Wachstum (Stufe 3)'); assert(!calendarEvents({ ...wg, guidance: 'AUTO', day: 1 } as GameData, 0, 400).some((e) => e.id.startsWith('fg_')), 'Stufe 1: kein Marktrauschen');
   assert(wg.comms.inbox.some((m: Message) => /wächst|expandiert|jetzt/.test(m.title)), 'Marktmeldung zum Stufenwechsel');
   ok(`Firmenwachstum: Personal/Fuhrpark/Stufen, Krisen, Druck, Chance, Kalender, Staffelung (${fa.employees} MA)`);
@@ -2509,7 +2509,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   }
   // 5) Migration 1.30
   {
-    assert(['1.35','1.34','1.33','1.32','1.31','1.30'].includes(SAVE_VERSION), 'SAVE_VERSION ≥ 1.30');
+    assert(['1.37','1.35','1.34','1.33','1.32','1.31','1.30'].includes(SAVE_VERSION), 'SAVE_VERSION ≥ 1.30');
     const o = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as Record<string, unknown>; delete o.areaSpent; delete o.monthOne; delete o.monthCapex; delete o.monthStartCash; o.monthSupplies = 700; (o.lastReport as unknown) = { month: 1, lines: [], profit: 0, cashAfter: 4321 };
     const m = migrateData(o as never); assert(m.areaSpent === 700 && m.monthCapex === 0 && Object.keys(m.monthOne ?? {}).length === 0 && m.monthStartCash === 4321, 'Migration: Objektleiter-Zähler aus monthSupplies, Monatsstart aus letztem Bericht');
     const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete f.areaSpent; f.monthSupplies = 300; assert(migrateData(f as never).areaSpent === 0, 'Migration: freies Spiel ohne Bereichszähler');
@@ -2519,7 +2519,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   ok('v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos §626/§102, Migration');
   // ---- v1.31: Tages-Schritt, Zuweisung, Qualifikation ----
   {
-    assert(['1.35','1.34','1.33','1.32','1.31'].includes(SAVE_VERSION), 'SAVE_VERSION 1.31+');
+    assert(['1.37','1.35','1.34','1.33','1.32','1.31'].includes(SAVE_VERSION), 'SAVE_VERSION 1.31+');
     const base = freshState(); const ds = base.setup!.districts; const emps = base.employees.filter((e) => e.id !== 'founder');
     const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(900 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 });
     const mkC = (st: GameData, i: number, shift: 'FRUEH' | 'TAG' | 'SPAET', e: Employee) => makeContract(st, mkO(i, shift) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
@@ -2651,7 +2651,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       assert(explainBadge('Xyzzy foo') === null && explainBadge('') === null, 'Unbekanntes Label: keine Scheinerklärung'); assert(Object.keys(WEATHER_HELP).length === 4 && Object.keys(SEASON_HELP).length === 4, 'Wetter/Jahreszeit erklärt');
       const e = explainBadge('🐺 Einzelgänger')!; assert(e.title === 'Einzelgänger' && e.text.length > 20, 'Erklärung hat Titel und Text'); }
     // 4) Migration 1.33 (keine Datenumformung): alter Stand lädt, Version aktuell
-    { assert(['1.33','1.34','1.35'].includes(SAVE_VERSION), 'SAVE_VERSION 1.33+'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
+    { assert(['1.33','1.34','1.35','1.37'].includes(SAVE_VERSION), 'SAVE_VERSION 1.33+'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
   }
   ok('v1.33: Tagesprognose sequentiell, Organisationstalent → Wegezeit, Bot-Inventar');
 
@@ -2867,6 +2867,34 @@ console.log('4) Ökonomie über mehrere Seeds');
   }
   for (let i = 0; i < 200; i++) { const a = generateApplicant(mulberry32(i), 0); assert(a.gender === NAME_SEX[a.name.split(' ')[0].toLowerCase()], `Bewerber ${a.name} hat passendes gender`); }
   ok('Porträt-Geschlecht: Wörterbuch, Priorität, Frisuren, Alter, Generatoren');
+}
+
+// ---------- 4k: v1.37 Kalender, Rechtsform, Vertrauen, Kundenart ----------
+{
+  console.log('\n[4k] v1.37 Kalender · Rechtsform · Vertrauen');
+  const rc = await import('./realCalendar');
+  const fd = await import('./foundation');
+  const { startingCash } = await import('./scenarios');
+  const { generateOffer: gen } = await import('./jobGenerator');
+  const { MEDICAL_CLIENT } = await import('../data/catalog');
+  assert(rc.dateOf(0).d === 5 && rc.dateOf(0).m === 0 && rc.dateOf(0).y === 2026 && rc.dateOf(0).wd === 0, 'Tag 0 = Mo 05.01.2026');
+  assert(rc.fmtDate(0) === 'Mo, 05.01.2026', 'Datumsformat');
+  assert(rc.daysInMonth(2026, 1) === 28 && rc.daysInMonth(2028, 1) === 29 && rc.daysInMonth(2026, 3) === 30 && rc.daysInMonth(2026, 11) === 31, 'Monatslängen inkl. Schaltjahr');
+  for (let d = 0; d < 800; d++) { const r = rc.dateOf(d); assert(r.wd === d % 7, 'Wochentag konsistent'); assert(rc.dayOfDate(r.y, r.m, r.d) === d, 'Hin und zurück'); }
+  assert(rc.dateOf(361).y === 2027 && rc.dateOf(361).m === 0, 'Jahreswechsel');
+  assert(rc.holidayOf(2026, 11, 25) === '1. Weihnachtstag' && rc.holidayOf(2026, 3, 3) === 'Karfreitag' && rc.holidayOf(2026, 3, 6) === 'Ostermontag', 'Feiertage (Ostern 2026 = 5.4.)');
+  const g = rc.monthGrid(2026, 0); assert(g.length % 7 === 0 && g.filter((x) => x !== null).length === 31, 'Monatsraster 31 Tage');
+  const base = { germanLevel: 'B2_C1' as const, qualification: 'GESELLE' as const };
+  assert(fd.trustOffsets({ ...base, qualification: 'MEISTER', legalForm: 'GMBH' }).biz > fd.trustOffsets({ ...base, legalForm: 'EU_KU' }).biz, 'Meister+GmbH > Geselle+KU im Gewerbe-Vertrauen');
+  assert(fd.trustOffsets({ ...base, qualification: 'OHNE' }).biz < fd.trustOffsets(base).biz, 'Quereinsteiger weniger Gewerbe-Vertrauen');
+  assert(fd.trustOffsets({ ...base, germanLevel: 'NATIVE' }).priv > fd.trustOffsets(base).priv && fd.trustOffsets({ ...base, germanLevel: 'A2_B1' }).priv < fd.trustOffsets(base).priv, 'Sprache wirkt auf Vertrauen');
+  const sc = { scenarioId: 'FREIES_SPIEL', capitalTier: 'MITTELWEG', hqPremiseType: 'HOMEOFFICE_GARAGE', qualification: 'GESELLE' as const, germanLevel: 'B2_C1' as const };
+  assert(startingCash({ ...sc, legalForm: 'GMBH' } as any) < startingCash({ ...sc, legalForm: 'EU_KU' } as any), 'GmbH kostet Startkapital');
+  assert(fd.foundationBidBonus({ setup: { ...sc, qualification: 'MEISTER', legalForm: 'GMBH' } } as any, 'MITTELSTAND') > 0 && fd.foundationBidBonus({ setup: { ...sc, legalForm: 'GMBH' } } as any, 'PRIVAT') === 0, 'Zuschlagsbonus nur Gewerbe');
+  assert(fd.taxOfLegal('UG') === 'REGELBESTEUERUNG' && fd.taxOfLegal('EU_KU') === 'KLEINUNTERNEHMER', 'Rechtsform → Steuerstatus');
+  let bad = 0, rki = 0; for (let i = 0; i < 3000; i++) { const o = gen(mulberry32(7000 + i), [{ id: 'd0', name: 'X', incomeClass: 'BUERGERLICH', priceMultiplier: 1, complaintSensitivity: 1, notdienstFrequency: 0.5 }]); if (o.serviceType === 'PRAXIS_RKI') { rki++; if (!MEDICAL_CLIENT.test(o.clientName)) bad++; } else if (o.segment !== 'PRIVAT' && MEDICAL_CLIENT.test(o.clientName) && !o.isSubcontractFromCorp) bad++; }
+  assert(rki > 20 && bad === 0, `Kundenart passt zur Leistung (${rki} RKI, ${bad} Fehler)`);
+  ok('v1.37: Kalender, Rechtsform, Vertrauen, Kundenart ↔ Leistung');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

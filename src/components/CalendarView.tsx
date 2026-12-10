@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { DAYS_PER_MONTH } from '../engine/simulation';
-import { WEEKDAY_NAMES } from '../engine/jobGenerator';
+import { dateOf, fmtDate, fmtShort, holidayOfDay, holidayOf, monthGrid, monthLabel, realSeason, REAL_SEASON_LABEL, WD_SHORT, MONTH_NAMES, dayOfDate, daysInMonth } from '../engine/realCalendar';
 import { KIND_LABEL, calendarEvents, dayCard, worstRisk, type CalEvent, type CalTone } from '../engine/calendar';
 import { Badge, Btn, Card, Empty, PageHeader, eur } from './ui';
 import Hint from './Hint';
@@ -14,8 +14,8 @@ const RISK_RING = { HOCH: 'ring-2 ring-rose-500', WARN: 'ring-2 ring-amber-500',
 function Cell({ day, events, today, selected, risk, onPick }: { day: number; events: CalEvent[]; today: boolean; selected: boolean; risk: 'INFO' | 'WARN' | 'HOCH' | null; onPick: () => void }) {
   const shown = events.filter((e) => e.kind !== 'STAFF' || events.length < 4).slice(0, 5);
   return (
-    <button type="button" onClick={onPick} aria-pressed={selected} aria-label={`Tag ${day + 1}, ${WEEKDAY_NAMES[day % 7]}, ${events.length} Ereignisse`} className={`flex min-h-[64px] flex-col rounded-lg border p-1 text-left ${selected ? 'border-sky-400 bg-slate-800' : today ? 'border-sky-700 bg-slate-900' : 'border-slate-800 bg-slate-950/50'} ${risk ? RISK_RING[risk] : ''}`}>
-      <div className="flex items-center justify-between text-[0.6875rem]"><b>{day + 1}</b><span className="text-slate-500">{WEEKDAY_NAMES[day % 7]}</span></div>
+    <button type="button" onClick={onPick} aria-pressed={selected} aria-label={`${fmtDate(day)}, Tag ${day + 1}, ${WD_SHORT[day % 7]}, ${events.length} Ereignisse`} className={`flex min-h-[64px] flex-col rounded-lg border p-1 text-left ${selected ? 'border-sky-400 bg-slate-800' : today ? 'border-sky-700 bg-slate-900' : 'border-slate-800 bg-slate-950/50'} ${risk ? RISK_RING[risk] : ''}`}>
+      <div className="flex items-center justify-between text-[0.6875rem]"><b>{dateOf(day).d}{holidayOfDay(day) && <span title={holidayOfDay(day) ?? ''} className="ml-0.5 text-rose-400">●</span>}</b><span className="text-slate-500">{WD_SHORT[day % 7]}</span></div>
       <div className="mt-0.5 flex flex-wrap gap-0.5">{shown.map((e) => <span key={e.id} title={e.label} className={`grid h-5 min-w-[20px] place-items-center rounded px-0.5 text-[0.6875rem] ${TONE[e.tone]}`}>{e.icon}</span>)}{events.length > shown.length && <span className="text-[0.625rem] text-slate-500">+{events.length - shown.length}</span>}</div>
     </button>
   );
@@ -23,16 +23,20 @@ function Cell({ day, events, today, selected, risk, onPick }: { day: number; eve
 
 export default function CalendarView() {
   const s = useGameStore(); const setTab = useUiStore((u) => u.setTab);
-  const [mode, setMode] = useState<'week' | 'month'>('week');
+  const [mode, setMode] = useState<'week' | 'month' | 'year'>('week');
+  const t0 = dateOf(s.day); const [ym, setYm] = useState({ y: t0.y, m: t0.m });
   const [offset, setOffset] = useState(0); // Wochen bzw. Monate relativ zu heute
   const [pick, setPick] = useState(s.day);
-  const span = mode === 'week' ? 7 : DAYS_PER_MONTH;
-  const base = mode === 'week' ? s.day - (s.day % 7) : s.day - (s.day % DAYS_PER_MONTH);
-  const start = Math.max(0, base + offset * span); const end = start + span - 1;
+  const span = mode === 'week' ? 7 : daysInMonth(ym.y, ym.m);
+  const base = s.day - (s.day % 7);
+  const start = mode === 'week' ? Math.max(0, base + offset * 7) : Math.max(0, dayOfDate(ym.y, ym.m, 1)); const end = mode === 'week' ? start + 6 : dayOfDate(ym.y, ym.m, span);
+  const stepMonth = (k: number) => setYm((v) => { const n = v.y * 12 + v.m + k; return { y: Math.floor(n / 12), m: n % 12 }; });
+  const stepYear = (k: number) => setYm((v) => ({ y: v.y + k, m: v.m }));
   const events = useMemo(() => calendarEvents(s, start, end), [s.day, s.shift, s.invoices, s.contracts, s.events, s.offers, s.inspections, s.counters, s.employees, s.packMode, start, end]);
   const byDay = (d: number) => events.filter((e) => e.day === d);
   const card = useMemo(() => dayCard(s, pick), [s.day, s.shift, s.invoices, s.contracts, s.events, s.offers, s.employees, s.chemicals, s.machines, s.fleet, s.loadouts, s.packMode, s.ledger, pick]);
-  const days = Array.from({ length: span }, (_, i) => start + i);
+  const days = Array.from({ length: mode === 'week' ? 7 : 0 }, (_, i) => start + i);
+  const cells = mode === 'month' ? monthGrid(ym.y, ym.m) : [];
   const risks = useGameMemo(s, () => { const m = new Map<number, ReturnType<typeof worstRisk>>(); for (let d = Math.max(s.day, start); d <= end; d++) m.set(d, worstRisk(dayCard(s, d).risks)); return m; }, [start, end]); // v1.30: nicht je Render und Zelle neu
   const go = (d: number) => { if (d >= 0) setOffset(d); };
   const legend = (['INCOME', 'MONTH_END', 'URGENT', 'TENDER', 'INSPECTION', 'STAFF', 'SHIFTS'] as const);
@@ -40,21 +44,34 @@ export default function CalendarView() {
   return (
     <div className="space-y-3">
       <PageHeader title="Kalender">Zahlungen, Abschluss, Fristen und Einsätze auf einen Blick. Tippe einen Tag für die Tageskarte.</PageHeader>
-      <Card title={<>📆 {mode === 'week' ? 'Woche' : 'Monat'}<Hint title="Kalender" text="Farbige Symbole zeigen, was an dem Tag passiert. Ein roter oder gelber Rahmen heißt: dort droht ein Problem." /></>}
+      <Card title={<>📆 {mode === 'week' ? 'Woche' : mode === 'month' ? monthLabel(ym.y, ym.m) : `Jahr ${ym.y}`}<Hint title="Kalender" text="Echter Kalender (Start Januar 2026): echte Monatslängen, Wochentage und Feiertage. Farbige Symbole zeigen, was an dem Tag passiert. Ein roter oder gelber Rahmen heißt: dort droht ein Problem." /></>}
         right={<div className="flex flex-wrap gap-1.5">
-          <Btn size="sm" tone="ghost" disabled={start <= 0} onClick={() => go(offset - 1)} aria-label="Zurück">◀</Btn>
-          <Btn size="sm" tone="ghost" onClick={() => { go(0); setPick(s.day); }}>Heute</Btn>
-          <Btn size="sm" tone="ghost" onClick={() => go(offset + 1)} aria-label="Weiter">▶</Btn>
-          {(['week', 'month'] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); setOffset(0); }} className={`min-h-[32px] rounded-lg px-2.5 text-xs ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'week' ? 'Woche' : 'Monat'}</button>)}
+          <Btn size="sm" tone="ghost" disabled={mode === 'week' && start <= 0} onClick={() => (mode === 'week' ? go(offset - 1) : mode === 'month' ? stepMonth(-1) : stepYear(-1))} aria-label="Zurück" data-testid="cal-prev">◀</Btn>
+          <Btn size="sm" tone="ghost" onClick={() => { setOffset(0); setYm({ y: t0.y, m: t0.m }); setPick(s.day); }}>Heute</Btn>
+          <Btn size="sm" tone="ghost" onClick={() => (mode === 'week' ? go(offset + 1) : mode === 'month' ? stepMonth(1) : stepYear(1))} aria-label="Weiter" data-testid="cal-next">▶</Btn>
+          {(['week', 'month', 'year'] as const).map((m) => <button key={m} aria-pressed={mode === m} data-testid={`cal-mode-${m}`} onClick={() => { setMode(m); setOffset(0); }} className={`min-h-[32px] rounded-lg px-2.5 text-xs ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'week' ? 'Woche' : m === 'month' ? 'Monat' : 'Jahr'}</button>)}
         </div>}
-        subtitle={`Tag ${start + 1} – ${end + 1}`}>
-        <div className={`grid gap-1.5 ${mode === 'week' ? 'grid-cols-4 sm:grid-cols-7' : 'grid-cols-5 sm:grid-cols-10'}`}>
+        subtitle={mode === 'year' ? `${REAL_SEASON_LABEL[realSeason(ym.m)]} · 12 Monate` : `${fmtShort(start)} – ${fmtShort(end)} · ${REAL_SEASON_LABEL[realSeason(dateOf(start).m)]}`}>
+        {mode === 'week' && <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
           {days.map((d) => { const ev = byDay(d); const risk = d >= s.day ? (risks.get(d) ?? null) : null; return <Cell key={d} day={d} events={ev} today={d === s.day} selected={d === pick} risk={risk === 'INFO' ? null : risk} onPick={() => setPick(d)} />; })}
-        </div>
+        </div>}
+        {mode === 'month' && <div data-testid="cal-month">
+          <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[0.6875rem] text-slate-500">{WD_SHORT.map((w) => <span key={w}>{w}</span>)}</div>
+          <div className="grid grid-cols-7 gap-1">
+            {cells.map((d, i) => d === null ? <span key={i} /> : d < 0 ? <span key={i} className="min-h-[56px] rounded-lg border border-transparent p-1 text-[0.6875rem] text-slate-700">{dateOf(d).d}</span> : (() => { const ev = byDay(d); const risk = d >= s.day ? (risks.get(d) ?? null) : null; return <Cell key={d} day={d} events={ev} today={d === s.day} selected={d === pick} risk={risk === 'INFO' ? null : risk} onPick={() => setPick(d)} />; })())}
+          </div>
+        </div>}
+        {mode === 'year' && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" data-testid="cal-year">
+          {MONTH_NAMES.map((name, m) => { const cur = ym.y === t0.y && m === t0.m; const g = monthGrid(ym.y, m); const hol = Array.from({ length: daysInMonth(ym.y, m) }, (_, i) => holidayOf(ym.y, m, i + 1)).filter(Boolean).length;
+            return <button key={name} type="button" data-testid={`cal-m-${m}`} onClick={() => { setYm({ y: ym.y, m }); setMode('month'); }} className={`subcard p-2 text-left ${cur ? 'ring-2 ring-sky-400' : ''}`}>
+              <div className="mb-1 flex items-center justify-between text-xs font-semibold"><span>{name}</span><span className="text-[0.625rem] text-slate-500">{REAL_SEASON_LABEL[realSeason(m)].split(' ')[0]}{hol > 0 ? ` · ${hol} Ft.` : ''}</span></div>
+              <div className="grid grid-cols-7 gap-px text-center text-[0.5625rem] leading-4">{g.map((d, i) => d === null ? <span key={i} /> : <span key={i} className={`rounded ${d === s.day ? 'bg-sky-500 font-bold text-white' : holidayOfDay(d) ? 'text-rose-400' : d < s.day ? 'text-slate-600' : 'text-slate-300'}`}>{dateOf(d).d}</span>)}</div>
+            </button>; })}
+        </div>}
         <div className="mt-2 flex flex-wrap gap-1.5">{legend.map((k) => <Badge key={k}>{sample[k]} {KIND_LABEL[k]}</Badge>)}</div>
       </Card>
 
-      <Card title={`🗒 Tageskarte · Tag ${pick + 1} (${WEEKDAY_NAMES[pick % 7]})`} tone={card.risks.some((r) => r.level === 'HOCH') ? 'red' : card.risks.some((r) => r.level === 'WARN') ? 'amber' : undefined}
+      <Card title={`🗒 Tageskarte · ${fmtDate(pick)} (Tag ${pick + 1})${holidayOfDay(pick) ? ' · ' + holidayOfDay(pick) : ''}`} tone={card.risks.some((r) => r.level === 'HOCH') ? 'red' : card.risks.some((r) => r.level === 'WARN') ? 'amber' : undefined}
         right={<Badge tone={card.today ? 'sky' : card.past ? 'slate' : 'green'}>{card.today ? 'heute' : card.past ? 'Rückblick' : `in ${pick - s.day} T`}</Badge>}>
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
           <div className="subcard p-2"><div className="label">Einsätze</div><b className="text-base">{card.past ? '–' : card.visits.length}</b></div>

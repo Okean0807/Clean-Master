@@ -1,3 +1,4 @@
+import { LEGAL, type LegalForm } from './foundation';
 import type { FounderSetup } from '../types/game';
 import type { GameData } from '../types/state';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, HQ_PREMISES, HQ_UPGRADES, SCENARIOS } from '../data/catalog';
@@ -9,12 +10,13 @@ export const TRANSPORT_OPTIONS = {
 } as const;
 
 /** Startkasse nach Kaution, Fahrzeug und Modulen. Gleiche Formel im Wizard und im Store. */
-export function startingCash(setup: Pick<FounderSetup, 'scenarioId' | 'capitalTier' | 'hqPremiseType' | 'transport' | 'hqUpgrades'>): number {
+export function startingCash(setup: Pick<FounderSetup, 'scenarioId' | 'capitalTier' | 'hqPremiseType' | 'transport' | 'hqUpgrades'> & { legalForm?: LegalForm }): number {
   const base = SCENARIOS[setup.scenarioId].cashOverride ?? CAPITAL_TIERS[setup.capitalTier].cash;
   const deposit = HQ_PREMISES[setup.hqPremiseType].baseRent * 2;
   const car = TRANSPORT_OPTIONS[setup.transport ?? 'PRIVAT_KOMBI'].cost;
   const modules = (setup.hqUpgrades ?? []).reduce((a, u) => a + HQ_UPGRADES[u].cost, 0);
-  return base - deposit - car - modules;
+  const legal = setup.legalForm ? LEGAL[setup.legalForm].startCost : 0; // v1.37: Gründungskosten (UG/GmbH)
+  return base - deposit - car - modules - legal;
 }
 
 export interface ScenarioGoal { title: string; description: string; progress: number; done: boolean }

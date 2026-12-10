@@ -500,7 +500,9 @@ export interface FounderSetup {
   germanyMode?: boolean;
   hasExperience: boolean;
   capitalTier: 'SPARER' | 'MITTELWEG' | 'KREDIT';
-  germanLevel: 'B2_C1' | 'A2_B1';
+  germanLevel: 'NATIVE' | 'B2_C1' | 'A2_B1';
+  /** v1.37: Rechtsform (steuert taxStatus, Gründungskosten, Buchhaltung, Vertrauen Gewerbe). Fehlt in alten Ständen → aus taxStatus. */
+  legalForm?: 'EU_KU' | 'EU_REGEL' | 'UG' | 'GMBH';
   taxStatus: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG';
   hqDistrictId: string;
   hqPremiseType: HqPremiseType;

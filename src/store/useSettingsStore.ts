@@ -36,6 +36,8 @@ export const useSettingsStore = create<Settings & { set: (p: Partial<Settings>) 
     (set) => ({ ...DEFAULT_SETTINGS, set: (p) => set(p), reset: () => set({ ...DEFAULT_SETTINGS }) }),
     {
       name: 'clean-master-settings-v1',
+      version: 2, // v1.37: alte helle Oberfläche (hell/light) → soft3d (Kontrast bleibt geprüft nur dort)
+      migrate: (persisted, v) => { const p = (persisted ?? {}) as { theme?: string }; if (v < 2 && (p.theme === 'hell' || p.theme === 'light')) p.theme = 'soft3d'; return p as never; },
       partialize: (s) => ({ lang: s.lang, font: s.font, size: s.size, theme: s.theme, accent: s.accent, guidance: s.guidance, tutorial: s.tutorial, tutorialStep: s.tutorialStep }) as never,
       merge: (persisted, current) => ({ ...current, ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) }),
     },

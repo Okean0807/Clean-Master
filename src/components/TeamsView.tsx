@@ -23,14 +23,14 @@ function CrewAssign({ c }: { c: FleetCrew }) {
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><b>📋 Aufträge der Crew ({mine.length})</b>
         <Btn size="sm" disabled={!c.memberIds.length} data-testid={`crew-add-${c.id}`} onClick={() => setOpen((o) => !o)}>{open ? 'Schließen' : '＋ Auftrag zuweisen'}</Btn></div>
       {mine.length === 0 ? <p className="mt-1 text-xs text-slate-400">Noch kein Auftrag – große Objekte (Büro, Praxis, Bauendreinigung, Konzern) eignen sich für eine Crew.</p> : (
-        <ul className="mt-1 space-y-1 text-xs">{mine.map((k) => <li key={k.id} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{k.offer.clientName} – {k.offer.title} <span className="text-slate-500">· ausführend {s.employees.find((e) => e.id === k.assignedEmployeeId)?.name}</span></span>
+        <ul className="mt-1 space-y-1 text-xs">{mine.map((k) => <li key={k.id} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{k.offer.title} <span className="text-slate-500">· ausführend {s.employees.find((e) => e.id === k.assignedEmployeeId)?.name}</span></span>
           <Btn size="sm" tone="ghost" data-testid={`crew-drop-${c.id}-${k.id}`} onClick={() => run(act().unassignContract(k.id))}>Lösen</Btn></li>)}</ul>)}
       {open && (
         <ul className="mt-2 space-y-1.5" aria-label="Aufträge zur Auswahl">
           {others.length === 0 && <li className="text-xs text-slate-400">Keine weiteren aktiven Aufträge.</li>}
           {others.map((k) => { const chk = crewCheck(s, c, k.id); const okN = chk.filter((m) => !m.err).length;
             return (<li key={k.id} className="subcard min-w-0 p-2 text-xs" data-testid={`crew-cand-${c.id}-${k.id}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 flex-1 truncate text-slate-100">{k.offer.clientName} – {k.offer.title}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 flex-1 truncate text-slate-100">{k.offer.title}</span>
                 <Btn size="sm" disabled={!okN} data-testid={`crew-do-${c.id}-${k.id}`} onClick={() => { run(act().assignCrewToContract(k.id, c.id)); setOpen(false); }}>Crew zuweisen</Btn></div>
               <div className="mt-1 flex flex-wrap gap-1">{chk.map((m) => <Badge key={m.emp.id} tone={m.err ? 'red' : m.fit >= 65 ? 'green' : 'amber'} title={m.err ?? `Eignung ${m.fit} % – kann den Einsatz übernehmen.`}>{RANK_INFO[m.rank].icon} {m.emp.name.split(' ')[0]} {m.err ? '✕' : `${m.fit} %`}</Badge>)}</div>
               {chk.some((m) => m.err) && <div className="mt-0.5 text-rose-300">{chk.find((m) => m.err)?.err}</div>}
