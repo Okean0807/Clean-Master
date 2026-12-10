@@ -3,7 +3,7 @@
  * Die Prognose (Qualität ohne Zwischenfall) nutzt dieselbe Formel wie `runVisit`; zusätzlich je Raum das Risiko
  * für Oberflächenschaden/Kreuzkontamination. Ohne Zufallseinfluss und ohne Zwischenfall ist Prognose = Ergebnis.
  */
-import { gearProfile, gearLackFor, withGearLack, wearGear } from './gear';
+import { gearProfile, gearLackFor, withGearLack, wearGear, wornCats } from './gear';
 import { needsPsa, holderKey, consume } from './loadout';
 import { hasCert, trainingOf } from './training';
 import { absentOf, ABSENCE_LABEL } from './absence';
@@ -61,7 +61,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false
     busyEmp.add(pe.id); const pb = CHEMICAL_BY_ID[prev.selectedBrand]; const pp = crewPlan(s, prev, pe, busyEmp, (e) => visitHours(s, prev.offer, e, undefined, pb), legH(prev), ECON.setupHoursPerVisit); if (pp && pp.members.length > 1) pp.members.forEach((m) => busyEmp.add(m.id));
   }
   const parallel = contractsInCurrentShift(s).filter((x) => !x.subcontractedToPartner && !!x.assignedEmployeeId);
-  const lack = !partner ? gearLackFor(s, c, parallel, needsPsa) : new Set<never>(); const sv = withGearLack(s, lack); // v1.30: wie runVisit
+  const lack = !partner ? gearLackFor(s, c, parallel, needsPsa) : new Set<never>(); if (!partner) for (const k of wornCats(s, tourVeh0?.id)) (lack as Set<string>).add(k); const sv = withGearLack(s, lack); // v1.30: wie runVisit
   const inp = !partner && emp ? visitInputs(s, c, emp, { busy, veh: tourVeh0 }) : null;
   const machine = inp ? inp.machine : c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId && !m.brokenDown) : undefined;
   const need = inp ? inp.need : 0;
@@ -106,12 +106,12 @@ export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false
       const ph = worked + travel / 60 + ECON.setupHoursPerVisit; m.monthlyHoursWorked += ph; if (m.employmentType !== 'INHABER') m.monthlyEarningsGross += ph * m.hourlyGross; m.shiftsWorked += 1;
     }
     if (machine) { const m = s.machines.find((x) => x.id === machine.id); if (m) m.condition = Math.max(0, Math.round((m.condition - 2.25 * (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * kitW) * 10) / 10); }
-    wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack]);
+    wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack], tourVeh0?.id);
     if (inp.manual) { const fromBody = Math.min(used, inp.body.filter((x) => x.kind === 'CHEM' && x.ref === inp.needs.chemRef).reduce((a, x) => a + x.qty, 0)); s.loadouts[holderKey('emp', emp.id)] = consume(inp.body, inp.needs, { chem: fromBody }); if (tv) s.loadouts[holderKey('veh', tv.id)] = consume(inp.car, { ...inp.needs, colors: [] }, { chem: used - fromBody }); }
   }
   return {
     crew: team ? { members: team.members.map((m) => { const w = Math.round((hours - plan.missedMinutes / 60) * 10) / 10; return { name: m.name, hours: w, wage: m.employmentType === 'INHABER' ? 0 : Math.round((w + legH(c) + ECON.setupHoursPerVisit) * m.hourlyGross * 100) / 100 }; }), coord: team.coord, excluded: team.excluded.map((x) => ({ name: x.emp.name, why: x.why })) } : undefined,
-    outage, gearLack: [...lack] as string[], torchObject: torchObject(o), torchToday: !partner && torchDue(c, s.day, s.shift), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
+    outage, gearWorn: partner ? [] : wornCats(s, tourVeh0?.id) as string[], gearLack: [...lack].filter((k) => partner || !wornCats(s, tourVeh0?.id).includes(k as never)) as string[], torchObject: torchObject(o), torchToday: !partner && torchDue(c, s.day, s.shift), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
     contractId: c.id, contractTitle: o.title, clientName: o.clientName, districtName: district, employeeName: c.subcontractedToPartner ? 'Subunternehmer' : emp?.name ?? 'kein Mitarbeiter',
     hasChemieSkeptiker: !!emp?.traits.includes('CHEMIESKEPTIKER'), brandName: brand?.name ?? c.selectedBrand, phGroup: c.selectedPh, totalMinutesBudget: total, forecastQuality: forecast, rooms,
     neededHours: hours, budgetHours, missedMinutes: plan.missedMinutes, complaintRiskPct: Math.round(plan.complaintRisk * 100),

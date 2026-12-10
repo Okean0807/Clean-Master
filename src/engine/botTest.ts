@@ -67,7 +67,7 @@ import { CAREER, ROLE_INFO, careerTick, giveRaise, changeRole, roleReqs, raiseDu
 import { answerFraud, trainFraud, fraudTick, initialFraud, checkAccuracy, checkFee, FRAUD, buyInsurance, cancelInsurance } from './fraud';
 import { initMode, modeMods, evaluateMode, modeTick, finishMode, bossLimit, bossAllows, bossLevel, LEVELS, pickFocus, OWN_START, careerScore, careerGrade, type ModeId } from './hardcore';
 import { hoursFactor, initialGear, gearOrder, gearProfile, gearPackPrice, gearTick, wearGear, basicProducts, MAX_FIRMS, CLOTH_COLORS, SUPPLY, supplyQuote, addSupply, updateSupply, cancelSupply, supplyTick, resolveRecall, recallOptions, recallTick, needsGear, stockOfProduct, RECALL_BAN_DAYS } from './gear';
-import { kitUse, hasVehGear, vehLoadInfo, canSetVehGear, setVehGear, fillVehGear, vehGearOf, vehStatus, vehBaseCar, pruneVehGear } from './vehGear';
+import { MAINTAIN, conditionPct, vehItemWear, wornItems, serviceVehItem, serviceVehicle, topUpVehGear, pruneVehWear, kitUse, hasVehGear, vehLoadInfo, canSetVehGear, setVehGear, fillVehGear, vehGearOf, vehStatus, vehBaseCar, pruneVehGear } from './vehGear';
 import { assignKit, kitWear, KIT_BONUS_TEXT } from './kits';
 import { loadPlan } from './fleetOps';
 import { currentOrder, checkReorder, previewReorder, applyReorder, liveAdvice, LIVE, effOrder, liveHours } from './liveOrder';
@@ -2681,6 +2681,30 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
     { const x = setup([mkEmp('ca'), mkEmp('cb'), mkEmp('cc')]); useGameStore.setState({ ...x }); const cash0 = useGameStore.getState().cash; const l0 = useGameStore.getState().ledger.length; useGameStore.getState().advanceDays(6); const y = useGameStore.getState() as unknown as GameData; const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0); assert(Math.abs((y.cash - cash0) - sum) < 0.05 || y.ledger.length >= 1500, 'Journal = Kasse (Crew-Einsätze)'); assert(y.employees.every((e) => Number.isFinite(e.monthlyEarningsGross) && Number.isFinite(e.exhaustion)), 'Keine NaN'); }
   }
   ok('v1.34: Crew-Einsatz (alle Mitglieder: Dauer, Lohn, Minijob, XP, Prognose = Ergebnis)');
+
+  // ---- v1.34: Inventar-Zustand/Verschleiß je Fahrzeug ----
+  {
+    const mk = (): GameData => { const x = freshState(); x.boss = undefined; x.mode = undefined; x.cash = 20000; x.gear = initialGear(0); x.kits = []; x.machines = []; x.shift = 'FRUEH'; x.day = 1; x.weather = 'SUNNY' as never;
+      x.fleet = [{ id: 'v1', modelName: 'Kombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, upgrades: [], condition: 100, acquisitionType: 'BUY', buyPrice: 0, monthlyLease: 0, dailyFuel: 0 } as never];
+      x.gear.stock = { 'f_pro:mop': 4, 'f_pro:eim': 4, 'f_pro:bes': 4 }; x.vehGear = { v1: [{ kind: 'GEAR', ref: 'MOP', qty: 1 }, { kind: 'GEAR', ref: 'BUCKET', qty: 1 }, { kind: 'GEAR', ref: 'BROOM', qty: 1 }] };
+      const emp = x.employees.find((e) => e.id !== 'founder') ?? x.employees[0]; emp.traits = []; emp.exhaustion = 10;
+      x.contracts = [makeContract(x, { ...generateOffer(mulberry32(1700), x.setup!.districts), serviceType: 'TREPPENHAUS', segment: 'HAUSVERWALTUNG', requiredShift: 'FRUEH', isUrgentNotdienst: false, frequencyPerWeek: 7, areaM2: 300, requiresRki: false, requiresEco: false, requiresHeightCert: false } as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 })]; x.contracts[0].crewId = undefined; return x; };
+    // 1) Verschleiß entsteht am Fahrzeug, nicht im Lagerpool
+    { const x = mk(); const y = advanceShift(x, mulberry32(3)); const w = y.gear!.vehWear ?? {}; assert((w['v1|MOP'] ?? 0) > 0 && (w['v1|BUCKET'] ?? 0) > 0, 'Verschleiß je Fahrzeug (Mopp, Eimer)'); assert(!(y.gear!.wear['f_pro:mop'] > 0), 'Lagerpool wird nicht zusätzlich belastet'); assert(conditionPct(vehItemWear(y, 'v1', { kind: 'GEAR', ref: 'MOP' })) < 100, 'Zustand < 100 %'); }
+    // 2) Verschlissen: kein Bonus, Prognose = Ergebnis, kein weiterer Verschleiß; Wartung/Ersatz heilt
+    { const x = mk(); const fresh = buildDayPreviews(x)[0]; x.gear!.vehWear = { 'v1|MOP': 0.85 }; const worn = buildDayPreviews(x)[0]; assert(worn.gearWorn?.includes('MOP') && !fresh.gearWorn?.length, 'Prognose: Mopp verschlissen'); assert((worn.neededHours ?? 0) >= (fresh.neededHours ?? 9), `ohne Bonus nicht schneller (${worn.neededHours} ≥ ${fresh.neededHours})`);
+      const y = advanceShift(x, mulberry32(4)); assert(Math.abs((y.shiftResults[0].neededHours ?? 0) - (worn.neededHours ?? -9)) <= 0.11, `Prognose = Ergebnis bei verschlissenem Inventar (${worn.neededHours} ≈ ${y.shiftResults[0].neededHours})`); assert(y.gear!.vehWear!['v1|MOP'] === 0.85, 'Verschlissenes Teil nutzt sich nicht weiter ab');
+      const risks = startRisks(x); assert(risks.some((r) => r.id === 'VW:v1' && r.fix?.id === 'GEAR_SERVICE'), 'Start-Checkliste warnt vor verschlissenem Fahrzeug-Inventar');
+      const cash0 = x.cash, l0 = x.ledger.length; const m = serviceVehItem(x, 'v1', 'GEAR', 'MOP', 'MAINTAIN'); assert(m.ok && x.gear!.vehWear!['v1|MOP'] < 0.85 && x.cash === cash0 - MAINTAIN.cost, 'Wartung: Zustand besser, kostet Geld'); assert(Math.abs(x.ledger.slice(0, x.ledger.length - l0).reduce((a, e) => a + e.amount, 0) + MAINTAIN.cost) < 0.01 || x.ledger.length >= 1500, 'Wartung im Journal (Journal = Kasse)');
+      const rp = serviceVehItem(x, 'v1', 'GEAR', 'MOP', 'REPLACE'); assert(rp.ok && x.gear!.vehWear!['v1|MOP'] === undefined && x.gear!.stock['f_pro:mop'] === 3, 'Ersatz: Zustand neu, ein Stück weniger im Lager'); assert(!serviceVehItem(x, 'v1', 'GEAR', 'MOP', 'REPLACE').ok, 'Neues Teil: nichts zu tun');
+      const z = mk(); z.gear!.vehWear = { 'v1|MOP': 0.9, 'v1|BUCKET': 0.55 }; const sv = serviceVehicle(z, 'v1'); assert(sv.ok && sv.done === 2 && !wornItems(z, 0.5).length, 'Alles instand setzen'); }
+    // 3) Auffüllen ohne Bestehendes zu verlieren; Ausräumen räumt Verschleiß mit auf
+    { const x = mk(); x.gear!.stock = { ...x.gear!.stock, 'f_pro:abz': 2, 'f_pro:psa': 2 }; x.gear!.vehWear = { 'v1|MOP': 0.3 }; x.vehGear!.v1.push({ kind: 'GEAR', ref: 'BROOM', qty: 2 }); x.vehGear!.v1 = x.vehGear!.v1.filter((i, k, a) => a.findIndex((q) => q.ref === i.ref) === k); const t0 = topUpVehGear(x, 'v1'); assert(t0.ok && vehGearOf(x, 'v1').some((i) => i.ref === 'SQUEEGEE') && x.gear!.vehWear!['v1|MOP'] === 0.3, 'Fehlendes ergänzt, Verschleiß bleibt');
+      x.vehGear = {}; pruneVehWear(x); assert(Object.keys(x.gear!.vehWear ?? {}).length === 0, 'Ohne Zuordnung keine Verschleißwerte'); }
+    // 4) Mehrere Tage: keine NaN, Journal = Kasse
+    { const x = mk(); useGameStore.setState({ ...x }); const c0 = useGameStore.getState().cash; const l0 = useGameStore.getState().ledger.length; useGameStore.getState().advanceDays(5); const y = useGameStore.getState() as unknown as GameData; const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0); assert(Math.abs((y.cash - c0) - sum) < 0.05 || y.ledger.length >= 1500, 'Journal = Kasse (Fahrzeug-Inventar)'); assert(Object.values(y.gear!.vehWear ?? {}).every((v) => Number.isFinite(v)), 'Verschleißwerte endlich'); }
+  }
+  ok('v1.34: Inventar-Verschleiß je Fahrzeug (Zustand, Wartung/Ersatz, Prognose, Checkliste, Auffüllen)');
 }
 }
 

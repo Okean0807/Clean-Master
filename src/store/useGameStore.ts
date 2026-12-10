@@ -9,7 +9,7 @@ import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupp
 import { applyReorder as applyLiveReorder } from '../engine/liveOrder';
 import { applyMicroAct, type MicroMode } from '../engine/micro';
 import { assignKit as assignKitEngine, newKit } from '../engine/kits';
-import { setVehGear as setVehGearEngine, fillVehGear as fillVehGearEngine, type VehKind } from '../engine/vehGear';
+import { setVehGear as setVehGearEngine, fillVehGear as fillVehGearEngine, serviceVehItem as serviceVehItemEngine, serviceVehicle as serviceVehicleEngine, topUpVehGear as topUpVehGearEngine, pruneVehWear, type VehKind } from '../engine/vehGear';
 import type { ClothColor } from '../types/game';
 import { acquireWorldFirm } from '../engine/acquire';
 import { roomNames } from '../engine/roomModel';
@@ -149,6 +149,10 @@ interface GameActions {
   setVehGear: (vehicleId: string, kind: VehKind, ref: string, qty: number) => ActionResult; // v1.21
   fillVehGear: (vehicleId: string) => ActionResult;
   clearVehGear: (vehicleId: string) => ActionResult;
+  /** v1.34: Fahrzeug-Inventar warten/ersetzen (eine Position) bzw. alles Verschlissene eines Fahrzeugs instand setzen */
+  serviceVehGearItem: (vehicleId: string, kind: VehKind, ref: string, mode: 'MAINTAIN' | 'REPLACE') => ActionResult;
+  serviceVehGear: (vehicleId: string) => ActionResult;
+  topUpVehGear: (vehicleId: string) => ActionResult;
   subscribeGear: (productId: string, packs: number, every: number, color?: ClothColor, lock?: boolean) => ActionResult;
   updateSupply: (id: string, patch: { packs?: number; every?: number; paused?: boolean }) => ActionResult;
   cancelSupply: (id: string) => ActionResult;
@@ -586,7 +590,10 @@ export const useGameStore = create<GameStore>()(
       assignKit: (kitId, vehicleId, crewId = null) => { const d = cloneData(get() as GameData); const res = assignKitEngine(d, kitId, vehicleId, crewId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setVehGear: (vehicleId, kind, ref, qty) => { const d = cloneData(get() as GameData); const res = setVehGearEngine(d, vehicleId, kind, ref, qty); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       fillVehGear: (vehicleId) => { const d = cloneData(get() as GameData); const res = fillVehGearEngine(d, vehicleId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
-      clearVehGear: (vehicleId) => { const d = cloneData(get() as GameData); if (d.vehGear) delete d.vehGear[vehicleId]; set(d); return ok('Fahrzeug ausgeräumt.'); },
+      clearVehGear: (vehicleId) => { const d = cloneData(get() as GameData); if (d.vehGear) delete d.vehGear[vehicleId]; pruneVehWear(d); set(d); return ok('Fahrzeug ausgeräumt.'); },
+      serviceVehGearItem: (vehicleId, kind, ref, mode) => { const d = cloneData(get() as GameData); const res = serviceVehItemEngine(d, vehicleId, kind, ref, mode); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      topUpVehGear: (vehicleId) => { const d = cloneData(get() as GameData); const res = topUpVehGearEngine(d, vehicleId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      serviceVehGear: (vehicleId) => { const d = cloneData(get() as GameData); const res = serviceVehicleEngine(d, vehicleId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       sellVehicle: (id) => {
         const s = get(); if (s.boss) return fail(BOSS_LOCK); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         const crews = crewList(s).map((c) => (c.vehicleId === id ? { ...c, vehicleId: null } : c));

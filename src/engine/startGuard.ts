@@ -3,7 +3,7 @@ import type { GameData } from '../types/state';
 import { readiness } from './guide';
 import { runway } from './insights';
 import { shiftGear } from './guide';
-import { vehStatus } from './vehGear';
+import { vehStatus , wornItems, conditionPct } from './vehGear';
 import { siteFx, SITE_INFO } from './dynamics';
 import { bestIn, gearShortages } from './gear';
 import { needsPsa } from './loadout';
@@ -11,7 +11,7 @@ import { bondedNow, runsNow } from './crew';
 import { activeChallenge } from './challenges';
 import { SKILLS, skillLevel } from './skills';
 
-export type FixId = 'PACK' | 'SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET' | 'GO_EVENTS' | 'GO_JOBS' | 'GO_BUY_GEAR' | 'GO_BUY_CAR';
+export type FixId = 'PACK' | 'SERVICE' | 'GEAR_SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET' | 'GO_EVENTS' | 'GO_JOBS' | 'GO_BUY_GEAR' | 'GO_BUY_CAR';
 export interface StartRisk { id: string; icon: string; text: string; fix?: { id: FixId; label: string; arg?: string } }
 
 export function startRisks(s: GameData): StartRisk[] {
@@ -28,6 +28,7 @@ export function startRisks(s: GameData): StartRisk[] {
   if (bad) out.push({ id: `V:${bad.id}`, icon: '🚐', text: `${bad.modelName} ist stark verschlissen (${Math.round(bad.condition)} %) – Panne wahrscheinlich, die Schicht könnte ausfallen.`, fix: { id: 'SERVICE', label: 'Werkstatt (150 €)', arg: bad.id } });
   // v1.21: fest zugeordnetes Fahrzeug-Inventar reicht im Lager nicht (Auto-Auffüllung nur, wenn noch Bestand da ist)
   { const used = new Set(shiftGear(s).map((g) => g.vehicleId).filter((x): x is string => !!x));
+    for (const vid of used) { const wn = wornItems(s, 0.6).filter((x) => x.vehicleId === vid); const vv = s.fleet.find((x) => x.id === vid); if (wn.length && vv) out.push({ id: `VW:${vid}`, icon: '🔧', text: `${vv.modelName}: ${wn.map((x) => `${x.label} ${conditionPct(x.wear)} %`).join(', ')}${wn.some((x) => x.blocksBonus) ? ' – verschlissene Teile bringen keinen Bonus mehr' : ' – bald verschlissen'}.`, fix: { id: 'GEAR_SERVICE', label: 'Instand setzen', arg: vid } }); }
     for (const vid of used) { const sh = vehStatus(s, vid).filter((x) => !x.ok); const v = s.fleet.find((x) => x.id === vid); if (sh.length && v) out.push({ id: `VG:${vid}`, icon: '🧰', text: `${v.modelName}: Inventar fehlt im Lager (${sh.map((x) => `${x.short}× ${x.item.ref === 'set' ? 'PSA' : x.item.ref}`).join(', ')}) – Einsätze laufen ohne die Zeit-/Ermüdungsvorteile.`, fix: { id: 'GO_FLEET', label: 'Zum Fuhrpark' } }); } }
   // v1.26: Objekt-Eigenheiten und Konflikt-Paare dieser Schicht
   { let n = 0; const now = s.contracts.filter((c) => !c.subcontractedToPartner && runsNow(s, c));

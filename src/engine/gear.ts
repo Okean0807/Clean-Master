@@ -44,7 +44,12 @@ export interface GearState {
   innovations: string[]; news: GearNews[]; lastTick: number; spent: number;
   /** v1.16: Rahmenverträge (Abos), Chargen-Rückrufe, gesperrte/weiter genutzte Produkte. */
   contracts?: SupplyContract[]; recalls?: Recall[]; banned?: Record<string, number>; flagged?: string[]; lastRecall?: number;
+  /** v1.34: Verschleiß des auf einem Fahrzeug eingesetzten Inventars (Schlüssel `fahrzeug|MOP` bzw. `fahrzeug|CLOTH:ROT`; 0 neu … 1 verbraucht). */
+  vehWear?: Record<string, number>;
 }
+/** v1.34: ab diesem Verschleiß (0–1) bringt ein Gerät auf dem Fahrzeug keinen Bonus mehr, bis es gewartet/ersetzt wird. */
+export const WORN_AT = 0.8;
+export const vehWearKey = (vehId: string, cat: string, color?: string) => `${vehId}|${cat}${color ? ':' + color : ''}`;
 export interface SupplyContract { id: string; productId: string; color?: ClothColor; packs: number; every: number; nextDay: number; startDay: number; paused: boolean; fails: number; delivered: number; spent: number; note?: string; /** v1.18: Preisbindung (Stückpreis je Pack, gültig bis Tag) und Anzahl Lieferverzüge */ lockUnit?: number; lockUntil?: number; delays?: number }
 export const SUPPLY = { discount: 0.06, minEvery: 7, maxEvery: 56, maxContracts: 4, maxFails: 3, maxPacks: 20, lockDays: 84, delayChance: 0.08, shortageDelay: 0.12, delayMax: 3 };
 const hashStr = (a: string): number => { let h = 2166136261; for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a.charCodeAt(i), 16777619); return h >>> 0; };
@@ -254,10 +259,15 @@ export function gearShortages(s: Pick<GameData, 'gear'>, parallel: ParCtr[], use
 export const withGearLack = <T extends object>(s: T, lack: ReadonlySet<string>): T & { gearLack: ReadonlySet<string> } => (lack.size ? Object.create(s, { gearLack: { value: lack } }) : s) as T & { gearLack: ReadonlySet<string> };
 
 /** Verschleiß nach einem Einsatz: je aktive Kategorie 1/Haltbarkeit eines Stücks; ist es verbraucht, sinkt der Bestand. Tücher je genutzter Farbe. */
-export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, glass: boolean, skip: string[] = []): number {
+export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, glass: boolean, skip: string[] = [], vehId?: string | null): number {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return 0; let used = 0;
+  const vlist = vehId ? s.vehGear?.[vehId] ?? [] : [];
+  // v1.34: Ist das Teil diesem Fahrzeug zugeordnet, nutzt es sich dort ab (eigener Zustand je Fahrzeug) – sonst wie bisher im Lagerpool.
+  const onVeh = (cat: GearCat, color?: ClothColor) => !!vehId && vlist.some((x) => (x.kind === 'CLOTH' ? cat === 'CLOTH' && x.ref === color : x.kind === 'PSA' ? cat === 'PSA' : x.ref === cat));
   const wearOne = (p: GearProduct, color?: ClothColor, k = 1) => {
-    const key = stockKey(p.id, color); g.wear[key] = (g.wear[key] ?? 0) + k / Math.max(1, p.durability);
+    const key = stockKey(p.id, color);
+    if (onVeh(p.cat, color)) { const vk = vehWearKey(vehId!, p.cat, color); const w = ((g.vehWear ??= {})[vk] ?? 0) + k / Math.max(1, p.durability); g.vehWear[vk] = w; if (w >= 1 && (g.stock[key] ?? 0) > 0) { g.vehWear[vk] = w - 1; g.stock[key] -= 1; used++; if ((g.stock[key] ?? 0) <= 0) delete g.stock[key]; } return; }
+    g.wear[key] = (g.wear[key] ?? 0) + k / Math.max(1, p.durability);
     while (g.wear[key] >= 1 && (g.stock[key] ?? 0) > 0) { g.wear[key] -= 1; g.stock[key] -= 1; used++; }
     if ((g.stock[key] ?? 0) <= 0) { delete g.stock[key]; delete g.wear[key]; }
   };
@@ -267,6 +277,11 @@ export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, gl
   if (usesPsa) { const p = bestIn(g, 'PSA'); if (p) wearOne(p); }
   for (const c of colors) { const p = bestIn(g, 'CLOTH', c); if (p) wearOne(p, c); }
   return used;
+}
+/** v1.34: Kategorien, deren Gerät auf dem Fahrzeug verschlissen ist (≥ `WORN_AT`) – sie zählen im Einsatz wie „nicht dabei“ (kein Bonus, kein weiterer Verschleiß). */
+export function wornCats(s: Pick<GameData, 'gear' | 'vehGear'>, vehId: string | null | undefined): GearCat[] {
+  const w = s.gear?.vehWear; if (!vehId || !w) return [];
+  return (['MOP', 'BUCKET', 'BROOM', 'CART', 'SQUEEGEE', 'LADDER'] as GearCat[]).filter((c) => (s.vehGear?.[vehId] ?? []).some((x) => x.kind === 'GEAR' && x.ref === c) && (w[vehWearKey(vehId, c)] ?? 0) >= WORN_AT);
 }
 /** Stage 1: Basis-Ansicht – nur die Produkte des Allrounders, ohne Markennamen/Kennwerte. */
 export const basicProducts = (s: GameData) => gearOf(s).products.filter((p) => p.firm === 'f_pro' && !p.innovation);

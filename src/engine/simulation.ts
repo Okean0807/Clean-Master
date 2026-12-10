@@ -40,7 +40,7 @@ import { crewPlan } from './crewVisit';
 import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
 import { careerTick } from './career';
 import { teamTick } from './teams';
-import { gearProfile, hoursFactor, wearGear, gearTick, supplyTick, needsGear, gearLackFor, withGearLack } from './gear';
+import { gearProfile, hoursFactor, wearGear, wornCats, gearTick, supplyTick, needsGear, gearLackFor, withGearLack } from './gear';
 const GEAR_CAT_LABEL: Record<string, string> = { MOP: 'Mopp', BUCKET: 'Eimer', CART: 'Wagen', BROOM: 'Besen', SQUEEGEE: 'Abzieher', LADDER: 'Leiter', PSA: 'PSA' };
 import { stageOf } from './stage';
 import { kitFatigue, kitWear } from './kits';
@@ -358,8 +358,9 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (gear.toolMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`);
   if (gear.machineMissing && inp.machineSel) { addLog(s, 'WARNING', `🎒 ${o.title}: ${inp.machineSel.name} nicht eingeladen – Einsatz von Hand.`); ctx.busyMachines.delete(inp.machineSel.id); }
   const { gearHours, gearDamage, gearShare } = inp;
-  const lack = gearLackFor(s, c, ctx.parallel, needsPsa); const sv = withGearLack(s, lack); // v1.30: Inventar nur für so viele gleichzeitige Einsätze wie Stücke vorhanden
-  if (lack.size) addLog(s, 'INFO', `🧰 ${o.title}: ${[...lack].map((k) => GEAR_CAT_LABEL[k] ?? k).join(', ')} bereits anderweitig im Einsatz – ohne deren Bonus.`);
+  const lack = gearLackFor(s, c, ctx.parallel, needsPsa); const lackBusy = lack.size; const wornNow = wornCats(s, veh?.id); for (const k of wornNow) (lack as Set<string>).add(k); const sv = withGearLack(s, lack); // v1.30: Inventar nur für so viele gleichzeitige Einsätze wie Stücke vorhanden; v1.34: verschlissenes Fahrzeug-Inventar zählt nicht
+  if (lackBusy) addLog(s, 'INFO', `🧰 ${o.title}: ${[...lack].filter((k) => !wornNow.includes(k as never)).map((k) => GEAR_CAT_LABEL[k] ?? k).join(', ')} bereits anderweitig im Einsatz – ohne deren Bonus.`);
+  if (wornNow.length) addLog(s, 'WARNING', `🔧 ${o.title}: ${wornNow.map((k) => GEAR_CAT_LABEL[k] ?? k).join(', ')} auf ${veh?.modelName ?? 'dem Fahrzeug'} verschlissen – kein Bonus, bis gewartet/ersetzt (Lager → Fuhrpark).`);
   if (gear.gearMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Inventar nicht eingeladen (${gear.gearMissing.join(', ')}) – Zeit- und Ermüdungsvorteile entfallen.`);
   let hours = Math.round((visitHours(sv, o, emp, machine, brand) * (1 + (1 - hoursFactor(sv, o.serviceType)) * gearShare) + gearHours + liveHours(c) + microHours(c, visitHours(sv, o, emp, machine, brand))) * 10) / 10;
   const travelH = travelH0;
@@ -444,7 +445,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     m.shiftsWorked += 1;
     m.exhaustion = clamp(m.exhaustion + workedHours * 4 * fatBase * (m.id === emp.id ? fx.fatigue : skillFx(s, m, o).fatigue) - (m.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
   }
-  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...gear.gearMissing, ...lack]); // v1.15: Inventar-Verschleiß
+  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...gear.gearMissing, ...lack], veh?.id); // v1.15: Inventar-Verschleiß (v1.34: je Fahrzeug)
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
     // Verbrauch aus dem gepackten Gepäck (Rucksack zuerst, dann Fahrzeug) – nachpacken nötig!

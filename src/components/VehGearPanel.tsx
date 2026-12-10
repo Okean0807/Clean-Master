@@ -3,7 +3,7 @@ import { useUiStore } from '../store/useUiStore';
 import type { GameData } from '../types/state';
 import { crewOfVehicle } from '../engine/fleetOps';
 import { KIT, KIT_BONUS_TEXT, vehicleKits } from '../engine/kits';
-import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, canSetVehGear, hasVehGear, itemLabel, itemUse, kitUse, stockOf, vehGearOf, vehLoadInfo, vehStatus, type VehKind } from '../engine/vehGear';
+import { MAINTAIN, conditionPct, vehItemWear, wornItems, VEH_CLOTH_COLORS, VEH_GEAR_REFS, canSetVehGear, hasVehGear, itemLabel, itemUse, kitUse, stockOf, vehGearOf, vehLoadInfo, vehStatus, type VehKind } from '../engine/vehGear';
 import { Badge, Bar, Btn, Card, Empty } from './ui';
 
 /** v1.21: Belegung des Laderaums eines Fahrzeugs (Inventar + Kits) – Slots, Inhalt, Boni. Auch im Rucksack-Tab. */
@@ -35,7 +35,8 @@ export default function VehGearPanel() {
               const l = itemLabel({ kind, ref }); const q = cur(kind, ref); const up = canSetVehGear(g, v.id, kind, ref, q + 1); const have = stockOf(g, { kind, ref });
               return (
                 <div key={kind + ref} className="flex items-center gap-1.5 rounded border border-slate-800 px-1.5 py-1 text-xs" data-testid={`vg-${v.id}-${ref}`}>
-                  <span className="min-w-0 flex-1 truncate">{l.icon} {l.label} <span className="text-slate-500">· Lager {have}</span></span>
+                  <span className="min-w-0 flex-1 truncate">{l.icon} {l.label} <span className="text-slate-500">· Lager {have}</span>{q > 0 && (() => { const w = vehItemWear(g, v.id, { kind, ref }); const c = conditionPct(w); return <span className={`ml-1 ${c <= 20 ? 'text-rose-300' : c <= 40 ? 'text-amber-300' : 'text-emerald-300'}`} data-testid={`vg-cond-${v.id}-${ref}`} title="Zustand des Teils auf diesem Fahrzeug – ab 20 % bringt es keinen Bonus mehr">· {c} %</span>; })()}</span>
+                  {q > 0 && vehItemWear(g, v.id, { kind, ref }) > 0.01 && <><button className="min-h-[32px] rounded bg-slate-800 px-1.5" title={`Warten: ${MAINTAIN.cost} €, Zustand +${Math.round(MAINTAIN.relief * 100)} %`} onClick={() => flash(s.serviceVehGearItem(v.id, kind, ref, 'MAINTAIN').message)} aria-label={`${l.label} warten`} data-testid={`vg-maintain-${v.id}-${ref}`}>🔧</button><button className="min-h-[32px] rounded bg-slate-800 px-1.5" title="Ersetzen: altes Teil ausmustern, neues aus dem Lager" onClick={() => flash(s.serviceVehGearItem(v.id, kind, ref, 'REPLACE').message)} aria-label={`${l.label} ersetzen`} data-testid={`vg-replace-${v.id}-${ref}`}>♻</button></>}
                   <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={q <= 0} onClick={() => flash(s.setVehGear(v.id, kind, ref, q - 1).message)} aria-label={`${l.label} weniger`}>−</button>
                   <b className="w-5 text-center">{q}</b>
                   <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={!up.ok} title={up.ok ? '' : up.reason} onClick={() => flash(s.setVehGear(v.id, kind, ref, q + 1).message)} aria-label={`${l.label} mehr`}>+</button>
@@ -52,6 +53,8 @@ export default function VehGearPanel() {
                 <VehSlotsInfo vehicleId={v.id} />
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Btn size="sm" tone="ghost" onClick={() => flash(s.fillVehGear(v.id).message)} data-testid={`vg-fill-${v.id}`}>✨ Empfohlen füllen</Btn>
+                  <Btn size="sm" tone="ghost" onClick={() => flash(s.topUpVehGear(v.id).message)} data-testid={`vg-topup-${v.id}`}>➕ Fehlendes ergänzen</Btn>
+                  {wornItems(g, 0.5).some((x) => x.vehicleId === v.id) && <Btn size="sm" tone="warn" onClick={() => flash(s.serviceVehGear(v.id).message)} data-testid={`vg-service-${v.id}`}>🔧 Verschlissenes instand setzen</Btn>}
                   {hasVehGear(g, v.id) && <Btn size="sm" tone="ghost" onClick={() => flash(s.clearVehGear(v.id).message)}>🗑 Ausräumen</Btn>}
                   <span className="self-center text-[0.6875rem] text-slate-500">Kits: {vehicleKits(g, v.id).length}/{KIT.perVehicle}</span>
                 </div>

@@ -596,6 +596,8 @@ export interface LiveShiftPreview {
   microFatigueMult?: number;
   /** v1.28: Objekt kann streng mit der Taschenlampe geprüft werden. */
   torchObject?: boolean;
+  /** v1.34: Inventar auf dem Tourfahrzeug ist verschlissen (kein Bonus bis Wartung/Ersatz). */
+  gearWorn?: string[];
   /** v1.34: Crew-Einsatz – Arbeitsstunden/Lohn je Person, Koordinationsfaktor, ausgeschlossene Mitglieder. */
   crew?: { members: { name: string; hours: number; wage: number }[]; coord: number; excluded: { name: string; why: string }[] };
   /** v1.33: Einsatz fällt voraussichtlich aus (Kurs, Abwesenheit, Erschöpfung ≥ 95) – Grund im Klartext. */
