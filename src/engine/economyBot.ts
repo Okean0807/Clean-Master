@@ -149,8 +149,8 @@ export function botShouldHire(s: GameData, missed: number): boolean {
 
 /** v1.28: Der Bot ist je Seed reproduzierbar – auch Stellen mit `Math.random`-Vorgabe (uid, Standard-Rng) ziehen aus dem Seed-Strom. */
 export function runEconomy(seed: number, days = 180, mode?: ModeId): EconomyResult {
-  const prev = Math.random; const { r: seeded } = newEconomyState(seed ^ 0x5bd1e995); Math.random = seeded;
-  try { return runEconomyInner(seed, days, mode); } finally { Math.random = prev; }
+  const prev = Math.random, prevNow = Date.now; const { r: seeded } = newEconomyState(seed ^ 0x5bd1e995); Math.random = seeded; Date.now = () => 1_700_000_000_000 + seed * 1000; // uid() mischt die Uhrzeit in IDs → Hash-Zufälle
+  try { return runEconomyInner(seed, days, mode); } finally { Math.random = prev; Date.now = prevNow; }
 }
 function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResult {
   let { s, r } = newEconomyState(seed);

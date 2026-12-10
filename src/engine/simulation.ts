@@ -52,6 +52,7 @@ export const DAYS_PER_MONTH = 30;
 
 /** Ökonomie-Parameter an einer Stelle (Balancing). */
 export const ECON = {
+  earlyShieldDays: 28, // v1.28: Anlaufschutz – Beschwerdechance steigt von ×0,55 (Tag 1) linear auf ×1 (Tag 28)
   firstMonthDraw: 0.5, // v1.11: Anlaufmonat – nur halbe Privatentnahme (Balancing)
   setupHoursPerVisit: 0.25, // bezahlte, nicht abrechenbare Rüstzeit je Einsatz
   guaranteedHours: { INHABER: 0, MINIJOB: 0, TEILZEIT: 56, VOLLZEIT: 128, VORARBEITER: 128 } as Record<Employee['employmentType'], number>, // bezahlte Monatsstunden, auch ohne Auslastung
@@ -202,6 +203,8 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   return { amount, deduction };
 }
 
+/** v1.28: dämpft zufällige Beschwerden in den ersten Wochen (nur Zufall, nie Qualität/Prognose). */
+export const earlyShield = (day: number): number => day >= ECON.earlyShieldDays ? 1 : 0.55 + 0.45 * Math.max(0, day - 1) / (ECON.earlyShieldDays - 1);
 function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, timeout?: { skippedShare: number; complaintRisk: number; rooms: string[] }, emp?: Employee) {
   const o = c.offer;
   const pkg = PRICING_PACKAGES[c.pricingPackage];
@@ -215,7 +218,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, tim
   if (timeout) { c.satisfaction = Math.round(clamp(c.satisfaction - timeout.skippedShare * 12, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - Math.round(timeout.skippedShare * 12), 0, 100); }
   const sf = siteFx(s, c, emp, s.shift); // v1.26: Objekt-Eigenheiten (deterministisch)
   if (sf.sat > 0) c.satisfaction = Math.round(clamp(c.satisfaction - sf.sat, 0, 100));
-  const cm = challengeMods(s).complaint; // v1.26: Prüfwelle
+  const cm = challengeMods(s).complaint * earlyShield(s.day); // v1.26: Prüfwelle · v1.28: Anlaufschutz
   const timeoutComplaint = !!timeout && chance(r, Math.min(0.95, timeout.complaintRisk * cm));
   let mainComplaint = false;
   if ((quality < 50 && chance(r, Math.min(0.95, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1) * complaintFactor(s, emp) * cm * Math.min(1.6, sf.complaint)))) || timeoutComplaint) { mainComplaint = true; createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined); }

@@ -26,9 +26,11 @@ import { applicantToEmployee, founderAsEmployee, generateApplicant } from './app
 import { advanceShift, chemLitersNeeded, estimateHours } from './simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, DUMPING_FLOOR, isPublicTender, makeContract, startTender } from './tenderEngine';
 import { mulberry32 } from './rng';
+import { ECON } from './simulation';
 import { runEconomy, summarize, median } from './economyBot';
+if (process.env.BOT_NO_SHIELD) ECON.earlyShieldDays = 1; // Messung ohne Anlaufschutz
 import { applyMicroAct, checkMicro, microUsedInShift, MICRO } from './micro';
-import { torchObject, torchDue, torchCheck, torchApply } from './torch';
+import { torchObject, torchDue, torchCheck, torchApply, TORCH } from './torch';
 import { useGameStore } from '../store/useGameStore';
 import { scenarioGoal, startingCash } from './scenarios';
 import { MINIJOB_LIMIT, validateAssignment } from './tenderEngine';
@@ -916,8 +918,9 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
     assert(relevantCerts({ ...mkOffer(3), requiresRki: true, requiresEco: true }).join() === 'RKI,CHEMIE,KUNDEN' && certMatch(withC(['RKI', 'CHEMIE']), { ...mkOffer(3), requiresRki: true, requiresEco: true }) === 2, 'relevantCerts / certMatch');
     assert(courseAdvice({ contracts: [], offers: [{ ...mkOffer(3), requiresRki: true }] }, withC([])).some((a) => a.courseId === 'HYGIENE'), 'Kurs-Empfehlung aus offenen Anfragen');
     // Kundenservice: zufriedenere Kunden (Mittel über viele Einsätze)
+    TORCH.perVisit = 0; // v1.28: Taschenlampen-Kontrolle ausschalten (große Zufriedenheits-Sprünge verfälschen den Vergleich)
     const sat = (cert: boolean) => { let t = full({ day: 3 }); const w = { ...emps0[0], id: 'k1', certificates: cert ? ['BASIS', 'KUNDEN'] : ['BASIS'] } as never; t.employees = [t.employees[0], w]; t.contracts = [mk(t, 1, 'k1')]; const rr = R(77); for (let i = 0; i < 60; i++) { t = advanceShift(t, rr); for (const ev of [...t.events]) if (ev.kind === 'LIFE') t = resolveEvent(t, ev.id, autoPolicy(ev), rr).state; } return t.contracts[0]?.satisfaction ?? 0; };
-    assert(sat(true) >= sat(false) - 8, 'Kundenservice-Kurs: Zufriedenheit nicht schlechter');
+    const satT = sat(true), satF = sat(false); TORCH.perVisit = 0.22; assert(satT >= satF - 1, 'Kundenservice-Kurs: Zufriedenheit nicht schlechter');
     // Ausschreibung: passende Zertifikate stärken das Gebot
     let pubO: JobOffer | null = null; for (let k = 0; k < 400 && !pubO; k++) { const o = { ...generateOffer(mulberry32(2000 + k), ds), expiresInDays: 5, requiresRki: false, requiresHeightCert: false, isUrgentNotdienst: false, isSubcontractFromCorp: undefined }; if (isPublicTender(o)) pubO = { ...o, requiresEco: true }; }
     if (pubO) {
