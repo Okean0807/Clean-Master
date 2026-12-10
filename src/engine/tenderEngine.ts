@@ -17,6 +17,7 @@ import { certMatch } from './training';
 import { skillTender, founderBidBonus } from './skills';
 import { clamp, shuffle, pureId, uid, type Rng } from './rng';
 import { makeTenderCounter } from './tenderCounter';
+import { bidRepBonus, repFor } from './reputation2';
 import { optionLoyalty, optionPriceFactor } from './serviceOptions';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
@@ -92,7 +93,7 @@ export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRa
   if (offer.isSubcontractFromCorp) return 0.95;
   const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId));
   const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
-  const repBonus = (s.reputation - 40) / 200;
+  const repBonus = bidRepBonus(s, offer.segment); // v1.35: Privat- bzw. Gewerbe-Reputation
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
   const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s); // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
   const sens = modeMods(s).priceSens * clamp(ratio - 0.95, 0, 0.5) * 4; // v1.14: Haifischbecken – Kunden reagieren auf Aufpreise
@@ -141,7 +142,7 @@ function playerBid(s: GameData, session: ActiveTenderSession, market: number): T
     eco = tierEco(partner, o);
     if (o.requiresRki && !firmHasRki(partner)) { dq = true; note = `${partner.name} ohne RKI-Zulassung`; }
   } else {
-    quality = 0.45 * s.reputation + 0.3 * (emp?.stats.sorgfalt ?? 40) + 0.1 * (emp?.stats.chemieKompetenz ?? 40) + 0.1 * (emp?.stats.kundenumgang ?? 40) + 5;
+    quality = 0.45 * repFor(s, o.segment) + 0.3 * (emp?.stats.sorgfalt ?? 40) + 0.1 * (emp?.stats.chemieKompetenz ?? 40) + 0.1 * (emp?.stats.kundenumgang ?? 40) + 5;
     if (machine && machine.suitableServices.includes(o.serviceType)) quality += 4;
     quality += skillTender(emp, o); // v1.20 Spezialisierung
     quality += Math.min(9, certMatch(emp, o) * 3); // v1.7 Weiterbildung: passende Zertifikate stärken das Gebot

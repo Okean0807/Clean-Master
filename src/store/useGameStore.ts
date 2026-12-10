@@ -12,6 +12,8 @@ import { assignKit as assignKitEngine, newKit } from '../engine/kits';
 import { setVehGear as setVehGearEngine, fillVehGear as fillVehGearEngine, serviceVehItem as serviceVehItemEngine, serviceVehicle as serviceVehicleEngine, topUpVehGear as topUpVehGearEngine, pruneVehWear, type VehKind } from '../engine/vehGear';
 import type { ClothColor } from '../types/game';
 import { acquireWorldFirm } from '../engine/acquire';
+import { openBranch as openBranchE, hireBranchStaff as hireBranchStaffE, closeBranch as closeBranchE, setActiveCity as setActiveCityE, germanyOf, initialGermany, type CityId } from '../engine/branches';
+import { initialLegal, answerDirect as answerDirectE } from '../engine/legal';
 import { roomNames } from '../engine/roomModel';
 import { pushHall, modeScore, readHall } from './hall';
 import { publishOnline } from './hallOnline';
@@ -75,7 +77,7 @@ export const initialData = (): GameData => ({
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0, areaSpent: 0, monthStartCash: 0, monthOne: {}, monthCapex: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
   employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], tax: initialTax(), goals: {}, guidance: 'AUTO',
-  marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null, mode: undefined, boss: undefined, gear: initialGear(0), kits: [],
+  marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null, mode: undefined, boss: undefined, germany: undefined, legal: undefined, repPrivOff: 0, repBizOff: 0, gear: initialGear(0), kits: [],
 });
 
 export interface BidInput {
@@ -101,6 +103,13 @@ interface GameActions {
   acceptChallenge: () => ActionResult; skipChallenge: () => ActionResult; askPeer: (peerId: string) => ActionResult; // v1.26
   buyBundle: (id: string) => ActionResult;
   acquireFirm: (id: string) => ActionResult;
+  /** v1.35 */
+  openBranch: (cityId: CityId) => ActionResult;
+  hireBranchStaff: (id: string) => ActionResult;
+  closeBranch: (id: string) => ActionResult;
+  setActiveCity: (where: 'HOME' | CityId) => void;
+  setGermanyMode: (mode: 'STADT' | 'DEUTSCHLAND') => void;
+  answerDirect: (id: string, takeIt: boolean) => ActionResult;
   resetGame: () => void;
   advanceShifts: (n: number) => void;
   /** v1.31: der Spieler-Schritt – ganze Tage (intern laufen alle Einsatz-Slots des Tages nacheinander). */
@@ -221,6 +230,7 @@ export const useGameStore = create<GameStore>()(
         set({
           ...base,
           setup,
+          germany: initialGermany(setup.germanyMode ? 'DEUTSCHLAND' : 'STADT'), legal: initialLegal(), repPrivOff: 0, repBizOff: 0,
           hq: { hqDistrictId: setup.hqDistrictId, premiseType: setup.hqPremiseType, installedUpgrades: upgrades },
           cash: startingCash({ ...setup, transport, hqUpgrades: upgrades }),
           debt: sc.cashOverride ? 0 : tier.debt,
@@ -259,6 +269,12 @@ export const useGameStore = create<GameStore>()(
         for (const c of b.chems) { const ex = d.chemicals.find((x) => x.brandId === c.brandId && x.phGroup === c.phGroup); if (ex) ex.litersRemaining = Math.round((ex.litersRemaining + c.packs * 10) * 100) / 100; else d.chemicals.push({ brandId: c.brandId, phGroup: c.phGroup, litersRemaining: c.packs * 10 }); }
         set(d); return ok(`${b.label}: ${b.machines.length} Geräte + ${od.liters} L Chemie für ${od.total} € – du sparst ${od.saved} €.`);
       },
+      openBranch: (cityId) => { const d = cloneData(get() as GameData); const r = openBranchE(d, cityId); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      hireBranchStaff: (id) => { const d = cloneData(get() as GameData); const r = hireBranchStaffE(d, id); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      closeBranch: (id) => { const d = cloneData(get() as GameData); const r = closeBranchE(d, id); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      setActiveCity: (where) => { const d = cloneData(get() as GameData); setActiveCityE(d, where); set({ germany: d.germany }); },
+      setGermanyMode: (mode) => { const d = cloneData(get() as GameData); germanyOf(d).mode = mode; set({ germany: d.germany }); },
+      answerDirect: (id, takeIt) => { const d = cloneData(get() as GameData); const r = answerDirectE(d, id, takeIt); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
       acquireFirm: (id) => { const res = acquireWorldFirm(get() as GameData, id, Math.random); if (res.ok) set(res.state); return res.ok ? ok(res.message) : fail(res.message); },
       resetGame: () => set({ ...initialData() }),
 
@@ -724,7 +740,7 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'clean-master-save-v0.9',
-      version: 34,
+      version: 35,
       // v1.29: der Autosave von zustand läuft durch dieselbe Migration wie Slots/Import (Sanitizer, keine Nachzahlung von Zielen).
       migrate: (persisted) => persisted as GameStore,
       merge: (persisted, current) => { const p = persisted as Partial<GameStore> | undefined; return p && p.setup ? ({ ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore) : ({ ...current, ...(p ?? {}) }); },

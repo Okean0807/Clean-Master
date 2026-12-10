@@ -4,6 +4,7 @@
  * Unbeantwortete Ereignisse laufen ab und lösen die schlechteste Standard-Reaktion aus.
  * Alles rein: `resolveEvent` und `expireEvents` arbeiten auf einer Kopie.
  */
+import { nudgeRep, nudgeSeg } from './reputation2';
 import { addTaxRevenue } from './tax';
 import { gainXp } from './skills';
 import { HYGIENE_FINE, protocolOf, sensitivity } from './protocol';
@@ -159,6 +160,7 @@ export function runDueInspections(s: GameData, r: Rng, log: Logger): void {
         { id: 'STALL', label: 'Zeit schinden / ausweichen', hint: 'Verstöße: doppeltes Bußgeld & Rufschaden; ohne Verstoß nur Misstrauen' },
       ],
     });
+    if (violations.length) nudgeRep(s, 'BIZ', -Math.min(2, 0.7 * violations.length)); // v1.35: Behörden-Verstöße kosten Gewerbe-Zuverlässigkeit
     log('DANGER', `🏛 ${x.followUp ? 'Nachkontrolle' : 'Kontrolle'} durch ${AUTHORITY_LABEL[x.authority]} – Entscheidung nötig!`);
   }
 }
@@ -242,7 +244,7 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
   const c = s.contracts.find((x) => x.id === ev.contractId);
   const parts: string[] = [];
   const cash = (d: number) => { if (d < 0) spendArea(s, -d, 'EVENTS', ev.title); else { s.cash += d; book(s, 'EVENTS', d, ev.title); } parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
-  const rep = (d: number) => { s.reputation = clamp(s.reputation + d, 0, 100); parts.push(`Ruf ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
+  const rep = (d: number) => { s.reputation = clamp(s.reputation + d, 0, 100); if (c) nudgeSeg(s, c.offer.segment, d * 0.6); parts.push(`Ruf ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const climate = (d: number) => { s.teamClimate = clamp(s.teamClimate + d, 0, 100); parts.push(`Klima ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const morale = (d: number, who = emp) => { if (who) who.morale = clamp(who.morale + d, 0, 100); parts.push(`Moral ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const loyalty = (d: number) => { if (emp) emp.loyalty = clamp(emp.loyalty + d, 0, 100); parts.push(`Treue ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };

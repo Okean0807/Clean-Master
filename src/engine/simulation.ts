@@ -1,5 +1,6 @@
 import type {
   ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, FleetVehicle, JobOffer, MachineItem, ShiftType, WeatherType,
+  PendingInvoice,
 } from '../types/game';
 import { MINIJOB_LIMIT } from './tenderEngine';
 import { taxTick, addTaxRevenue, inputVatOf } from './tax';
@@ -32,7 +33,7 @@ import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
 import { modeMods, modeTick, bossAllows } from './hardcore';
 import { fraudTick } from './fraud';
-import { dynQ, siteFx, siteRoll, dynamicsWeekly } from './dynamics';
+import { dynQ, siteFx, siteRoll, dynamicsWeekly, iso } from './dynamics';
 import { seasonFx } from './season';
 import { clientLifeTick } from './clientLife';
 import { challengeTick, challengeMods, challengeNote } from './challenges';
@@ -45,6 +46,10 @@ const GEAR_CAT_LABEL: Record<string, string> = { MOP: 'Mopp', BUCKET: 'Eimer', C
 import { stageOf } from './stage';
 import { kitFatigue, kitWear } from './kits';
 import { torchApply } from './torch';
+import { applyS35a, legalTick } from './legal';
+import { backofficeTick } from './backoffice';
+import { branchMonthly } from './branches';
+import { nudgeSeg, visitRep, privFlowFactor, repPrivate } from './reputation2';
 import { applyMicro, microFatigue, microHours } from './micro';
 import { vehBaseCar } from './vehGear';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
@@ -206,7 +211,9 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   if (o.segment !== 'PRIVAT') term -= Math.round(officeBonus(s, 'BUCHHALTUNG') * 20);
   const dueIn = Math.max(3, term);
   const cat = c.pricingPackage === 'NOTDIENST_EXPRESS' ? 'NOTDIENST' as const : dueIn <= 3 ? 'SOFORT' as const : 'RECHNUNG' as const;
-  s.invoices.push({ id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + dueIn, segment: o.segment, cat });
+  const inv: PendingInvoice = { id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + dueIn, segment: o.segment, cat };
+  applyS35a(s, c, inv); // v1.35: § 35a EStG – Arbeits-/Materialkosten getrennt ausweisen
+  s.invoices.push(inv);
   return { amount, deduction };
 }
 
@@ -456,6 +463,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
   if (hygieneIncident) { c.satisfaction = Math.round(clamp(c.satisfaction - 6, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - 4, 0, 100); if (chance(r, 0.35 * sensitivity(o))) createComplaint(s, c, quality, r, (tt, x) => addLog(s, tt, x), 'Hygiene-Mängel (verkürzte Tuch-/Zonenwechsel)'); }
   afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
+  visitRep(s, o.segment, quality); // v1.35: gute/schlechte Arbeit wirkt auf die Reputation der Kundengruppe
   torchApply(s, c, roomResults, (rr, cause) => createComplaint(s, c, quality, rr, (t, x) => addLog(s, t, x), cause), (t, x) => addLog(s, t, x)); // v1.28: Taschenlampen-Kontrolle (deterministisch)
   maybeEpisode(s, r, c, emp.id, (ty, x) => addLog(s, ty, x)); // v1.10: Situation am Einsatzort
   for (const m of team ? team.members : [emp]) awardVisitXp(s, m, o, quality, { machine: !!machine, gearOk: !gear.gearMissing.length && !gear.toolMissing && !gear.keyMissing, satisfaction: c.satisfaction }); // v1.20/v1.34: Erfahrung je Person (deterministisch)
@@ -500,7 +508,7 @@ function executeShift(s: GameData, r: Rng) {
     if (trainingOf(s, emp.id, s.day)) { c.satisfaction -= 6; addLog(s, 'WARNING', `🎓 ${emp.name} ist im Kurs – ${o.title} ausgefallen. Einsatz neu besetzen!`); continue; }
     { const ab = absentOf(emp, s.day); if (ab) { c.satisfaction -= 6; addLog(s, 'WARNING', `${emp.name} ist ${ABSENCE_LABEL[ab]} – ${o.title} ausgefallen. Einsatz neu besetzen!`); continue; } }
     if (busy.has(emp.id)) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist doppelt verplant (${o.title} ausgefallen).`); continue; }
-    if (emp.exhaustion >= 95) { c.satisfaction -= 8; addLog(s, 'WARNING', `${emp.name} ist erschöpft und meldet sich krank.`); continue; }
+    if (emp.exhaustion >= 95) { c.satisfaction -= 8; nudgeSeg(s, c.offer.segment, -0.6); addLog(s, 'WARNING', `${emp.name} ist erschöpft und meldet sich krank.`); continue; }
     if (emp.childrenCount > 0 && chance(r, 0.03 * emp.childrenCount)) { c.satisfaction -= 6; emp.morale = clamp(emp.morale - 3, 0, 100); addLog(s, 'WARNING', `${emp.name}: Familien-Notfall (Kind krank) – ${o.title} ausgefallen.`); continue; }
     busy.add(emp.id); workers.push(emp.id);
     if (emp.childrenCount > 0 && s.shift === 'SPAET') emp.morale = clamp(emp.morale - 0.5, 0, 100); // Schichtwunsch: Spätschicht ist mit Kinderbetreuung unbeliebt
@@ -538,7 +546,11 @@ function nextDay(s: GameData, r: Rng) {
   }
   // Angebote altern, neue kommen
   s.offers = s.offers.map((o) => ({ ...o, expiresInDays: o.expiresInDays - 1 })).filter((o) => o.expiresInDays > 0);
-  if (s.setup && chance(r, 0.6)) s.offers.push(generateOffer(r, s.setup.districts));
+  if (s.setup && chance(r, 0.6)) {
+    const o = generateOffer(r, s.setup.districts); const pf = privFlowFactor(s);
+    if (!(o.segment === 'PRIVAT' && pf < 1 && iso(`${s.day}|pf|${o.id}`) > pf)) s.offers.push(o); // v1.35: schwache Privatkunden-Sterne = weniger private Anfragen
+    if (pf > 1 && iso(`${s.day}|pfx`) < pf - 1) { let n = 0; const hr = () => iso(`${s.day}|pfr|${n++}`); const x = generateOffer(hr, s.setup.districts, { segments: ['PRIVAT'] }); s.offers.push({ ...x, id: `${x.id}p${s.day}` }); } // gute Sterne: Weiterempfehlung
+  }
   s.zusatz = s.zusatz.filter((z) => s.day - z.createdDay <= 10);
 
   // Abwerbeversuche verfallen -> Kunde weg
@@ -565,6 +577,9 @@ function nextDay(s: GameData, r: Rng) {
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter
   clientLifeTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.26: Kundenstimmung, Verlängerung/Erweiterung, Eilaufträge (isolierter Zufall)
   challengeTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.26: Wochen-Herausforderungen
+  backofficeTick(s, (t, x) => addLog(s, t, x)); // v1.35: Vertrieb-Leads, Buchhaltungs-Warnung
+  branchMonthly(s, (t, x) => addLog(s, t, x)); // v1.35: Filialen (Tag%30==15)
+  legalTick(s, (t, x) => addLog(s, t, x)); // v1.35: Kundenschutz-Klausel, Scheinselbstständigkeit
   if (s.day % 7 === 0) dynamicsWeekly(s, (t, x) => addLog(s, t, x)); // v1.26: Frust/Synergie
 }
 

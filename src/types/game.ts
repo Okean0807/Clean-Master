@@ -434,6 +434,8 @@ export interface PendingInvoice {
   segment: CustomerSegment;
   /** v1.5 Buchhaltung: Einnahmeart der Rechnung. */
   cat?: 'RECHNUNG' | 'SOFORT' | 'NOTDIENST' | 'ZUSATZ' | 'B2B';
+  /** v1.35 § 35a EStG: Aufteilung bei Privatkunden (Arbeitskosten absetzbar, Materialkosten nicht). */
+  labor?: number; material?: number; s35a?: boolean;
 }
 
 export interface Complaint {
@@ -492,6 +494,8 @@ export interface FounderSetup {
   hasAusbildung: boolean;
   /** v1.31: Start-Qualifikation (Meister/Geselle/ohne Ausbildung); fehlt in alten Ständen → aus hasAusbildung. */
   qualification?: 'MEISTER' | 'GESELLE' | 'OHNE';
+  /** v1.35: Modus „Ganz Deutschland“ (Filialen früher möglich). */
+  germanyMode?: boolean;
   hasExperience: boolean;
   capitalTier: 'SPARER' | 'MITTELWEG' | 'KREDIT';
   germanLevel: 'B2_C1' | 'A2_B1';

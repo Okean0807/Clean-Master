@@ -53,8 +53,8 @@ export const OFFICE_STAFF_CANDIDATES: import('../types/game').OfficeEmployee[] =
     name: 'Katrin Sommer (Disponentin)',
     role: 'DISPOSITION',
     monthlySalaryGross: 1450,
-    efficiencyBonus: 0.18,
-    description: 'Plant Touren & Vertretungen (−18% Wegezeit und weniger Schichtausfälle).',
+    efficiencyBonus: 0.12,
+    description: 'Plant Touren & Vertretungen (−12 % Wegezeit, weniger Leerlauf durch Doppelbelegung).',
   },
   {
     id: 'off_buch_1',

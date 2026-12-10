@@ -2509,7 +2509,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   }
   // 5) Migration 1.30
   {
-    assert(['1.34','1.33','1.32','1.31','1.30'].includes(SAVE_VERSION), 'SAVE_VERSION ≥ 1.30');
+    assert(['1.35','1.34','1.33','1.32','1.31','1.30'].includes(SAVE_VERSION), 'SAVE_VERSION ≥ 1.30');
     const o = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as Record<string, unknown>; delete o.areaSpent; delete o.monthOne; delete o.monthCapex; delete o.monthStartCash; o.monthSupplies = 700; (o.lastReport as unknown) = { month: 1, lines: [], profit: 0, cashAfter: 4321 };
     const m = migrateData(o as never); assert(m.areaSpent === 700 && m.monthCapex === 0 && Object.keys(m.monthOne ?? {}).length === 0 && m.monthStartCash === 4321, 'Migration: Objektleiter-Zähler aus monthSupplies, Monatsstart aus letztem Bericht');
     const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete f.areaSpent; f.monthSupplies = 300; assert(migrateData(f as never).areaSpent === 0, 'Migration: freies Spiel ohne Bereichszähler');
@@ -2519,7 +2519,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   ok('v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos §626/§102, Migration');
   // ---- v1.31: Tages-Schritt, Zuweisung, Qualifikation ----
   {
-    assert(['1.34','1.33','1.32','1.31'].includes(SAVE_VERSION), 'SAVE_VERSION 1.31+');
+    assert(['1.35','1.34','1.33','1.32','1.31'].includes(SAVE_VERSION), 'SAVE_VERSION 1.31+');
     const base = freshState(); const ds = base.setup!.districts; const emps = base.employees.filter((e) => e.id !== 'founder');
     const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(900 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 });
     const mkC = (st: GameData, i: number, shift: 'FRUEH' | 'TAG' | 'SPAET', e: Employee) => makeContract(st, mkO(i, shift) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
@@ -2651,7 +2651,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       assert(explainBadge('Xyzzy foo') === null && explainBadge('') === null, 'Unbekanntes Label: keine Scheinerklärung'); assert(Object.keys(WEATHER_HELP).length === 4 && Object.keys(SEASON_HELP).length === 4, 'Wetter/Jahreszeit erklärt');
       const e = explainBadge('🐺 Einzelgänger')!; assert(e.title === 'Einzelgänger' && e.text.length > 20, 'Erklärung hat Titel und Text'); }
     // 4) Migration 1.33 (keine Datenumformung): alter Stand lädt, Version aktuell
-    { assert(['1.33','1.34'].includes(SAVE_VERSION), 'SAVE_VERSION 1.33+'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
+    { assert(['1.33','1.34','1.35'].includes(SAVE_VERSION), 'SAVE_VERSION 1.33+'); const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; const m = migrateData(old as never); assert(Number.isFinite(m.cash) && Array.isArray(m.contracts), 'Migration 1.33 lädt'); }
   }
   ok('v1.33: Tagesprognose sequentiell, Organisationstalent → Wegezeit, Bot-Inventar');
 
@@ -2740,6 +2740,62 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       assert(!m.employees.find((e) => e.id === 'ha')!.hearing?.opinion && Object.keys(m.gear!.vehWear ?? {}).length === 0, 'Migration: ungültige Stellungnahme/vehWear entfernt'); }
   }
   ok('v1.34: Betriebsrat-Stellungnahme (Faktoren, Einfrieren, Entscheidungen, Journal = Kasse, Migration)');
+
+  // ---- v1.35: getrennte Reputation, Backoffice, § 35a, Subunternehmer-Recht, Filialen „Ganz Deutschland“ ----
+  {
+    const R2 = await import('./reputation2'); const LG = await import('./legal'); const BR = await import('./branches'); const BO = await import('./backoffice');
+    const base = freshState(); const ds = base.setup!.districts;
+    const mkOff = (i: number, seg: 'PRIVAT' | 'MITTELSTAND') => ({ ...generateOffer(mulberry32(2500 + i), ds), districtId: ds[0].id, serviceType: 'UNTERHALT' as const, segment: seg, requiredShift: 'FRUEH' as const, isUrgentNotdienst: false, isSubcontractFromCorp: undefined, frequencyPerWeek: 3, areaM2: 200, requiresRki: false, requiresEco: false, requiresHeightCert: false });
+    const mkEmp = (id: string, o: Partial<Employee> = {}): Employee => ({ ...applicantToEmployee({ ...generateApplicant(mulberry32(id.length * 13 + id.charCodeAt(1) * 7), 10), id: `app_${id}` }, 'VOLLZEIT'), id, traits: [], exhaustion: 20, monthlyEarningsGross: 0, monthlyHoursWorked: 0, monthlyBonus: 0, ...o });
+    // 1) Reputation: neutral ohne Offsets, Sterne, Abweichung, Wirkung auf Abschlusschance und Zulauf
+    { const x = JSON.parse(JSON.stringify(base)) as GameData; x.reputation = 60; assert(R2.repPrivate(x) === 60 && R2.repBiz(x) === 60 && R2.bidRepBonus(x, 'PRIVAT') === (60 - 40) / 200 && R2.privFlowFactor(x) === 1, 'Ohne Offsets: Privat = Gewerbe = Gesamt (alte Formel)');
+      assert(R2.starsOf(0) === 1 && R2.starsOf(100) === 5 && R2.starsOf(50) === 3, 'Sterne 1,0–5,0');
+      R2.nudgeRep(x, 'BIZ', -20); R2.nudgeRep(x, 'PRIV', 10); assert(R2.repBiz(x) === 40 && R2.repPrivate(x) === 70 && x.reputation === 60, 'Offsets verschieben nur die Gruppe, Gesamtwert bleibt');
+      const RATE = 40; const pM = quickBidWinProbability(x, mkOff(1, 'MITTELSTAND') as never, RATE), pP = quickBidWinProbability(x, mkOff(1, 'PRIVAT') as never, RATE); const y = JSON.parse(JSON.stringify(x)) as GameData; y.repBizOff = 0; y.repPrivOff = 0; assert(pM < quickBidWinProbability(y, mkOff(1, 'MITTELSTAND') as never, RATE) && pP > quickBidWinProbability(y, mkOff(1, 'PRIVAT') as never, RATE), 'Abschlusschance: Gewerbe-Reputation für B2B, Privat-Sterne für Private');
+      assert(R2.privFlowFactor(x) > 1 && (R2.nudgeRep(x, 'PRIV', -60), R2.privFlowFactor(x)) < 1, 'Zulauf privater Anfragen: gute Sterne mehr, schlechte weniger'); }
+    // 2) Gute/schlechte Arbeit und Ausfälle verschieben die richtige Gruppe
+    { const x = JSON.parse(JSON.stringify(base)) as GameData; x.reputation = 50; R2.visitRep(x, 'MITTELSTAND', 95); R2.visitRep(x, 'PRIVAT', 20); assert((x.repBizOff ?? 0) > 0 && (x.repPrivOff ?? 0) < 0, 'Qualität wirkt je Kundengruppe'); }
+    // 3) § 35a EStG: Arbeits-/Materialkosten getrennt, Summe = Rechnung, nur Privat; Rechnung im Spiel
+    { const sp = LG.invoiceSplit(1000, 'PRIVAT')!; assert(sp.labor + sp.material === 1000 && sp.material === 120 && LG.invoiceSplit(1000, 'MITTELSTAND') === null, '§ 35a: Aufteilung 880/120, B2B ohne'); assert(LG.s35aCredit({ labor: 880, vatAmount: 167.2 }) === Math.round((880 + 167.2) * 0.2 * 100) / 100, '§ 35a: 20 % absetzbar');
+      const e1 = mkEmp('pe1'); const x = JSON.parse(JSON.stringify(base)) as GameData; x.employees = [x.employees.find((e) => e.id === 'founder')!, e1]; x.shift = 'FRUEH'; x.day = 1; x.weather = 'SONNE' as never; x.invoices = [];
+      const k = makeContract(x, mkOff(3, 'PRIVAT') as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e1.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); x.contracts = [k]; const l0 = k.clientLoyalty; const y = advanceShift(x, mulberry32(11));
+      const inv = y.invoices.find((i) => i.segment === 'PRIVAT'); assert(!!inv && inv.s35a === true && Math.abs((inv.labor ?? 0) + (inv.material ?? 0) - inv.amountNet) < 0.02 && (y.contracts[0].clientLoyalty > l0 || y.contracts[0].clientLoyalty === 100) && (y.repPrivOff ?? 0) > -1, '§ 35a: Rechnung geteilt, Loyalität ↑');
+      const z = JSON.parse(JSON.stringify(x)) as GameData; z.contracts[0].offer.segment = 'MITTELSTAND'; const w = advanceShift(z, mulberry32(11)); assert(w.invoices.every((i) => !i.s35a), 'B2B-Rechnung ohne § 35a'); }
+    // 4) Kundenschutz-Klausel
+    { const mk = () => { const x = JSON.parse(JSON.stringify(base)) as GameData; const e1 = mkEmp('ks1'); x.employees = [x.employees.find((e) => e.id === 'founder')!, e1]; x.cash = 20000; x.day = 40; const c = makeContract(x, { ...mkOff(4, 'MITTELSTAND'), isSubcontractFromCorp: true, clientName: 'EuroFacility Group (Sub)' } as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e1.id, machineId: null, scheduledDays: [1], effectiveRate: 30 }); x.contracts = [c]; x.legal = LG.initialLegal(); x.legal.offers = [{ id: 'd1', contractId: c.id, clientName: 'EuroFacility Group', day: 40, expiresDay: 46 }]; return x; };
+      { const x = mk(); const cash0 = x.cash, l0 = x.ledger.length; const r = LG.answerDirect(x, 'd1', true); assert(r.ok && x.cash === cash0 - LG.LEGAL.clausePenalty && x.contracts.length === 0 && (x.repBizOff ?? 0) === -LG.LEGAL.clauseRepBiz && x.ledger.length === l0 + 1 && x.legal!.breaches === 1, 'Klausel verletzt: Strafe, Vertrag weg, Gewerbe −8, Journal'); }
+      { const x = mk(); const r = LG.answerDirect(x, 'd1', false); assert(r.ok && x.contracts.length === 1 && (x.repBizOff ?? 0) > 0 && x.legal!.kept === 1 && !LG.answerDirect(x, 'd1', false).ok, 'Abgelehnt: Vertrag bleibt, Gewerbe +, nur einmal'); }
+      { const x = mk(); x.legal!.offers[0].expiresDay = 41; x.day = 42; LG.legalTick(x, () => {}); assert(x.legal!.offers.length === 0, 'Verfallenes Direktangebot verschwindet'); } }
+    // 5) Scheinselbstständigkeit: Risiko steigt, Warnung, Prüfung mit Bußgeld, sinkt bei Verteilung
+    { const x = JSON.parse(JSON.stringify(base)) as GameData; x.cash = 30000; x.day = 70; const pid = liveCompetitors(x).find((f) => f.canActAsSubcontractor)?.id ?? liveCompetitors(x)[0].id; const e1 = mkEmp('sc1'); x.employees = [x.employees.find((e) => e.id === 'founder')!, e1];
+      x.contracts = [0, 1, 2, 3].map((i) => { const c = makeContract(x, mkOff(10 + i, 'MITTELSTAND') as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e1.id, machineId: null, scheduledDays: [1], effectiveRate: 30 }); if (i < 3) { c.subcontractedToPartner = true; c.partnerId = pid; } return c; }); x.legal = LG.initialLegal();
+      const logs: string[] = []; const logf = (_: string, m: string) => logs.push(m); const cash0 = x.cash; let warned = false, audited = false;
+      for (let d = 0; d < 80 && !audited; d++) { x.day = 70 + d; LG.legalTick(x, logf); if (logs.some((l) => /Scheinselbstständigkeit: /.test(l) && /Prüfrisiko/.test(l))) warned = true; if ((x.legal!.audits ?? 0) > 0) audited = true; }
+      assert(warned && audited && x.cash < cash0 && (x.repBizOff ?? 0) < 0 && x.legal!.fines > 0, 'Scheinselbstständigkeit: Warnung → Prüfung → Bußgeld, Gewerbe ↓');
+      const y = JSON.parse(JSON.stringify(base)) as GameData; y.day = 70; y.employees = x.employees; y.contracts = x.contracts.map((c, i) => ({ ...c, subcontractedToPartner: i === 0, partnerId: i === 0 ? pid : undefined })); y.legal = LG.initialLegal(); y.legal.schein[pid] = 30; y.day = 77; LG.legalTick(y, () => {}); assert(y.legal.schein[pid] < 30, 'Unter der Grenze sinkt das Risiko'); }
+    // 6) Backoffice: Rollen, Wirkungen, Kosten im Journal
+    { const x = JSON.parse(JSON.stringify(base)) as GameData; x.day = 40; x.offers = []; const before = BO.backRoles(x); assert(!before.VERTRIEB && !before.BUCHHALTUNG && !before.DISPOSITION, 'Ohne Büro keine Rollen'); x.officeStaff = (await import('../data/catalog')).OFFICE_STAFF_CANDIDATES.map((o) => ({ ...o })); assert(Object.values(BO.backRoles(x)).every(Boolean), 'Alle Rollen besetzt');
+      const dis = x.officeStaff.find((o) => o.role === 'DISPOSITION')!; assert(dis.efficiencyBonus === 0.12 && /12/.test(BO.backofficeLines(x, 'DISPOSITION')[0]), 'Disposition: Wegezeit −12 %');
+      let leads = 0; const y = JSON.parse(JSON.stringify(x)) as GameData; for (let d = 0; d < 60; d++) { y.day = 40 + d; y.offers = []; BO.backofficeTick(y, () => {}); leads += y.offers.length; } assert(leads >= 3 && leads <= 25, `Vertrieb bringt B2B-Anfragen (${leads} in 60 Tagen)`);
+      const n = JSON.parse(JSON.stringify(base)) as GameData; n.offers = []; let none = 0; for (let d = 0; d < 60; d++) { n.day = 40 + d; BO.backofficeTick(n, () => {}); none += n.offers.length; } assert(none === 0, 'Ohne Vertrieb keine Zusatz-Anfragen');
+      const ku = JSON.parse(JSON.stringify(x)) as GameData; ku.setup!.taxStatus = 'KLEINUNTERNEHMER'; ku.tax = { yearIndex: 0, revenueYear: 17000, lastYear: null, switchedDay: null, forcedNote: null, warnLevel: 0 }; ku.day = 30; const msgs: string[] = []; BO.backofficeTick(ku, (_t, m) => msgs.push(m)); assert(msgs.some((m) => /Kleinunternehmer-Grenze/.test(m)), 'Buchhaltung warnt früh vor der Kleinunternehmer-Grenze'); }
+    // 7) Filialen: Voraussetzungen, Gründung, Monatsbuchung (Journal = Kasse), Wachstum, Schließen
+    { const mk = (mode: 'STADT' | 'DEUTSCHLAND' = 'STADT') => { const x = JSON.parse(JSON.stringify(base)) as GameData; x.germany = BR.initialGermany(mode); x.cash = 40000; x.day = 100; x.reputation = 70; x.employees = [x.employees.find((e) => e.id === 'founder')!, mkEmp('b1'), mkEmp('b2'), mkEmp('b3')]; return x; };
+      { const x = mk(); x.day = 50; assert(!BR.openCheck(x, 'BERLIN').ok && /Tag 91/.test(BR.openCheck(x, 'BERLIN').reason ?? ''), 'Stadt-Modus: erst ab Tag 91'); const g = mk('DEUTSCHLAND'); g.day = 35; assert(BR.openCheck(g, 'BERLIN').ok, 'Ganz Deutschland: früher möglich'); g.cash = 5000; assert(!BR.openCheck(g, 'BERLIN').ok, 'Ohne Kasse keine Filiale'); }
+      const x = mk(); const c0 = x.cash; const l0 = x.ledger.length; const r = BR.openBranch(x, 'KOELN'); assert(r.ok && x.germany!.branches.length === 1 && x.cash === c0 - BR.BRANCH.setup && x.ledger.length === l0 + 1, 'Filiale eröffnet: Kosten gebucht'); assert(!BR.openBranch(x, 'KOELN').ok, 'Keine zweite Filiale in derselben Stadt');
+      let y = x; const r2 = mulberry32(3); const c1 = y.cash; const ledger1 = y.ledger.length; const sum = (g: GameData, from = 0) => g.ledger.slice(0, g.ledger.length - from).reduce((a, e) => a + e.amount, 0); void sum;
+      const cashBefore = y.cash; const ledBefore = y.ledger.length; for (let i = 0; i < 40; i++) y = advanceShift(y, r2); // > 1 Monat: Tag 15 wird gebucht
+      assert(y.germany!.branches[0].months >= 1 && y.germany!.branches[0].lastRevenue > 0 && Number.isFinite(y.cash), 'Monatslauf bucht die Filiale'); const bookedRev = y.ledger.filter((e) => e.cat === 'BRANCH_REV').reduce((a, e) => a + e.amount, 0), bookedCost = y.ledger.filter((e) => e.cat === 'BRANCH_COST').reduce((a, e) => a + e.amount, 0); assert(bookedRev > 0 && bookedCost < 0, 'Journal: Umsatz und Kosten der Filiale'); void cashBefore; void ledBefore; void c1; void ledger1;
+      const p = BR.branchPreview(x, x.germany!.branches[0], 2); const p0 = BR.branchPreview(x, x.germany!.branches[0], 0); assert(p.demand > p0.demand && p.profit >= p0.profit, 'Anlauf: Nachfrage wächst, Gewinn fällt nicht'); assert(BR.hireBranchStaff(x, 'br_KOELN').ok && x.germany!.branches[0].staff === 3, 'Personal einstellen');
+      assert(BR.setActiveCity(x, 'KOELN') === undefined && (x.germany!.active as string) === 'KOELN' && (BR.setActiveCity(x, 'BERLIN'), x.germany!.active as string) === 'HOME', 'Stadtumschalter: nur vorhandene Filialen'); const cl = BR.closeBranch(x, 'br_KOELN'); assert(cl.ok && x.germany!.branches.length === 0 && x.germany!.active === 'HOME', 'Schließen mit Restmiete'); }
+    // 8) Store: Aktionen
+    { const x = JSON.parse(JSON.stringify(base)) as GameData; x.germany = BR.initialGermany('DEUTSCHLAND'); x.cash = 40000; x.day = 60; x.reputation = 70; x.employees = [x.employees.find((e) => e.id === 'founder')!, mkEmp('s1'), mkEmp('s2'), mkEmp('s3')]; useGameStore.setState({ ...x }); const st = useGameStore.getState(); assert(st.openBranch('HAMBURG').ok && useGameStore.getState().germany!.branches.length === 1, 'Store: Filiale eröffnen'); useGameStore.getState().setActiveCity('HAMBURG'); assert(useGameStore.getState().germany!.active === 'HAMBURG', 'Store: Stadt wechseln'); useGameStore.getState().setGermanyMode('STADT'); assert(useGameStore.getState().germany!.mode === 'STADT', 'Store: Modus'); }
+    // 9) Migration: alte Stände → Offsets 0, Recht/Filial-Struktur, ungültige Filialen entfernt
+    { const old = JSON.parse(JSON.stringify(base)) as Record<string, unknown>; delete old.germany; delete old.legal; delete old.repPrivOff; delete old.repBizOff; const m = migrateData(old as never); assert(m.repPrivOff === 0 && m.repBizOff === 0 && m.germany?.mode === 'STADT' && m.germany.active === 'HOME' && m.legal?.offers.length === 0, 'Migration 1.35: alte Reputation → Privat = Gewerbe, leere Filialen');
+      const dirty = migrateData({ ...JSON.parse(JSON.stringify(base)), repBizOff: 999, repPrivOff: NaN, germany: { mode: 'XX', active: 'BERLIN', branches: [{ cityId: 'BERLIN', staff: 99 }, { cityId: 'NIX' }, { cityId: 'BERLIN' }], lastTick: 'x' }, legal: { offers: [null], schein: { a: 5, b: 'x' } } } as never);
+      assert(dirty.repBizOff === 40 && dirty.repPrivOff === 0 && dirty.germany!.branches.length === 1 && dirty.germany!.branches[0].staff === 6 && dirty.germany!.mode === 'STADT' && dirty.germany!.active === 'BERLIN' && dirty.legal!.offers.length === 0 && dirty.legal!.schein.a === 5 && !('b' in dirty.legal!.schein), 'Migration 1.35: Werte geklemmt, Duplikate/ungültige Städte entfernt'); }
+  }
+  ok('v1.35: getrennte Reputation, Backoffice, § 35a, Kundenschutz/Scheinselbstständigkeit, Filialen (Ganz Deutschland), Migration');
 }
 }
 

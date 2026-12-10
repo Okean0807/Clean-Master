@@ -49,6 +49,13 @@ export interface GameData {
   cash: number;
   debt: number;
   reputation: number; // 0-100
+  /** v1.35: Abweichung Privatkunden-/Gewerbe-Reputation vom Basiswert (0 = gleich). */
+  repPrivOff?: number;
+  /** v1.35: Rechtliches (Kundenschutz-Klausel, Scheinselbstständigkeit). */
+  legal?: import('../engine/legal').LegalState;
+  /** v1.35: Ganz Deutschland – Filialen in weiteren Städten. */
+  germany?: import('../engine/branches').GermanyState;
+  repBizOff?: number;
   vatLiability: number;
   monthRevenue: number;
   monthMarketing: number;
