@@ -111,14 +111,14 @@ export default function App() {
   return (
     <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4">
       <header className="topbar sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <div className="min-w-0 basis-full min-[430px]:basis-auto">
             <h1 className="truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1>
             <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · Tag {day + 1} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
           </div>
           <div className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</div>
           <div className="flex items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep" title={`${t("Privat")}: ★ ${starsOf(repPrivate(repState)).toFixed(1)} · ${t("Gewerbe")}: ${Math.round(repBiz(repState))} %`}><Sprite name="ruf" size={26} fallback="⭐" />★ {starsOf(repPrivate(repState)).toFixed(1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></div>
-          <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[400px]:inline">Nächster </span>Tag</button>
+          <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[430px]:inline">Nächster </span>Tag</button>
         </div>
         {subTabs.length > 1 && <nav className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5" aria-label="Unterseiten" data-testid="subnav">
           {subTabs.map((s2) => { const meta = TABS.find((x) => x.id === s2)!; return <button key={s2} onClick={() => setTab(s2)} aria-current={tab === s2 ? 'page' : undefined} data-testid={`sub-${s2}`} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ring-1 ${tab === s2 ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{meta.icon} {t(meta.label)}{badge(s2)}</button>; })}

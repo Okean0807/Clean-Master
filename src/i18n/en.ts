@@ -119,5 +119,5 @@ export const EN: Record<string, string> = {
   'Filiale schließen': 'Close branch',
   'Vereinfachtes Filial-Modell: Nachfrage aus Marktgröße und Reputation, Verbuchung am Tag 15 jedes Monats.': 'Simplified branch model: demand from market size and reputation, booked on day 15 of each month.',
   'Hauptnavigation': 'Main navigation',
-  'Büro-PC fehlt (Stadtplan → Standort-Module).': 'Office PC missing (City map → site modules).',
+  'Büro-PC fehlt (Stadtplan → Standort-Module → Besprechungsraum & Büro-PC ausbauen).': 'Office PC missing (City map → site modules).',
 };

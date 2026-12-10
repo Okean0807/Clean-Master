@@ -50,7 +50,7 @@ function MapPanel() {
 
   return (
     <div className="space-y-3">
-      <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die gewählte Tour des Tages. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour der gewählten Schicht." right={<div className="flex gap-1.5">{(['AUTO', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? '⚙️ Automatisch' : '✋ Manuell'}</button>)}</div>}>
+      <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die gewählte Tour des Tages. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour des gewählten Tages." right={<div className="flex gap-1.5">{(['AUTO', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? '⚙️ Automatisch' : '✋ Manuell'}</button>)}</div>}>
         <div className="mb-2 flex flex-wrap gap-1.5">
           {WD.map((d, i) => <button key={d} aria-pressed={wd === i} onClick={() => setWd(i)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${wd === i ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'} ${i === s.day % 7 ? 'font-bold underline' : ''}`}>{d}</button>)}
           <span className="mx-1 w-px bg-slate-800" />
@@ -61,17 +61,17 @@ function MapPanel() {
           <button data-testid="view-flat" aria-pressed={view === 'flat'} onClick={() => setView('flat')} className={`min-h-[32px] rounded-md px-2 ring-1 ${view === 'flat' ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🗺 Karte</button>
         </div>
         {view === 'dio' && <CityDiorama layout={layout} contracts={s.contracts} fleet={s.fleet} premise={s.hq?.premiseType ?? 'HOMEOFFICE_GARAGE'} selected={sel} onSelect={(id) => setSel(id === sel ? null : id)} onHq={() => setTab('st_chem')} onContract={(c) => setSel(c.offer.districtId)} statusOf={(c) => statusOf(c, !!emp(c.assignedEmployeeId))} />}
-        <svg style={{ display: view === 'dio' ? 'none' : undefined }} viewBox="0 0 100 100" role="img" aria-label="Stadtplan mit Stadtteilen und Objekten" className="aspect-square w-full max-h-[70vh] rounded-xl border border-slate-800 bg-slate-950 sm:aspect-[4/3]">
-          {layout.filter((l) => !l.isHq).map((l) => <line key={l.id} x1="50" y1="50" x2={l.x} y2={l.y} stroke="#334155" strokeWidth="0.3" strokeDasharray="1 1.5" />)}
+        <svg style={{ display: view === 'dio' ? 'none' : undefined }} viewBox="0 0 100 100" role="img" aria-label="Stadtplan mit Stadtteilen und Objekten" className="aspect-square w-full max-h-[70vh] pm-map rounded-xl border border-slate-800 bg-slate-950 sm:aspect-[4/3]">
+          {layout.filter((l) => !l.isHq).map((l) => <line key={l.id} x1="50" y1="50" x2={l.x} y2={l.y} className="pm-line" strokeWidth="0.3" strokeDasharray="1 1.5" />)}
           {tour.order.length > 0 && <polyline points={path.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#38bdf8" strokeWidth="0.8" strokeDasharray="2 1.2" opacity="0.9" />}
           {layout.map((l) => {
             const cs = byDistrict(l.id);
             return (
               <g key={l.id} onClick={() => setSel(l.id === sel ? null : l.id)} className="cursor-pointer" role="button" aria-label={`${l.name}: ${cs.length} Objekte`} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSel(l.id)}>
-                <circle cx={l.x} cy={l.y} r={l.isHq ? 6 : 5} fill={l.id === sel ? '#1e293b' : '#0f172a'} stroke={l.isHq ? '#fbbf24' : l.id === sel ? '#38bdf8' : '#475569'} strokeWidth="0.7" />
-                <text x={l.x} y={l.y + (l.isHq ? 0.9 : 0.9)} textAnchor="middle" fontSize="2.6" fill="#cbd5e1">{l.isHq ? '🏢' : cs.length || ''}</text>
+                <circle cx={l.x} cy={l.y} r={l.isHq ? 6 : 5} className={`pm-node ${l.isHq ? 'pm-hq' : ''} ${l.id === sel ? 'pm-sel' : ''}`} strokeWidth="0.7" />
+                <text x={l.x} y={l.y + (l.isHq ? 0.9 : 0.9)} textAnchor="middle" fontSize="2.6" className="pm-count">{l.isHq ? '🏢' : cs.length || ''}</text>
                 {offersIn(l.id) > 0 && <g><rect x={l.x - 8.6} y={l.y - 7.2} width="4.6" height="3.4" rx="0.8" fill="#f59e0b" stroke="#020617" strokeWidth="0.3"><title>{offersIn(l.id)} offene Anfrage(n)</title></rect><text x={l.x - 6.3} y={l.y - 4.8} textAnchor="middle" fontSize="2.4" fill="#020617" fontWeight="bold">{offersIn(l.id)}</text></g>}
-                <text x={l.x} y={l.y + 9.2} textAnchor="middle" fontSize="2.6" fill="#94a3b8">{l.name.length > 14 ? l.name.slice(0, 13) + '…' : l.name}</text>
+                <text x={l.x} y={l.y + 9.2} textAnchor="middle" fontSize="2.6" className="pm-label">{l.name.length > 14 ? l.name.slice(0, 13) + '…' : l.name}</text>
                 {cs.slice(0, 12).map((c, i) => { const a = (i / Math.max(1, Math.min(12, cs.length))) * Math.PI * 2 - 1.2; const st = statusOf(c, !!emp(c.assignedEmployeeId)); return <circle key={c.id} cx={l.x + Math.cos(a) * 7.4} cy={l.y + Math.sin(a) * 7.4} r="1.5" fill={st.fill} stroke="#020617" strokeWidth="0.3"><title>{c.offer.title} – {st.label}</title></circle>; })}
               </g>
             );

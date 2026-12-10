@@ -316,6 +316,9 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Diorama (`CityDiorama.tsx`, Stadtplan):** isometrische Straßen-/Grünblock-Karte mit Ziehen/Wischen, Firmensitz-Sprite (`dio-hq`, Klick → Lager) + Fuhrpark, Kundengebäude je Stadtteil (`dio-b-<id>`, Zufriedenheits-Badge, Klick → Objektkarte). Umschalter `view-dio`/`view-flat` (alte SVG-Karte bleibt).
 - Keine Datenänderung (`SAVE_VERSION` 1.35). Verify n=24 Marge 14,4 %, Fuzz OK, Playwright `v138_e2e.cjs`.
 
+## v1.36.1 — Soft-3D-Feinschliff (ClMa_042)
+- Aktive Umschalter/Reiter in `soft3d` (`aria-pressed`, `aria-selected`, Unterseiten, `bg-slate-700 text-white`): dunkelblauer Verlauf mit weißem Text (CSS in `index.css`). TopBar: Titel eigene Zeile < 430 px, Button „▶ Tag“ erst ab 430 px lang → Kasse und ★ vollständig. Stadtplan-Karte: SVG-Klassen `pm-*` (Themen), helle Marker, Label-Halo statt durchgestrichener Linien; Untertitel „Tour des gewählten Tages“. Backoffice-Hinweis nennt Stadtplan → Standort-Module → Besprechungsraum & Büro-PC.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

@@ -36,7 +36,7 @@ export function BackofficeCard() {
   const pc = !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC'); const roles = backRoles(s); const staff = s.officeStaff ?? []; const monthly = staff.reduce((a, o) => a + o.monthlySalaryGross, 0);
   return (
     <Card title={`🗂 ${t('Backoffice')}`} subtitle={t('Disposition, Buchhaltung und Vertrieb – Gehälter stehen in der Monats-GuV.')} right={<Badge tone="slate">{eur(monthly)}/{t('Monat')}</Badge>}>
-      {!pc && <p className="mb-2 text-xs text-amber-300" data-testid="back-nopc">🖥 {t('Büro-PC fehlt (Stadtplan → Standort-Module).')}</p>}
+      {!pc && <p className="mb-2 text-xs text-amber-300" data-testid="back-nopc">🖥 {t('Büro-PC fehlt (Stadtplan → Standort-Module → Besprechungsraum & Büro-PC ausbauen).')}</p>}
       <div className="grid gap-2 sm:grid-cols-3" data-testid="backoffice">
         {(Object.keys(BACK_INFO) as BackRole[]).map((r) => {
           const info = BACK_INFO[r]; const mine = staff.filter((o) => o.role === r); const cands = OFFICE_STAFF_CANDIDATES.filter((c) => c.role === r && !staff.some((o) => o.id === c.id));
@@ -45,7 +45,7 @@ export function BackofficeCard() {
               <div className="flex items-center justify-between"><b>{info.icon} {t(info.label)}</b><Badge tone={roles[r] ? 'green' : 'slate'}>{roles[r] ? t('aktiv') : t('leer')}</Badge></div>
               <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-300">{backofficeLines(s, r).map((l) => <li key={l}>{t(l)}</li>)}</ul>
               {mine.map((o) => <div key={o.id} className="flex items-center justify-between text-xs"><span>{o.name} · {eur(o.monthlySalaryGross)}</span><Btn size="sm" tone="ghost" onClick={() => dismiss(o.id)}>{t('Entlassen')}</Btn></div>)}
-              {cands[0] && <Btn size="sm" disabled={!pc} title={pc ? undefined : t('Büro-PC fehlt (Stadtplan → Standort-Module).')} onClick={() => say(hire(cands[0].id))} data-testid={`hire-${r}`}>{t('Einstellen')}: {cands[0].name} ({eur(cands[0].monthlySalaryGross)})</Btn>}
+              {cands[0] && <Btn size="sm" disabled={!pc} title={pc ? undefined : t('Büro-PC fehlt (Stadtplan → Standort-Module → Besprechungsraum & Büro-PC ausbauen).')} onClick={() => say(hire(cands[0].id))} data-testid={`hire-${r}`}>{t('Einstellen')}: {cands[0].name} ({eur(cands[0].monthlySalaryGross)})</Btn>}
             </div>
           );
         })}

@@ -56,3 +56,19 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 .diorama:active { cursor: grabbing; }
 .diorama{background:radial-gradient(ellipse at 50% 40%,#f6f9fc 0%,#e3ebf3 70%,#d5e0ea 100%);border:1px solid rgba(0,0,0,.06);cursor:grab}
 .diorama:active{cursor:grabbing}
+/* v1.36.1: Stadtplan-Karte (SVG) themenfähig */
+.pm-line{stroke:#334155}.pm-node{fill:#0f172a;stroke:#475569}.pm-node.pm-hq{stroke:#fbbf24}.pm-node.pm-sel{fill:#1e293b;stroke:#38bdf8}.pm-count{fill:#cbd5e1}.pm-label{fill:#94a3b8;paint-order:stroke;stroke:#020617;stroke-width:1.1px;stroke-linejoin:round}
+[data-theme="soft3d"] .pm-map{background:radial-gradient(ellipse at 50% 45%,#fff,#e8eff6 75%);border-color:#d5dfea}
+[data-theme="soft3d"] .pm-line{stroke:#9fb1c6}
+[data-theme="soft3d"] .pm-node{fill:#fff;stroke:#5b8def;stroke-width:.9px;filter:drop-shadow(0 .5px .6px rgba(40,60,95,.35))}
+[data-theme="soft3d"] .pm-node.pm-hq{fill:#fff3d1;stroke:#f59e0b}
+[data-theme="soft3d"] .pm-node.pm-sel{fill:#dbeafe;stroke:#1d4ed8;stroke-width:1.2px}
+[data-theme="soft3d"] .pm-count{fill:#1e293b;font-weight:700}
+[data-theme="soft3d"] .pm-label{fill:#1e293b;stroke:#f5f8fc;stroke-width:1.4px;font-weight:600}
+/* aktive Umschalter/Reiter: klarer Kontrast */
+[data-theme="soft3d"] button[class*="bg-slate-700"][class*="text-white"],
+[data-theme="soft3d"] button[class*="bg-accent-600"][class*="text-white"][class*="rounded-full"],
+[data-theme="soft3d"] button[class*="bg-accent-600"][class*="text-white"][class*="rounded-lg"][role="tab"],
+[data-theme="soft3d"] button[aria-pressed="true"],
+[data-theme="soft3d"] button[role="tab"][aria-selected="true"]:not(.folder-tab),
+[data-theme="soft3d"] nav[aria-label="Unterseiten"] button[aria-current="page"]{background:linear-gradient(180deg,#2f5fd0,#1e3a8a)!important;color:#fff!important;border-color:#1e3a8a!important;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 4px 9px -4px rgba(30,58,138,.7)!important;font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.3)}
