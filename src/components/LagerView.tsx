@@ -41,7 +41,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
               return (
                 <div key={c.brandId + c.phGroup} className="subcard p-2.5 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{b.name}</span><span className="flex gap-1"><Badge tone={PH_TONE[c.phGroup]}>pH {c.phGroup}</Badge>{c.litersRemaining < 3 && <Badge tone="red">fast leer</Badge>}</span></div>
-                  <Bar value={Math.min(100, (c.litersRemaining / 40) * 100)} tone={c.litersRemaining < 3 ? 'red' : c.litersRemaining < 10 ? 'amber' : 'green'} label="Vorrat" right={`${c.litersRemaining.toFixed(1)} L`} />
+                  <Bar value={Math.min(100, (c.litersRemaining / 40) * 100)} tone={c.litersRemaining < 3 ? 'red' : c.litersRemaining < 10 ? 'amber' : 'green'} label="Vorrat" tip="Restmenge dieses Reinigers in Litern. Ist er leer, arbeiten Einsätze mit Zeit- und Qualitätsverlust – rechtzeitig nachkaufen." right={`${c.litersRemaining.toFixed(1)} L`} />
                   <ChemPassportView brand={b} focus={c.phGroup} />
                 </div>
               );
@@ -54,7 +54,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
           <div className="mb-2 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
             <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <select aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
               <span className="text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
-            <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
+            <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} tip="Lagerplatz für Chemie in Litern. Größere Räume und Regale fassen mehr; ist das Lager voll, kannst du nichts nachbestellen." label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
           </div>
           <ul className="space-y-1.5">
             {CHEMICAL_CATALOG.map((c) => { const od = chemOrder(s, c.id, packs); return (
@@ -84,7 +84,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
             {s.machines.map((m) => (
               <div key={m.id} className="subcard p-2.5 text-sm">
                 <div className="flex items-center justify-between gap-2"><b>{m.name}</b>{m.brokenDown ? <Badge tone="red">defekt</Badge> : <Badge tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'}>{m.condition}%</Badge>}</div>
-                <div className="my-1.5"><Bar value={m.condition} tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'} /></div>
+                <div className="my-1.5"><Bar tip="Zustand des Geräts. Er sinkt bei jedem Einsatz; unter 30 % drohen Ausfälle und Schäden – dann warten oder ersetzen." label="Zustand" right={`${Math.round(m.condition)} %`} value={m.condition} tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'} /></div>
                 <div className="flex gap-2"><Btn size="sm" tone="ghost" onClick={() => say(s.repairMachine(m.id))}>🔧 Reparieren/Warten</Btn><Btn size="sm" tone="ghost" onClick={() => say(s.sellMachine(m.id))}>Verkaufen</Btn></div>
                 <MachinePassportView machine={m} />
               </div>

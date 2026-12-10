@@ -6,7 +6,7 @@ import { Btn, Badge, eur } from './ui';
 
 const key = (m: NonNullable<GameData['summary']>) => `${m.fromDay}-${m.toDay}-${m.shifts}-${Math.round(m.cash)}`;
 
-/** v1.27: kompakte Tagesbilanz nach einem ganzen Tag (≥ 3 Schichten) – Einnahmen/Ausgaben, XP, Anlagen, Signale. */
+/** v1.27: kompakte Tagesbilanz nach einem ganzen Tag  – Einnahmen/Ausgaben, XP, Anlagen, Signale. */
 export default function DaySummaryModal() {
   const m = useGameStore((s) => (s as unknown as GameData).summary); const screen = useUiStore((u) => u.screen);
   const seen = useRef<string | null>(m ? key(m) : null); const [open, setOpen] = useState(false);

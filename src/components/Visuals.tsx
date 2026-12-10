@@ -1,3 +1,4 @@
+import Tip from './Tip';
 import type { Employee, JobOffer, ServiceType, PhGroup } from '../types/game';
 import type { Loadout } from '../engine/loadout';
 import { moodOf, type Mood } from '../engine/guide';
@@ -34,16 +35,17 @@ export function RoomScene({ type, size = 56, className = '' }: { type: ServiceTy
 
 /* ---------- Anforderungs-Piktogramme ---------- */
 export function ReqIcons({ offer, ph }: { offer: Pick<JobOffer, 'requiresRki' | 'requiresEco' | 'requiresHeightCert' | 'maxNoiseDb' | 'serviceType' | 'isUrgentNotdienst'>; ph?: PhGroup }) {
-  const items: { icon: string; label: string; tone: string }[] = [];
-  if (offer.requiresRki || offer.serviceType === 'NOTDIENST_BIO') items.push({ icon: '🦺', label: 'PSA / Schutzausrüstung nötig', tone: 'amber' });
-  if (offer.maxNoiseDb !== undefined) items.push({ icon: '🔊', label: `Lärmgrenze ${offer.maxNoiseDb} dB`, tone: 'amber' });
-  if (offer.requiresEco) items.push({ icon: '🌿', label: 'Eco-Reiniger vorgeschrieben', tone: 'green' });
-  if (offer.requiresHeightCert) items.push({ icon: '🪜', label: 'Höhenschein nötig', tone: 'amber' });
-  if (offer.isUrgentNotdienst) items.push({ icon: '🚨', label: 'Notdienst – schnell reagieren', tone: 'red' });
-  if (ph) items.push({ icon: ph === 'SAUER' ? '🍋' : ph === 'ALKALISCH' ? '🧼' : '💧', label: `pH-Gruppe ${ph}`, tone: 'sky' });
+  const items: { icon: string; label: string; tip: string; tone: string; short?: string }[] = [];
+  if (offer.requiresRki) items.push({ icon: '🧬', label: '+ RKI', short: '+RKI', tip: 'Pflicht-Zertifikat für Praxen/Hygiene-Bereiche (RKI-Hygienerichtlinie). Ohne passendes Zertifikat darf die Person den Auftrag nicht übernehmen.', tone: 'amber' });
+  if (offer.requiresRki || offer.serviceType === 'NOTDIENST_BIO') items.push({ icon: '🦺', label: 'PSA / Schutzausrüstung', tip: 'Schutzkleidung (Handschuhe, Weste, Maske) muss im Rucksack sein. Fehlt sie, verweigert die Person den Einsatz.', tone: 'amber' });
+  if (offer.maxNoiseDb !== undefined) items.push({ icon: '🔊', label: `≤ ${offer.maxNoiseDb} dB`, short: `≤${offer.maxNoiseDb} dB`, tip: `Lärmgrenze des Objekts. Geräte, die lauter als ${offer.maxNoiseDb} dB sind, führen zu Beschwerden – leise Geräte oder Handarbeit wählen.`, tone: 'amber' });
+  if (offer.requiresEco) items.push({ icon: '🌿', label: 'Eco-Pflicht', tip: 'Der Kunde schreibt umweltfreundliche Reiniger vor. Nur Chemie mit Eco-Siegel verwenden, sonst gibt es Abzüge und Beschwerden.', tone: 'green' });
+  if (offer.requiresHeightCert) items.push({ icon: '🪜', label: 'Höhenschein', tip: 'Arbeiten in der Höhe (Glas/Fassade) brauchen das Höhenarbeits-Zertifikat und eine Leiter im Gepäck.', tone: 'amber' });
+  if (offer.isUrgentNotdienst) items.push({ icon: '🚨', label: 'Notdienst', tip: 'Eilauftrag mit kurzer Frist und Zuschlag. Schnell reagieren, sonst verfällt die Anfrage.', tone: 'red' });
+  if (ph) items.push({ icon: ph === 'SAUER' ? '🍋' : ph === 'ALKALISCH' ? '🧼' : '💧', label: `pH ${ph}`, tip: ph === 'SAUER' ? 'Saure Reiniger lösen Kalk und Urin­stein, greifen aber Marmor/Naturstein an. Nicht mit alkalischen mischen.' : ph === 'ALKALISCH' ? 'Alkalische Reiniger lösen Fett und Schmutz (Küche, Boden). Auf empfindlichen Oberflächen vorsichtig dosieren.' : 'Neutrale Reiniger sind schonend für fast alle Oberflächen, aber weniger kräftig gegen starke Verschmutzung.', tone: 'sky' });
   if (!items.length) return null;
   const C: Record<string, string> = { amber: 'bg-amber-950/60 ring-amber-800', green: 'bg-emerald-950/60 ring-emerald-800', red: 'bg-rose-950/60 ring-rose-800', sky: 'bg-sky-950/60 ring-sky-800' };
-  return <span className="inline-flex flex-wrap gap-1" role="list" aria-label="Anforderungen">{items.map((i) => <span key={i.label} role="listitem" title={i.label} aria-label={i.label} className={`inline-grid h-7 min-w-[28px] place-items-center rounded-md px-1 text-sm ring-1 ${C[i.tone]}`}>{i.icon}</span>)}</span>;
+  return <span className="inline-flex flex-wrap gap-1" role="list" aria-label="Anforderungen">{items.map((i) => <Tip key={i.label} title={i.label} text={i.tip}><span role="listitem" aria-label={i.label} className={`inline-flex h-7 min-w-[28px] items-center justify-center gap-0.5 rounded-md px-1 text-base ring-1 ${C[i.tone]}`}>{i.icon}{i.short && <span className="text-[0.625rem] font-semibold">{i.short}</span>}</span></Tip>)}</span>;
 }
 
 /* ---------- pH-Skala und Lärm-Anzeige ---------- */

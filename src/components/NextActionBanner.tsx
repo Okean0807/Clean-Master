@@ -6,7 +6,7 @@ import { guideNext, stageOf, tabVisible, trafficLights, type Light, type Traffic
 import { Btn } from './ui';
 import Hint from './Hint';
 
-/** „Was jetzt?“ – führt durch Auftrag → Mitarbeiter → Bereitschaft → Schicht starten. */
+/** „Was jetzt?“ – führt durch Auftrag → Mitarbeiter → Bereitschaft → Tag starten. */
 export function NextActionBanner() {
   const s = useGameStore(); const setTab = useUiStore((u) => u.setTab); const goPlan = useUiStore((u) => u.goPlan);
   const g = useGameMemo(s, () => guideNext(s));
@@ -43,11 +43,11 @@ const DOT: Record<Light, { ring: string; bg: string; sym: string; word: string }
 function Lamp({ icon, title, hint, l, onGo, disabled }: { icon: string; title: string; hint: string; l: TrafficLight; onGo: () => void; disabled?: boolean }) {
   const d = DOT[l.tone];
   return (
-    <button type="button" onClick={onGo} disabled={disabled} aria-label={`${title}: ${d.word}, ${l.value}. ${l.detail}`} className={`flex min-h-[76px] flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left ${d.ring} ${d.bg} disabled:cursor-default`}>
+    <div role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} onClick={() => { if (!disabled) onGo(); }} onKeyDown={(e) => { if (!disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGo(); } }} aria-label={`${title}: ${d.word}, ${l.value}. ${l.detail}`} className={`flex min-h-[76px] cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left ${d.ring} ${d.bg} ${disabled ? 'cursor-default' : ''}`}>
       <div className="flex w-full items-center justify-between text-xs text-slate-300"><span>{icon} {title}<Hint title={title} text={hint} /></span><span className="grid h-5 w-5 place-items-center rounded-full bg-black/30 text-[0.6875rem] font-bold">{d.sym}</span></div>
       <div className="text-lg font-bold leading-tight">{l.value}</div>
       <div className="line-clamp-2 text-[0.6875rem] text-slate-400">{l.detail}</div>
-    </button>
+    </div>
   );
 }
 /** Drei Ampeln: Geld (Runway), Kunden (Zufriedenheit), Bereitschaft (Rucksack/Fahrzeug). */
@@ -59,7 +59,7 @@ export function TrafficLights() {
     <div className="grid grid-cols-3 gap-2" role="group" aria-label="Ampeln">
       <Lamp icon="💶" title="Geld" l={t.money} hint="Wie viele Tage deine Kasse bei laufenden Kosten reicht. Tippen öffnet die Buchhaltung." onGo={() => setTab('books')} disabled={!tabVisible('books', stage)} />
       <Lamp icon="🤝" title="Kunden" l={t.clients} hint="Zufriedenheit deines schwächsten Kunden. Unter 45 % droht der Verlust." onGo={() => setTab('jobs')} />
-      <Lamp icon="🎒" title="Bereit" l={t.ready} hint="Sind Personal, Chemie, Schlüssel und Fahrzeug für die nächste Schicht bereit? Tippen öffnet die Prüfung." onGo={() => goPlan('pack')} />
+      <Lamp icon="🎒" title="Bereit" l={t.ready} hint="Sind Personal, Chemie, Schlüssel und Fahrzeug für den nächsten Tag bereit? Tippen öffnet die Prüfung." onGo={() => goPlan('pack')} />
     </div>
   );
 }

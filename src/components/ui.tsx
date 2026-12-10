@@ -1,4 +1,5 @@
 import Hint from './Hint';
+import Tip from './Tip';
 import type { ReactNode } from 'react';
 import { GLOSSARY } from '../data/catalog';
 import type { CustomerStatus, PricingPackageId } from '../types/game';
@@ -47,11 +48,11 @@ export function Btn({ children, onClick, disabled, tone = 'primary', className =
   );
 }
 
-export function Bar({ value, tone = 'emerald', label, right, height = 'h-2' }: { value: number; tone?: 'emerald' | 'amber' | 'rose' | 'sky' | Tone; label?: ReactNode; right?: ReactNode; height?: string }) {
+export function Bar({ value, tone = 'emerald', label, right, height = 'h-2', tip }: { tip?: string; value: number; tone?: 'emerald' | 'amber' | 'rose' | 'sky' | Tone; label?: ReactNode; right?: ReactNode; height?: string }) {
   const t: Tone = tone === 'emerald' ? 'green' : tone === 'rose' ? 'red' : (tone as Tone);
   return (
     <div className="w-full">
-      {(label || right) && <div className="mb-1 flex justify-between text-xs text-slate-400"><span>{label}</span><span>{right}</span></div>}
+      {(label || right) && <div className="mb-1 flex justify-between text-xs text-slate-400"><span>{tip && label ? <Tip title={typeof label === 'string' ? label : undefined} text={tip}>{label}<span aria-hidden className="ml-1 text-slate-500">ⓘ</span></Tip> : label}</span><span>{right}</span></div>}
       <div className={`${height} w-full overflow-hidden rounded-full bg-slate-800`}>
         <div className={`h-full rounded-full transition-all duration-500 ${TONE_BAR[t]}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </div>
@@ -63,15 +64,19 @@ export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
   return <abbr title={GLOSSARY[k] ?? ''} className="cursor-help underline decoration-dotted underline-offset-2">{k}</abbr>;
 }
 
-export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => (
-  <span title={title} className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>
-);
+export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => {
+  const el = <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>;
+  // v1.31: jedes Badge mit Beschreibung erklärt sich per Tippen (Tap-to-Explain)
+  if (!title) return el;
+  const head = typeof children === 'string' ? children : Array.isArray(children) ? children.filter((x) => typeof x === 'string' || typeof x === 'number').join('').trim() : undefined;
+  return <Tip title={head || undefined} text={title}>{el}</Tip>;
+};
 
 /** Kennzahl-Kachel: Wert groß, Einordnung klein, Farbe nach Status. */
 export function Stat({ label, value, sub, tone = 'slate', icon, children, hint, className = '' }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; icon?: string; children?: ReactNode; hint?: string; className?: string }) {
   return (
-    <div className={`subcard p-2.5 sm:p-3 ${className}`} title={hint}>
-      <div className="flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wide text-slate-400">{icon && <span aria-hidden>{icon}</span>}{label}</div>
+    <div className={`subcard p-2.5 sm:p-3 ${className}`}>
+      <div className="flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wide text-slate-400">{hint ? <Tip title={label} text={hint}><span className="inline-flex items-center gap-1">{icon && <span aria-hidden>{icon}</span>}{label}<span aria-hidden className="text-slate-500">ⓘ</span></span></Tip> : <>{icon && <span aria-hidden>{icon}</span>}{label}</>}</div>
       <div className={`mt-0.5 text-xl font-bold leading-tight sm:text-2xl ${TONE_TEXT[tone]}`}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
       {children && <div className="mt-2">{children}</div>}

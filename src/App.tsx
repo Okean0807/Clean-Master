@@ -32,7 +32,8 @@ import Toaster from './components/Toaster';
 import LoadoutPanel from './components/LoadoutPanel';
 import TutorialOverlay from './components/TutorialOverlay';
 import { startAutosave } from './store/saves';
-import { SHIFT_LABEL, DAYS_PER_MONTH } from './engine/simulation';
+import { DAYS_PER_MONTH } from './engine/simulation';
+import { requestAdvance } from './components/StartGuard';
 import { Btn, eur } from './components/ui';
 
 const TABS: { id: PageId; icon: string; label: string }[] = [
@@ -44,7 +45,7 @@ const TABS: { id: PageId; icon: string; label: string }[] = [
   { id: 'books', icon: '🧾', label: 'Finanzen' },
   { id: 'admin', icon: '🏛', label: 'Verwaltung' },
   { id: 'clients', icon: '🤝', label: 'Kunden & Objekte' },
-  { id: 'jobs', icon: '📋', label: 'Verträge & Schicht' },
+  { id: 'jobs', icon: '📋', label: 'Verträge & Tagesablauf' },
   { id: 'buy_chem', icon: '🧴', label: 'Reinigungsmittel' },
   { id: 'buy_gear', icon: '🧽', label: 'Inventar & Leitern' },
   { id: 'buy_tech', icon: '🔌', label: 'Elektrogeräte & Kits' },
@@ -72,7 +73,7 @@ export default function App() {
   const urgentEvents = useGameStore((s) => s.events.filter((e) => e.expiresDay - s.day <= 1).length);
   const cash = useGameStore((s) => s.cash);
   const day = useGameStore((s) => s.day);
-  const shift = useGameStore((s) => s.shift);
+  const gameOver = useGameStore((s) => !!s.gameOver);
   const tab = useUiStore((s) => s.tab);
   const setTab = useUiStore((s) => s.setTab);
   const dialog = useUiStore((s) => s.dialog);
@@ -104,9 +105,10 @@ export default function App() {
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1>
-            <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · Tag {day + 1} · {SHIFT_LABEL[shift]} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
+            <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · Tag {day + 1} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
           </div>
           <div className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title="Kasse">{eur(cash)}</div>
+          <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[400px]:inline">Nächster </span>Tag</button>
         </div>
         {subTabs.length > 1 && <nav className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5" aria-label="Unterseiten" data-testid="subnav">
           {subTabs.map((s2) => { const meta = TABS.find((x) => x.id === s2)!; return <button key={s2} onClick={() => setTab(s2)} aria-current={tab === s2 ? 'page' : undefined} data-testid={`sub-${s2}`} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ring-1 ${tab === s2 ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{meta.icon} {meta.label}{badge(s2)}</button>; })}

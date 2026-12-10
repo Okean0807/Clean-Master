@@ -1,5 +1,6 @@
 import FaceEditor from './FaceEditor';
 import type { FaceSpec } from '../engine/people';
+import { QUALS, type QualId } from '../engine/qualification';
 import { useMemo, useState } from 'react';
 import type { FounderSetup, HqPremiseType, HqUpgradeId, ScenarioId } from '../types/game';
 import { CAPITAL_TIERS, HQ_PREMISES, HQ_UPGRADES, SCENARIOS } from '../data/catalog';
@@ -39,7 +40,7 @@ export default function StartWizard() {
   const [bossCompany, setBossCompany] = useState(BOSS_COMPANIES[0]);
   const [founderName, setFounderName] = useState('Alex Berg');
   const [face, setFace] = useState<FaceSpec | null>(null);
-  const [hasAusbildung, setAus] = useState(true);
+  const [qual, setQual] = useState<QualId>('GESELLE'); const hasAusbildung = qual !== 'OHNE';
   const [hasExperience, setExp] = useState(false);
   const [capitalTier, setCap] = useState<FounderSetup['capitalTier']>('MITTELWEG');
   const [germanLevel, setGer] = useState<FounderSetup['germanLevel']>('B2_C1');
@@ -59,7 +60,7 @@ export default function StartWizard() {
 
   const submit = () =>
     startGame({
-      scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, hasExperience,
+      scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, qualification: qual, hasExperience,
       capitalTier, germanLevel, taxStatus, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
     }, hard ? modeId : undefined);
@@ -93,8 +94,19 @@ export default function StartWizard() {
           <Field label="Dein Name"><input className="field" value={founderName} onChange={(e) => setFounderName(e.target.value)} /></Field>
         </div>
         <details className="mt-3 rounded-lg bg-slate-900/60 p-2"><summary className="cursor-pointer text-sm text-sky-400">🎨 Aussehen des Gründers (optional)</summary><div className="mt-2"><FaceEditor name={founderName} face={face} onChange={setFace} /></div></details>
+        <div className="mt-3" data-testid="qual-box">
+          <div className="label">🎓 Deine Qualifikation</div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(Object.keys(QUALS) as QualId[]).map((id) => { const q = QUALS[id]; const on = qual === id; return (
+              <button key={id} type="button" aria-pressed={on} data-testid={`qual-${id}`} onClick={() => setQual(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+                {on && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
+                <div className="pr-5 font-semibold">{q.icon} {q.label}</div>
+                <div className="mt-0.5 text-xs text-slate-300">{q.summary}</div>
+                <ul className="mt-1.5 space-y-0.5 text-[0.6875rem]">{q.pros.map((x) => <li key={x} className="text-emerald-300">＋ {x}</li>)}{q.cons.map((x) => <li key={x} className="text-rose-300">－ {x}</li>)}</ul>
+              </button>); })}
+          </div>
+        </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Choice value={hasAusbildung ? 'A' : 'Q'} onChange={(v) => setAus(v === 'A')} options={[{ v: 'A', label: 'Ausbildung', hint: 'Gebäudereiniger/in – Chemie & Qualität +' }, { v: 'Q', label: 'Quereinsteiger', hint: 'Kein Fachwissen, dafür flexibel' }]} />
           <Choice value={hasExperience ? 'E' : 'N'} onChange={(v) => setExp(v === 'E')} options={[{ v: 'E', label: 'Berufserfahrung', hint: 'Tempo & Routine +' }, { v: 'N', label: 'Keine Erfahrung' }]} />
           <Choice value={germanLevel} onChange={setGer} options={[{ v: 'B2_C1', label: 'Deutsch B2/C1', hint: 'Bessere Kundengespräche' }, { v: 'A2_B1', label: 'Deutsch A2/B1', hint: 'Kundenumgang −' }]} />
           <Choice value={taxStatus} onChange={setTax} options={[{ v: 'KLEINUNTERNEHMER', label: 'Kleinunternehmer § 19 UStG', hint: 'Keine USt. auf Rechnungen' }, { v: 'REGELBESTEUERUNG', label: '19 % Regelbesteuerung', hint: 'USt. wird durchgereicht und abgeführt' }]} />

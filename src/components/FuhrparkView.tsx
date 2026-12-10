@@ -88,7 +88,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                       </div>
                     </div>
                     <div className="my-1.5"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Zustand" right={`${Math.round(v.condition)} %`} /></div>
-                    {pl && <div className="my-1.5"><Bar value={Math.min(100, (pl.usedKg / pl.cap.kg) * 100)} tone={pl.overloaded ? 'red' : 'sky'} label="Beladung nächste Schicht" right={`${pl.usedKg}/${pl.cap.kg} kg · ${pl.usedSlots}/${pl.cap.slots} Slots`} /></div>}
+                    {pl && <div className="my-1.5"><Bar value={Math.min(100, (pl.usedKg / pl.cap.kg) * 100)} tone={pl.overloaded ? 'red' : 'sky'} label="Beladung nächster Tagcht" right={`${pl.usedKg}/${pl.cap.kg} kg · ${pl.usedSlots}/${pl.cap.slots} Slots`} /></div>}
                     <div className="flex flex-wrap gap-1.5">
                       {(Object.keys(UPGRADES) as UpgradeId[]).map((u) => { const has = (v.upgrades ?? []).includes(u); return <Btn key={u} size="sm" tone="ghost" disabled={has} title={UPGRADES[u].desc} onClick={() => say(s.upgradeVehicle(v.id, u))}>{UPGRADES[u].icon} {UPGRADES[u].label}{has ? ' ✓' : ` · ${eur(UPGRADES[u].cost)}`}</Btn>; })}
                     </div>
@@ -124,8 +124,8 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
         </Card>
         )}
         {part === 'stock' && (
-        <Card title="🧭 Touren & Beladung der nächsten Schicht" className="lg:col-span-2">
-          {!groups.length ? <Empty icon="🗺">Keine Einsätze in der nächsten Schicht.</Empty> : (
+        <Card title="🧭 Touren & Beladung des nächsten Tages" className="lg:col-span-2">
+          {!groups.length ? <Empty icon="🗺">Keine Einsätze am nächsten Tag.</Empty> : (
             <div className="grid gap-2 md:grid-cols-2">
               {groups.map((g) => { const pl = plan.find((p) => p.vehicle.id === g.vehicle?.id); return (
                 <div key={g.key} className="subcard p-2.5 text-sm">

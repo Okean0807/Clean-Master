@@ -4,7 +4,7 @@ import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { requestAdvance } from './StartGuard';
 import GoalsCard from './GoalsCard';
 import { useUiStore } from '../store/useUiStore';
-import { SHIFT_LABEL, DAYS_PER_MONTH, weekday } from '../engine/simulation';
+import { DAYS_PER_MONTH, weekday } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import { scenarioGoal } from '../engine/scenarios';
 import { nextActions, runway } from '../engine/insights';
@@ -33,9 +33,9 @@ export default function DashboardView() {
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const controls = (
     <div data-tour="start" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => requestAdvance(1)} disabled={!!s.gameOver}>▶ Nächste Schicht</Btn>
-      <Btn onClick={() => requestAdvance(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Schichten – stoppt bei neuen Ereignissen">⏩ 1 Tag</Btn>
-      <Btn onClick={() => requestAdvance(21)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
+      <Btn size="lg" className="col-span-2 sm:col-span-1" onClick={() => requestAdvance(1)} disabled={!!s.gameOver}>▶ Nächster Tag</Btn>
+      <Btn onClick={() => requestAdvance(3)} disabled={!!s.gameOver} tone="ghost" title="Drei Tage – stoppt bei neuen Ereignissen">⏩ 3 Tage</Btn>
+      <Btn onClick={() => requestAdvance(7)} disabled={!!s.gameOver} tone="ghost" title="Eine Woche – stoppt bei Ereignissen">⏭ 1 Woche</Btn>
       <Btn onClick={() => { const r = s.takeBreak(); if (!r.ok) notify(r.message, r.ok); }} disabled={!!s.gameOver} tone="ghost" title="Stress −15 %, kostet einen Tag Arbeitszeit">🌴 Auszeit</Btn>
     </div>
   );
@@ -61,7 +61,7 @@ export default function DashboardView() {
         <Stat icon="🛟" label="Runway" value={`${rw.days} Tage`} tone={rwTone} hint="So lange reicht die Kasse bei laufenden Fixkosten ohne neue Einnahmen (offene Rechnungen zu 80 % gezählt)." sub={`Kosten ca. ${eur(rw.costs)}/Monat`}>
           <Bar value={Math.min(100, (rw.days / 90) * 100)} tone={rwTone} />
         </Stat>
-        <Stat icon="📅" label="Tag & Schicht" value={`Tag ${s.day + 1}`} sub={`${WEEKDAY_NAMES[weekday(s.day)]} · ${SHIFT_LABEL[s.shift]} · ${WEATHER[s.weather]}`}>
+        <Stat icon="📅" label="Tag" value={`Tag ${s.day + 1}`} sub={`${WEEKDAY_NAMES[weekday(s.day)]} · ${WEATHER[s.weather]}`}>
           <Bar value={(monthDay / DAYS_PER_MONTH) * 100} tone="sky" label={<><Term k="Monatsabschluss" /></>} right={`in ${DAYS_PER_MONTH - monthDay} T`} height="h-1.5" />
         </Stat>
         <Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} sub={s.reputation >= 70 ? 'Top-Ruf: bessere Zuschläge' : s.reputation >= 40 ? 'solide – weiter liefern' : 'schwach – Qualität sichern'}>
@@ -86,7 +86,7 @@ export default function DashboardView() {
         <p className="mt-2 text-[0.6875rem] text-slate-500">Mehrtägige Vorläufe halten automatisch an, wenn du reagieren musst (Ereignis, Abwerbung, Zusatzauftrag, Alarm).</p>
       </Card>}
 
-      {!s.gameOver && <Card title="🧹 Schicht ansehen" subtitle="Live-Ablauf, Raumreihenfolge ändern und Ergebnis der Schicht findest du im Bereich Kunden."><Btn size="sm" onClick={() => setTab('jobs')} data-testid="to-shift">Zur Schicht</Btn></Card>}
+      {!s.gameOver && <Card title="🧹 Tagesablauf ansehen" subtitle="Live-Ablauf, Raumreihenfolge ändern und Ergebnis des Tages findest du im Bereich Kunden."><Btn size="sm" onClick={() => setTab('jobs')} data-testid="to-shift">Zur Schicht</Btn></Card>}
 
       <div className="grid gap-4 lg:grid-cols-3">
         {stage >= 2 ? <div className="space-y-4 lg:col-span-2">

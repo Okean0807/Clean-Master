@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { requestAdvance } from './StartGuard';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
 import type { LiveShiftPreview } from '../types/game';
-import { CLOTH, buildShiftPreviews, roomMinutes } from '../engine/shiftVisualizer';
-import { SHIFT_LABEL } from '../engine/simulation';
+import { CLOTH, buildDayPreviews, roomMinutes } from '../engine/shiftVisualizer';
 import { Badge, Btn, Card, Empty, pct, toneText } from './ui';
 import LiveOrderPanel from './LiveOrderPanel';
 
@@ -12,7 +11,7 @@ const SPEEDS = [1, 3, 8] as const;
 /** Live-Ansicht der anstehenden Schicht: Räume mit Wischtuch-Farbe, pH-Verträglichkeit, Prognose und Risiko; jederzeit überspringbar. */
 export default function ShiftLiveCard() {
   const s = useGameStore();
-  const previews = useGameMemo(s, () => buildShiftPreviews(s)); // v1.30: alle Felder (Inventar, Fahrzeuge, Kits …) wirken in die Prognose
+  const previews = useGameMemo(s, () => buildDayPreviews(s)); // v1.30: alle Felder (Inventar, Fahrzeuge, Kits …) wirken in die Prognose
   const [playing, setPlaying] = useState(false);
   const [tick, setTick] = useState(0); // verstrichene Minuten (Simulationszeit)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(3);
@@ -20,7 +19,7 @@ export default function ShiftLiveCard() {
   const [lastForecast, setLastForecast] = useState<LiveShiftPreview[]>([]);
   const total = Math.max(1, ...previews.map((p) => p.rooms.reduce((a, r) => a + roomMinutes(r), 0)));
 
-  useEffect(() => { setPlaying(false); setTick(0); done.current = false; }, [s.day, s.shift]);
+  useEffect(() => { setPlaying(false); setTick(0); done.current = false; }, [s.day]);
   useEffect(() => {
     if (!playing) return;
     const id = setInterval(() => setTick((t) => Math.min(total, t + speed)), 100);
@@ -32,15 +31,15 @@ export default function ShiftLiveCard() {
   const finish = () => { setPlaying(false); setLastForecast(previews); requestAdvance(1); };
 
   return (
-    <Card title={`🧽 Schicht live · ${SHIFT_LABEL[s.shift]}`} subtitle="Sieh vor der Schicht, wo Risiken liegen – oder überspringe direkt." right={<Badge tone={previews.length ? 'sky' : 'slate'}>{previews.length} Einsatz{previews.length === 1 ? '' : 'e'}</Badge>}>
+    <Card title={`🧽 Tagesablauf · Tag ${s.day + 1}`} subtitle="Sieh vor dem Tag, wo Risiken liegen – oder starte direkt." right={<Badge tone={previews.length ? 'sky' : 'slate'}>{previews.length} Einsatz{previews.length === 1 ? '' : 'e'}</Badge>}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Btn onClick={() => { if (finished) setTick(0); setPlaying((p) => !p); }} disabled={!!s.gameOver || previews.length === 0} tone="ghost">{playing ? '⏸ Pause' : finished ? '↺ Nochmal' : '▶ Ansehen'}</Btn>
         <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-700" role="group" aria-label="Tempo">{SPEEDS.map((v) => <button key={v} onClick={() => setSpeed(v)} className={`min-h-[40px] px-3 text-xs ${speed === v ? 'bg-sky-700 text-white' : 'bg-slate-900 text-slate-300'}`}>{v}×</button>)}</div>
-        <Btn onClick={finish} disabled={!!s.gameOver} className="flex-1 sm:flex-none">{finished ? '✔ Schicht abschließen' : '⏭ Überspringen'}</Btn>
+        <Btn onClick={finish} disabled={!!s.gameOver} className="flex-1 sm:flex-none">{finished ? '✔ Tag abschließen' : '⏭ Tag starten'}</Btn>
       </div>
       <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-slate-400" aria-label="Wischtuch-Farben">{(Object.keys(CLOTH) as (keyof typeof CLOTH)[]).map((k) => <span key={k} className="flex items-center gap-1"><i className={`inline-block h-3 w-3 rounded ${CLOTH[k].css}`} />{CLOTH[k].label}: {CLOTH[k].area}</span>)}</div>
 
-      {previews.length === 0 && <Empty icon="😴">In dieser Schicht stehen keine Einsätze an. Mit „Überspringen“ geht es zur nächsten.</Empty>}
+      {previews.length === 0 && <Empty icon="😴">Heute stehen keine Einsätze an. Mit „Tag starten“ geht es zum nächsten Tag.</Empty>}
       <div className="space-y-3">
         {previews.map((p) => {
           let t = tick;
@@ -88,7 +87,7 @@ export default function ShiftLiveCard() {
       </div>
       {s.shiftResults.length > 0 && (
         <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-2.5">
-          <div className="mb-1.5 text-sm font-semibold">Ergebnis der letzten Schicht <span className="text-xs font-normal text-slate-500">(tatsächlich / Prognose)</span></div>
+          <div className="mb-1.5 text-sm font-semibold">Ergebnis des letzten Tages <span className="text-xs font-normal text-slate-500">(tatsächlich / Prognose)</span></div>
           {s.shiftResults.map((res) => {
             const fc = lastForecast.find((x) => x.contractId === res.contractId);
             return (

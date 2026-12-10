@@ -130,7 +130,7 @@ for (let day = 0; day < DAYS && !st().gameOver; day++) {
     try { const res: any = ACTIONS[n](); if (res && typeof res === 'object' && 'ok' in res) { res.ok ? (stats.ok++, okBy[n] = (okBy[n] ?? 0) + 1) : stats.fail++; } } catch (e) { stats.thrown++; note(`THROW ${n}: ${(e as Error).message.slice(0, 100)}`); }
     check(n, before);
   }
-  for (let k = 0; k < 3; k++) { const before = st(); try { st().advanceShifts(1); } catch (e) { note(`THROW shift: ${(e as Error).message.slice(0, 120)}`); } check('shift', before); }
+  for (let k = 0; k < 1; k++) { const before = st(); try { st().advanceDays(1); } catch (e) { note(`THROW shift: ${(e as Error).message.slice(0, 120)}`); } check('shift', before); }
   { const lr = st().lastReport; if (lr && lr.month !== lastMonth) { lastMonth = lr.month; const rs = lr.recon?.items.find((x: any) => x.label.startsWith('Rundung'))?.amount ?? 0; if (Math.abs(rs) > 2) note(`RECON Monat ${lr.month}: Rest ${rs} € (Ergebnis → Kasse)`); } } // v1.30
 }
 // Migration: aktueller Stand roh durch migrateData

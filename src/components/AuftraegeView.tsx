@@ -10,7 +10,7 @@ import { CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, re
 import { DUMPING_FLOOR, isPublicTender, quickBidWinProbability, tenderWeights } from '../engine/tenderEngine';
 import ShiftLiveCard from './ShiftLiveCard';
 import { useGameStore } from '../store/useGameStore';
-import { ECON, chemLitersNeeded, estimateHours, firmSubCut, SHIFT_LABEL, travelMinutes, visitHours } from '../engine/simulation';
+import { ECON, chemLitersNeeded, estimateHours, firmSubCut, travelMinutes, visitHours } from '../engine/simulation';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { ChemPassportView } from './Passport';
 import { ReqIcons, RoomScene } from './Visuals';
@@ -87,22 +87,18 @@ function OfferRow({ offer }: { offer: JobOffer }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
         <ReqIcons offer={offer} ph={ph} />
-        {offer.isUrgentNotdienst && <Badge tone="red">🚨 Notdienst</Badge>}
-        {offer.requiresEco && <Badge tone="green">🌿 Eco</Badge>}
-        {offer.requiresRki && <Badge tone="amber">✚ RKI</Badge>}
-        {offer.requiresHeightCert && <Badge tone="amber">Höhenschein</Badge>}
-        {offer.maxNoiseDb !== undefined && <Badge tone="amber">≤ {offer.maxNoiseDb} dB</Badge>}
-        {pub && <Badge tone="sky">🏛 Ausschreibung · 3 Runden</Badge>}
+        {pub && <Badge tone="sky" title="Öffentliche Ausschreibung: 3 Bieterrunden gegen Konkurrenten. Bewertet werden Preis, Qualität und Umwelt; Dumpingpreise unter 78 % Marktpreis scheiden aus.">🏛 Ausschreibung · 3 Runden</Badge>}
         {offer.hotFrom && <Badge tone="amber" title={`Frei geworden bei ${offer.hotFrom} – weniger Konkurrenz (Zuschlag-Chance +12 %)`}>🔥 heiß · frei von {offer.hotFrom}</Badge>}
         {relevantCerts(offer).map((c) => <Badge key={c} tone={hasCert(emp, c) ? 'green' : 'slate'} title={hasCert(emp, c) ? 'Zugewiesene Person hat das Zertifikat' : 'Hilft bei diesem Auftrag – Kurs im Tab Weiterbildung'}>{CERT_LABEL[c].icon} {CERT_LABEL[c].label}{hasCert(emp, c) ? ' ✓' : ''}</Badge>)}
-        {sub && <Badge tone="violet">Konzern-Subauftrag · Festpreis</Badge>}
-        <Badge>{offer.areaM2} m²</Badge><Badge>{SHIFT_LABEL[offer.requiredShift]}</Badge>
-        <Badge>{offer.frequencyPerWeek === 0 ? 'einmalig' : `${offer.frequencyPerWeek}×/Woche (${wd})`}</Badge>
-        <Badge title="Anfahrt vom Firmensitz">🚗 {travel} min</Badge><Badge title="Zahlungsziel des Kunden">💳 {offer.paymentTermDays} T</Badge>
-        <Badge tone={offer.expiresInDays <= 2 ? 'amber' : 'slate'}>⏳ noch {offer.expiresInDays} T</Badge>
+        {sub && <Badge tone="violet" title="Ein größerer Betrieb gibt dir einen Teil seines Auftrags zum festen Stundensatz weiter – kein Verhandeln, dafür sichere Auslastung.">Konzern-Subauftrag · Festpreis</Badge>}
+        <Badge title="Zu reinigende Fläche. Mehr Fläche = mehr Stunden, mehr Chemie und mehr Umsatz pro Einsatz.">{offer.areaM2} m²</Badge>
+        <Badge title="Vertragsrhythmus: wie oft pro Woche (und an welchen Tagen) gereinigt wird. „einmalig“ = ein einziger Einsatz.">{offer.frequencyPerWeek === 0 ? 'einmalig' : `${offer.frequencyPerWeek}×/Woche (${wd})`}</Badge>
+        <Badge title="Anfahrtszeit mit dem Auto vom Firmensitz. Sie wird als Fahrtlohn bezahlt und kostet Kraftstoff – weite Wege schmälern den Gewinn.">🚗 {travel} min</Badge><Badge title="Zahlungsziel: So viele Tage nach der Rechnung zahlt der Kunde. Lange Ziele binden Liquidität.">💳 {offer.paymentTermDays} T</Badge>
+        <Badge tone={offer.expiresInDays <= 2 ? 'amber' : 'slate'} title="Angebotsfrist: So lange wartet der Kunde auf deine Antwort. Danach geht der Auftrag an die Konkurrenz.">⏳ noch {offer.expiresInDays} T</Badge>
       </div>
 
       {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <button className="mt-2 mr-3 text-xs text-sky-400 underline-offset-2 hover:underline" data-testid={`offer-who-${offer.id}`} onClick={() => goStaff(`o:${offer.id}`)}>👥 Wer passt dafür?</button>}
+      {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <span className="mt-1 block text-[0.6875rem] text-slate-500">Nur eine Vorschau der passenden Kandidaten – zugewiesen wird erst nach der Vertragsunterschrift (Kunden → Mitarbeiter zuweisen).</span>}
       <button className="mt-2 text-xs text-sky-400 underline-offset-2 hover:underline sm:hidden" onClick={() => setOpen((o) => !o)}>{open ? 'Angebot einklappen ▲' : 'Angebot konfigurieren ▼'}</button>
       <div className={`${open ? 'block' : 'hidden'} sm:block`}>
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -259,7 +255,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
     && (cf === 'ALL' || (cf === 'RISK' && (c.satisfaction < 60 || c.clientLoyalty < 40)) || (cf === 'OPEN' && !c.subcontractedToPartner && !s.employees.some((e) => e.id === c.assignedEmployeeId)) || (cf === 'VIP' && c.customerStatus !== 'NEUKUNDE')));
   return (
     <div className="space-y-4">
-      <PageHeader title={part === 'offers' ? '📣 Angebote & Ausschreibungen' : '📋 Verträge & Schicht'} hint={part === 'offers' ? 'Hier nimmst du Kundenanfragen an. Wähle eine Anfrage, weise jemanden zu und gib ein Angebot ab.' : 'Laufende Verträge, Schicht-Steuerung, Raum-Reihenfolge und Live-Umplanung.'}>So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
+      <PageHeader title={part === 'offers' ? '📣 Angebote & Ausschreibungen' : '📋 Verträge & Tagesablauf'} hint={part === 'offers' ? 'Hier nimmst du Kundenanfragen an. Wähle eine Anfrage, weise jemanden zu und gib ein Angebot ab.' : 'Laufende Verträge, Schicht-Steuerung, Raum-Reihenfolge und Live-Umplanung.'}>So gehst du vor: 1) Anfrage wählen, 2) Mitarbeiter, Mittel und Preis festlegen – die Kacheln zeigen Marge, Zeit, Chemie und Chancen, 3) abgeben.</PageHeader>
       {part === 'contracts' && !s.gameOver && <ShiftLiveCard />}
       {part === 'offers' && <TenderPanel />}
       {part === 'offers' && counterRes && (
@@ -302,7 +298,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
             return (
               <div key={c.id} className="subcard p-2.5 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{c.offer.title}</span><span className="text-slate-300">{c.agreedHourlyRateNet.toFixed(2)} €/h</span></div>
-                <div className="mt-0.5 text-xs text-slate-400">{SERVICES[c.offer.serviceType].label} · {SHIFT_LABEL[c.offer.requiredShift]} · {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'} · {who ?? <span className="text-rose-400">kein Mitarbeiter!</span>}</div>
+                <div className="mt-0.5 text-xs text-slate-400">{SERVICES[c.offer.serviceType].label} · {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'} · {who ?? <span className="text-rose-400">kein Mitarbeiter!</span>}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge tone={pct(c.satisfaction, 70, 50)} title="Zufriedenheit des Kunden">😊 {c.satisfaction}%</Badge><StatusBadge status={c.customerStatus} /><PackageBadge id={c.pricingPackage} /><SiteChips offer={c.offer} />
                   {!who && <Badge tone="red">⚠ besetzen</Badge>}

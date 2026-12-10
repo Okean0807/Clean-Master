@@ -1,3 +1,4 @@
+import { QUALS, qualOf } from '../engine/qualification';
 import { BossPanel } from './ModeCard';
 import { PeerCard, RetroCard } from './Dynamics';
 import { STYLE_INFO } from '../engine/style';
@@ -41,6 +42,13 @@ export default function FirmaView() {
           {edit ? <FaceEditor name={name} face={s.founderFace} onChange={s.setFounderFace} /> : (
             <div className="flex items-center gap-3"><Avatar name={name} face={face} neutral size={72} age={34} /><div><div className="text-lg font-semibold">{name}</div><div className="text-sm text-slate-400">Inhaber · {setup?.companyName}</div><div className="mt-1 flex flex-wrap gap-1"><Badge tone="sky">⭐ Ruf {Math.round(s.reputation)} %</Badge><Badge>{s.contracts.length} Verträge</Badge><Badge>{staff.length} Personen</Badge></div></div></div>
           )}
+          {setup && !edit && (() => { const q = QUALS[qualOf(setup)]; const fe = s.employees.find((e) => e.id === 'founder'); return (
+            <div className="mt-2 rounded-lg bg-slate-950/60 p-2 text-xs ring-1 ring-slate-800" data-testid="founder-qual">
+              <b className="text-slate-100">{q.icon} Qualifikation: {q.label}</b>
+              <div className="mt-1 flex flex-wrap gap-1">{(fe?.certificates ?? q.certs).map((c) => <Badge key={c} tone="green" title={`Zertifikat ${c}: schaltet passende Aufträge frei und stärkt Gebote.`}>{c}</Badge>)}{q.repDelta !== 0 && <Badge tone={q.repDelta > 0 ? 'green' : 'amber'} title="Start-Ruf gegenüber dem Normalwert.">Start-Ruf {q.repDelta > 0 ? '+' : ''}{q.repDelta}</Badge>}{q.statBonus > 0 && <Badge tone="sky" title="Alle Basiswerte des Gründers zu Beginn.">Werte +{q.statBonus}</Badge>}</div>
+              <ul className="mt-1 space-y-0.5">{q.pros.map((x) => <li key={x} className="text-emerald-300">＋ {x}</li>)}{q.cons.map((x) => <li key={x} className="text-rose-300">－ {x}</li>)}</ul>
+              {qualOf(setup) === 'OHNE' && <p className="mt-1 text-slate-400">Tipp: Kurse im Bereich Mitarbeiter → Weiterbildung holen Zertifikate nach.</p>}
+            </div>); })()}
           {s.employees.find((e) => e.id === 'founder') && !edit && <SkillPanel emp={s.employees.find((e) => e.id === 'founder')!} />}
         </Card>
         {!s.boss && <Card title="🏠 Gründer-Privatleben" subtitle="Mehr Entnahme = weniger Stress, aber weniger Kasse.">

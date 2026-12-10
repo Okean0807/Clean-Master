@@ -489,6 +489,8 @@ export interface FounderSetup {
   companyName: string;
   founderName: string;
   hasAusbildung: boolean;
+  /** v1.31: Start-Qualifikation (Meister/Geselle/ohne Ausbildung); fehlt in alten Ständen → aus hasAusbildung. */
+  qualification?: 'MEISTER' | 'GESELLE' | 'OHNE';
   hasExperience: boolean;
   capitalTier: 'SPARER' | 'MITTELWEG' | 'KREDIT';
   germanLevel: 'B2_C1' | 'A2_B1';

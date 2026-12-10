@@ -234,4 +234,20 @@ export function reassignContract(s: GameData, contractId: string, empId: string)
   const old = s.employees.find((x) => x.id === c.assignedEmployeeId); c.assignedEmployeeId = empId;
   return { ok: true, message: `${c.offer.clientName}: ${e.name} übernimmt${old ? ` von ${old.name}` : ''}. Tour und Gepäck in der Planung prüfen.` };
 }
+/** v1.31: Trockenlauf – warum darf `empId` den Vertrag NICHT übernehmen? (null = ok) */
+export function assignError(s: GameData, contractId: string, empId: string): string | null {
+  const c = s.contracts.find((x) => x.id === contractId); const e = s.employees.find((x) => x.id === empId);
+  if (!c || !e) return 'Vertrag oder Person nicht gefunden.';
+  if (c.assignedEmployeeId === empId) return 'Bereits eingeteilt.';
+  if ((s.training ?? []).some((t) => t.empId === empId && t.endDay >= s.day)) return 'In Weiterbildung.';
+  const s2 = { ...s, contracts: s.contracts.filter((x) => x.id !== contractId) } as GameData;
+  return validateAssignment(s2, c.offer, { employeeId: empId, machineId: c.assignedMachineId, brandId: c.selectedBrand, pricingPackage: c.pricingPackage, scheduledDays: c.scheduledDays });
+}
+/** v1.31: Person vom Vertrag nehmen (Vertrag bleibt, wird als „nicht besetzt“ markiert). */
+export function unassignContract(s: GameData, contractId: string): { ok: boolean; message: string } {
+  const c = s.contracts.find((x) => x.id === contractId); if (!c) return { ok: false, message: 'Vertrag nicht gefunden.' };
+  if (!c.assignedEmployeeId) return { ok: false, message: 'Niemand ist zugewiesen.' };
+  const old = s.employees.find((x) => x.id === c.assignedEmployeeId); c.assignedEmployeeId = '';
+  return { ok: true, message: `${old?.name ?? 'Person'} ist nicht mehr bei „${c.offer.title}“ eingeteilt – bitte neu besetzen, sonst fällt der Einsatz aus.` };
+}
 export type { SkillId };

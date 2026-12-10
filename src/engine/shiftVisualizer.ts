@@ -8,7 +8,7 @@ import { needsPsa } from './loadout';
 import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
-import { baseQuality, traitMod, travelMinutes, visitBudgetHours, visitHours, visitInputs, weekday } from './simulation';
+import { SHIFTS, baseQuality, traitMod, travelMinutes, visitBudgetHours, visitHours, visitInputs, weekday } from './simulation';
 import { hoursFactor } from './gear';
 import { seasonFx } from './season';
 import { skillFx } from './skills';
@@ -89,4 +89,6 @@ export function buildShiftPreview(s: GameData, c: ActiveContract): LiveShiftPrev
 }
 
 export const buildShiftPreviews = (s: GameData): LiveShiftPreview[] => contractsInCurrentShift(s).map((c) => buildShiftPreview(s, c));
+/** v1.31: Vorschau für den ganzen restlichen Tag (alle noch offenen internen Slots nacheinander). */
+export const buildDayPreviews = (s: GameData): LiveShiftPreview[] => SHIFTS.slice(SHIFTS.indexOf(s.shift)).flatMap((sh) => buildShiftPreviews(sh === s.shift ? s : { ...s, shift: sh }));
 export const roomMinutes = (r: ObjectRoom): number => r.minutes ?? 5;

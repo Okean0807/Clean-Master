@@ -19,7 +19,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
   return (
     <Card title={<span className="flex flex-wrap items-center gap-1.5">{c.icon} {c.label}<Badge tone="violet">{c.days} Tag{c.days > 1 ? 'e' : ''}</Badge><Badge tone="slate">{eur(c.cost)}</Badge></span>} subtitle={c.teaser} tone={has ? 'green' : undefined}>
       <ul className="mb-2 space-y-0.5 text-xs text-slate-300">{c.effects.map((e) => <li key={e}>✓ {e}</li>)}</ul>
-      <div className="mb-2 text-[0.6875rem] text-slate-500">Dazu bezahlte Kursstunden: {c.days * TRAIN_HOURS_PER_DAY} h · Die Person fällt an den Kurstagen in allen Schichten aus.</div>
+      <div className="mb-2 text-[0.6875rem] text-slate-500">Dazu bezahlte Kursstunden: {c.days * TRAIN_HOURS_PER_DAY} h · Die Person fällt an den Kurstagen aus.</div>
       {has ? <Badge tone="green">✓ {emp?.name.split(' ')[0]} hat das Zertifikat</Badge> : (
         <>
           <label className="label">Start<Hint title="Startzeit" text="Der Vorschlag wählt den Tag mit den wenigsten Einsatz-Kollisionen. Mit „später“ verschiebst du ihn." /></label>

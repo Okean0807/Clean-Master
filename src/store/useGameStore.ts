@@ -2,7 +2,7 @@ import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useMemo } from 'react';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
 import { runStaffOp, bookCourseChecked, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
-import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
+import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, unassignContract as unassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
 import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupply, cancelSupply, resolveRecall as resolveRecallEngine, type RecallChoice } from '../engine/gear';
@@ -52,6 +52,7 @@ import { markRead, resolveMessage } from '../engine/comms';
 import { bookCourse, cancelCourse, type CourseId } from '../engine/training';
 import { requestAid } from '../engine/world';
 import { useSettingsStore } from './useSettingsStore';
+import { QUALS, qualOf } from '../engine/qualification';
 import { advanceShift, buildNeeds, firmSubCut, SHIFTS, chemLitersNeeded } from '../engine/simulation';
 import { planTour } from '../engine/routing';
 import { shiftGear } from '../engine/guide';
@@ -101,6 +102,8 @@ interface GameActions {
   acquireFirm: (id: string) => ActionResult;
   resetGame: () => void;
   advanceShifts: (n: number) => void;
+  /** v1.31: der Spieler-Schritt – ganze Tage (intern laufen alle Einsatz-Slots des Tages nacheinander). */
+  advanceDays: (n: number) => void;
   resolveEvent: (eventId: string, optionId: string) => ActionResult;
   resolveMessage: (id: string, actionId: string) => ActionResult;
   markCommsRead: () => void;
@@ -159,6 +162,7 @@ interface GameActions {
   payBonus: (id: string, amount: number) => ActionResult;
   assignMentor: (id: string, mentorId: string | null) => ActionResult;
   reassignContract: (contractId: string, empId: string) => ActionResult;
+  unassignContract: (contractId: string) => ActionResult;
   cancelFraudInsurance: () => ActionResult;
   createCrew: (name: string) => ActionResult;
   deleteCrew: (id: string) => void;
@@ -194,7 +198,7 @@ export const useGameStore = create<GameStore>()(
         const tier = CAPITAL_TIERS[setup.capitalTier];
         const sc = SCENARIOS[setup.scenarioId];
         const base = initialData();
-        const founder = founderAsEmployee(setup.founderName, setup.hasAusbildung, setup.hasExperience, setup.germanLevel === 'B2_C1');
+        const founder = founderAsEmployee(setup.founderName, setup.hasAusbildung, setup.hasExperience, setup.germanLevel === 'B2_C1', qualOf(setup));
         const upgrades = (setup.hqUpgrades ?? []) as HqUpgradeId[];
         const transport = setup.transport ?? 'PRIVAT_KOMBI';
         const used = CAR_DEALER_OFFERS[0];
@@ -212,7 +216,7 @@ export const useGameStore = create<GameStore>()(
           hq: { hqDistrictId: setup.hqDistrictId, premiseType: setup.hqPremiseType, installedUpgrades: upgrades },
           cash: startingCash({ ...setup, transport, hqUpgrades: upgrades }),
           debt: sc.cashOverride ? 0 : tier.debt,
-          reputation: sc.reputation,
+          reputation: clamp(sc.reputation + QUALS[qualOf(setup)].repDelta, 0, 100),
           employees: [founder],
           chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((ph) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: ph, litersRemaining: CHEM_STARTER_LITERS })),
           fleet, invoices, founderFace: setup.face ? normalizeFace(setup.face, setup.founderName, 34) : null,
@@ -260,6 +264,18 @@ export const useGameStore = create<GameStore>()(
           if (n > 1 && (s.events.length > before.ev || s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || newLogs(s.log, before.logTop).some((l) => l.type === 'DANGER'))) break;
         }
         if (done) s = { ...s, summary: summarize(start, s, done) }; // v1.26: Bilanz des Vorlaufs
+        set(s);
+      },
+      advanceDays: (n) => {
+        let s = { ...(get() as GameData), guidance: useSettingsStore.getState().guidance };
+        const start = s; let done = 0;
+        for (let i = 0; i < n && !s.gameOver; i++) {
+          const before = { ev: s.events.length, poach: s.poaching.length, zus: s.zusatz.length, logTop: s.log.length ? logKey(s.log[0]) : null, won: !!s.victory };
+          let guard = 0;
+          do { s = advanceShift(s); done += 1; guard += 1; } while (!s.gameOver && s.shift !== 'FRUEH' && guard < SHIFTS.length + 1); // bis der Tag gewechselt hat (auch aus alten Ständen mitten im Tag)
+          if (n > 1 && (s.events.length > before.ev || s.poaching.length > before.poach || s.zusatz.length > before.zus || (!before.won && !!s.victory) || newLogs(s.log, before.logTop).some((l) => l.type === 'DANGER'))) break;
+        }
+        if (done) s = { ...s, summary: summarize(start, s, done) };
         set(s);
       },
 
@@ -556,6 +572,7 @@ export const useGameStore = create<GameStore>()(
       staffOp: (op, ...args) => { const d = cloneData(get() as GameData); const res = runStaffOp(d, op, ...args); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       talkToStaff: (id, topic) => { const d = cloneData(get() as GameData); const res = talkEngine(d, id, topic); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       payBonus: (id, amount) => { const d = cloneData(get() as GameData); const res = bonusEngine(d, id, amount); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      unassignContract: (contractId) => { const d = cloneData(get() as GameData); const res = unassignEngine(d, contractId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       reassignContract: (contractId, empId) => { const d = cloneData(get() as GameData); const res = reassignEngine(d, contractId, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       assignMentor: (id, mentorId) => { const d = cloneData(get() as GameData); const res = assignEngine(d, id, mentorId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setStaffRole: (id, role) => { const d = cloneData(get() as GameData); const res = changeRoleEngine(d, id, role); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
@@ -678,13 +695,13 @@ export const useGameStore = create<GameStore>()(
         if (s.founder.stressLevel < 5) return fail('Du bist entspannt genug.');
         // Ein Tag Auszeit = 3 Schichten ohne Gründer-Einsatz (Simulation läuft weiter)
         set({ founder: { ...s.founder, stressLevel: clamp(s.founder.stressLevel - 15, 0, 100), familyHappiness: clamp(s.founder.familyHappiness + 5, 0, 100) } });
-        get().advanceShifts(SHIFTS.length);
+        get().advanceDays(1);
         return ok('Auszeit genommen: Stress −15 %.');
       },
     }),
     {
       name: 'clean-master-save-v0.9',
-      version: 30,
+      version: 31,
       // v1.29: der Autosave von zustand läuft durch dieselbe Migration wie Slots/Import (Sanitizer, keine Nachzahlung von Zielen).
       migrate: (persisted) => persisted as GameStore,
       merge: (persisted, current) => { const p = persisted as Partial<GameStore> | undefined; return p && p.setup ? ({ ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore) : ({ ...current, ...(p ?? {}) }); },

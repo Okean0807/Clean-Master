@@ -130,6 +130,9 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     for (const c of d.contracts) { c.satisfaction = Math.min(100, Math.max(0, fin(c.satisfaction, 70))); c.clientLoyalty = Math.min(100, Math.max(0, fin(c.clientLoyalty, 50))); if (c.torch !== undefined) { const tt = c.torch as Partial<NonNullable<typeof c.torch>>; c.torch = tt && typeof tt === 'object' ? { pass: Math.max(0, Math.floor(fin(tt.pass, 0))), fail: Math.max(0, Math.floor(fin(tt.fail, 0))), lastDay: fin(tt.lastDay, -99) } : undefined; } }
   }
   d.history = d.history ?? [];
+  // v1.31: Qualifikation (alte Stände: aus hasAusbildung); Spielschritt = Tag → ein Stand mitten im Tag bleibt gültig (advanceDays beendet den Tag), ungültige Slots werden auf Tagesbeginn gesetzt
+  if (d.setup && !d.setup.qualification) d.setup = { ...d.setup, qualification: d.setup.hasAusbildung === false ? 'OHNE' : 'GESELLE' };
+  if (!['FRUEH', 'TAG', 'SPAET'].includes(d.shift)) d.shift = 'FRUEH';
   return d;
 }
 

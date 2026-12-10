@@ -1,7 +1,6 @@
 import { VehSlotsInfo } from './VehGearPanel';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { SHIFT_LABEL } from '../engine/simulation';
 import { shiftGear, stageOf, type StopGear } from '../engine/guide';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
@@ -80,13 +79,13 @@ function Holder({ id, title, sub, cap, kind, vehicle, missing = 0 }: { id: strin
   );
 }
 
-/** Schicht-Check: pro Stopp Szene, Person, benötigte Teile – Fehlendes rot gestrichelt mit „Doch einpacken“. */
+/** Tages-Check: pro Stopp Szene, Person, benötigte Teile – Fehlendes rot gestrichelt mit „Doch einpacken“. */
 function ShiftCheck() {
   const s = useGameStore();
   const stage = stageOf(s.day, useSettingsStore((x) => x.guidance));
   const gears = shiftGear(s);
   const [msg, setMsg] = useState('');
-  if (!gears.length) return <Empty icon="🧳">In der nächsten Schicht ({SHIFT_LABEL[s.shift]}) steht kein Einsatz an.</Empty>;
+  if (!gears.length) return <Empty icon="🧳">Am nächsten Tag steht kein Einsatz an.</Empty>;
   const manual = s.packMode === 'MANUAL';
   const totalMissing = gears.reduce((a, g) => a + g.missing.length, 0);
   const addMissing = (g: StopGear, it: LoadItem) => {
@@ -144,7 +143,7 @@ export default function LoadoutPanel() {
         </div>)}
         {msg && <div role="status" className="mt-2 text-xs text-emerald-300">{msg}</div>}
       </Card>
-      <Card title="✅ Schicht-Check" subtitle={`Nächste Schicht: ${SHIFT_LABEL[s.shift]} (Tag ${s.day + 1})`}><ShiftCheck /></Card>
+      <Card title="✅ Tages-Check" subtitle={`Nächster Tag: Tag ${s.day + 1}`}><ShiftCheck /></Card>
       <Card title="🚐 Fahrzeuge" subtitle="Laderaum (Slots) und Nutzlast nach Fahrzeugklasse.">
         {s.fleet.length === 0 ? <Empty icon="🚶">Kein Fahrzeug – nur Rucksack. Schwere Geräte bleiben zu Hause. Kauf im Fuhrpark-Tab.</Empty> : (
           <div className="grid gap-2 lg:grid-cols-2">{s.fleet.map((v) => { const cap = VEHICLE_CAP[v.vehicleClass]; return (

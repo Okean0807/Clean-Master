@@ -14,6 +14,7 @@ import type { GameData } from '../types/state';
 import { NEGATIVE_TRAITS } from '../engine/applicantGenerator';
 import { bossLeft } from '../engine/hardcore';
 import { CAREER, ROLE_INFO, ROLE_LIST, raiseDue, roleReqs, wageGap } from '../engine/career';
+import { AssignedJobs } from './AssignPicker';
 import { HUB, TALK_INFO, assignCheck, bonusCheck, canMentor, fitFor, hubTasks, maxMentees, menteesOf, moodText, raisePreview, rankFor, recommend, relationsOf, talkCheck, type Fit, type TalkTopic } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
 import { absenceOf } from '../engine/staffOps';
@@ -35,6 +36,7 @@ function Actions({ emp }: { emp: Employee }) {
   return (
     <div className="mt-3 space-y-3 border-t border-slate-800 pt-3 text-xs" data-testid={`actions-${emp.id}`}>
       <p className="text-slate-300">Stimmung: {first} ist {moodText(emp)}.{absenceOf(s, emp) ? ' (gerade abwesend)' : ''}{emp.leavesDay !== undefined ? ` Endet am Tag ${emp.leavesDay + 1}.` : ''}</p>
+      {crew && <AssignedJobs empId={emp.id} />}
       {crew && <div className="flex flex-wrap gap-1" role="tablist" aria-label="Bereiche">{TABS.map((x) => <button key={x.id} role="tab" aria-selected={tab === x.id} data-testid={`tab-${x.id}`} onClick={() => setTab(x.id)} className={`rounded-full px-2.5 py-1 ring-1 ${tab === x.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{x.label}</button>)}</div>}
       {crew && tab === 'talk' && <section aria-label="Gespräch">
         <b className="text-slate-100">💬 Sprechen</b>
@@ -153,8 +155,8 @@ export default function MitarbeiterView() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5"><b className="truncate text-slate-100">{e.name}</b>{e.role && <Badge tone="amber">{ROLE_INFO[e.role].icon}</Badge>}<Badge tone="slate">{e.employmentType === 'VORARBEITER' ? 'Vorarbeiter' : e.employmentType === 'MINIJOB' ? 'Minijob' : e.employmentType === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}</Badge>{workingNow(s, e.id) && <Badge tone="sky">im Einsatz</Badge>}{f && <Badge tone={FIT_TONE[f.level]} title="Eignung für die gewählte Aufgabe">{f.level === 'BLOCKIERT' ? '⛔ nicht möglich' : `Eignung ${f.score} %`}</Badge>}{mine && <Badge tone="green">📌 eingeteilt</Badge>}{absenceOf(s, e) && <Badge tone="amber">abwesend</Badge>}{e.leavesDay !== undefined && <Badge tone="red">endet Tag {e.leavesDay + 1}</Badge>}{e.leaveWish && <Badge tone="amber">🏖 Urlaubswunsch</Badge>}{e.discipline?.some((d) => d.kind === 'ABMAHNUNG' && d.valid) && <Badge tone="red">Abmahnung</Badge>}</div>
                   <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-400">
-                    <Bar value={100 - e.exhaustion} tone={e.exhaustion >= 70 ? 'rose' : e.exhaustion >= 45 ? 'amber' : 'emerald'} label="Frische" right={`${Math.round(100 - e.exhaustion)} %`} />
-                    <Bar value={e.morale} tone={e.morale < 40 ? 'rose' : 'sky'} label="Moral" right={`${Math.round(e.morale)} %`} />
+                    <Bar value={100 - e.exhaustion} tone={e.exhaustion >= 70 ? 'rose' : e.exhaustion >= 45 ? 'amber' : 'emerald'} label="Frische" tip="Gegenstück zur Erschöpfung: Je niedriger, desto langsamer und fehleranfälliger arbeitet die Person. Ruhetage und Gespräche erholen." right={`${Math.round(100 - e.exhaustion)} %`} />
+                    <Bar value={e.morale} tone={e.morale < 40 ? 'rose' : 'sky'} label="Moral" tip="Stimmung der Person. Niedrige Moral senkt Qualität und Treue und führt zu Kündigungen. Lob, Prämien und faire Einteilung heben sie." right={`${Math.round(e.morale)} %`} />
                   </div>
                 </div>
               </div>

@@ -22,6 +22,7 @@ import type { GameData } from '../types/state';
 import { CHEMICAL_CATALOG, CHEM_STARTER_LITERS, COMPETITORS, MACHINE_CATALOG, marketRate, recommendedPh } from '../data/catalog';
 import { generateCity } from './cityGenerator';
 import { defaultScheduleDays, generateOffer } from './jobGenerator';
+import { QUALS, qualOf } from './qualification';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
 import { advanceShift, chemLitersNeeded, estimateHours } from './simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, DUMPING_FLOOR, isPublicTender, makeContract, startTender } from './tenderEngine';
@@ -55,7 +56,7 @@ import { runStaffOp, removeEmployee, staffOpsTick, evidence, abmahnungen, termin
 import { absentOf } from './absence';
 import { xpMult } from './skills';
 import { BOSS_START, BOSS_COMPANIES, bossChief } from './hardcore';
-import { fitFor, rankFor, recommend, hubTasks, talkTo, giveBonus, bonusCheck, raisePreview, assignMentor, relationsOf, menteesOf, maxMentees, cleanMentors, reassignContract, HUB } from './staffHub';
+import { fitFor, rankFor, recommend, hubTasks, talkTo, giveBonus, bonusCheck, raisePreview, assignMentor, relationsOf, menteesOf, maxMentees, cleanMentors, reassignContract, assignError, unassignContract, HUB } from './staffHub';
 import { skillsWeekly, SKILLS, LEVEL_XP, ceilXp, levelOf, realization, isSpec, gainXp, awardVisitXp, skillFx, skillTender, founderBidBonus, complaintFactor, skillsOfApplicant, skillPremium } from './skills';
 import { CAREER, ROLE_INFO, careerTick, giveRaise, changeRole, roleReqs, raiseDue, wageGap } from './career';
 import { answerFraud, trainFraud, fraudTick, initialFraud, checkAccuracy, checkFee, FRAUD, buyInsurance, cancelInsurance } from './fraud';
@@ -2501,7 +2502,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   }
   // 5) Migration 1.30
   {
-    assert(SAVE_VERSION === '1.30', 'SAVE_VERSION 1.30');
+    assert(SAVE_VERSION === '1.31' || SAVE_VERSION === '1.30', 'SAVE_VERSION ≥ 1.30');
     const o = JSON.parse(JSON.stringify(mkMode('OBJEKTLEITER'))) as Record<string, unknown>; delete o.areaSpent; delete o.monthOne; delete o.monthCapex; delete o.monthStartCash; o.monthSupplies = 700; (o.lastReport as unknown) = { month: 1, lines: [], profit: 0, cashAfter: 4321 };
     const m = migrateData(o as never); assert(m.areaSpent === 700 && m.monthCapex === 0 && Object.keys(m.monthOne ?? {}).length === 0 && m.monthStartCash === 4321, 'Migration: Objektleiter-Zähler aus monthSupplies, Monatsstart aus letztem Bericht');
     const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete f.areaSpent; f.monthSupplies = 300; assert(migrateData(f as never).areaSpent === 0, 'Migration: freies Spiel ohne Bereichszähler');
@@ -2509,6 +2510,39 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
     const nan = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; nan.areaSpent = Number.NaN; nan.monthCapex = Number.POSITIVE_INFINITY; const mn = migrateData(nan as never); assert(Number.isFinite(mn.areaSpent) && Number.isFinite(mn.monthCapex), 'Migration: NaN/Infinity in neuen Zählern bereinigt');
   }
   ok('v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs, Fristlos §626/§102, Migration');
+  // ---- v1.31: Tages-Schritt, Zuweisung, Qualifikation ----
+  {
+    assert(SAVE_VERSION === '1.31', 'SAVE_VERSION 1.31');
+    const base = freshState(); const ds = base.setup!.districts; const emps = base.employees.filter((e) => e.id !== 'founder');
+    const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(900 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 });
+    const mkC = (st: GameData, i: number, shift: 'FRUEH' | 'TAG' | 'SPAET', e: Employee) => makeContract(st, mkO(i, shift) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 });
+    const mk = (): GameData => { const x = JSON.parse(JSON.stringify(base)) as GameData; x.contracts = [mkC(x, 1, 'FRUEH', x.employees.filter((e) => e.id !== 'founder')[0]), mkC(x, 2, 'TAG', x.employees.filter((e) => e.id !== 'founder')[1]), mkC(x, 3, 'SPAET', x.employees.filter((e) => e.id !== 'founder')[2])]; return x; };
+    // 1) Tages-Schritt: genau ein Tag, alle Einsätze laufen, Journal = Kasse
+    { const x = mk(); const cash0 = x.cash; const l0 = x.ledger.length; useGameStore.setState({ ...x }); useGameStore.getState().advanceDays(1); const y = useGameStore.getState() as unknown as GameData;
+      assert(y.day === 1 && y.shift === 'FRUEH', 'advanceDays(1): Tag + 1, wieder Tagesbeginn');
+      assert(y.shiftResults.length >= 1 || y.ledger.length > l0, 'Einsätze des Tages sind gelaufen'); const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0);
+      assert(Math.abs((y.cash - cash0) - sum) < 0.02 || y.ledger.length >= 1500, 'Journal = Kassenänderung beim Tages-Schritt'); assert(y.summary && y.summary.toDay > y.summary.fromDay, 'Tagesbilanz vorhanden'); }
+    // 2) Alter Stand mitten im Tag (TAG) → ein Klick beendet den Tag, nichts geht verloren
+    { const x = mk(); x.shift = 'TAG'; useGameStore.setState({ ...x }); useGameStore.getState().advanceDays(1); const y = useGameStore.getState() as unknown as GameData; assert(y.day === 1 && y.shift === 'FRUEH' && y.contracts.length === 3, 'Stand mitten im Tag: Tag beendet, Verträge erhalten'); }
+    // 3) Mehrere Tage, keine NaN
+    { const x = mk(); useGameStore.setState({ ...x }); useGameStore.getState().advanceDays(5); const y = useGameStore.getState() as unknown as GameData; assert(y.day >= 1 && y.day <= 5 && Number.isFinite(y.cash) && y.shift === 'FRUEH', 'advanceDays(5): Tage gezählt, Kasse endlich'); }
+    // 4) Zuweisung: Trockenlauf, Lösen, Neu zuweisen
+    { const x = mk(); const c = x.contracts[0]; const o = x.employees.find((e) => e.id !== 'founder' && e.id !== c.assignedEmployeeId)!;
+      assert(assignError(x, c.id, c.assignedEmployeeId) === 'Bereits eingeteilt.', 'assignError: bereits eingeteilt'); assert(assignError(x, 'nope', o.id) !== null, 'assignError: unbekannter Vertrag');
+      assert(unassignContract(x, c.id).ok && c.assignedEmployeeId === '' && !unassignContract(x, c.id).ok, 'Lösen: einmal möglich'); assert(x.contracts.length === 3, 'Vertrag bleibt erhalten');
+      const e0 = assignError(x, c.id, o.id); if (e0 === null) { assert(reassignContract(x, c.id, o.id).ok && c.assignedEmployeeId === o.id, 'Neu zuweisen nach dem Lösen'); }
+      const mj = x.employees.find((e) => e.id !== 'founder')!; mj.employmentType = 'MINIJOB'; mj.monthlyEarningsGross = 600; const c2 = x.contracts[1]; c2.assignedEmployeeId = ''; assert(assignError(x, c2.id, mj.id) !== null, 'Minijob-Grenze 603 € blockiert die Zuweisung'); }
+    // 5) Unbesetzter Vertrag: Einsatz fällt aus, kein Absturz
+    { const x = mk(); x.contracts.forEach((c) => { c.assignedEmployeeId = ''; }); useGameStore.setState({ ...x }); useGameStore.getState().advanceDays(2); const y = useGameStore.getState() as unknown as GameData; assert(y.day === 2 && Number.isFinite(y.cash), 'Ohne Zuweisung läuft das Spiel weiter'); }
+    // 6) Qualifikation
+    { const m = founderAsEmployee('M', true, false, true, 'MEISTER'); const g = founderAsEmployee('G', true, false, true, 'GESELLE'); const o = founderAsEmployee('O', false, false, true, 'OHNE');
+      assert(m.certificates.includes('RKI') && m.certificates.includes('CHEMIE') && !g.certificates.includes('RKI') && !o.certificates.includes('GRUNDREINIGUNG'), 'Qualifikation: Zertifikate');
+      assert(m.stats.sorgfalt > g.stats.sorgfalt && g.stats.chemieKompetenz > o.stats.chemieKompetenz, 'Qualifikation: Werte Meister > Geselle > ohne');
+      assert(QUALS.MEISTER.repDelta > QUALS.GESELLE.repDelta && QUALS.OHNE.repDelta < 0, 'Qualifikation: Start-Ruf');
+      assert(qualOf({ hasAusbildung: false }) === 'OHNE' && qualOf({ hasAusbildung: true }) === 'GESELLE' && qualOf({ qualification: 'MEISTER' }) === 'MEISTER', 'qualOf: Standard aus hasAusbildung');
+      const f = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; (f.setup as Record<string, unknown>).hasAusbildung = false; delete (f.setup as Record<string, unknown>).qualification; assert(migrateData(f as never).setup!.qualification === 'OHNE', 'Migration: Qualifikation aus hasAusbildung'); }
+  }
+  ok('v1.31: Tages-Schritt, Zuweisung (Trockenlauf/Lösen), Qualifikation, Migration');
 }
 }
 

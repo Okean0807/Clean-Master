@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
-import { SHIFT_LABEL, SHIFTS, DAYS_PER_MONTH } from '../engine/simulation';
+import { SHIFTS, DAYS_PER_MONTH } from '../engine/simulation';
 import { SERVICES } from '../data/catalog';
 import { MINIJOB_LIMIT } from '../engine/tenderEngine';
 import { conflicts, districtLayout, tourCompare, weekGrid } from '../engine/routing';
@@ -15,7 +15,7 @@ import { planSubsFor, stageOf } from '../engine/guide';
 import BueroView from './BueroView';
 
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const SHIFT_ICON: Record<ShiftType, string> = { FRUEH: '🌅', TAG: '☀️', SPAET: '🌆' };
+const TOUR_NO: Record<ShiftType, string> = { FRUEH: 'Tour 1', TAG: 'Tour 2', SPAET: 'Tour 3' }; // v1.31: keine Schichten mehr – nur Touren des Tages
 type Sub = 'map' | 'week' | 'month' | 'pack';
 const short = (c: ActiveContract) => c.offer.title.length > 22 ? c.offer.title.slice(0, 21) + '…' : c.offer.title;
 
@@ -47,11 +47,11 @@ function MapPanel() {
 
   return (
     <div className="space-y-3">
-      <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die Tour der gewählten Schicht. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour der gewählten Schicht." right={<div className="flex gap-1.5">{(['AUTO', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? '⚙️ Automatisch' : '✋ Manuell'}</button>)}</div>}>
+      <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die gewählte Tour des Tages. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour der gewählten Schicht." right={<div className="flex gap-1.5">{(['AUTO', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? '⚙️ Automatisch' : '✋ Manuell'}</button>)}</div>}>
         <div className="mb-2 flex flex-wrap gap-1.5">
           {WD.map((d, i) => <button key={d} aria-pressed={wd === i} onClick={() => setWd(i)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${wd === i ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'} ${i === s.day % 7 ? 'font-bold underline' : ''}`}>{d}</button>)}
           <span className="mx-1 w-px bg-slate-800" />
-          {SHIFTS.map((sh) => <button key={sh} aria-pressed={shift === sh} onClick={() => setShift(sh)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${shift === sh ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>{SHIFT_ICON[sh]} {SHIFT_LABEL[sh]}</button>)}
+          {SHIFTS.map((sh) => <button key={sh} aria-pressed={shift === sh} onClick={() => setShift(sh)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${shift === sh ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🚐 {TOUR_NO[sh]}</button>)}
         </div>
         <svg viewBox="0 0 100 100" role="img" aria-label="Stadtplan mit Stadtteilen und Objekten" className="aspect-square w-full max-h-[70vh] rounded-xl border border-slate-800 bg-slate-950 sm:aspect-[4/3]">
           {layout.filter((l) => !l.isHq).map((l) => <line key={l.id} x1="50" y1="50" x2={l.x} y2={l.y} stroke="#334155" strokeWidth="0.3" strokeDasharray="1 1.5" />)}
@@ -73,8 +73,8 @@ function MapPanel() {
         <div className="mt-2 flex flex-wrap gap-1.5 text-[0.6875rem]"><Badge tone="green">● läuft</Badge><Badge tone="amber">● unzufrieden</Badge><Badge tone="red">● Notdienst</Badge><Badge tone="violet">● Partner</Badge><Badge>● ohne Personal</Badge><Badge tone="sky">- - Tour</Badge><Badge tone="amber">▮ offene Anfragen</Badge></div>
       </Card>
 
-      <Card title={`🚐 Tour ${WD[wd]} · ${SHIFT_LABEL[shift]}`} tone={manual ? 'amber' : 'sky'} subtitle={manual ? 'Manuell: du bestimmst die Reihenfolge – gute Ketten in einem Stadtteil sparen Fahrzeit.' : 'Automatisch: nächster Nachbar vom Firmensitz aus.'}>
-        {tour.order.length === 0 ? <Empty icon="🛋">In dieser Schicht ist kein Einsatz geplant.</Empty> : (
+      <Card title={`🚐 Tour ${WD[wd]} · ${TOUR_NO[shift]}`} tone={manual ? 'amber' : 'sky'} subtitle={manual ? 'Manuell: du bestimmst die Reihenfolge – gute Ketten in einem Stadtteil sparen Fahrzeit.' : 'Automatisch: nächster Nachbar vom Firmensitz aus.'}>
+        {tour.order.length === 0 ? <Empty icon="🛋">In dieser Tour ist kein Einsatz geplant.</Empty> : (
           <>
             <div className="mb-2 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="subcard p-2"><div className="label">Fahrzeit</div><b className="text-base">{tour.total} min</b></div>
@@ -100,7 +100,7 @@ function MapPanel() {
           {byDistrict(selD.id).length === 0 ? <Empty icon="🏘">Hier gibt es noch keine Objekte.</Empty> : (
             <ul className="space-y-1.5">{byDistrict(selD.id).map((c) => { const e = emp(c.assignedEmployeeId); const st = statusOf(c, !!e); return (
               <li key={c.id} className="subcard p-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-1"><span className="flex min-w-0 items-center gap-2"><RoomScene type={c.offer.serviceType} size={36} /><b className="truncate">{c.offer.title}</b></span><Badge tone={st.tone}>{st.label}</Badge></div>
-                <div className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge>{SERVICES[c.offer.serviceType].label}</Badge><Badge>{SHIFT_ICON[c.offer.requiredShift]} {SHIFT_LABEL[c.offer.requiredShift]}</Badge><Badge>{c.offer.frequencyPerWeek ? c.scheduledDays.map((d) => WD[d]).join('/') : 'einmalig'}</Badge><Badge tone="sky">👷 {c.subcontractedToPartner ? 'Partner' : e?.name ?? '–'}</Badge><Badge>😊 {Math.round(c.satisfaction)} %</Badge></div></li>
+                <div className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge>{SERVICES[c.offer.serviceType].label}</Badge><Badge>{c.offer.frequencyPerWeek ? c.scheduledDays.map((d) => WD[d]).join('/') : 'einmalig'}</Badge><Badge tone="sky">👷 {c.subcontractedToPartner ? 'Partner' : e?.name ?? '–'}</Badge><Badge>😊 {Math.round(c.satisfaction)} %</Badge></div></li>
             ); })}</ul>
           )}
         </Card>
@@ -121,14 +121,15 @@ function WeekPanel() {
   const staff = s.employees.filter((e) => e.employmentType !== 'INHABER' || true);
   return (
     <div className="space-y-3">
-      <Card title="📅 Wochenplan" subtitle="7 Tage × 3 Schichten. Rot = Mitarbeiter doppelt verplant (Einsatz fällt aus).">
+      <Card title="📅 Wochenplan" subtitle="Alle Einsätze je Tag. Rot = Mitarbeiter doppelt verplant (Einsatz fällt aus).">
         {s.contracts.length === 0 ? <Empty icon="🗓">Noch keine Aufträge – nimm im Büro unter „Angebote“ Anfragen an.</Empty> : (
           <div className="grid gap-2 sm:grid-cols-7">
             {WD.map((d, i) => (
               <div key={d} className={`rounded-lg border p-1.5 ${i === s.day % 7 ? 'border-sky-600 bg-sky-950/20' : 'border-slate-800 bg-slate-950/40'}`}>
                 <div className="mb-1 text-center text-xs font-bold">{d}{i === s.day % 7 && <span className="ml-1 text-sky-300">heute</span>}</div>
-                {SHIFTS.map((sh) => { const cell = grid[i][sh]; const bad = conflicts(cell); return (
-                  <div key={sh} className="mb-1 rounded border border-slate-800/80 p-1"><div className="text-[0.625rem] text-slate-500">{SHIFT_ICON[sh]} {SHIFT_LABEL[sh]}</div>
+                {SHIFTS.every((sh) => grid[i][sh].length === 0) && <div className="text-center text-[0.625rem] text-slate-600">–</div>}
+                {SHIFTS.map((sh) => { const cell = grid[i][sh]; if (!cell.length) return null; const bad = conflicts(cell); return (
+                  <div key={sh} className="mb-1 rounded border border-slate-800/80 p-1">
                     {cell.length === 0 ? <div className="text-[0.625rem] text-slate-600">–</div> : cell.map((c) => <div key={c.id} title={c.offer.title} className={`mt-0.5 truncate rounded px-1 py-0.5 text-[0.625rem] ${bad.has(c.assignedEmployeeId) ? 'bg-rose-900/60 text-rose-100' : c.offer.isUrgentNotdienst ? 'bg-amber-900/50 text-amber-100' : 'bg-slate-800 text-slate-200'}`}>{short(c)}<span className="text-slate-400"> · {emp(c.assignedEmployeeId)?.name.split(' ')[0] ?? '–'}</span></div>)}
                   </div>); })}
               </div>
@@ -174,7 +175,7 @@ function MonthPanel() {
       </Card>
       <Card title={`Tag ${pick + 1} (${WD[pick % 7]})`} right={due(pick) > 0 ? <Badge tone="green">+{eur(due(pick))} erwartet</Badge> : undefined}>
         {list.length === 0 ? <Empty icon="🛋">Keine Einsätze.</Empty> : SHIFTS.map((sh) => { const cs = list.filter((c) => c.offer.requiredShift === sh); if (!cs.length) return null; const bad = conflicts(cs); return (
-          <div key={sh} className="mb-2"><div className="label">{SHIFT_ICON[sh]} {SHIFT_LABEL[sh]}</div><ul className="space-y-1">{cs.map((c) => <li key={c.id} className={`subcard flex items-center justify-between gap-2 p-2 text-sm ${bad.has(c.assignedEmployeeId) ? '!border-rose-700' : ''}`}><span className="truncate">{c.offer.title}</span><span className="shrink-0 text-xs text-slate-400">{s.employees.find((e) => e.id === c.assignedEmployeeId)?.name ?? '–'}{bad.has(c.assignedEmployeeId) && ' ⚠'}</span></li>)}</ul></div>
+          <div key={sh} className="mb-2"><ul className="space-y-1">{cs.map((c) => <li key={c.id} className={`subcard flex items-center justify-between gap-2 p-2 text-sm ${bad.has(c.assignedEmployeeId) ? '!border-rose-700' : ''}`}><span className="truncate">{c.offer.title}</span><span className="shrink-0 text-xs text-slate-400">{s.employees.find((e) => e.id === c.assignedEmployeeId)?.name ?? '–'}{bad.has(c.assignedEmployeeId) && ' ⚠'}</span></li>)}</ul></div>
         ); })}
       </Card>
     </div>
