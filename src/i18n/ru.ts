@@ -317,4 +317,12 @@ export const RU: Record<string, string> = {
   'Datenschutz': 'Конфиденциальность',
   'Hinweis': 'Примечание',
   'Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.': 'Impressum, политика конфиденциальности (DSGVO), примечание и отказ от ответственности.',
+  'Feedback / Fehler melden': 'Обратная связь / Сообщить об ошибке',
+  'Feedback & Rechtliches': 'Обратная связь и правовая информация',
+  'Per E-Mail senden': 'Отправить по e-mail',
+  'Per Telegram': 'Через Telegram',
+  'Diagnose-Info kopieren': 'Скопировать диагностику',
+  'Kopiert': 'Скопировано',
+  'Danke fürs Testen! Beschreibe kurz, was passiert ist. Die Diagnose-Info enthält keine persönlichen Daten.': 'Спасибо за тест! Кратко опишите, что произошло. Диагностика не содержит личных данных.',
+  'Feedback, Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.': 'Обратная связь, Impressum, политика конфиденциальности, примечание и отказ от ответственности.',
 };

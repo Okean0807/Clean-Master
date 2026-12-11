@@ -26,7 +26,7 @@ export default function MenuView() {
         <Card title={`🏠 ${t('Hauptmenü')}`} subtitle="Zurück zum Titelbildschirm. Das laufende Spiel bleibt zum Weiterspielen erhalten.">
           <Btn tone="ghost" onClick={toMenu} data-testid="menu-title">{t('Zum Hauptmenü')}</Btn>
         </Card>
-        <Card title={`⚖️ ${t('Rechtliches')}`} subtitle="Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.">
+        <Card title={`⚖️ ${t('Feedback & Rechtliches')}`} subtitle="Feedback, Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.">
           <LegalLinks className="!justify-start text-sm" />
         </Card>
         <Card tone="red" title={`🗑 ${t('Neu beginnen')}`} subtitle="Löscht den aktuellen Spielstand und startet den Assistenten neu.">

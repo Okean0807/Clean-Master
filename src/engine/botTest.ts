@@ -3134,9 +3134,9 @@ console.log('4) Ökonomie über mehrere Seeds');
 {
   console.log('\n[4q] v1.41.1 Impressum/Datenschutz/Hinweis');
   const L = await import('../data/legalConfig');
-  for (const k of ['operatorName', 'streetAddress', 'postalCity', 'email', 'phoneOrContact', 'projectUrl', 'lastUpdated'] as const) assert(typeof L.LEGAL[k] === 'string' && L.LEGAL[k].length > 3, 'legalConfig.' + k);
+  for (const k of ['operatorName', 'streetAddress', 'postalCity', 'email', 'projectUrl', 'lastUpdated'] as const) assert(typeof L.LEGAL[k] === 'string' && L.LEGAL[k].length > 3, 'legalConfig.' + k);
   assert(L.LEGAL.projectUrl.startsWith('https://'), 'projectUrl https');
-  assert(L.legalIncomplete() === true, 'Platzhalter werden erkannt');
+  assert(L.LEGAL.operatorName === 'Juri Vollmer' && L.LEGAL.email === 'jurivollmer84@gmail.com' && L.LEGAL.telegramUrl === 'https://t.me/Juri_Vollmer', 'Betreiberdaten'); assert(L.legalIncomplete() === false, 'keine Platzhalter mehr');
   const modName: string = 'node:fs'; const fs: any = await import(modName); const src = fs.readFileSync('src/components/LegalModal.tsx', 'utf8');
   assert(src.includes('§ 5 Digitale-Dienste-Gesetz (DDG)') && !/§ 5 TMG/.test(src), 'Impressum nach § 5 DDG, nicht TMG');
   assert(src.includes('Art. 6 Abs. 1 lit. f DSGVO') && src.includes('Data Privacy Framework') && src.includes('Art. 77 DSGVO'), 'Datenschutz: Rechtsgrundlage, DPF, Beschwerderecht');

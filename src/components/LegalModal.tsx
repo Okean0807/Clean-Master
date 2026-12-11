@@ -22,6 +22,7 @@ export function LegalLinks({ className = '' }: { className?: string }) {
           <button type="button" className="underline-offset-2 hover:underline focus:underline" onClick={() => openLegal(x.id)} data-testid={`legal-link-${x.id}`}>{t(x.label)}</button>
         </span>
       ))}
+      <span className="flex items-center gap-2"><span aria-hidden>·</span><button type="button" className="font-semibold text-sky-400 underline-offset-2 hover:underline" onClick={() => useUiStore.getState().openFeedback()} data-testid="feedback-link">{t('Feedback / Fehler melden')}</button></span>
     </nav>
   );
 }
@@ -33,17 +34,21 @@ const Addr = () => (
   </address>
 );
 
+const Contact = () => (
+  <p data-testid="legal-contact">E-Mail: <a className="text-sky-400 underline" href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a><br />Telegram: <a className="text-sky-400 underline" href={LEGAL.telegramUrl} target="_blank" rel="noopener noreferrer">{LEGAL.telegramHandle}</a></p>
+);
+
 function Impressum() {
   return (
     <div data-testid="legal-impressum">
       <H>Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)</H>
       <Addr />
       <H>Kontakt</H>
-      <p>E-Mail: {LEGAL.email}<br />Telefon / Kontakt: {LEGAL.phoneOrContact}</p>
+      <Contact />
       <H>Verantwortlich für den Inhalt (§ 18 Abs. 2 MStV)</H>
       <Addr />
       <H>Projekt</H>
-      <p>„Clean-Master – Gebäudereinigung-Simulator“ ist ein kostenloses Browserspiel in der öffentlichen Beta-Phase. Es wird kein Entgelt verlangt und es werden keine Waren oder Dienstleistungen verkauft.</p>
+      <p>„Clean-Master – Gebäudereinigung-Simulator“ ist ein kostenloses, nichtkommerzielles Browserspiel (Test-/Beta-Version) in der öffentlichen Beta-Phase. Es wird kein Entgelt verlangt und es werden keine Waren oder Dienstleistungen verkauft.</p>
       <p className="mt-1">Adresse des Angebots: {LEGAL.projectUrl}</p>
       <H>Streitbeilegung</H>
       <p>Wir sind weder bereit noch verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
@@ -60,16 +65,18 @@ function Datenschutz() {
       <H>1. Verantwortlicher</H>
       <p>Verantwortlich im Sinne der Datenschutz-Grundverordnung (DSGVO) ist:</p>
       <Addr />
-      <p className="mt-1">E-Mail: {LEGAL.email} · Telefon / Kontakt: {LEGAL.phoneOrContact}</p>
+      <Contact />
       <H>2. Hosting und Server-Logfiles (Vercel)</H>
       <p>Dieses Spiel wird bei der Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA, gehostet. Beim Aufruf der Seite verarbeitet der Hosting-Anbieter technisch notwendige Verbindungsdaten in Server-Logfiles: IP-Adresse, Datum und Uhrzeit des Abrufs, abgerufene Datei, Browsertyp und -version, Betriebssystem sowie die übertragene Datenmenge. Die Verarbeitung ist erforderlich, um das Spiel auszuliefern und sicher zu betreiben (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).</p>
       <p className="mt-1">Eine Übermittlung in die USA stützt sich auf den Angemessenheitsbeschluss zum EU-US Data Privacy Framework (sofern Vercel zertifiziert ist) bzw. auf Standardvertragsklauseln der EU-Kommission. Mit Vercel besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO).</p>
       <H>3. Lokale Speicherung im Browser (localStorage)</H>
       <p>Das Spiel speichert Daten ausschließlich lokal in deinem Browser (localStorage), damit du weiterspielen kannst: Spielstände (Autosave und Slots), Einstellungen (Sprache, Schrift, Theme, Akzentfarbe, Spielhilfe), Spielgeschwindigkeit der Uhr, Größe des Ereignisprotokolls und die lokale Bestenliste (Hall of Fame). Diese Daten verlassen dein Gerät nicht, werden nicht an uns oder Dritte übertragen und enthalten keine Angaben zu deiner Person, sofern du keine eingibst. Du kannst sie jederzeit löschen: über „Neu beginnen“, über die Löschfunktion der Spielstände oder über die Browser-Einstellungen („Websitedaten löschen“).</p>
       <p className="mt-1">Optional: Wenn du in der Hall of Fame selbst eine Online-Adresse (HTTPS-Endpunkt) einträgst, werden Punktestand-Einträge an diesen von dir gewählten Dienst gesendet. Ohne eigene Eingabe findet keine Übertragung statt.</p>
-      <H>4. Cookies, Tracking, externe Dienste</H>
+      <H>4. Kontaktaufnahme (E-Mail / Telegram)</H>
+      <p>Wenn du uns freiwillig per E-Mail oder über Telegram schreibst (z. B. über die Feedback-Funktion), verarbeiten wir die von dir übermittelten Angaben ausschließlich zur Bearbeitung deines Anliegens (Art. 6 Abs. 1 lit. b bzw. lit. f DSGVO). Die Daten werden nicht an Dritte weitergegeben und gelöscht, sobald dein Anliegen erledigt ist und keine Aufbewahrungspflichten bestehen. Bei Telegram gelten zusätzlich die Datenschutzbestimmungen des Telegram-Anbieters. Die Diagnose-Info enthält nur Version, Spieltag, Sprache, Theme und Bildschirmbreite – keine Personendaten.</p>
+      <H>5. Cookies, Tracking, externe Dienste</H>
       <p>Wir setzen keine Cookies, keine Werbe- oder Analyse-Tools, kein Tracking und keine Social-Media-Plugins ein. Schriften und Skripte werden vom eigenen Server geladen (keine externen Schriftarten oder CDNs). Da keine einwilligungspflichtigen Cookies oder vergleichbaren Zugriffe auf dein Endgerät erfolgen, die nicht für den Dienst unbedingt erforderlich sind (§ 25 TDDDG), ist kein Cookie-Banner nötig.</p>
-      <H>5. Deine Rechte</H>
+      <H>6. Deine Rechte</H>
       <ul className="list-disc space-y-0.5 pl-5">
         <li>Auskunft über die verarbeiteten Daten (Art. 15 DSGVO)</li>
         <li>Berichtigung unrichtiger Daten (Art. 16 DSGVO)</li>

@@ -317,4 +317,12 @@ export const EN: Record<string, string> = {
   'Datenschutz': 'Privacy',
   'Hinweis': 'Notice',
   'Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.': 'Legal notice, privacy policy, notice & disclaimer.',
+  'Feedback / Fehler melden': 'Feedback / Report a bug',
+  'Feedback & Rechtliches': 'Feedback & Legal',
+  'Per E-Mail senden': 'Send by email',
+  'Per Telegram': 'Via Telegram',
+  'Diagnose-Info kopieren': 'Copy diagnostic info',
+  'Kopiert': 'Copied',
+  'Danke fürs Testen! Beschreibe kurz, was passiert ist. Die Diagnose-Info enthält keine persönlichen Daten.': 'Thanks for testing! Briefly describe what happened. The diagnostic info contains no personal data.',
+  'Feedback, Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.': 'Feedback, legal notice, privacy policy, notice & disclaimer.',
 };
