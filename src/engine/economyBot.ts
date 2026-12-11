@@ -8,6 +8,7 @@ import type { GameData } from '../types/state';
 import { CAPITAL_TIERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, marketRate, recommendedPh } from '../data/catalog';
 import { generateCity } from './cityGenerator';
 import { defaultScheduleDays, generateOffer } from './jobGenerator';
+import { mustMissing } from './serviceReq';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
 import { advanceShift, chemLitersNeeded, ECON } from './simulation';
 import { monthlyCosts, runway } from './insights';
@@ -126,6 +127,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
     if (s.contracts.length >= premiseMax) break;
     if (s.lastReport && s.lastReport.profit < -300 && s.cash < 6000 && s.contracts.length >= 6) break; // v1.28: kein weiteres Wachstum im Verlust bei dünner Kasse
     if (o.isUrgentNotdienst || o.requiresHeightCert || isPublicTender(o)) continue;
+    if (mustMissing(s, o.serviceType).length) continue; // v1.41: ohne Pflichtausstattung kein Angebot (wie ein vorsichtiger Spieler)
     const days = o.frequencyPerWeek === 0 ? [] : defaultScheduleDays(o.frequencyPerWeek);
     const free = s.employees.filter((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))) && (!o.requiresRki || e.certificates.includes('RKI')));
     if (free.length === 0) { state.missedForCapacity++; continue; }

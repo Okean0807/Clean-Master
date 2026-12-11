@@ -14,6 +14,8 @@ type Scene = 'stairs' | 'office' | 'home' | 'clinic' | 'glass' | 'floor' | 'snow
 export const SCENE_OF: Record<ServiceType, Scene> = {
   TREPPENHAUS: 'stairs', UNTERHALT: 'office', HAUSHALT: 'home', WOHNUNGSEND: 'home', PRAXIS_RKI: 'clinic', NOTDIENST_BIO: 'hazard',
   GLAS: 'glass', FASSADE_SOLAR: 'facade', SONDER_BODEN: 'floor', TEPPICH_POLSTER: 'floor', BAUEND: 'floor', WINTERDIENST: 'snow',
+  TIEFGARAGE: 'floor', ROLLLADEN: 'glass', FERIENWOHNUNG: 'home', MESSIE: 'hazard', SUPERMARKT: 'floor', FITNESS: 'clinic', AUTOHAUS: 'floor', KITA_SCHULE: 'home', PFLEGEHEIM: 'clinic',
+  BEHOERDE: 'office', GRAFFITI: 'facade', BRAND_WASSER: 'hazard', SERVERRAUM: 'office', REINRAUM: 'clinic', EVENT_MESSE: 'floor', OEPNV: 'floor', DACHRINNE: 'facade',
 };
 const SCENE_NAME: Record<Scene, string> = { stairs: 'Treppenhaus', office: 'Büro', home: 'Wohnung', clinic: 'Praxis', glass: 'Glas', floor: 'Boden', snow: 'Winterdienst', facade: 'Fassade', hazard: 'Notdienst' };
 

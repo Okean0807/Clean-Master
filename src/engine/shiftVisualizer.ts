@@ -108,7 +108,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false
       const ph = worked + travel / 60 + ECON.setupHoursPerVisit; m.monthlyHoursWorked += ph; if (m.employmentType !== 'INHABER') m.monthlyEarningsGross += ph * m.hourlyGross; m.shiftsWorked += 1;
     }
     if (machine) { const m = s.machines.find((x) => x.id === machine.id); if (m) m.condition = Math.max(0, Math.round((m.condition - 2.25 * (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * kitW) * 10) / 10); }
-    wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack], tourVeh0?.id);
+    wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack], tourVeh0?.id, o.serviceType);
     if (inp.manual) { const fromBody = Math.min(used, inp.body.filter((x) => x.kind === 'CHEM' && x.ref === inp.needs.chemRef).reduce((a, x) => a + x.qty, 0)); s.loadouts[holderKey('emp', emp.id)] = consume(inp.body, inp.needs, { chem: fromBody }); if (tv) s.loadouts[holderKey('veh', tv.id)] = consume(inp.car, { ...inp.needs, colors: [] }, { chem: used - fromBody }); }
   }
   return {

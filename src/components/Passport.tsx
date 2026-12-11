@@ -5,7 +5,7 @@ import { NoiseGauge, PhScale, SectorChip } from './Visuals';
 import Hint from './Hint';
 
 const PH_TONE = { SAUER: 'red', NEUTRAL: 'green', ALKALISCH: 'sky' } as const;
-const catLabel: Record<MachineItem['category'], string> = { MANUAL_SYSTEM: 'Handsystem', VACUUM: 'Sauger', SCRUBBER: 'Scheuersaugmaschine', EXTRACTOR: 'Sprühextraktor', OSMOSE: 'Osmose-System', STEAM: 'Dampfreiniger', PRESSURE_WASHER: 'Hochdruckreiniger' };
+const catLabel: Record<MachineItem['category'], string> = { MANUAL_SYSTEM: 'Handsystem', VACUUM: 'Sauger', SCRUBBER: 'Scheuersaugmaschine', EXTRACTOR: 'Sprühextraktor', OSMOSE: 'Osmose-System', STEAM: 'Dampfreiniger', SWEEPER: 'Kehrsaugmaschine', HOT_PRESSURE: 'Heißwasser-Hochdruck', WET_DRY: 'Nass-/Trockensauger', DRYER: 'Bautrockner', OZONE: 'Ozongenerator', HEPA: 'HEPA-Sicherheitssauger', FOAM: 'Schaum-/Desinfektionsgerät', PRESSURE_WASHER: 'Hochdruckreiniger' };
 
 /** Aufklappbarer Chemie-Pass: Zusammensetzung/pH, Verdünnung, Aufgaben, Einsatzbereiche, Gefahren. `focus` hebt eine pH-Variante hervor. */
 export function ChemPassportView({ brand, focus }: { brand: ChemicalBrand; focus?: PhGroup }) {

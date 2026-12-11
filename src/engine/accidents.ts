@@ -24,21 +24,23 @@ const bad = (s: GameData) => s.weather === 'REGEN' || s.weather === 'SCHNEE_FROS
 
 /** Ausstattungs-/Sicherheitsmangel, der bei der BG-Prüfung auffällt (null = alles in Ordnung). */
 export function accidentDefect(s: GameData, kind: AccKind, w: Employee | undefined, c: ActiveContract | undefined): string | null {
-  if (kind === 'CHEMIE' && gearUnits(s.gear, 'PSA') <= 0) return 'keine PSA im Lager';
-  if (kind === 'LEITER' && gearUnits(s.gear, 'LADDER') <= 0) return 'Leiter fehlt oder verschlissen';
+  if (kind === 'CHEMIE' && gearUnits(s.gear, 'PSA') <= 0 && gearUnits(s.gear, 'HEAVYPSA') <= 0) return 'keine PSA im Lager';
+  if (kind === 'LEITER' && gearUnits(s.gear, 'LADDER') <= 0 && gearUnits(s.gear, 'GUTTER') <= 0) return 'Leiter fehlt oder verschlissen';
   if (kind === 'RUECKEN') { const m = c?.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined; if (m && m.condition < 50) return 'Gerät in schlechtem Zustand'; }
   if (kind === 'RUTSCH' && w && w.exhaustion >= 70) return 'Überlastung und Hektik';
   if (kind === 'WEG' && s.fleet.some((v) => v.condition < 35)) return 'Fahrzeug in schlechtem Zustand';
   return null;
 }
 export function accidentWeights(s: GameData, c: ActiveContract, w: Employee): { kind: AccKind; w: number }[] {
-  const exh = w.exhaustion > 65 ? 1.6 : 1; const glass = c.offer.serviceType === 'GLAS';
+  const exh = w.exhaustion > 65 ? 1.6 : 1; const st = c.offer.serviceType; const glass = st === 'GLAS' || st === 'DACHRINNE';
+  // v1.41: PSAgA (Dachrinnen-Set) senkt das Sturzrisiko, Schwerlast-PSA bei Messie/Brand-/Wasserschaden die übrigen Risiken
+  const psaga = gearUnits(s.gear, 'GUTTER') > 0 ? 0.4 : 1; const heavy = (st === 'MESSIE' || st === 'BRAND_WASSER') && gearUnits(s.gear, 'HEAVYPSA') > 0 ? 0.55 : 1;
   const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
   return [
-    { kind: 'RUTSCH', w: 1 * (bad(s) ? 1.5 : 1) * exh * (c.offer.pollution === 'STARK' ? 1.3 : 1) },
-    { kind: 'LEITER', w: glass ? 1.2 * (gearUnits(s.gear, 'LADDER') <= 0 ? 2 : 1) : 0.1 },
-    { kind: 'CHEMIE', w: 0.8 * (gearUnits(s.gear, 'PSA') <= 0 ? 2.5 : 1) * (w.stats.chemieKompetenz < 50 ? 1.6 : 1) },
-    { kind: 'RUECKEN', w: 0.8 * (m && m.weightKg > 20 ? 1.6 : 1) * (w.exhaustion > 60 ? 1.8 : 1) },
+    { kind: 'RUTSCH', w: heavy * 1 * (bad(s) ? 1.5 : 1) * exh * (c.offer.pollution === 'STARK' ? 1.3 : 1) },
+    { kind: 'LEITER', w: (glass ? 1.2 * (gearUnits(s.gear, 'LADDER') <= 0 && psaga === 1 ? 2 : 1) : 0.1) * psaga },
+    { kind: 'CHEMIE', w: heavy * 0.8 * (gearUnits(s.gear, 'PSA') <= 0 && heavy === 1 ? 2.5 : 1) * (w.stats.chemieKompetenz < 50 ? 1.6 : 1) },
+    { kind: 'RUECKEN', w: heavy * 0.8 * (m && m.weightKg > 20 ? 1.6 : 1) * (w.exhaustion > 60 ? 1.8 : 1) },
     { kind: 'WEG', w: 0.7 * (bad(s) ? 1.8 : 1) },
   ];
 }

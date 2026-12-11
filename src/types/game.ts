@@ -45,7 +45,10 @@ export type ServiceType =
   | 'SONDER_BODEN'
   | 'TEPPICH_POLSTER'
   | 'FASSADE_SOLAR'
-  | 'WINTERDIENST';
+  | 'WINTERDIENST'
+  // v1.41: 17 neue Auftragsarten
+  | 'TIEFGARAGE' | 'ROLLLADEN' | 'FERIENWOHNUNG' | 'MESSIE' | 'SUPERMARKT' | 'FITNESS' | 'AUTOHAUS' | 'KITA_SCHULE' | 'PFLEGEHEIM'
+  | 'BEHOERDE' | 'GRAFFITI' | 'BRAND_WASSER' | 'SERVERRAUM' | 'REINRAUM' | 'EVENT_MESSE' | 'OEPNV' | 'DACHRINNE';
 
 export type SurfaceType =
   | 'STANDARD_PVC'
@@ -68,7 +71,9 @@ export type ChemicalBrandId =
   | 'DIVERSEY_MAX'
   | 'DREITURM_CLASSIC'
   | 'TANA_GREEN'
-  | 'CHEMO_FORCE';
+  | 'CHEMO_FORCE'
+  // v1.41: Spezialchemie
+  | 'GRAFFITI_EX' | 'OEL_RUSS' | 'AQUADES' | 'BIO_ENZYM' | 'ESD_SPEZIAL';
 
 export type PhGroup = 'SAUER' | 'NEUTRAL' | 'ALKALISCH';
 
@@ -105,7 +110,8 @@ export type MachineBrandId =
   | 'HAKO_MAT'
   | 'TASKI_PRO'
   | 'VERMOP'
-  | 'SPRUTZ_EX';
+  | 'SPRUTZ_EX'
+  | 'DRYMASTER' | 'CHEMOFORCE' | 'SCHNUR_TECH';
 
 export type MachineClass = 'MANUAL' | 'CONSUMER' | 'COMMERCIAL' | 'INDUSTRIAL';
 export type MachineCategory =
@@ -115,7 +121,8 @@ export type MachineCategory =
   | 'EXTRACTOR'
   | 'OSMOSE'
   | 'STEAM'
-  | 'PRESSURE_WASHER';
+  | 'PRESSURE_WASHER'
+  | 'SWEEPER' | 'HOT_PRESSURE' | 'WET_DRY' | 'DRYER' | 'OZONE' | 'HEPA' | 'FOAM';
 
 export interface MachineItem {
   id: string;
@@ -134,6 +141,8 @@ export interface MachineItem {
   condition: number;
   brokenDown?: boolean;
   requiresTransporter: boolean;
+  /** v1.41: kleinste Fahrzeugklasse, in die das Gerät passt (ohne Angabe: Kombi). */
+  minVehicle?: 'KOMBI' | 'KASTENWAGEN' | 'TRANSPORTER_RAMPE';
   suitableServices: ServiceType[];
   description: string;
 }

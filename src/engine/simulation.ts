@@ -11,6 +11,7 @@ import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMP
 import { generateApplicant } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
+import { unlockedServices, reqPenalty } from './serviceReq';
 import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
 import { ROUTE, legMinutes, planTour, dueContracts, groupTours } from './routing';
 import { optionChemFactor, optionHoursFactor, optionLoyalty } from './serviceOptions';
@@ -132,13 +133,14 @@ export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: s
 };
 
 /** Deterministischer Teil der Einsatzqualität (ohne Zufall) – Grundlage für Simulation und Visualizer-Prognose. */
-export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'employees'> & Partial<Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'style'>> & { gearLack?: ReadonlySet<string> }, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
+export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'employees'> & Partial<Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'style' | 'machines' | 'chemicals' | 'suppliers'>> & { gearLack?: ReadonlySet<string> }, o: JobOffer, emp: Employee, brand: ChemicalBrand | undefined, qMod: number): number {
   let q = emp.stats.sorgfalt * 0.45 + emp.stats.chemieKompetenz * 0.2 + emp.stats.tempo * 0.1 + 25 + qMod - emp.exhaustion * 0.15;
   if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) q += 4;
   q += (s.teamClimate - 50) * 0.08;
   q += gearProfile(s).qBonus; // v1.15: Mikrofaser-Dichte/PSA
   q += skillFx(s, emp, o).q; // v1.20: Erfahrung/Spezialisierung/Mentor
   q += dynQ(s, emp); // v1.26: Reibung/Synergie, Frust, Führungsstil
+  q -= reqPenalty(s, o.serviceType); // v1.41: fehlende Pflichtausstattung (Spezialgerät/-chemie/-PSA)
   if (o.requiresEco && !brand?.ecoCertified) q -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) q -= 30;
   if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) q -= 10;
@@ -455,7 +457,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     m.shiftsWorked += 1;
     m.exhaustion = clamp(m.exhaustion + workedHours * 4 * fatBase * (m.id === emp.id ? fx.fatigue : skillFx(s, m, o).fatigue) - (m.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
   }
-  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...gear.gearMissing, ...lack], veh?.id); // v1.15: Inventar-Verschleiß (v1.34: je Fahrzeug)
+  wearGear(s, needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...gear.gearMissing, ...lack], veh?.id, o.serviceType); // v1.15: Inventar-Verschleiß (v1.34: je Fahrzeug)
   revealTraits(s, emp, r, { shift: o.requiredShift, exhaustion: emp.exhaustion, quality, damaged: roomResults.some((x) => x.damaged), cross: roomResults.some((x) => x.crossContaminated), machine: !!machine, ph: c.selectedPh, fragrance: brand?.fragranceLevel, disinfectant: !!brand?.disinfectionRki, extra });
   if (manual) {
     // Verbrauch aus dem gepackten Gepäck (Rucksack zuerst, dann Fahrzeug) – nachpacken nötig!
@@ -552,9 +554,9 @@ function nextDay(s: GameData, r: Rng) {
   // Angebote altern, neue kommen
   s.offers = s.offers.map((o) => ({ ...o, expiresInDays: o.expiresInDays - 1 })).filter((o) => o.expiresInDays > 0);
   if (s.setup && chance(r, 0.6)) {
-    const o = generateOffer(r, s.setup.districts); const pf = privFlowFactor(s);
+    const unl = unlockedServices(s); const o = generateOffer(r, s.setup.districts, { unlocked: unl, day: s.day }); const pf = privFlowFactor(s);
     if (!(o.segment === 'PRIVAT' && pf < 1 && iso(`${s.day}|pf|${o.id}`) > pf)) s.offers.push(o); // v1.35: schwache Privatkunden-Sterne = weniger private Anfragen
-    if (pf > 1 && iso(`${s.day}|pfx`) < pf - 1) { let n = 0; const hr = () => iso(`${s.day}|pfr|${n++}`); const x = generateOffer(hr, s.setup.districts, { segments: ['PRIVAT'] }); s.offers.push({ ...x, id: `${x.id}p${s.day}` }); } // gute Sterne: Weiterempfehlung
+    if (pf > 1 && iso(`${s.day}|pfx`) < pf - 1) { let n = 0; const hr = () => iso(`${s.day}|pfr|${n++}`); const x = generateOffer(hr, s.setup.districts, { segments: ['PRIVAT'], unlocked: unl, day: s.day }); s.offers.push({ ...x, id: `${x.id}p${s.day}` }); } // gute Sterne: Weiterempfehlung
   }
   s.zusatz = s.zusatz.filter((z) => s.day - z.createdDay <= 10);
 
@@ -595,7 +597,7 @@ function nextWeek(s: GameData, r: Rng) {
   const cost = active.reduce((a, m) => a + m.weeklyCost, 0);
   if (cost) { s.monthMarketing += cost; spendArea(s, cost, 'MARKETING'); addLog(s, 'INFO', `Werbekosten: ${cost} €.`); }
   if (s.setup) for (const m of active) {
-    for (let i = 0; i < m.extraOffersPerCycle; i++) s.offers.push(generateOffer(r, s.setup.districts, { segments: chance(r, m.privatReachBonus / (m.privatReachBonus + m.gewerbeReachBonus)) ? ['PRIVAT'] : ['KLEINGEWERBE', 'HAUSVERWALTUNG', 'MITTELSTAND'] }));
+    for (let i = 0; i < m.extraOffersPerCycle; i++) s.offers.push(generateOffer(r, s.setup.districts, { segments: chance(r, m.privatReachBonus / (m.privatReachBonus + m.gewerbeReachBonus)) ? ['PRIVAT'] : ['KLEINGEWERBE', 'HAUSVERWALTUNG', 'MITTELSTAND'], unlocked: unlockedServices(s), day: s.day }));
   }
   s.offers = s.offers.slice(-24);
   // Bewerber

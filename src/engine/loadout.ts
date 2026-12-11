@@ -6,6 +6,10 @@ export type LoadKind = 'CHEM' | 'CLOTH' | 'PSA' | 'KEY' | 'TOOL' | 'MACHINE' | '
 export const GEAR_LOAD: Record<string, { label: string; icon: string; slots: number; kg: number; where: 'BODY' | 'CAR' }> = {
   MOP: { label: 'Mopp-System', icon: '🧹', slots: 1, kg: 1.2, where: 'BODY' }, BUCKET: { label: 'Doppeleimer', icon: '🪣', slots: 2, kg: 3, where: 'BODY' },
   BROOM: { label: 'Besen-Set', icon: '🪥', slots: 1, kg: 1.5, where: 'BODY' }, SQUEEGEE: { label: 'Abzieher', icon: '🪟', slots: 1, kg: 0.8, where: 'BODY' }, CART: { label: 'Reinigungswagen', icon: '🛒', slots: 6, kg: 15, where: 'CAR' }, LADDER: { label: 'Leiter', icon: '🪜', slots: 4, kg: 8, where: 'CAR' },
+  ROLLO: { label: 'Rollladen-Set', icon: '🪟', slots: 2, kg: 2.5, where: 'BODY' }, GUTTER: { label: 'Dachrinnen-Set + PSAgA', icon: '🧗', slots: 3, kg: 7, where: 'CAR' },
+  ESD: { label: 'ESD-Antistatik-Kit', icon: '⚡', slots: 1, kg: 2, where: 'BODY' }, CLEANROOM: { label: 'Reinraum-Einweg-System', icon: '🧪', slots: 1, kg: 1.5, where: 'BODY' },
+  HEAVYPSA: { label: 'Schwerlast-PSA-Kit', icon: '🦺', slots: 2, kg: 5, where: 'BODY' }, OILKIT: { label: 'Ölbinder- & Schaber-Set', icon: '🛢️', slots: 2, kg: 6, where: 'CAR' },
+  HOUSEKEEP: { label: 'Housekeeping-Caddy', icon: '🧺', slots: 3, kg: 6, where: 'CAR' }, EVENTSET: { label: 'Event-Großflächen-Set', icon: '🎪', slots: 4, kg: 7, where: 'CAR' },
 };
 export interface LoadItem { kind: LoadKind; ref: string; qty: number }
 export type Loadout = LoadItem[];

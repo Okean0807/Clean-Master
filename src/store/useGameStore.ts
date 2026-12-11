@@ -67,6 +67,7 @@ import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTe
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
 import { startingCash } from '../engine/scenarios';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
+import { unlockedServices } from '../engine/serviceReq';
 import { chance, clamp, pureId } from '../engine/rng';
 import { initialWorld } from '../engine/worldTypes';
 import { initialComms } from '../engine/commsCore';
@@ -248,7 +249,7 @@ export const useGameStore = create<GameStore>()(
           chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((ph) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: ph, litersRemaining: CHEM_STARTER_LITERS })),
           fleet, invoices, founderFace: setup.face ? normalizeFace(setup.face, setup.founderName, 34) : null,
           applicants: Array.from({ length: 5 }, () => generateApplicant(Math.random, 0)),
-          offers: Array.from({ length: 6 }, () => generateOffer(Math.random, setup.districts)),
+          offers: Array.from({ length: 6 }, () => generateOffer(Math.random, setup.districts, { unlocked: unlockedServices({ day: 1, reputation: 50, employees: [], crews: [] } as never), day: 1 })),
           log: [{ day: 0, type: 'INFO', text: `${setup.companyName} startet in ${setup.cityName}. Viel Erfolg, ${setup.founderName}!` }],
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter

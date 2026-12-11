@@ -11,8 +11,11 @@ import { mulberry32, clamp } from './rng';
 import { book, supplyNote } from './ledger';
 import { spendArea, areaCheck } from './spend';
 
-export type GearCat = 'CLOTH' | 'MOP' | 'BUCKET' | 'CART' | 'BROOM' | 'SQUEEGEE' | 'LADDER' | 'PSA';
-export type FirmProfile = 'BUDGET' | 'ERGO' | 'ECO' | 'GLAS' | 'PRO';
+export type SpecialCat = 'ROLLO' | 'GUTTER' | 'ESD' | 'CLEANROOM' | 'HEAVYPSA' | 'OILKIT' | 'HOUSEKEEP' | 'EVENTSET';
+export type GearCat = 'CLOTH' | 'MOP' | 'BUCKET' | 'CART' | 'BROOM' | 'SQUEEGEE' | 'LADDER' | 'PSA' | SpecialCat;
+export type FirmProfile = 'BUDGET' | 'ERGO' | 'ECO' | 'GLAS' | 'PRO' | 'SPEZIAL';
+export const SPECIAL_CATS: SpecialCat[] = ['ROLLO', 'GUTTER', 'ESD', 'CLEANROOM', 'HEAVYPSA', 'OILKIT', 'HOUSEKEEP', 'EVENTSET'];
+export const isSpecialCat = (c: string): c is SpecialCat => (SPECIAL_CATS as string[]).includes(c);
 export const GEAR_CATS: Record<GearCat, { label: string; icon: string; basic: string }> = {
   CLOTH: { label: 'Mikrofasertücher', icon: '🧽', basic: 'Tücher in 4 Farben für den Zonenwechsel' },
   MOP: { label: 'Mopps & Wischsysteme', icon: '🧹', basic: 'Wischen schneller und gleichmäßiger' },
@@ -22,6 +25,14 @@ export const GEAR_CATS: Record<GearCat, { label: string; icon: string; basic: st
   SQUEEGEE: { label: 'Abzieher & Glas', icon: '🪟', basic: 'Streifenfreies Glas, Fassade' },
   LADDER: { label: 'Leitern & Tritte', icon: '🪜', basic: 'Stehleiter/Anlegeleiter für Glas, Fassade und Höhe' },
   PSA: { label: 'Schutzausrüstung (PSA)', icon: '🦺', basic: 'Handschuhe, Schutzanzug, Brille' },
+  ROLLO: { label: 'Rollladen-Set', icon: '🪟', basic: 'Lamellenbürsten und Jalousienreiniger für Rollläden und Wintergarten' },
+  GUTTER: { label: 'Dachrinnen-Set + PSAgA', icon: '🧗', basic: 'Teleskop-Dachrinnenreiniger mit Auffanggurt (PSAgA) für Höhenarbeit' },
+  ESD: { label: 'ESD-Antistatik-Kit', icon: '⚡', basic: 'Ableitfähige Tücher, Handschuhe und Erdungsband für Serverräume' },
+  CLEANROOM: { label: 'Reinraum-Einweg-System', icon: '🧪', basic: 'Overall, Haube, Überschuhe und Wischbezüge für den Reinraum' },
+  HEAVYPSA: { label: 'Schwerlast-PSA-Kit', icon: '🦺', basic: 'Kat. III Schutzanzug, Vollmaske mit Filter, Stiefel und Chemikalienhandschuhe' },
+  OILKIT: { label: 'Ölbinder- & Schaber-Set', icon: '🛢️', basic: 'Ölbindemittel, Werkstattschaber und Auffangwanne' },
+  HOUSEKEEP: { label: 'Housekeeping-Caddy', icon: '🧺', basic: 'Wechsel-Caddy mit Bettwäsche-Fach und Müllsack – schneller Gästewechsel' },
+  EVENTSET: { label: 'Event-Großflächen-Set', icon: '🎪', basic: '120-cm-Mopp mit Sammelständer für Hallen, Messen, Busse und Bahnen' },
 };
 export const CLOTH_COLORS: ClothColor[] = ['ROT', 'GELB', 'BLAU', 'GRUEN'];
 export const CLOTH_LABEL: Record<ClothColor, string> = { ROT: '🟥 Rot (WC)', GELB: '🟨 Gelb (Waschbecken)', BLAU: '🟦 Blau (Büro/Glas)', GRUEN: '🟩 Grün (Küche)' };
@@ -69,24 +80,37 @@ const TPL: Tpl[] = [
   { cat: 'LADDER', key: 'lei', name: 'Stufen-Mehrzweckleiter', pack: 1, price: 95, durability: 500, slots: 4, base: { glassMult: 0.97, fatigueMult: 0.99 }, sector: 'Glas, Fassade, Höhe', text: 'Standsichere Leiter mit Normprüfung: Glas, Fassade und hohe Räume ohne Improvisieren.' },
   { cat: 'PSA', key: 'psa', name: 'PSA-Set', pack: 5, price: 40, durability: 12, slots: 0.4, base: { fatigueMult: 0.99, qBonus: 0.3 }, sector: 'RKI, Notdienst, Höhe', text: 'Handschuhe, Einwegschutzanzug, Brille – geschützt arbeitet es sich ruhiger.' },
 ];
+const SPECIAL_TPL: Tpl[] = [
+  { cat: 'ROLLO', key: 'rollo', name: 'Rollladen- & Jalousien-Set', pack: 1, price: 84, durability: 120, slots: 1.5, base: {}, sector: 'Rollläden, Wintergarten', text: 'Lamellenbürsten, Jalousienreiniger und Teleskopstiel.' },
+  { cat: 'GUTTER', key: 'gutter', name: 'Dachrinnen-Teleskopset + PSAgA', pack: 1, price: 290, durability: 300, slots: 3, base: {}, sector: 'Dachrinnen, Höhenarbeit', text: 'Teleskop-Dachrinnenreiniger mit Auffanggurt (PSAgA): senkt das Risiko eines Leitersturzes.' },
+  { cat: 'ESD', key: 'esd', name: 'ESD-Antistatik-Kit', pack: 1, price: 155, durability: 120, slots: 1, base: {}, sector: 'Serverraum, Rechenzentrum', text: 'Ableitfähige Tücher, ESD-Handschuhe und Erdungsband. Pflicht für Serverräume.' },
+  { cat: 'CLEANROOM', key: 'cleanroom', name: 'Reinraum-Einweg-System', pack: 10, price: 120, durability: 6, slots: 0.5, base: {}, sector: 'Reinraum, Labor', text: 'Einweg-Overalls, Hauben, Überschuhe und Wischbezüge. Pflicht für Reinräume.' },
+  { cat: 'HEAVYPSA', key: 'heavypsa', name: 'Schwerlast-PSA-Kit (Kat. III + Vollmaske)', pack: 1, price: 320, durability: 60, slots: 2, base: {}, sector: 'Messie, Brand- & Wasserschaden', text: 'Schutzanzug Kat. III, Vollmaske mit Filter und Stiefel. Senkt Unfall- und Ausfallrisiko.' },
+  { cat: 'OILKIT', key: 'oilkit', name: 'Ölbindemittel- & Werkstattschaber-Set', pack: 2, price: 62, durability: 25, slots: 2, base: {}, sector: 'Tiefgarage, Kfz-Werkstatt', text: 'Ölbinder, Schaber und Auffangwanne.' },
+  { cat: 'HOUSEKEEP', key: 'housekeep', name: 'Housekeeping-Wechsel-Caddy', pack: 1, price: 135, durability: 400, slots: 3, base: { hoursMult: 0.93 }, sector: 'Ferienwohnung / Airbnb', text: 'Wechsel-Caddy für Bettwäsche, Bad und Müll – der Gästewechsel geht schneller.' },
+  { cat: 'EVENTSET', key: 'eventset', name: 'Event-Großflächen-Set (120 cm Mopp + Sammelständer)', pack: 1, price: 175, durability: 150, slots: 4, base: { hoursMult: 0.92 }, sector: 'Event, Messe, ÖPNV', text: '120-cm-Breitmopp mit Sammelständer für große Flächen.' },
+];
+const SPECIAL_CATSET = new Set<string>(SPECIAL_CATS);
 const PROFILE_MOD: Record<FirmProfile, { priceK: number; durK: number; tier: 1 | 2 | 3; mult: (t: GearCat) => Partial<GearProduct> }> = {
   BUDGET: { priceK: 0.7, durK: 0.7, tier: 1, mult: () => ({}) },
   PRO: { priceK: 1.0, durK: 1.0, tier: 2, mult: () => ({}) },
   ERGO: { priceK: 1.3, durK: 1.1, tier: 3, mult: (t) => (t === 'CART' || t === 'BROOM' || t === 'MOP' ? { fatigueMult: 0.9, hoursMult: 0.97 } : {}) },
   ECO: { priceK: 1.2, durK: 1.3, tier: 2, mult: (t) => ({ eco: true, ...(t === 'CLOTH' ? { qBonus: 0.8 } : {}) }) },
   GLAS: { priceK: 1.25, durK: 1.15, tier: 3, mult: (t) => (t === 'SQUEEGEE' ? { glassMult: 0.85 } : t === 'BROOM' ? { hoursMult: 0.99 } : {}) },
+  SPEZIAL: { priceK: 1, durK: 1, tier: 2, mult: () => ({}) },
 };
-export const PROFILE_LABEL: Record<FirmProfile, string> = { BUDGET: 'Preisbrecher', PRO: 'Allrounder', ERGO: 'Ergonomie', ECO: 'Öko-Material', GLAS: 'Glas & Fassade' };
+export const PROFILE_LABEL: Record<FirmProfile, string> = { SPEZIAL: 'Spezialausrüstung', BUDGET: 'Preisbrecher', PRO: 'Allrounder', ERGO: 'Ergonomie', ECO: 'Öko-Material', GLAS: 'Glas & Fassade' };
 const START_FIRMS: Omit<GearFirm, 'priceIdx' | 'promoPct' | 'promoUntil' | 'opened'>[] = [
   { id: 'f_budget', name: 'DiscountPutz GmbH', profile: 'BUDGET', text: 'Billig und einfach – hält nicht ewig.', quality: 0.7 },
   { id: 'f_pro', name: 'Reinwerk Bedarf', profile: 'PRO', text: 'Solide Gewerbeausstattung zum fairen Preis.', quality: 1 },
   { id: 'f_ergo', name: 'ErgoClean Systems', profile: 'ERGO', text: 'Leichte, ergonomische Geräte – weniger Müdigkeit.', quality: 1.15 },
   { id: 'f_eco', name: 'GrünFaser Naturprodukte', profile: 'ECO', text: 'Langlebige, nachhaltige Materialien mit Umweltsiegel.', quality: 1.1 },
   { id: 'f_glas', name: 'KlarSicht Fassadentechnik', profile: 'GLAS', text: 'Spezialausrüstung für Glas und Fassade.', quality: 1.15 },
+  { id: 'f_spez', name: 'SpezialTechnik Bedarf', profile: 'SPEZIAL', text: 'Schutz- und Spezialsets für Sonderaufträge: ESD, Reinraum, Schwerlast-PSA, Dachrinne, Event.', quality: 1 },
 ];
 function makeProducts(f: Pick<GearFirm, 'id' | 'profile' | 'quality'>): GearProduct[] {
   const m = PROFILE_MOD[f.profile];
-  return TPL.map((t) => {
+  return (f.profile === 'SPEZIAL' ? SPECIAL_TPL : TPL).map((t) => {
     const ex = m.mult(t.cat);
     const base = { ...t.base, ...ex };
     // Stärke der Wirkung skaliert mit der Güteklasse (Basis schwächer, Premium stärker)
@@ -105,6 +129,9 @@ export function initialGear(day = 0): GearState {
 }
 /** v1.25: ältere Spielstände ohne Leitern – fehlende Leiter-Produkte je Hersteller ergänzen. */
 export function ensureLadders(g: GearState): void {
+  // v1.41: Spezialhersteller für Sonderaufträge nachrüsten (alte Spielstände)
+  if (!g.firms.some((f) => f.profile === 'SPEZIAL')) { const sf = START_FIRMS.find((f) => f.profile === 'SPEZIAL')!; const nf: GearFirm = { ...sf, priceIdx: 1, promoPct: 0, promoUntil: 0, opened: g.lastTick }; g.firms.push(nf); }
+  for (const f of g.firms.filter((x) => x.profile === 'SPEZIAL')) for (const p of makeProducts(f)) if (!g.products.some((q) => q.id === p.id)) g.products.push(p);
   for (const f of g.firms) if (!g.products.some((p) => p.firm === f.id && p.cat === 'LADDER')) { const lp = makeProducts(f).find((p) => p.cat === 'LADDER'); if (lp) g.products.push(lp); }
 }
 export const gearOf = (s: Pick<GameData, 'gear'>): GearState => s.gear ?? initialGear(0);
@@ -149,7 +176,7 @@ export function gearTick(s: GameData, log: (t: 'INFO' | 'SUCCESS' | 'WARNING', x
   }
   const open = INNOVATIONS.filter((i) => s.day >= i.minDay && !g.innovations.includes(i.id));
   if (open.length && r() < 0.18) {
-    const inn = open[Math.floor(r() * open.length)]; const cands = g.firms.filter((f) => f.profile !== 'BUDGET'); const f = cands[Math.floor(r() * cands.length)] ?? g.firms[0];
+    const inn = open[Math.floor(r() * open.length)]; const cands = g.firms.filter((f) => f.profile !== 'BUDGET' && f.profile !== 'SPEZIAL'); const f = cands[Math.floor(r() * cands.length)] ?? g.firms[0];
     const base = g.products.find((p) => p.firm === f.id && p.cat === inn.cat); const t0 = TPL.find((t) => t.cat === inn.cat)!;
     g.products.push({ ...(base ?? makeProducts(f)[0]), id: `${f.id}:${inn.id}`, name: inn.label, text: inn.text, price: Math.round(t0.price * PROFILE_MOD[f.profile].priceK * 1.45 * 100) / 100, tier: 3, innovation: inn.id, sector: t0.cat === 'CLOTH' ? 'Hygiene, RKI' : base?.sector ?? '', ...inn.apply, eco: base?.eco, heavy: base?.heavy } as GearProduct);
     g.innovations.push(inn.id); const t = `💡 Innovation bei ${f.name}: ${inn.label} – ${inn.text}`; g.news.unshift({ day: s.day, text: t }); log('SUCCESS', t);
@@ -228,7 +255,13 @@ export function gearProfile(s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet
   return out;
 }
 /** Einsatzdauer-Faktor (Glas/Fassade zusätzlich Abzieher). */
-export const hoursFactor = (s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }, serviceType: string): number => { const p = gearProfile(s); return p.hoursMult * (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR' ? p.glassMult : 1); };
+export const hoursFactor = (s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }, serviceType: string): number => { const p = gearProfile(s); return p.hoursMult * (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR' ? p.glassMult : 1) * specialHours(s, serviceType); };
+/** v1.41: Housekeeping-Caddy (Ferienwohnung) und Event-Set (Event/ÖPNV) beschleunigen nur ihre Auftragsarten. */
+export function specialHours(s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }, serviceType: string): number {
+  const g = s.gear; if (!g || !Object.keys(g.stock).length) return 1;
+  const cat: SpecialCat | null = serviceType === 'FERIENWOHNUNG' ? 'HOUSEKEEP' : serviceType === 'EVENT_MESSE' || serviceType === 'OEPNV' ? 'EVENTSET' : null;
+  if (!cat || s.gearLack?.has(cat)) return 1; const p = bestIn(g, cat); return p?.hoursMult ?? 1;
+}
 
 /**
  * v1.30: Mehrere Bereiche/Crews arbeiten in einer Schicht gleichzeitig. Ein Inventarstück (bestes Produkt der Kategorie) kann nur
@@ -259,7 +292,7 @@ export function gearShortages(s: Pick<GameData, 'gear'>, parallel: ParCtr[], use
 export const withGearLack = <T extends object>(s: T, lack: ReadonlySet<string>): T & { gearLack: ReadonlySet<string> } => (lack.size ? Object.create(s, { gearLack: { value: lack } }) : s) as T & { gearLack: ReadonlySet<string> };
 
 /** Verschleiß nach einem Einsatz: je aktive Kategorie 1/Haltbarkeit eines Stücks; ist es verbraucht, sinkt der Bestand. Tücher je genutzter Farbe. */
-export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, glass: boolean, skip: string[] = [], vehId?: string | null): number {
+export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, glass: boolean, skip: string[] = [], vehId?: string | null, serviceType?: string): number {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return 0; let used = 0;
   const vlist = vehId ? s.vehGear?.[vehId] ?? [] : [];
   // v1.34: Ist das Teil diesem Fahrzeug zugeordnet, nutzt es sich dort ab (eigener Zustand je Fahrzeug) – sonst wie bisher im Lagerpool.
@@ -276,6 +309,7 @@ export function wearGear(s: GameData, colors: ClothColor[], usesPsa: boolean, gl
   if (glass && !skip.includes('LADDER')) { const p = bestIn(g, 'LADDER'); if (p) wearOne(p); }
   if (usesPsa) { const p = bestIn(g, 'PSA'); if (p) wearOne(p); }
   for (const c of colors) { const p = bestIn(g, 'CLOTH', c); if (p) wearOne(p, c); }
+  if (serviceType) for (const cat of specialCatsFor(serviceType)) { const p = skip.includes(cat) ? undefined : bestIn(g, cat); if (p) wearOne(p); } // v1.41
   return used;
 }
 /** v1.34: Kategorien, deren Gerät auf dem Fahrzeug verschlissen ist (≥ `WORN_AT`) – sie zählen im Einsatz wie „nicht dabei“ (kein Bonus, kein weiterer Verschleiß). */
@@ -286,11 +320,18 @@ export function wornCats(s: Pick<GameData, 'gear' | 'vehGear'>, vehId: string | 
 /** Stage 1: Basis-Ansicht – nur die Produkte des Allrounders, ohne Markennamen/Kennwerte. */
 export const basicProducts = (s: GameData) => gearOf(s).products.filter((p) => p.firm === 'f_pro' && !p.innovation);
 
+import { isNewService, SERVICE_REQ } from '../data/services2';
+/** v1.41: Spezialsets (Pflicht + empfohlen), die zu einer Auftragsart gehören. */
+export function specialCatsFor(serviceType: string): SpecialCat[] {
+  if (!isNewService(serviceType)) return []; const r = SERVICE_REQ[serviceType];
+  return [...r.must, ...r.rec].filter((q) => q.k === 'G').flatMap((q) => q.ids).filter((x): x is SpecialCat => SPECIAL_CATSET.has(x));
+}
 /* ───────────── v1.16: Inventar im Rucksack-Modell ───────────── */
 /** Inventar-Kategorien, die für einen Einsatz mitzunehmen sind (nur, was im Lager vorhanden und nicht gesperrt ist). */
 export function needsGear(s: Pick<GameData, 'gear'>, serviceType: string): string[] {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return [];
   const cats: GearCat[] = ['MOP', 'BUCKET', 'BROOM', 'CART']; if (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR') cats.push('SQUEEGEE', 'LADDER');
+  cats.push(...specialCatsFor(serviceType));
   return cats.filter((c) => !!bestIn(g, c));
 }
 

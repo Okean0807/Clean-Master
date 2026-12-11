@@ -13,7 +13,7 @@ import { clamp, pick, randInt, type Rng } from './rng';
 
 export type SupplierKind = 'CHEM' | 'MACHINE';
 /** v1.37: lesbare Markennamen (statt IDs wie DREITURM_CLASSIC). */
-const MACHINE_BRAND_NAMES: Record<string, string> = { KERCHER: 'Kerscher', SPRUTZ_EX: 'Sprutz-Ex', NILSFISK: 'Nilsfisk', HAKO_MAT: 'Hako-Mat', TASKI_PRO: 'Taski Pro', NUMMY: 'Nummy', UNGAR: 'Ungar', VERMOP: 'Vermop' };
+const MACHINE_BRAND_NAMES: Record<string, string> = { KERCHER: 'Kerscher', SPRUTZ_EX: 'Sprutz-Ex', NILSFISK: 'Nilsfisk', HAKO_MAT: 'Hako-Mat', TASKI_PRO: 'Taski Pro', NUMMY: 'Nummy', UNGAR: 'Ungar', VERMOP: 'Vermop', DRYMASTER: 'DryMaster', CHEMOFORCE: 'ChemoForce', SCHNUR_TECH: 'Dr. Schnur' };
 const CHEM_BRAND_NAMES: Record<string, string> = { DREITURM_CLASSIC: 'Dreiturm Classic', TANA_GREEN: 'Tana Green', CHEMO_FORCE: 'Chemo Force', DIVERSEY_MAX: 'Diversey Max' };
 export const brandLabel = (id: string): string => MACHINE_BRAND_NAMES[id] ?? CHEM_BRAND_NAMES[id] ?? CHEMICAL_BY_ID[id as ChemicalBrandId]?.name ?? id.toLowerCase().split('_').map((w) => w[0]?.toUpperCase() + w.slice(1)).join(' ');
 export interface SupplierFirm { id: string; name: string; kind: SupplierKind; brands: string[]; innovation: number; health: number; partner?: string; since: number }
