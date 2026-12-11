@@ -66,7 +66,7 @@ import { skillsWeekly, SKILLS, LEVEL_XP, ceilXp, levelOf, realization, isSpec, g
 import { CAREER, ROLE_INFO, careerTick, giveRaise, changeRole, roleReqs, raiseDue, wageGap } from './career';
 import { answerFraud, trainFraud, fraudTick, initialFraud, checkAccuracy, checkFee, FRAUD, buyInsurance, cancelInsurance } from './fraud';
 import { initMode, modeMods, evaluateMode, modeTick, finishMode, bossLimit, bossAllows, bossLevel, LEVELS, pickFocus, OWN_START, careerScore, careerGrade, type ModeId } from './hardcore';
-import { hoursFactor, initialGear, gearOrder, gearProfile, gearPackPrice, gearTick, wearGear, basicProducts, MAX_FIRMS, CLOTH_COLORS, SUPPLY, supplyQuote, addSupply, updateSupply, cancelSupply, supplyTick, resolveRecall, recallOptions, recallTick, needsGear, stockOfProduct, RECALL_BAN_DAYS } from './gear';
+import { hoursFactor, initialGear, gearOrder, gearProfile, gearPackPrice, gearTick, wearGear, basicProducts, MAX_FIRMS, CLOTH_COLORS, SUPPLY, supplyQuote, addSupply, updateSupply, cancelSupply, supplyTick, resolveRecall, recallOptions, recallTick, needsGear, isSpecialCat, stockOfProduct, RECALL_BAN_DAYS } from './gear';
 import { MAINTAIN, conditionPct, vehItemWear, wornItems, serviceVehItem, serviceVehicle, topUpVehGear, pruneVehWear, kitUse, hasVehGear, vehLoadInfo, canSetVehGear, setVehGear, fillVehGear, vehGearOf, vehStatus, vehBaseCar, pruneVehGear } from './vehGear';
 import { assignKit, kitWear, KIT_BONUS_TEXT } from './kits';
 import { loadPlan } from './fleetOps';
@@ -716,7 +716,7 @@ console.log('3e) v1.5: Bewerber-Eigenschaften, Spielstände, Routen, Rucksack');
   // ---- Rucksack & Fahrzeug ----
   assert(backpackCap({ employmentType: 'INHABER' }).slots === 12 && backpackCap({ employmentType: 'MINIJOB' }).slots === 10, 'Rucksack-Kapazität');
   assert(VEHICLE_CAP.KOMBI.slots < VEHICLE_CAP.KASTENWAGEN.slots && VEHICLE_CAP.KASTENWAGEN.slots < VEHICLE_CAP.TRANSPORTER_RAMPE.slots, 'Fahrzeugklassen: Volumen steigt');
-  const heavy = { ...MACHINE_CATALOG.find((m) => m.weightKg > 20) ?? MACHINE_CATALOG[0], id: 'hv' };
+  const heavy = { ...MACHINE_CATALOG.find((m) => m.weightKg > 20 && m.weightKg < 60 && !m.minVehicle) ?? MACHINE_CATALOG[0], id: 'hv' };
   const needsH: VisitNeeds = { contractId: 'c1', chemRef: 'KIEFER|NEUTRAL', chemLiters: 6, colors: ['BLAU', 'ROT'], key: true, psa: false, machineId: 'hv' };
   const noCar = autoPack([needsH], backpackCap({ employmentType: 'MINIJOB' }), null, [heavy]);
   const withCar = autoPack([needsH], backpackCap({ employmentType: 'MINIJOB' }), VEHICLE_CAP.KOMBI, [heavy]);
@@ -1498,7 +1498,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   const mkOffer = (i: number) => ({ ...generateOffer(mulberry32(500 + i), city.districts), districtId: city.districts[i % city.districts.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: 'FRUEH' as const, frequencyPerWeek: 5, isUrgentNotdienst: false, requiresRki: false, requiresEco: false, requiresHeightCert: false, maxNoiseDb: undefined, areaM2: 200, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, paymentTermDays: 14, expiresInDays: 9 });
   // Inventar-Katalog
   const g0 = initialGear(0);
-  assert(g0.firms.length >= 5 && new Set(g0.firms.map((f) => f.profile)).size >= 5 && g0.products.length === g0.firms.length * 8, 'Inventar: ≥ 5 Hersteller mit Profilen, 8 Kategorien je Firma (v1.25 inkl. Leitern)');
+  assert(g0.firms.length >= 5 && new Set(g0.firms.map((f) => f.profile)).size >= 5 && g0.products.filter((p) => !isSpecialCat(p.cat)).length === g0.firms.filter((f) => f.profile !== 'SPEZIAL').length * 8, 'Inventar: ≥ 5 Hersteller mit Profilen, 8 Kategorien je Firma (v1.25 inkl. Leitern)');
   assert(g0.products.every((p) => p.price > 0 && p.durability > 0 && p.pack >= 1 && p.sector.length > 0) && (['CLOTH', 'MOP', 'BUCKET', 'CART', 'BROOM', 'SQUEEGEE', 'LADDER', 'PSA'] as const).every((c) => g0.products.some((p) => p.cat === c)), 'Passports: Preis, Haltbarkeit, Einsatzgebiet, alle Kategorien');
   const pOf = (firm: string, key: string) => g0.products.find((p) => p.id === `${firm}:${key}`)!;
   assert(pOf('f_budget', 'mf').price < pOf('f_pro', 'mf').price && pOf('f_budget', 'mf').durability < pOf('f_pro', 'mf').durability && pOf('f_ergo', 'cart').fatigueMult! < pOf('f_pro', 'cart').fatigueMult! && pOf('f_glas', 'abz').glassMult! < pOf('f_pro', 'abz').glassMult!, 'Profile: Budget billig/kurzlebig, Ergo senkt Ermüdung, Glas-Spezialist');
@@ -2033,7 +2033,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     const inv = (x: GameData, fn: () => R2) => { const l0 = sum(x), c0 = x.cash; const r = fn(); assert(sum(x) - l0 === Math.round(x.cash - c0), `Journal = Kasse (${r.message.slice(0, 40)})`); return r; };
     type R2 = { ok: boolean; message: string };
     // A) Weiterbildung & Förderung
-    { const x = mk(); const e = who(x)[0]; e.certificates = e.certificates.filter((c) => c !== 'RKI' && c !== 'PSA_BIO'); const r = inv(x, () => runStaffOp(x, 'course', e.id, 'HYGIENE')); assert(r.ok && x.training.some((q) => q.empId === e.id && q.courseId === 'HYGIENE') && x.ledger.some((q) => q.cat === 'TRAINING'), 'Kurs aus der Karte gebucht');
+    { const x = mk(); const e = who(x)[0]; e.employmentType = 'VOLLZEIT'; e.certificates = e.certificates.filter((c) => c !== 'RKI' && c !== 'PSA_BIO'); const r = inv(x, () => runStaffOp(x, 'course', e.id, 'HYGIENE')); assert(r.ok && x.training.some((q) => q.empId === e.id && q.courseId === 'HYGIENE') && x.ledger.some((q) => q.cat === 'TRAINING'), 'Kurs aus der Karte gebucht');
       assert(!runStaffOp(x, 'course', e.id, 'HYGIENE').ok && !runStaffOp(x, 'course', 'founder', 'HYGIENE').ok, 'Doppelbuchung/Inhaber gesperrt'); assert(!runStaffOp({ ...x, cash: 1 } as GameData, 'course', who(x)[1].id, 'CHEMIE').ok, 'Kurs: Kasse');
       const bx = JSON.parse(JSON.stringify(base)) as GameData; const be = who(bx)[0]; bx.areaSpent = bossLimit(bx) - 5; assert(!runStaffOp(bx, 'course', be.id, 'PSA').ok, 'Objektleiter: Kurs über Bereichsbudget gesperrt');
       const y = mk(); const [a, m] = who(y); m.role = 'SENIOR'; const sh = y.contracts.find((c) => c.assignedEmployeeId === m.id); const ca = y.contracts.find((c) => c.assignedEmployeeId === a.id);
@@ -2118,14 +2118,14 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   console.log('3z) v1.25: Leitern-Inventar, Rucksack-Tab, Planung ab Stufe 3');
   {
     const g = freshState() as GameData; const gi = initialGear(g.day ?? 0);
-    const lad = gi.products.filter((p) => p.cat === 'LADDER'); assert(lad.length === gi.firms.length && lad.every((p) => p.price > 0 && p.durability > 0), 'Leitern: je Hersteller ein Produkt');
+    const lad = gi.products.filter((p) => p.cat === 'LADDER'); assert(lad.length === gi.firms.filter((f) => f.profile !== 'SPEZIAL').length && lad.every((p) => p.price > 0 && p.durability > 0), 'Leitern: je Hersteller ein Produkt');
     const s0 = JSON.parse(JSON.stringify(g)) as GameData; s0.gear = gi; const base = hoursFactor(s0, 'GLAS');
     const s1 = JSON.parse(JSON.stringify(s0)) as GameData; s1.gear!.stock = { [lad[0].id]: 1 };
     assert(hoursFactor(s1, 'GLAS') < base && hoursFactor(s1, 'BUERO') === hoursFactor(s0, 'BUERO'), 'Leiter: nur Glas/Fassade schneller, Büro neutral');
     assert(needsGear(s1, 'GLAS').includes('LADDER') && !needsGear(s1, 'BUERO').includes('LADDER'), 'Leiter gehört nur zu Glas/Fassade in den Rucksack');
     let used = 0; for (let i = 0; i < lad[0].durability + 2; i++) used += wearGear(s1, [], false, true); assert(used >= 1 && !(s1.gear!.stock[lad[0].id] > 0), 'Leiter verschleißt nur bei Glas/Fassade-Einsätzen');
     assert((VEH_GEAR_REFS as readonly string[]).includes('LADDER') && !!GEAR_LOAD.LADDER, 'Leiter im Fahrzeug-/Rucksack-Modell');
-    { const old = JSON.parse(JSON.stringify(g)) as GameData; old.gear = { ...gi, products: gi.products.filter((p) => p.cat !== 'LADDER') }; const mg = migrateData(old as never); assert(mg.gear!.products.filter((p) => p.cat === 'LADDER').length === gi.firms.length && parseFloat(SAVE_VERSION) >= 1.25, 'Migration 1.25: Leitern für alte Spielstände ergänzt'); }
+    { const old = JSON.parse(JSON.stringify(g)) as GameData; old.gear = { ...gi, products: gi.products.filter((p) => p.cat !== 'LADDER') }; const mg = migrateData(old as never); assert(mg.gear!.products.filter((p) => p.cat === 'LADDER').length === gi.firms.filter((f) => f.profile !== 'SPEZIAL').length && parseFloat(SAVE_VERSION) >= 1.25, 'Migration 1.25: Leitern für alte Spielstände ergänzt'); }
     assert(TAB_STAGE.pack === 1 && TAB_STAGE.plan === 1, 'Beladung und Stadtplan ab Stufe 1');
     ok('v1.25: Leitern, Rucksack-Tab, Planung');
   }
@@ -3033,7 +3033,7 @@ console.log('4) Ökonomie über mehrere Seeds');
   { const types = new Set<string>(); let folge = 0, lang = 0, texts = 0; const seen: GameData[] = [];
     for (let d = 2; d < 700; d++) { const x = mk(); x.day = d; for (const e of x.employees) if (e.id !== 'founder') { e.exhaustion = 90; e.morale = 25; } x.teamClimate = 25; const lines: string[] = []; SK.sickTick(x, (_t, m) => lines.push(m));
       for (const e of x.employees) if (e.sickType) { types.add(e.sickType); if (e.sickType === 'LANG') lang++; const dur = e.sickUntil! - e.sickFrom! + 1; if (e.sickType === 'KURZ') assert(dur >= 1 && dur <= 3, 'Kurzzeit 1–3'); if (e.sickType === 'STANDARD') assert(dur >= 4 && dur <= 10, 'Standard 4–10'); if (e.sickType === 'LANG') assert(dur >= 21 && dur <= 50, 'Langzeit 21–50'); if (e.sickExt) folge++; }
-      for (const ev of x.events) if (ev.kind === 'INCIDENT' && (ev.incident === 'SICK')) { texts++; assert(!DIAG.test(ev.title + ev.text) && /eAU/.test(ev.title + ev.text) && /ohne Diagnose|Diagnose/.test(ev.text) , 'eAU-Text ohne Diagnose'); }
+      for (const ev of x.events) if (ev.kind === 'INCIDENT' && (ev.incident === 'SICK') && !/Kind/.test(ev.title)) { texts++; assert(!DIAG.test(ev.title + ev.text) && /eAU/.test(ev.title + ev.text) && /ohne Diagnose|Diagnose/.test(ev.text) , 'eAU-Text ohne Diagnose'); }
       for (const l of lines) assert(!DIAG.test(l.replace(/Diagnose unbekannt/, '')), 'Log ohne Diagnose'); if (x.employees.some((e) => e.sickType)) seen.push(x); }
     assert(types.has('KURZ') && types.has('STANDARD') && types.has('LANG') && folge > 0 && texts > 0, `alle 3 Dauerarten + Folge-Plan (${[...types].join(',')} · Folge ${folge} · Langzeit ${lang})`); }
   // Folgebescheinigung am letzten Tag

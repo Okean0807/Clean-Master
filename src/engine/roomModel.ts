@@ -12,8 +12,31 @@ export interface RoomTpl { name: string; share: number; color: ClothColor; surfa
 export const DAMAGE_PENALTY = 45; // Qualitätsabzug im betroffenen Raum bei Oberflächenschaden
 export const CROSS_PENALTY = 25; // … bei Kreuzkontamination
 
+const R = (name: string, share: number, color: ClothColor, prio: 1 | 2 | 3, surface?: SurfaceType): RoomTpl => ({ name, share, color, prio, ...(surface ? { surface } : {}) });
+const WC_ROOMS = (): RoomTpl[] => [R('WC', 0.12, 'ROT', 1, 'SANITAER_FLIESEN'), R('Waschbecken', 0.08, 'GELB', 1, 'SANITAER_FLIESEN')];
+/** v1.41: Raumvorlagen der 17 neuen Auftragsarten (Anteile ergeben je 1,0). */
+const NEW_ROOMS: Partial<Record<string, () => RoomTpl[]>> = {
+  TIEFGARAGE: () => [R('Fahrgasse', 0.45, 'BLAU', 1), R('Stellplätze', 0.35, 'BLAU', 2), R('Rampe', 0.2, 'BLAU', 3)],
+  ROLLLADEN: () => [R('Fensterfront', 0.4, 'BLAU', 1), R('Rollläden / Jalousien', 0.4, 'BLAU', 2), R('Wintergarten', 0.2, 'BLAU', 3)],
+  FERIENWOHNUNG: () => [R('Wohnbereich', 0.35, 'BLAU', 1), R('Küche', 0.2, 'GRUEN', 2, 'SANITAER_FLIESEN'), R('Schlafzimmer', 0.25, 'BLAU', 2), ...WC_ROOMS()],
+  MESSIE: () => [R('Wohnräume', 0.4, 'BLAU', 1), R('Küche', 0.25, 'GRUEN', 1, 'SANITAER_FLIESEN'), R('Flur', 0.15, 'BLAU', 3), ...WC_ROOMS()],
+  SUPERMARKT: () => [R('Verkaufsfläche', 0.5, 'BLAU', 1), R('Kassenzone', 0.15, 'BLAU', 2), R('Lager / Rampe', 0.15, 'BLAU', 3), ...WC_ROOMS()],
+  FITNESS: () => [R('Trainingsfläche', 0.4, 'BLAU', 1), R('Umkleiden', 0.2, 'BLAU', 2), R('Sauna / Dusche', 0.2, 'GELB', 1, 'SANITAER_FLIESEN'), ...WC_ROOMS()],
+  AUTOHAUS: () => [R('Ausstellung', 0.4, 'BLAU', 2), R('Werkstatthalle', 0.4, 'BLAU', 1), R('Kundenbereich', 0.2, 'BLAU', 3)],
+  KITA_SCHULE: () => [R('Gruppenräume', 0.4, 'BLAU', 1), R('Flure / Treppen', 0.2, 'BLAU', 3), R('Küche / Mensa', 0.15, 'GRUEN', 2, 'SANITAER_FLIESEN'), ...WC_ROOMS(), R('Turnhalle', 0.05, 'BLAU', 3)],
+  PFLEGEHEIM: () => [R('Zimmer', 0.4, 'BLAU', 1), R('Gemeinschaftsräume', 0.2, 'BLAU', 2), R('Pflegebad / WC', 0.15, 'ROT', 1, 'SANITAER_FLIESEN'), R('Waschbecken', 0.1, 'GELB', 1, 'SANITAER_FLIESEN'), R('Küche', 0.15, 'GRUEN', 2, 'SANITAER_FLIESEN')],
+  BEHOERDE: () => [R('Büros', 0.4, 'BLAU', 1), R('Bürgerservice', 0.2, 'BLAU', 2), R('Flure / Treppen', 0.2, 'BLAU', 3), ...WC_ROOMS()],
+  GRAFFITI: () => [R('Fassadenfläche', 0.6, 'BLAU', 1), R('Sockel / Unterführung', 0.4, 'BLAU', 2)],
+  BRAND_WASSER: () => [R('Hauptschadensraum', 0.45, 'BLAU', 1), R('Nebenräume', 0.3, 'BLAU', 2), R('Flur', 0.15, 'BLAU', 3), ...WC_ROOMS().slice(0, 1).map((r) => ({ ...r, share: 0.1 }))],
+  SERVERRAUM: () => [R('Rack-Reihen', 0.45, 'BLAU', 1), R('Doppelboden', 0.35, 'BLAU', 1), R('Schleuse', 0.2, 'BLAU', 2)],
+  REINRAUM: () => [R('Reinraum', 0.5, 'BLAU', 1), R('Schleuse', 0.2, 'BLAU', 1), R('Labor', 0.2, 'BLAU', 2), R('Waschbecken', 0.1, 'GELB', 1, 'SANITAER_FLIESEN')],
+  EVENT_MESSE: () => [R('Hallenfläche', 0.5, 'BLAU', 1), R('Foyer', 0.2, 'BLAU', 2), R('Gastronomie', 0.1, 'GRUEN', 2, 'SANITAER_FLIESEN'), ...WC_ROOMS()],
+  OEPNV: () => [R('Fahrgastraum', 0.5, 'BLAU', 1), R('Haltestange / Griffe', 0.2, 'BLAU', 1), R('Fahrerkabine', 0.2, 'BLAU', 2), R('Einstiege', 0.1, 'BLAU', 3)],
+  DACHRINNE: () => [R('Dachrinnen', 0.4, 'BLAU', 1), R('Pflaster / Zufahrt', 0.4, 'BLAU', 2), R('Moos & Randbereiche', 0.2, 'BLAU', 3)],
+};
 export function roomTemplates(o: Pick<JobOffer, 'serviceType'>): RoomTpl[] {
   const t = o.serviceType;
+  const nr = NEW_ROOMS[t]; if (nr) return nr();
   if (t === 'GLAS' || t === 'FASSADE_SOLAR') return [{ name: 'Fensterfront Nord', share: 0.4, color: 'BLAU', prio: 1 }, { name: 'Fensterfront Süd', share: 0.4, color: 'BLAU', prio: 2 }, { name: 'Eingangsportal', share: 0.2, color: 'BLAU', prio: 3 }];
   if (t === 'WINTERDIENST') return [{ name: 'Zufahrt', share: 0.5, color: 'BLAU', prio: 1 }, { name: 'Gehweg', share: 0.5, color: 'BLAU', prio: 2 }];
   if (t === 'PRAXIS_RKI' || t === 'NOTDIENST_BIO') return [{ name: 'Behandlungsraum', share: 0.4, color: 'BLAU', prio: 1 }, { name: 'Wartebereich', share: 0.2, color: 'BLAU', prio: 3 }, { name: 'WC', share: 0.15, color: 'ROT', surface: 'SANITAER_FLIESEN', prio: 1 }, { name: 'Waschbecken', share: 0.1, color: 'GELB', surface: 'SANITAER_FLIESEN', prio: 1 }, { name: 'Teeküche', share: 0.15, color: 'GRUEN', surface: 'SANITAER_FLIESEN', prio: 2 }];
