@@ -1,4 +1,5 @@
 import { legalOf, taxOfLegal, trustOffsets } from '../engine/foundation';
+import * as dispatchEngine from '../engine/dispatch';
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useMemo, useRef } from 'react';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
@@ -177,6 +178,12 @@ interface GameActions {
   payBonus: (id: string, amount: number) => ActionResult;
   assignMentor: (id: string, mentorId: string | null) => ActionResult;
   reassignContract: (contractId: string, empId: string) => ActionResult;
+  planContract: (p: import('../engine/dispatch').PlanInput) => ActionResult;
+  setSubstitute: (contractId: string, day: number, empId: string | null) => ActionResult;
+  assignRecommendedKit: (contractId: string) => ActionResult;
+  setContractMachine: (contractId: string, machineId: string | null) => ActionResult;
+  founderLeave: (from: number, days: number) => ActionResult;
+  cancelFounderLeave: () => ActionResult;
   unassignContract: (contractId: string) => ActionResult;
   cancelFraudInsurance: () => ActionResult;
   createCrew: (name: string) => ActionResult;
@@ -599,6 +606,12 @@ export const useGameStore = create<GameStore>()(
       talkToStaff: (id, topic) => { const d = cloneData(get() as GameData); const res = talkEngine(d, id, topic); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       payBonus: (id, amount) => { const d = cloneData(get() as GameData); const res = bonusEngine(d, id, amount); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       unassignContract: (contractId) => { const d = cloneData(get() as GameData); const res = unassignEngine(d, contractId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      planContract: (p) => { const d = cloneData(get() as GameData); const res = dispatchEngine.planContract(d, p); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      setSubstitute: (contractId, day, empId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.setSubstitute(d, contractId, day, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      assignRecommendedKit: (contractId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.assignRecommended(d, contractId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      setContractMachine: (contractId, machineId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.setContractMachine(d, contractId, machineId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      founderLeave: (from, days) => { const d = cloneData(get() as GameData); const res = dispatchEngine.founderLeave(d, from, days); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      cancelFounderLeave: () => { const d = cloneData(get() as GameData); const res = dispatchEngine.cancelFounderLeave(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       reassignContract: (contractId, empId) => { const d = cloneData(get() as GameData); const res = reassignEngine(d, contractId, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       assignMentor: (id, mentorId) => { const d = cloneData(get() as GameData); const res = assignEngine(d, id, mentorId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setStaffRole: (id, role) => { const d = cloneData(get() as GameData); const res = changeRoleEngine(d, id, role); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },

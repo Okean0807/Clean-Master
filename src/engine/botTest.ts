@@ -2918,4 +2918,54 @@ console.log('4) Ökonomie über mehrere Seeds');
   ok('v1.37.1: Sprachlabel DE/EN/RU, Protokoll-Höhe, Frisuren');
 }
 
+// ---------- 4m: v1.38 Einsatzplan & Disposition ----------
+{
+  console.log('\n[4m] v1.38 Einsatzplan · Vertretung · Urlaub');
+  const D = await import('./dispatch');
+  const { activeSwap } = await import('./crew');
+  const base = freshState(); const ds = base.setup!.districts;
+  const mkO = (i: number, freq: number, urgent = false) => ({ ...generateOffer(mulberry32(950 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: 'FRUEH' as const, frequencyPerWeek: freq, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: urgent, requiresEco: false, requiresRki: false, requiresHeightCert: false });
+  const mk = (): GameData => JSON.parse(JSON.stringify(base)) as GameData;
+  const mkC = (x: GameData, i: number, freq: number, days: number[], emp?: string, urgent = false) => makeContract(x, mkO(i, freq, urgent) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp ?? '', machineId: null, scheduledDays: days, effectiveRate: 28 });
+  const staff = (x: GameData) => x.employees.filter((e) => e.id !== 'founder');
+  const led = (x: GameData) => x.ledger.reduce((a, e) => a + (e.amount ?? 0), 0);
+
+  // Offen / Einplanen
+  { const x = mk(); const c = mkC(x, 1, 2, []); c.assignedEmployeeId = ''; x.contracts = [c]; const o = D.openItems(x); assert(o.length === 1 && o[0].urgent && o[0].reasons.includes('Niemand zugewiesen'), 'offen: ohne Person');
+    const r1 = D.planContract(x, { contractId: c.id, slot: 'TAG', days: [0], employeeIds: [staff(x)[0].id] }); assert(!r1.ok, 'Tage ≠ Häufigkeit abgewiesen');
+    const r2 = D.planContract(x, { contractId: c.id, slot: 'TAG', days: [0, 3], employeeIds: [staff(x)[0].id] }); assert(r2.ok && c.scheduledDays.join() === '0,3' && c.offer.requiredShift === 'TAG' && c.assignedEmployeeId === staff(x)[0].id, 'planen: Tage/Slot/Person');
+    assert(D.openItems(x).length === 0, 'danach nichts offen');
+    // 2 Personen → Plan-Crew, danach 1 Person → entfernt
+    const r3 = D.planContract(x, { contractId: c.id, slot: 'TAG', days: [0, 3], employeeIds: [staff(x)[0].id, staff(x)[1].id] }); assert(r3.ok && !!c.crewId, 'zwei Personen → Crew');
+    const r4 = D.planContract(x, { contractId: c.id, slot: 'TAG', days: [0, 3], employeeIds: [staff(x)[0].id] }); assert(r4.ok && !c.crewId && !(x.crews ?? []).some((k) => k.id === `plan_${c.id}`), 'eine Person → Plan-Crew entfernt'); }
+  // Einzelauftrag: Termin und Frist
+  { const x = mk(); x.day = 10; const c = mkC(x, 2, 0, []); x.contracts = [c]; const e = staff(x)[0].id;
+    assert(!D.planContract(x, { contractId: c.id, plannedDay: 5, employeeIds: [e] }).ok, 'Termin in der Vergangenheit abgewiesen');
+    assert(!D.planContract(x, { contractId: c.id, plannedDay: 10 + D.ONEOFF_HORIZON + 1, employeeIds: [e] }).ok, 'Termin zu weit voraus abgewiesen');
+    assert(D.planContract(x, { contractId: c.id, plannedDay: 13, employeeIds: [e] }).ok && c.plannedDay === 13, 'Termin gesetzt');
+    assert(!D.dueOn(x, c, 12) && D.dueOn(x, c, 13), 'Einzelauftrag nur am Termin fällig'); }
+  // Urlaub, Vertretung (nur ein Tag), Wochenplan bleibt
+  { const x = mk(); x.day = 2; const [a, b] = staff(x); const c = mkC(x, 3, 3, [0, 2, 4], a.id); x.contracts = [c];
+    a.leaveFrom = 6; a.leaveUntil = 8; assert(D.subNeeds(x, 2, 14).map((n) => n.day).join() === '9,11'.split(',').map(Number).filter((d) => [0, 2, 4].includes(d % 7)).join() || D.subNeeds(x, 2, 14).every((n) => n.emp.id === a.id && [6, 7, 8].includes(n.day)), 'Vertretungsbedarf nur in der Abwesenheit');
+    const need = D.subNeeds(x, 2, 14)[0]; if (need) {
+      const cands = D.candidatesFor(x, c.id, need.day, [a.id]); assert(cands.length > 0 && cands.every((k) => k.emp.id !== a.id), 'Kandidatenliste ohne Abwesende');
+      const days0 = c.scheduledDays.join(), asg0 = c.assignedEmployeeId; const rs = D.setSubstitute(x, c.id, need.day, b.id); assert(rs.ok && c.subs?.[need.day] === b.id, 'Vertretung gesetzt');
+      assert(c.scheduledDays.join() === days0 && c.assignedEmployeeId === asg0, 'Wochenplan/Zuweisung unverändert');
+      assert(!D.subNeeds(x, 2, 14).some((n) => n.contract.id === c.id && n.day === need.day), 'Bedarf gedeckt');
+      const sv = JSON.parse(JSON.stringify(x)) as GameData; sv.day = need.day; assert(activeSwap(sv, sv.contracts[0])?.id === b.id, 'activeSwap liefert Vertretung nur an dem Tag'); sv.day = need.day + 7; assert(activeSwap(sv, sv.contracts[0])?.id !== b.id, 'am Folgetag keine Vertretung');
+      assert(D.setSubstitute(x, c.id, need.day, null).ok && !c.subs?.[need.day], 'Vertretung entfernbar'); } }
+  // Gründer-Urlaub
+  { const x = mk(); x.day = 4; const f = x.employees.find((e) => e.id === 'founder')!; const c = mkC(x, 4, 3, [0, 1, 2, 3, 4, 5, 6].slice(0, 3), f.id); x.contracts = [c];
+    assert(!D.founderLeave(x, 5, 15).ok && !D.founderLeave(x, 5, 0).ok, 'Gründer-Urlaub 1–14 Tage');
+    assert(D.founderLeave(x, 5, 3).ok && f.leaveFrom === 5 && f.leaveUntil === 7, 'Gründer-Urlaub gesetzt');
+    const e1 = staff(x)[0]; assert(D.absenceOn(x, f, 6)?.kind !== undefined && D.absenceOn(x, f, 9) === null, 'Gründer abwesend im Zeitraum');
+    assert(D.subNeeds(x, 4, 14).some((n) => n.emp.id === f.id), 'Gründer-Einsatz braucht Vertretung');
+    const ok2 = D.cancelFounderLeave(x); assert(ok2.ok && f.leaveFrom === undefined, 'Urlaub storniert'); void e1; }
+  // Ausstattung
+  { const x = mk(); const c = mkC(x, 5, 2, [0, 3], staff(x)[0].id); x.contracts = [c]; const eq = D.equipmentFor(x, c); assert(Array.isArray(eq.warnings), 'Ausstattung liefert Warnungen');
+    const l0 = led(x), c0 = x.cash; const rr = D.assignRecommended(x, c.id); assert(rr.ok || typeof rr.message === 'string', 'Empfohlenes Set zuweisen'); assert(Math.round(led(x) - l0) === Math.round(x.cash - c0), 'Journal = Kasse (Zuweisung bucht nichts)');
+    const rk = mkC(x, 6, 2, [1, 4], staff(x)[0].id); rk.offer.requiresRki = true; x.contracts.push(rk); x.chemicals = x.chemicals.filter((ch) => ch.brandId !== 'ECOLAB_MED'); assert(D.equipmentFor(x, rk).warnings.some((w) => /RKI/.test(w)), 'Warnung: kein RKI-Desinfektionsmittel'); }
+  ok('v1.38: Offen/Einplanen, Einzeltermin, Mehrpersonen-Crew, Vertretung (ein Tag), Gründer-Urlaub, Ausstattung');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

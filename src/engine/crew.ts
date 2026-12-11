@@ -3,6 +3,7 @@
  * Bindung (−100…100) wächst oder fällt mit jeder gemeinsamen Schicht, je nach verdeckter „Chemie“ des Paares.
  * Eingespielte Paare (≥ 40) arbeiten in derselben Schicht schneller und motivierter, Konflikte (≤ −40) langsamer und gereizter.
  */
+import { oneOffReady } from './planDue';
 import type { ActiveContract, Employee, ShiftType } from '../types/game';
 import type { GameData } from '../types/state';
 import { postMessage, type Message } from './commsCore';
@@ -26,7 +27,7 @@ export const bondOf = (s: Pick<GameData, 'crew'>, a: string, b: string) => s.cre
 
 /** Läuft dieser Vertrag in der aktuellen Schicht des Zustands? */
 export function runsNow(s: Pick<GameData, 'day' | 'shift'>, c: ActiveContract): boolean {
-  return !c.subcontractedToPartner && c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 ? true : c.scheduledDays.includes(s.day % 7));
+  return !c.subcontractedToPartner && c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 ? oneOffReady(c, s.day) : c.scheduledDays.includes(s.day % 7));
 }
 export const workingNow = (s: Pick<GameData, 'contracts' | 'day' | 'shift'>, empId: string) => s.contracts.some((c) => c.assignedEmployeeId === empId && runsNow(s, c));
 export const bondedNow = (s: Pick<GameData, 'crew' | 'contracts' | 'day' | 'shift' | 'employees'>, empId: string, test: (b: number) => boolean) =>
@@ -67,6 +68,8 @@ export function findSubstitute(s: GameData, c: ActiveContract, day: number, exce
 }
 /** Gültiger Tausch für diesen Einsatz in der aktuellen Schicht? Liefert die Ersatzkraft. */
 export function activeSwap(s: GameData, c: ActiveContract): Employee | undefined {
+  const sid = c.subs?.[s.day]; // v1.38: Tagesvertretung aus dem Kalender (nur dieser Tag)
+  if (sid) { const e = s.employees.find((x) => x.id === sid); if (e && !trainingOf(s, e.id, s.day) && e.exhaustion < 95) return e; }
   const w = (s.crew?.swaps ?? []).find((x) => x.day === s.day && x.shift === s.shift && x.contractId === c.id);
   const sub = w && s.employees.find((e) => e.id === w.subId);
   return sub && !trainingOf(s, sub.id, s.day) && sub.exhaustion < 95 ? sub : undefined;

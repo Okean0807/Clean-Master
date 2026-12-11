@@ -1,4 +1,6 @@
 /** v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein, ohne Mutation. */
+import { absenceOn, subNeeds } from './dispatch';
+import { oneOffDay } from './planDue';
 import type { ActiveContract } from '../types/game';
 import type { GameData } from '../types/state';
 import type { TabId } from '../store/useUiStore';
@@ -15,20 +17,23 @@ import { chemLitersNeeded } from './simulation';
 import { COURSES, trainingOf } from './training';
 import { BOND, pairKey } from './crew';
 
-export type CalKind = 'INCOME' | 'MONTH_END' | 'URGENT' | 'TENDER' | 'INSPECTION' | 'STAFF' | 'SHIFTS' | 'TRAINING' | 'MARKET' | 'UNION' | 'COMMS';
+export type CalKind = 'INCOME' | 'MONTH_END' | 'URGENT' | 'TENDER' | 'INSPECTION' | 'STAFF' | 'SHIFTS' | 'TRAINING' | 'MARKET' | 'UNION' | 'COMMS' | 'ABSENCE' | 'SUB';
 export type CalTone = 'green' | 'red' | 'amber' | 'sky' | 'violet' | 'slate';
 export interface CalEvent { id: string; day: number; kind: CalKind; icon: string; label: string; amount?: number; tone: CalTone; tab?: TabId }
-export const KIND_LABEL: Record<CalKind, string> = { INCOME: 'Zahlungseingang', MONTH_END: 'Monatsabschluss', URGENT: 'Frist / dringend', TENDER: 'Ausschreibung', INSPECTION: 'Behörde', STAFF: 'Personal', SHIFTS: 'Einsätze', TRAINING: 'Weiterbildung', MARKET: 'Markt', UNION: 'Gewerkschaft', COMMS: 'Nachricht' };
+export const KIND_LABEL: Record<CalKind, string> = { ABSENCE: 'Urlaub / Krank', SUB: 'Vertretung nötig', INCOME: 'Zahlungseingang', MONTH_END: 'Monatsabschluss', URGENT: 'Frist / dringend', TENDER: 'Ausschreibung', INSPECTION: 'Behörde', STAFF: 'Personal', SHIFTS: 'Einsätze', TRAINING: 'Weiterbildung', MARKET: 'Markt', UNION: 'Gewerkschaft', COMMS: 'Nachricht' };
 
 /** Verträge, die an diesem Tag stattfinden (einmalige nur heute; Partner-Einsätze zählen nicht als eigene Fahrt). */
 export function visitsOn(s: Pick<GameData, 'contracts' | 'day'>, day: number): ActiveContract[] {
-  return s.contracts.filter((c) => !c.subcontractedToPartner && (c.offer.frequencyPerWeek === 0 ? day === s.day : c.scheduledDays.includes(day % 7)));
+  return s.contracts.filter((c) => !c.subcontractedToPartner && (c.offer.frequencyPerWeek === 0 ? day === oneOffDay(c, s.day) : c.scheduledDays.includes(day % 7)));
 }
 const first = (n: string) => n.split(' ')[0];
 
 /** Alle Kalender-Ereignisse in [from, to] (Tage-Index, einschließlich). */
 export function calendarEvents(s: GameData, from: number, to: number): CalEvent[] {
   const out: CalEvent[] = []; const inR = (d: number) => d >= from && d <= to;
+  // v1.38: Abwesenheiten (Urlaub/Krank/Freistellung/Kurs) und fehlende Vertretungen direkt im Kalender
+  for (const e of s.employees) for (let d = Math.max(from, 0); d <= to; d++) { const ab = absenceOn(s, e, d); if (ab) out.push({ id: `ab_${e.id}_${d}`, day: d, kind: 'ABSENCE', icon: ab.kind === 'KRANK' ? '🤒' : ab.kind === 'URLAUB' ? '🌴' : ab.kind === 'KURS' ? '🎓' : '⛔', label: `${e.employmentType === 'INHABER' ? 'Ich' : e.name}: ${ab.label}`, tone: 'amber', tab: 'cal' }); }
+  for (const n of subNeeds(s, Math.max(from, s.day), Math.max(1, Math.min(60, to - Math.max(from, s.day) + 1)))) if (inR(n.day)) out.push({ id: `sub_${n.contract.id}_${n.day}`, day: n.day, kind: 'SUB', icon: '⚠️', label: `Vertretung nötig: ${n.contract.offer.title} (${n.emp.name}: ${n.why})`, tone: 'red', tab: 'cal' });
   // Zahlungseingänge (offene Rechnungen)
   for (const i of s.invoices) if (inR(i.dueDay)) out.push({ id: `inv_${i.id}`, day: i.dueDay, kind: 'INCOME', icon: i.cat === 'NOTDIENST' ? '🚨' : '💶', label: `Zahlung ${i.clientName}`, amount: i.amountNet + i.vatAmount, tone: 'green', tab: 'books' });
   // Monatsabschluss: Löhne, Miete, Versicherung, Steuern, Privatentnahme

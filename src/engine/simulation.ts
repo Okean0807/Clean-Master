@@ -1,4 +1,5 @@
 import { legalMonthly } from './foundation';
+import { oneOffReady } from './planDue';
 import type {
   ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, FleetVehicle, JobOffer, MachineItem, ShiftType, WeatherType,
   PendingInvoice,
@@ -492,7 +493,7 @@ function executeShift(s: GameData, r: Rng) {
     });
   }
   ctx.parallel = order;
-  const partner = s.contracts.filter((c) => c.subcontractedToPartner && c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 || c.scheduledDays.includes(weekday(s.day))));
+  const partner = s.contracts.filter((c) => c.subcontractedToPartner && c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 ? oneOffReady(c, s.day) : c.scheduledDays.includes(weekday(s.day))));
   for (const c of [...partner, ...order]) {
     const o = c.offer;
     const oneTime = o.frequencyPerWeek === 0;
@@ -531,6 +532,7 @@ function nextDay(s: GameData, r: Rng) {
   if (!s.boss) taxTick(s, (ty, x) => addLog(s, ty, x)); // v1.11 (Objektleiter: keine eigene Steuerlast): Jahreswechsel, Kleinunternehmer-Grenze
   for (const e of s.employees) {
     e.exhaustion = clamp(e.exhaustion - 18, 0, 100);
+    if (e.employmentType === 'INHABER' && absentOf(e, s.day) === 'URLAUB') e.exhaustion = clamp(e.exhaustion - 12, 0, 100); // v1.38: Gründer-Urlaub erholt zusätzlich
     if (e.exhaustion > 70) e.morale = clamp(e.morale - 2, 0, 100);
   }
   // Zahlungseingänge

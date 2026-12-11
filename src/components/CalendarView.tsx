@@ -7,6 +7,8 @@ import { KIND_LABEL, calendarEvents, dayCard, worstRisk, type CalEvent, type Cal
 import { Badge, Btn, Card, Empty, PageHeader, eur } from './ui';
 import Hint from './Hint';
 import { RoomScene } from './Visuals';
+import { DispatchTop, WeekSlots, SlotPicker, SubSheet, LeaveDialog } from './DispatchBoard';
+import EinsatzPlaner from './EinsatzPlaner';
 
 const TONE: Record<CalTone, string> = { green: 'bg-emerald-900/60 text-emerald-200', red: 'bg-rose-900/60 text-rose-200', amber: 'bg-amber-900/60 text-amber-200', sky: 'bg-sky-900/60 text-sky-200', violet: 'bg-violet-900/60 text-violet-200', slate: 'bg-slate-800 text-slate-300' };
 const RISK_RING = { HOCH: 'ring-2 ring-rose-500', WARN: 'ring-2 ring-amber-500', INFO: '' } as const;
@@ -39,11 +41,12 @@ export default function CalendarView() {
   const cells = mode === 'month' ? monthGrid(ym.y, ym.m) : [];
   const risks = useGameMemo(s, () => { const m = new Map<number, ReturnType<typeof worstRisk>>(); for (let d = Math.max(s.day, start); d <= end; d++) m.set(d, worstRisk(dayCard(s, d).risks)); return m; }, [start, end]); // v1.30: nicht je Render und Zelle neu
   const go = (d: number) => { if (d >= 0) setOffset(d); };
-  const legend = (['INCOME', 'MONTH_END', 'URGENT', 'TENDER', 'INSPECTION', 'STAFF', 'SHIFTS'] as const);
-  const sample: Record<string, string> = { INCOME: '💶', MONTH_END: '📕', URGENT: '⚖️', TENDER: '🏛', INSPECTION: '🔍', STAFF: '👪', SHIFTS: '🧹' };
+  const legend = (['INCOME', 'MONTH_END', 'URGENT', 'TENDER', 'INSPECTION', 'STAFF', 'SHIFTS', 'ABSENCE', 'SUB'] as const);
+  const sample: Record<string, string> = { INCOME: '💶', MONTH_END: '📕', URGENT: '⚖️', TENDER: '🏛', INSPECTION: '🔍', STAFF: '👪', SHIFTS: '🧹', ABSENCE: '🌴', SUB: '⚠️' };
   return (
     <div className="space-y-3">
-      <PageHeader title="Kalender">Zahlungen, Abschluss, Fristen und Einsätze auf einen Blick. Tippe einen Tag für die Tageskarte.</PageHeader>
+      <PageHeader title="Kalender">Einsatzplan & Disposition: Aufträge einplanen, Personal, Inventar, Urlaub und Vertretung – alles hier. Tippe einen Tag für die Tageskarte.</PageHeader>
+      <DispatchTop />
       <Card title={<>📆 {mode === 'week' ? 'Woche' : mode === 'month' ? monthLabel(ym.y, ym.m) : `Jahr ${ym.y}`}<Hint title="Kalender" text="Echter Kalender (Start Januar 2026): echte Monatslängen, Wochentage und Feiertage. Farbige Symbole zeigen, was an dem Tag passiert. Ein roter oder gelber Rahmen heißt: dort droht ein Problem." /></>}
         right={<div className="flex flex-wrap gap-1.5">
           <Btn size="sm" tone="ghost" disabled={mode === 'week' && start <= 0} onClick={() => (mode === 'week' ? go(offset - 1) : mode === 'month' ? stepMonth(-1) : stepYear(-1))} aria-label="Zurück" data-testid="cal-prev">◀</Btn>
@@ -52,9 +55,7 @@ export default function CalendarView() {
           {(['week', 'month', 'year'] as const).map((m) => <button key={m} aria-pressed={mode === m} data-testid={`cal-mode-${m}`} onClick={() => { setMode(m); setOffset(0); }} className={`min-h-[32px] rounded-lg px-2.5 text-xs ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'week' ? 'Woche' : m === 'month' ? 'Monat' : 'Jahr'}</button>)}
         </div>}
         subtitle={mode === 'year' ? `${REAL_SEASON_LABEL[realSeason(ym.m)]} · 12 Monate` : `${fmtShort(start)} – ${fmtShort(end)} · ${REAL_SEASON_LABEL[realSeason(dateOf(start).m)]}`}>
-        {mode === 'week' && <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
-          {days.map((d) => { const ev = byDay(d); const risk = d >= s.day ? (risks.get(d) ?? null) : null; return <Cell key={d} day={d} events={ev} today={d === s.day} selected={d === pick} risk={risk === 'INFO' ? null : risk} onPick={() => setPick(d)} />; })}
-        </div>}
+        {mode === 'week' && <WeekSlots start={start} pick={pick} onPick={setPick} />}
         {mode === 'month' && <div data-testid="cal-month">
           <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[0.6875rem] text-slate-500">{WD_SHORT.map((w) => <span key={w}>{w}</span>)}</div>
           <div className="grid grid-cols-7 gap-1">
@@ -96,6 +97,7 @@ export default function CalendarView() {
         )}
         {card.past && card.income === 0 && card.expense === 0 && <Empty icon="📜">Für diesen Tag gibt es keine Buchungen im Journal.</Empty>}
       </Card>
+      <EinsatzPlaner /><SlotPicker /><SubSheet /><LeaveDialog />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { ActiveContract, FleetVehicle, ShiftType } from '../types/game';
+import { oneOffDay, oneOffReady } from './planDue';
 import type { GameData } from '../types/state';
 import { clamp } from './rng';
 import { travelCut } from './teams';
@@ -39,7 +40,7 @@ export interface Tour { order: ActiveContract[]; legs: number[]; returnMin: numb
 
 /** Verträge, die in (Tag, Schicht) tatsächlich selbst gefahren werden (ohne Subunternehmer-Einsätze). */
 export function dueContracts(s: Pick_<GameData, 'contracts'>, day: number, shift: ShiftType): ActiveContract[] {
-  return s.contracts.filter((c) => !c.subcontractedToPartner && c.offer.requiredShift === shift && (c.offer.frequencyPerWeek === 0 || c.scheduledDays.includes(day % 7)));
+  return s.contracts.filter((c) => !c.subcontractedToPartner && c.offer.requiredShift === shift && (c.offer.frequencyPerWeek === 0 ? oneOffReady(c, day) : c.scheduledDays.includes(day % 7)));
 }
 
 /** Nächster-Nachbar-Heuristik vom Firmensitz aus. */
@@ -92,7 +93,7 @@ export function weekGrid(s: GameData) {
   for (let d = 0; d < 7; d++) grid[d] = { FRUEH: [], TAG: [], SPAET: [] };
   for (const c of s.contracts) {
     if (c.subcontractedToPartner) continue;
-    const days = c.offer.frequencyPerWeek === 0 ? [(s.day) % 7] : c.scheduledDays;
+    const days = c.offer.frequencyPerWeek === 0 ? [oneOffDay(c, s.day) % 7] : c.scheduledDays;
     for (const d of days) grid[d][c.offer.requiredShift].push(c);
   }
   return grid;

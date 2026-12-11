@@ -1,0 +1,87 @@
+import { useMemo, useState } from 'react';
+import { useGameStore } from '../store/useGameStore';
+import { usePlanUi } from '../store/usePlanUi';
+import { notify } from '../store/notify';
+import Dialog from './Dialog';
+import { Badge, Bar, Btn } from './ui';
+import { CertBadges } from './Certs';
+import { Avatar } from './Visuals';
+import { useT } from '../i18n';
+import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, absenceOn, candidatesFor, equipmentFor, estimateFor, isOneOff, ONEOFF_HORIZON } from '../engine/dispatch';
+import { fmtShort } from '../engine/realCalendar';
+import type { ShiftType } from '../types/game';
+
+/** Einsatz-Planer (Soft-3D-Blatt): Slot, Tage/Termin, mehrere Personen, Ausstattung & Fahrzeug – alles ohne den Kalender zu verlassen. */
+export default function EinsatzPlaner() {
+  const t = useT(); const target = usePlanUi((u) => u.planner); const close = usePlanUi((u) => u.closePlanner);
+  const s = useGameStore();
+  const c = s.contracts.find((x) => x.id === target?.contractId);
+  if (!target || !c) return null;
+  return <PlanerBody key={c.id} cid={c.id} preset={target} onClose={close} t={t} s={s} />;
+}
+
+function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day?: number; slot?: ShiftType }; onClose: () => void; t: (d: string, v?: Record<string, string | number>) => string; s: ReturnType<typeof useGameStore.getState> }) {
+  const c = s.contracts.find((x) => x.id === cid)!; const one = isOneOff(c); const urgent = c.offer.isUrgentNotdienst;
+  const [slot, setSlot] = useState<ShiftType>(preset.slot ?? c.offer.requiredShift);
+  const initDays = useMemo(() => { const d = [...c.scheduledDays]; if (preset.day !== undefined && !one && !d.includes(preset.day % 7) && d.length < c.offer.frequencyPerWeek) d.push(preset.day % 7); return d.sort((a, b) => a - b); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [days, setDays] = useState<number[]>(initDays);
+  const [date, setDate] = useState<number>(preset.day !== undefined && one ? preset.day : c.plannedDay ?? s.day);
+  const [sel, setSel] = useState<string[]>(() => { const ids = c.crewId ? (s.crews ?? []).find((x) => x.id === c.crewId)?.memberIds ?? [] : []; const first = c.assignedEmployeeId; return first ? [first, ...ids.filter((i) => i !== first)] : ids; });
+  const refDay = one ? date : (() => { for (let i = 0; i < 7; i++) if (days.includes((s.day + i) % 7)) return s.day + i; return s.day; })();
+  const cands = candidatesFor(s, cid, refDay);
+  const toggleEmp = (id: string, err: string | null) => { if (err && !sel.includes(id)) { notify(err, false); return; } setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : v.length >= 4 ? v : [...v, id])); };
+  const toggleDay = (d: number) => setDays((v) => (v.includes(d) ? v.filter((x) => x !== d) : v.length >= c.offer.frequencyPerWeek ? v : [...v, d].sort((a, b) => a - b)));
+  const lead = s.employees.find((e) => e.id === sel[0]);
+  const hrs = estimateFor(s, c, lead, Math.max(1, sel.length));
+  const eq = equipmentFor(s, c);
+  const dateOptions = Array.from({ length: (urgent ? 2 : ONEOFF_HORIZON + 1) }, (_, i) => s.day + i);
+  const save = () => { const r = s.planContract({ contractId: cid, slot, days: one ? undefined : days, plannedDay: one ? date : undefined, employeeIds: sel }); notify(r.message, r.ok); if (r.ok) onClose(); };
+  const complete = one || days.length === c.offer.frequencyPerWeek;
+  return (
+    <Dialog title={`${t('Einsatz-Planer')} · ${c.offer.title}`} onClose={onClose} wide>
+      <div className="space-y-3" data-testid="planner">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs"><Badge tone="slate">{c.offer.clientName}</Badge><Badge tone="sky">{one ? t('Einzelauftrag') : t('Vertrag')}{!one ? ` · ${c.offer.frequencyPerWeek}×/${t('Woche')}` : ''}</Badge>{urgent && <Badge tone="red">🚨 {t('Notdienst')}</Badge>}{c.offer.requiresRki && <Badge tone="violet">RKI</Badge>}<span className="text-slate-400">{c.offer.areaM2} m²</span></div>
+
+        <section className="subcard p-2.5"><div className="label mb-1">{t('Zeitfenster')}</div>
+          <div className="flex gap-1.5" role="radiogroup" aria-label={t('Zeitfenster')}>{SLOT_ORDER.map((k) => <button key={k} type="button" role="radio" aria-checked={slot === k} data-testid={`pl-slot-${k}`} onClick={() => setSlot(k)} className={`min-h-[40px] flex-1 rounded-lg px-2 text-sm ring-1 ${slot === k ? 'bg-sky-700 text-white ring-sky-400' : 'bg-slate-800 text-slate-200 ring-slate-700'}`}>{SLOT_ICON[k]} {t(SLOT_LABEL[k])}</button>)}</div>
+        </section>
+
+        <section className="subcard p-2.5">
+          {one ? (<>
+            <div className="label mb-1">{t('Termin')} <span className="font-normal text-slate-500">({urgent ? t('Notdienst: heute oder morgen') : t('Frist: bis {n} Tage im Voraus', { n: ONEOFF_HORIZON })})</span></div>
+            <select className="field w-full" value={date} onChange={(e) => setDate(Number(e.target.value))} data-testid="pl-date" aria-label={t('Termin')}>{dateOptions.map((d) => <option key={d} value={d}>{fmtShort(d)} · {t('Tag')} {d + 1}{d === s.day ? ` (${t('heute')})` : ''}</option>)}</select>
+          </>) : (<>
+            <div className="mb-1 flex items-center justify-between"><div className="label">{t('Einsatztage pro Woche')}</div><Badge tone={complete ? 'green' : 'amber'}><span data-testid="pl-days-count">{t('{a}/{b} Tage gewählt', { a: days.length, b: c.offer.frequencyPerWeek })}</span></Badge></div>
+            <div className="grid grid-cols-7 gap-1">{WD.map((w, d) => <button key={w} type="button" aria-pressed={days.includes(d)} data-testid={`pl-day-${d}`} onClick={() => toggleDay(d)} className={`min-h-[40px] rounded-lg text-sm ring-1 ${days.includes(d) ? 'bg-sky-700 text-white ring-sky-400' : 'bg-slate-800 text-slate-200 ring-slate-700'}`}>{w}</button>)}</div>
+          </>)}
+        </section>
+
+        <section className="subcard p-2.5"><div className="mb-1 flex items-center justify-between"><div className="label">{t('Personal')} <span className="font-normal text-slate-500">({t('erste Auswahl = ausführend')})</span></div><Badge tone="sky"><span data-testid="pl-hours">{t('ca. {h} h', { h: hrs.toFixed(1) })}{sel.length >= 2 ? ` · ${sel.length} ${t('Personen')}` : ''}</span></Badge></div>
+          <ul className="space-y-1.5">{cands.map((x) => { const on = sel.includes(x.emp.id); const idx = sel.indexOf(x.emp.id); const fresh = Math.round(100 - x.emp.exhaustion); return (
+            <li key={x.emp.id}><button type="button" aria-pressed={on} data-testid={`pl-emp-${x.emp.id}`} onClick={() => toggleEmp(x.emp.id, x.err)} className={`flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-sm ring-1 ${on ? 'bg-sky-900/60 ring-sky-400' : x.err ? 'bg-slate-900 opacity-70 ring-slate-800' : 'bg-slate-800 ring-slate-700'}`}>
+              <Avatar name={x.emp.name} gender={x.emp.gender} age={x.emp.age} seed={x.emp.id} exhaustion={x.emp.exhaustion} morale={x.emp.morale} size={34} personRole={x.isFounder ? 'OWNER' : undefined} />
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.isFounder ? `${t('Ich')} (${x.emp.name.split(' ')[0]})` : x.emp.name}{on && <span className="ml-1 text-sky-300">{idx === 0 ? `★ ${t('ausführend')}` : `#${idx + 1}`}</span>}</span>
+                <span className="flex flex-wrap items-center gap-1 text-[0.6875rem] text-slate-400"><span>{t('Frische')} {fresh} %</span><span>· {t('Eignung')} {Math.round(x.score)}</span>{x.load > 0 && <span>· {x.load}× {t('an diesem Tag')}</span>}<CertBadges certs={x.emp.certificates} /></span></span>
+              {x.err ? <Badge tone="red">{x.absent ?? '⚠'}</Badge> : on ? <Badge tone="green">✓</Badge> : null}
+            </button></li>); })}</ul>
+          {sel.some((id) => { const e = s.employees.find((x) => x.id === id); return e && (one ? absenceOn(s, e, date) : false); }) && <p className="mt-1 text-xs text-rose-300">{t('Mindestens eine Person ist an diesem Tag abwesend.')}</p>}
+        </section>
+
+        <section className="subcard p-2.5" data-testid="pl-equip"><div className="mb-1 flex flex-wrap items-center justify-between gap-1"><div className="label">{t('Ausstattung & Fahrzeug')}</div>
+          <Btn size="sm" tone="ghost" data-testid="pl-kit" onClick={() => { const r = s.assignRecommendedKit(cid); notify(r.message, r.ok); }}>📦 {t('Empfohlenes Set aus Lager zuweisen')}</Btn></div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div><div className="text-[0.6875rem] text-slate-400">{t('Gerät')}</div>
+              <select className="field w-full" value={eq.machineId ?? ''} data-testid="pl-machine" aria-label={t('Gerät')} onChange={(e) => { const r = s.setContractMachine(cid, e.target.value || null); if (!r.ok) notify(r.message, false); }}>
+                <option value="">{t('— kein Gerät (Handarbeit) —')}</option>{eq.machines.map((m) => <option key={m.id} value={m.id} disabled={!m.ok && m.id !== eq.machineId}>{m.name}{m.why ? ` (${t(m.why)})` : ''}</option>)}</select></div>
+            <div><div className="text-[0.6875rem] text-slate-400">{t('Fahrzeug')}</div><div className="min-h-[40px] rounded-lg bg-slate-800 px-2.5 py-2 text-sm ring-1 ring-slate-700">🚐 {eq.vehicle?.name ?? t('keins')}</div></div>
+          </div>
+          <div className="mt-2"><Bar label={`${t('Chemie')}: ${eq.chem.name}`} right={`${eq.chem.stock.toFixed(1)} / ${eq.chem.need.toFixed(1)} l`} value={eq.chem.need > 0 ? Math.min(100, (eq.chem.stock / eq.chem.need) * 100) : 100} tone={eq.chem.stock >= eq.chem.need ? 'emerald' : 'rose'} /></div>
+          {eq.warnings.length > 0 ? <ul className="mt-2 space-y-1" data-testid="pl-warn">{eq.warnings.map((w, i) => <li key={i} className="rounded-lg border border-amber-800 bg-amber-950/40 p-1.5 text-xs text-amber-200">⚠ {t(w)}</li>)}</ul> : <p className="mt-2 text-xs text-emerald-300" data-testid="pl-ready">✅ {t('Ausstattung vollständig.')}</p>}
+        </section>
+
+        <div className="flex gap-2"><Btn className="flex-1" disabled={!sel.length || !complete} onClick={save} data-testid="pl-save">✔ {t('Einplanen')}</Btn><Btn tone="ghost" onClick={onClose}>{t('Schließen')}</Btn></div>
+        <p className="text-[0.6875rem] text-slate-500">{t('Gespeichert wird direkt am Vertrag – Kunden, Mitarbeiter, Lager und Stadtplan/Tour zeigen denselben Stand.')}</p>
+      </div>
+    </Dialog>
+  );
+}

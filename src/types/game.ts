@@ -226,7 +226,7 @@ export interface Employee {
   /** v1.23 Personalakte & Maßnahmen */
   discipline?: { day: number; kind: 'ERMAHNUNG' | 'ABMAHNUNG' | 'FREISTELLUNG'; reason: string; valid: boolean }[];
   /** v1.30: laufende Betriebsrat-Anhörung (§ 102 BetrVG) vor einer Kündigung */ hearing?: { day: number; kind: 'ORDENTLICH' | 'PROBEZEIT' | 'FRISTLOS'; /** v1.34: Stellungnahme des Betriebsrats nach Ablauf der Frist */ opinion?: HearingOpinion };
-  focusUntil?: number; suspendedFrom?: number; suspendedUntil?: number; leaveFrom?: number; leaveUntil?: number; leaveWish?: { day: number }; lastLeaveDay?: number;
+  focusUntil?: number; suspendedFrom?: number; suspendedUntil?: number; leaveFrom?: number; leaveUntil?: number; sickFrom?: number; sickUntil?: number; leaveWish?: { day: number }; lastLeaveDay?: number;
   goal?: { skill: SkillId; start: number; until: number; xp0: number; target: number };
   pairWith?: { mentorId: string; until: number };
   homeOfferId?: string;
@@ -373,6 +373,8 @@ export interface ActiveContract {
   assignedEmployeeId: string;
   /** v1.32: ganze Crew zugewiesen (Ausführende/r = assignedEmployeeId, Crew-Wirkung über Eingespieltheit) */ crewId?: string;
   scheduledDays: number[];
+  /** v1.38: Einzelauftrag: geplanter Tag (undefined = nächster passender Slot). */ plannedDay?: number;
+  /** v1.38: Tagesvertretung: Tag → Mitarbeiter-ID (Wochenplan bleibt unberührt). */ subs?: Record<number, string>;
   subcontractedToPartner: boolean;
   partnerCutPercent: number;
   /** Konkurrent, an den der Auftrag weitergegeben wird (Subunternehmer). */

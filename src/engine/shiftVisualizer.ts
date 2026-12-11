@@ -3,6 +3,8 @@
  * Die Prognose (Qualität ohne Zwischenfall) nutzt dieselbe Formel wie `runVisit`; zusätzlich je Raum das Risiko
  * für Oberflächenschaden/Kreuzkontamination. Ohne Zufallseinfluss und ohne Zwischenfall ist Prognose = Ergebnis.
  */
+import { activeSwap } from './crew';
+import { oneOffReady } from './planDue';
 import { gearProfile, gearLackFor, withGearLack, wearGear, wornCats } from './gear';
 import { needsPsa, holderKey, consume } from './loadout';
 import { hasCert, trainingOf } from './training';
@@ -31,13 +33,13 @@ export const CLOTH: Record<ClothColor, { label: string; area: string; css: strin
 
 /** Welche Verträge laufen in der aktuellen Schicht? (spiegelt die Auswahl in `executeShift`) */
 export function contractsInCurrentShift(s: GameData): ActiveContract[] {
-  return s.contracts.filter((c) => c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 || c.scheduledDays.includes(weekday(s.day))));
+  return s.contracts.filter((c) => c.offer.requiredShift === s.shift && (c.offer.frequencyPerWeek === 0 ? oneOffReady(c, s.day) : c.scheduledDays.includes(weekday(s.day))));
 }
 
 /** `commit` (nur auf einem Klon!): wendet die deterministischen Folgen des Einsatzes an (Chemie, Erschöpfung, Inventarverschleiß, Gerätezustand als Erwartungswert, Gepäck) – Grundlage des sequentiellen Tagesprognose. */
 export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false): LiveShiftPreview {
   const o = c.offer;
-  const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
+  const emp = activeSwap(s, c) ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const district = s.setup?.districts.find((d) => d.id === o.districtId)?.name ?? '–';
   const partner = c.subcontractedToPartner || !emp;

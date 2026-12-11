@@ -37,6 +37,7 @@ import SavesDialog from './components/SavesDialog';
 import TitleScreen, { HelpDialog } from './components/TitleScreen';
 import StartGuardDialog from './components/StartGuard';
 import Toaster from './components/Toaster';
+import PlanHintHost from './components/PlanHintHost';
 import LoadoutPanel from './components/LoadoutPanel';
 import TutorialOverlay from './components/TutorialOverlay';
 import { startAutosave } from './store/saves';
@@ -101,7 +102,7 @@ export default function App() {
   const subTabs = SECTIONS.find((x) => x.id === curSection)!.subs.filter(visible);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<StartGuardDialog /><ConfirmHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<Toaster /></>;
+  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<StartGuardDialog /><ConfirmHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<Toaster /><PlanHintHost /></>;
   if (screen === 'title') return <><TitleScreen />{dialogs}</>;
   if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← Hauptmenü</Btn></div><StartWizard />{dialogs}</>;
   const badge = (id: PageId) => id === 'offers' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
