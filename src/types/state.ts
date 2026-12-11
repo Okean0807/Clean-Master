@@ -128,6 +128,7 @@ export interface GameData {
   career?: import('../engine/hardcore').Career; // v1.16: Karriere-Bilanz
   boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
+  soldListings?: string[]; // v1.42.1: verkaufte Autohaus-Inserate (`Woche|id`)
   vehGear?: Record<string, import('../engine/vehGear').VehGearItem[]>; // v1.21: Inventar je Fahrzeug (Reservierung aus dem Lager)
   kits?: OwnedKit[]; // v1.15: gekaufte Geräte-Pakete, Fahrzeug/Crew zugeordnet
   victory?: string | null; // Szenario-Ziel erreicht (Spiel läuft weiter)

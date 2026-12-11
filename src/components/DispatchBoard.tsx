@@ -40,14 +40,17 @@ export function DispatchTop() {
 }
 
 /** Wochenplan mit Zeitfenstern (Früh/Tag/Abend) und Abwesenheitszeile. */
-export function WeekSlots({ start, pick, onPick }: { start: number; pick: number; onPick: (d: number) => void }) {
-  const t = useT(); const s = useGameStore(); const open = usePlanUi((u) => u.openPlanner); const setSlotPick = usePlanUi((u) => u.setSlotPick); const setSubFor = usePlanUi((u) => u.setSubFor);
+export function WeekSlots({ start, pick, onPick, offers = [] }: { start: number; pick: number; onPick: (d: number) => void; offers?: { id: string; day: number; offerId?: string; label: string }[] }) {
+  const t = useT(); const openOffer = useUiStore((u) => u.openOffer); const s = useGameStore(); const open = usePlanUi((u) => u.openPlanner); const setSlotPick = usePlanUi((u) => u.setSlotPick); const setSubFor = usePlanUi((u) => u.setSubFor);
   const days = Array.from({ length: 7 }, (_, i) => start + i);
   const warnById = useMemo(() => { const m = new Map<string, number>(); for (const c of s.contracts) m.set(c.id, c.subcontractedToPartner ? 0 : equipmentFor(s, c).warnings.length); return m; }, [s.contracts, s.machines, s.chemicals, s.fleet, s.vehGear, s.gear, s.employees, s.day]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="overflow-x-auto" data-testid="cal-week-slots">
       <div className="grid min-w-[620px] grid-cols-[52px_repeat(7,minmax(0,1fr))] gap-1 text-xs">
         <span />{days.map((d) => <button type="button" key={d} onClick={() => onPick(d)} data-testid={`wk-day-${d}`} className={`rounded-lg px-1 py-1 text-center font-semibold ${d === s.day ? 'bg-sky-700 text-white' : 'bg-slate-800 text-slate-300'} ${pick === d ? 'ring-2 ring-sky-300' : ''}`}>{WD[d % 7]} {fmtShort(d).split(' ')[1]}{holidayOfDay(d) && <span title={holidayOfDay(d) ?? ''} className="ml-0.5 text-rose-300">●</span>}</button>)}
+        <div className="px-1 py-1 text-[0.6875rem] text-slate-400">📥<br />{t('Angebote')}</div>
+        {days.map((d) => { const os = offers.filter((e) => e.day === d && e.offerId); return (
+          <div key={`o${d}`} className="min-h-[28px] space-y-0.5 rounded-lg bg-sky-950/30 p-0.5" data-testid={`wk-offers-${d}`}>{os.map((e) => <button key={e.id} type="button" data-testid={`wk-offer-${e.offerId}`} title={e.label} onClick={() => openOffer(e.offerId!)} className="block w-full truncate rounded bg-sky-800/70 px-1 text-left text-[0.625rem] text-sky-50 ring-1 ring-sky-500">📥 {e.label.replace(/^Angebot: ?/, '')}</button>)}</div>); })}
         <div className="px-1 py-1 text-[0.6875rem] text-slate-400">🌴</div>
         {days.map((d) => { const ab = s.employees.map((e) => ({ e, a: absenceOn(s, e, d) })).filter((x) => x.a); return (
           <div key={d} className="min-h-[28px] space-y-0.5 rounded-lg bg-slate-900/60 p-0.5" data-testid={`abs-${d}`}>{ab.map(({ e, a }) => <span key={e.id} title={`${e.name}: ${a!.label}`} className={`block truncate rounded px-1 text-[0.625rem] ${a!.kind === 'ARBEITSUNFALL' ? 'bg-orange-800/80 text-orange-50 ring-1 ring-orange-400' : a!.kind === 'KRANK' ? 'bg-rose-900/70 text-rose-100' : a!.kind === 'URLAUB' ? 'bg-amber-900/70 text-amber-100' : 'bg-slate-700 text-slate-200'}`}>{a!.kind === 'ARBEITSUNFALL' ? '🩹' : a!.kind === 'KRANK' ? '🤒' : a!.kind === 'URLAUB' ? '🌴' : a!.kind === 'KURS' ? '🎓' : '⛔'} {e.employmentType === 'INHABER' ? t('Ich') : first(e.name)}</span>)}</div>); })}

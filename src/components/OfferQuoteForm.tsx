@@ -36,9 +36,9 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const market = marketRate(offer, district);
   const [open, setOpen] = useState(embedded);
   const [pkg, setPkg] = useState<PricingPackageId>(offer.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS');
-  const [rate, setRate] = useState(market);
-  const [brand, setBrand] = useState<ChemicalBrandId>(offer.requiresRki ? 'ECOLAB_MED' : offer.requiresEco ? 'OEKOFROSCH' : 'KIEFER');
-  const [ph, setPh] = useState<PhGroup>(recommendedPh(offer.surface));
+  const [mode, setMode] = useState<NonNullable<BidPlan['pricingMode']>>('HOURLY'); const [val, setVal] = useState(market);
+  const [brand] = useState<ChemicalBrandId>(offer.requiresRki ? 'ECOLAB_MED' : offer.requiresEco ? 'OEKOFROSCH' : 'KIEFER');
+  const [ph] = useState<PhGroup>(recommendedPh(offer.surface));
   const [machineId, setMachine] = useState(''); const [partnerId, setPartner] = useState('');
   const [qBonus, setQB] = useState(false); const [deep, setDeep] = useState(false);
   const [opts, setOpts] = useState<ServiceOptionId[]>([]);
@@ -46,18 +46,25 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const [msg, setMsg] = useState(''); const [done, setDone] = useState(false);
   const pub = isPublicTender(offer); const sub = !!offer.isSubcontractFromCorp;
   const pk = PRICING_PACKAGES[pkg]; const diff = difficultyOf(offer); const high = heightRelevant(offer);
-  const q = quote(s as never, offer, { empId: undefined, partnerId: partnerId || undefined, machineId: machineId || null, brandId: brand, ph, rate, pkg, options: opts, plan });
+  const qIn = (r: number) => ({ empId: undefined, partnerId: partnerId || undefined, machineId: machineId || null, brandId: brand, ph, rate: r, pkg, options: opts, plan });
+  const q0 = quote(s as never, offer, qIn(market)); // Bezug bei Marktpreis: Umsatz ist linear im Satz
+  const marketFlat = q0.revenueNet; const marketSqm = offer.areaM2 > 0 ? marketFlat / offer.areaM2 : 0;
+  const totalNet = mode === 'FLAT' ? val : mode === 'PER_SQM' ? val * offer.areaM2 : 0;
+  const rate = mode === 'HOURLY' || q0.revenueNet <= 0 ? val : Math.round((market * totalNet / q0.revenueNet) * 1000) / 1000;
+  const planOut: BidPlan = { ...plan, pricingMode: mode, fixedNet: mode === 'HOURLY' ? undefined : Math.round(totalNet * 100) / 100 };
+  const q = quote(s as never, offer, qIn(rate));
+  const switchMode = (m: NonNullable<BidPlan['pricingMode']>) => { if (m === mode) return; const cur = q.revenueNet; setMode(m); setVal(m === 'HOURLY' ? Math.round(rate * 100) / 100 : m === 'PER_SQM' ? Math.round((cur / Math.max(1, offer.areaM2)) * 100) / 100 : Math.round(cur)); };
   const eff = q.effRate; const travel = travelMinutes(s, offer.districtId);
   const stock = s.chemicals.find((c) => c.brandId === brand && c.phGroup === ph)?.litersRemaining ?? 0;
   const need = chemLitersNeeded(s, offer, brand); const chemShort = !partnerId && stock < need;
-  const compat = PH_COMPAT[offer.surface][ph]; const priceDelta = Math.round((rate / market - 1) * 100);
+  const compat = PH_COMPAT[offer.surface][ph]; const priceDelta = Math.round((q.revenueNet / Math.max(1, q0.revenueNet) - 1) * 100);
   const complex = stageOf(s.day, s.guidance) >= 3 && !offer.isUrgentNotdienst && !sub;
   const wd = [0, 2, 4, 1, 3, 5].slice(0, offer.frequencyPerWeek).sort().map((d) => WEEKDAY_NAMES[d]).join(' ');
   const partner = partnerId ? liveCompetitors(s).find((f) => f.id === partnerId) : undefined;
   const winP = q.winProb;
   useEffect(() => { if (focus === offer.id) { setOpen(true); rowRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); const id = window.setTimeout(() => setFocus(null), 4000); return () => window.clearTimeout(id); } }, [focus, offer.id, setFocus]);
   const submit = () => {
-    const input = { offerId: offer.id, employeeId: '', pricingPackage: pkg, hourlyRateNet: rate, brandId: brand, phGroup: ph, machineId: partnerId ? null : machineId || null, partnerId: partnerId || undefined, qualityBonus: qBonus, freeDeepClean: deep, options: opts, plan: partnerId ? undefined : plan };
+    const input = { offerId: offer.id, employeeId: '', pricingPackage: pkg, hourlyRateNet: rate, brandId: brand, phGroup: ph, machineId: partnerId ? null : machineId || null, partnerId: partnerId || undefined, qualityBonus: qBonus, freeDeepClean: deep, options: opts, plan: partnerId ? undefined : planOut };
     const r = pub ? s.startTender(input) : s.submitBid(input);
     setMsg(r.ok ? '' : r.message);
     const c = r.ok && !pub ? useGameStore.getState().contracts.find((x) => x.offer.id === offer.id) : undefined;
@@ -112,13 +119,14 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <Field label={t('Preis-Paket')}><select className="field" value={pkg} onChange={(e) => setPkg(e.target.value as PricingPackageId)}>
             {Object.entries(PRICING_PACKAGES).map(([k, v]) => <option key={k} value={k} disabled={!!v.urgentOnly !== offer.isUrgentNotdienst}>{v.label}</option>)}
           </select></Field>
-          <Field label={t('Reinigungsmittel')}><select disabled={!!partnerId} className="field" value={brand} onChange={(e) => setBrand(e.target.value as ChemicalBrandId)}>
-            {CHEMICAL_CATALOG.map((c) => <option key={c.id} value={c.id}>{c.name}{c.ecoCertified ? ' 🌿' : ''}{c.disinfectionRki ? ' ✚' : ''}</option>)}
-          </select></Field>
-          <Field label={t('pH-Wert (Oberfläche)')}><select disabled={!!partnerId} className="field" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>
-            {(['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => <option key={p} value={p}>pH {p} – {t(COMPAT_LABEL[PH_COMPAT[offer.surface][p]])}</option>)}
-          </select></Field>
-          <Field label={`${t('Stundensatz netto')} (${t('Markt')} ${market.toFixed(2)} €)`}><div className="flex items-center gap-2"><input disabled={sub} type="number" step="0.5" value={rate} onChange={(e) => setRate(+e.target.value)} className="field" data-testid="qf-rate" /><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></div></Field>
+        </div>
+        <div className="mt-2 rounded-lg bg-slate-900/60 p-2" data-testid="qf-pricing">
+          <div className="mb-1 text-xs font-semibold text-slate-300">{t('Abrechnungsart')}</div>
+          <div className="mb-2 flex flex-wrap gap-1" role="radiogroup">
+            {(['HOURLY', 'PER_SQM', 'FLAT'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={sub} data-testid={`qf-mode-${m}`} onClick={() => switchMode(m)} className={`rounded-lg px-3 py-1.5 text-xs font-medium ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-800 text-slate-300 ring-slate-600'}`}>{m === 'HOURLY' ? t('Nach Zeit') : m === 'PER_SQM' ? t('Nach m²') : t('Pauschal')}</button>)}
+          </div>
+          <Field label={`${mode === 'HOURLY' ? t('Stundensatz netto') + ' (€/' + t('Std.') + ')' : mode === 'PER_SQM' ? t('Preis pro m²') + ' (€/m²)' : t('Festpreis') + ' (€)'} – ${mode === 'HOURLY' ? `${t('Markt')} ${market.toFixed(2)} €/${t('Std.')}` : mode === 'PER_SQM' ? `${t('Markt')} ${marketSqm.toFixed(2)} €/m²` : `${t('Markt')} ${t('ca.')} ${Math.round(marketFlat)} €`}`}><div className="flex items-center gap-2"><input disabled={sub} type="number" step={mode === 'FLAT' ? 5 : mode === 'PER_SQM' ? 0.05 : 0.5} value={val} onChange={(e) => setVal(+e.target.value)} className="field" data-testid="qf-rate" /><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></div></Field>
+          {mode !== 'HOURLY' && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-equiv">≈ {(q.personHours > 0 ? q.revenueNet / q.personHours : 0).toFixed(2)} €/{t('Std.')} · {(offer.areaM2 > 0 ? q.revenueNet / offer.areaM2 : 0).toFixed(2)} €/m²{mode === 'FLAT' || mode === 'PER_SQM' ? ` · ${t('Kunde zahlt genau diese Summe')}` : ''}</div>}
         </div>
         {high && plan.extra === 'NONE' && !partnerId && <div className="mt-1 text-xs text-amber-300">🪜 {t('Arbeiten in der Höhe: Rollgerüst oder Hebebühne senken das Unfallrisiko und erhöhen die Zuschlag-Chance.')}</div>}
         {pub && (
@@ -146,9 +154,9 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
         <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="od-estimate">
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 {t('Umsatz/Einsatz')}</div><div className="text-base font-bold">{eur(q.revenueNet)}</div><div className="text-[0.6875rem] text-slate-500">{q.personHours.toFixed(1)} h × {eff.toFixed(2)} €/h</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">📈 {t('Marge')}</div><div className={`text-base font-bold ${q.margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{q.margin >= 0 ? '+' : ''}{eur(q.margin)}</div><div className="text-[0.6875rem] text-slate-500">{q.rent ? `${t('Mietkosten')} ${eur(q.rent)} · ` : ''}{q.marginPct} %</div></div>
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">🧴 {t('Chemie')}</div><div className={`text-base font-bold ${chemShort ? 'text-rose-400' : ''}`}>{partnerId ? '–' : `${need} L`}</div><div className="text-[0.6875rem] text-slate-500">{partnerId ? 'Partner liefert' : `Lager ${stock.toFixed(1)} L${chemShort ? ' – reicht nicht' : ''}`}</div></div>
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">{winP !== null ? `🎯 ${t('Zuschlag-Chance')}` : '⭐ Qualität/pH'}</div>
-            {winP !== null ? <div className={`text-base font-bold ${winP >= 0.6 ? 'text-emerald-400' : winP >= 0.35 ? 'text-amber-400' : 'text-rose-400'}`}>{Math.round(winP * 100)} %</div> : <div className="text-base font-bold"><Badge tone={COMPAT_TONE[compat]}>pH {t(COMPAT_LABEL[compat])}</Badge></div>}
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">🧴 {t('Material')}</div><div className="text-base font-bold">{partnerId ? '–' : eur(q.chem)}</div><div className="text-[0.6875rem] text-slate-500">{t('Standard-Richtwert')}</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">{winP !== null ? `🎯 ${t('Zuschlag-Chance')}` : '⭐ ' + t('Qualität')}</div>
+            {winP !== null ? <div className={`text-base font-bold ${winP >= 0.6 ? 'text-emerald-400' : winP >= 0.35 ? 'text-amber-400' : 'text-rose-400'}`}>{Math.round(winP * 100)} %</div> : <div className="text-base font-bold">–</div>}
             <div className="text-[0.6875rem] text-slate-500">{winP !== null ? 'abhängig von Preis, Ruf, Vertrieb' : pub ? 'Punkte aus Preis, Qualität, Eco' : 'Festpreis – keine Konkurrenz'}</div></div>
         </div>
         {complex && (
@@ -163,7 +171,6 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           </div>
         )}
         {q.warnings.map((w, i) => <div key={i} className="mt-1 text-xs text-amber-400">⚠ {w}</div>)}
-        {(compat === 'DAMAGE' || compat === 'RISK') && <div className="mt-2 text-xs text-amber-400">⚠ pH {ph} ist für {t(SURFACE_LABEL[offer.surface])} {compat === 'DAMAGE' ? 'schädlich – hohes Schadensrisiko!' : 'riskant – Qualität −8, Schadensrisiko steigt.'}</div>}
         {!partnerId && CHEMICAL_BY_ID[brand] && !embedded && <ChemPassportView brand={CHEMICAL_BY_ID[brand]} focus={ph} />}
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-slate-500"><PackageBadge id={pkg} /> {pk.description}</div>
         {msg && <div className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 p-2 text-xs text-amber-300" data-testid="od-msg">{msg}</div>}

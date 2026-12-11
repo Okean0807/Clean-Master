@@ -3208,4 +3208,43 @@ console.log('4) Ökonomie über mehrere Seeds');
   ok('v1.42: Schwierigkeit, Personen, Fachkraft/Helfer, Zusatztechnik, Angebot ohne Namen, freie Zuweisung');
 }
 
+// ---------- 4t: v1.42.1 Autohaus ohne Respawn, Abrechnungsart, Formular ohne Chemie/pH ----------
+{
+  console.log('\n[4t] v1.42.1 Autohaus, Abrechnungsart');
+  const { soldKey, dealerStockAll } = await import('./fleetOps');
+  const st = () => useGameStore.getState();
+  useGameStore.setState({ ...freshState(), cash: 90000 });
+  const d0 = st().day; const stock0 = dealerStock(d0, st().soldListings); assert(stock0.length === 8, 'Autohaus: 8 Inserate');
+  const lot = stock0[stock0.length - 1]; const cash0 = st().cash; const n0 = st().fleet.length;
+  const r = st().acquireVehicle(lot, 'BUY'); assert(r.ok, 'Fahrzeugkauf');
+  const stock1 = dealerStock(st().day, st().soldListings);
+  assert(stock1.length === 7 && !stock1.some((o) => o.id === lot.id), 'gekauftes Inserat verschwindet ohne Ersatz');
+  assert(JSON.stringify(stock1.map((o) => o.id)) === JSON.stringify(stock0.filter((o) => o.id !== lot.id).map((o) => o.id)), 'kein Respawn: übrige Inserate unverändert');
+  assert(st().fleet.length === n0 + 1 && st().cash === cash0 - lot.buyPrice, 'Fahrzeug im Fuhrpark, Kasse abgebucht (Journal = Kasse)');
+  const again = st().acquireVehicle(lot, 'BUY'); assert(!again.ok && st().fleet.length === n0 + 1, 'verkauftes Inserat nicht erneut kaufbar');
+  const lot2 = stock1[stock1.length - 1]; assert(st().acquireVehicle(lot2, 'LEASE').ok && dealerStock(st().day, st().soldListings).length === 6, 'Leasing entfernt das Inserat ebenfalls');
+  assert(dealerStock(d0 + 7, st().soldListings).length === 8 && dealerStockAll(d0).length === 8, 'neuer Bestand zur nächsten Woche (planmäßige Aktualisierung)');
+  assert(soldKey(d0, 'x') !== soldKey(d0 + 7, 'x'), 'Verkaufsschlüssel je Woche');
+  // Abrechnungsart: Umsatz linear im Satz -> Pauschal / €/m² treffen die Summe
+  const s0 = freshState(); const off = s0.offers.find((o) => !o.isUrgentNotdienst && !o.isSubcontractFromCorp && !isPublicTender(o))!;
+  const mkt = marketRate(off, s0.setup!.districts.find((d) => d.id === off.districtId));
+  const plan = { persons: 1 as const, skill: 'HELFER' as const, extra: 'NONE' as const };
+  const qq = (rate: number) => quote(s0, off, { machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate, pkg: 'BASIS', options: [], plan });
+  const q0 = qq(mkt);
+  for (const total of [150, 300, 777]) { const rate = mkt * total / q0.revenueNet; assert(Math.abs(qq(rate).revenueNet - total) <= 1, `Pauschal ${total} € → Umsatz ${qq(rate).revenueNet}`); }
+  const sqm = 4.2; const totalSqm = sqm * off.areaM2; const rateSqm = mkt * totalSqm / q0.revenueNet; assert(Math.abs(qq(rateSqm).revenueNet - totalSqm) <= 1, 'Nach m²: Umsatz = Preis × Fläche');
+  assert(qq(mkt * 1.2).revenueNet > q0.revenueNet && qq(mkt * 0.8).revenueNet < q0.revenueNet, 'Nach Zeit: Umsatz wächst mit dem Satz');
+  // Abrechnung beim Einsatz: Pauschal = genau die vereinbarte Summe
+  const bs = freshState(); bs.day = 30; const emp = freeEmp(bs); emp.exhaustion = 10;
+  const o2: JobOffer = { ...generateOffer(mulberry32(777), bs.setup!.districts), districtId: bs.setup!.districts[0].id, serviceType: 'TREPPENHAUS', segment: 'HAUSVERWALTUNG', surface: 'STANDARD_PVC', requiredShift: 'FRUEH', frequencyPerWeek: 7, isUrgentNotdienst: false, requiresRki: false, requiresEco: false, requiresHeightCert: false, maxNoiseDb: undefined, isSubcontractFromCorp: undefined, areaM2: 120, pollution: 'MITTEL', paymentTermDays: 14, expiresInDays: 9 };
+  const c = makeContract(bs, o2, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30, plan: { ...plan, pricingMode: 'FLAT', fixedNet: 123 } } as never);
+  bs.contracts = [c]; bs.invoices = []; let cur = bs; for (let i = 0; i < 3; i++) cur = advanceShift(cur);
+  const inv = cur.invoices.filter((x) => x.clientName === o2.clientName);
+  assert(inv.length > 0 && inv.every((x) => Math.abs(x.amountNet - 123) < 0.01 || Math.abs(x.amountNet - 123 * 0.5) < 0.01 || Math.abs(x.amountNet - 123 * 0.75) < 0.01), `Pauschal rechnet die vereinbarte Summe ab (${inv.map((x) => x.amountNet).join(', ')})`);
+  const fsrc = (await import('node:fs' as string) as any).readFileSync('src/components/OfferQuoteForm.tsx', 'utf8');
+  assert(!fsrc.includes("t('Reinigungsmittel')") && !fsrc.includes("t('pH-Wert (Oberfläche)')"), 'Angebotsformular ohne Reinigungsmittel/pH-Felder');
+  assert(fsrc.includes('qf-mode-') && fsrc.includes("'PER_SQM'") && fsrc.includes("'FLAT'"), 'drei Abrechnungsarten im Formular');
+  ok('v1.42.1: Inserat ohne Respawn, Abrechnungsarten HOURLY/PER_SQM/FLAT, Pauschal-Abrechnung, Formular ohne Chemie/pH');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

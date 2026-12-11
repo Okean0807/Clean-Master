@@ -10,6 +10,7 @@ import { groupTours } from '../engine/routing';
 import { buildNeeds } from '../engine/simulation';
 import { KIT, canAssignKit, kitsOf, vehicleKits } from '../engine/kits';
 import { Avatar, VehicleSvg } from './Visuals';
+import type { DealerOffer } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
@@ -43,10 +44,17 @@ export function KitsCard() {
   );
 }
 
+import { purchaseThen } from './PurchaseConfirm';
+import { tr } from '../i18n';
+function askCar(_cash: number, o: DealerOffer, type: 'BUY' | 'LEASE', fn: () => void) {
+  const lease = type === 'LEASE';
+  purchaseThen({ name: o.modelName, category: lease ? tr('Fahrzeug-Leasing') : tr('Fahrzeugkauf'), qty: `${(o.mileageKm ?? 0).toLocaleString('de-DE')} km · ${tr('Zustand')} ${o.initialCondition} %`, total: lease ? o.leaseDownPayment : o.buyPrice, note: lease ? `${tr('Anzahlung')} + ${o.monthlyLease} €/${tr('Monat')} ${tr('Leasing')}` : o.dealerName }, fn);
+}
+
 export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
   const s = useGameStore(); const assignKit = useGameStore((x) => x.assignKit);
   const [name, setName] = useState('');
-  const stock = dealerStock(s.day); const crews = crewList(s);
+  const stock = dealerStock(s.day, s.soldListings); const crews = crewList(s);
   const groups = useGameMemo(s, () => groupTours(s));
   const plan = useGameMemo(s, () => loadPlan(s, groups.flatMap((g) => g.tour.order), (c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e) return null; const n = buildNeeds(s, c, e, c.assignedMachineId); return { contractId: c.id, machineId: n.machineId, chemLiters: n.chemLiters, machineKg: 0 }; }));
   const free = (id: string) => !crews.some((c) => c.memberIds.includes(id));
@@ -56,9 +64,10 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
       <div className="grid gap-4 lg:grid-cols-2">
         {part === 'buy' && (
         <Card title="🏪 Autohaus" subtitle={`Angebote der Woche ${weekOf(s.day) + 1} – der Bestand wechselt jeden Montag.`}>
+          {!stock.length && <Empty icon="🚗">{tr('Alle Inserate dieser Woche sind verkauft – am Montag kommen neue.')}</Empty>}
           <ul className="space-y-2">
             {stock.map((o) => (
-              <li key={o.id} className="subcard p-2.5 text-sm">
+              <li key={o.id} className="subcard p-2.5 text-sm" data-testid={`car-lot-${o.id}`}>
                 <div className="flex items-start gap-2">
                   <VehicleImg cls={o.vehicleClass} size={72} />
                   <div className="min-w-0 flex-1">
@@ -67,7 +76,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                     <div className="mt-1 flex flex-wrap gap-1"><Badge>{CLASS_LABEL[o.vehicleClass]}</Badge><Badge tone="sky">{VEHICLE_CAP[o.vehicleClass].slots} Slots · {VEHICLE_CAP[o.vehicleClass].kg} kg</Badge><Badge tone={o.initialCondition >= 80 ? 'green' : o.initialCondition >= 60 ? 'amber' : 'red'}>Zustand {o.initialCondition} %</Badge>{o.canCarryHeavyMachines && <Badge tone="violet">Rampe</Badge>}<Badge>⛽ {o.dailyFuel} €/Tag</Badge></div>
                   </div>
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2"><Btn size="sm" onClick={() => say(s.acquireVehicle(o, 'BUY'))}>Kaufen · {eur(o.buyPrice)}</Btn><Btn size="sm" tone="ghost" onClick={() => say(s.acquireVehicle(o, 'LEASE'))}>Leasen · {eur(o.leaseDownPayment)} + {eur(o.monthlyLease)}/M</Btn></div>
+                <div className="mt-2 grid grid-cols-2 gap-2"><Btn size="sm" data-testid={`car-buy-${o.id}`} onClick={() => askCar(s.cash, o, 'BUY', () => say(s.acquireVehicle(o, 'BUY')))}>Kaufen · {eur(o.buyPrice)}</Btn><Btn size="sm" tone="ghost" data-testid={`car-lease-${o.id}`} onClick={() => askCar(s.cash, o, 'LEASE', () => say(s.acquireVehicle(o, 'LEASE')))}>Leasen · {eur(o.leaseDownPayment)} + {eur(o.monthlyLease)}/M</Btn></div>
               </li>
             ))}
           </ul>

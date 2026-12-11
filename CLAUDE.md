@@ -405,6 +405,13 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - i18n: ~70 Einträge DE→EN/RU. `SAVE_VERSION` unverändert (neue Felder optional). Test-Sektion 4s in botTest.ts; Playwright `v146_e2e.cjs` (390×844/1400×1000). Bot n=24: Marge 16,5 %, Pleiten 0 %.
 - **Ehrlich:** Wirtschafts-Bot nutzt weiter Namens-Gebote (Balance unberührt, Plan-Pfad nur per Test/UI). Die Zusatztechnik-Miete fällt je Einsatz an (kein Kaufmodell); Planer-Warnung ist Hinweis, keine Sperre. Tender mit Plan: Qualität/Miete wirken, Planer-Vergleich nutzt Fallback-Berechnung (`promisedFor`).
 
+## v1.42.1 — Autohaus mit Kaufbestätigung, Kalender-Angebote in Woche/Jahr, Abrechnungsart (ClMa_055)
+- **Autohaus (`fleetOps.ts`, `FuhrparkView`):** Kauf/Leasing laufen über `PurchaseConfirm` (Modell, Kilometer/Zustand, Kaufpreis bzw. Anzahlung + Monatsrate, Kontostand vorher → nachher). `GameData.soldListings` (`Woche|id`, `soldKey`): `dealerStock(day, sold)` filtert verkaufte Inserate, **kein Ersatz** bis zum Wochenwechsel; `acquireVehicle` lehnt Doppelkauf ab. `migrateCore` bereinigt das Feld.
+- **Kalender:** Woche mit Zeile „📥 Angebote“ (`wk-offer-<id>`, öffnet `OfferDetailModal`; nicht fällige Angebote stehen am heutigen Tag mit Frist-Datum); Jahr mit Monats-Indikatoren (`cal-ind-<m>`: 📥 Angebote, 🧹 Einsätze, 🌴 Abwesenheit, 💶 Zahlungen), Klick auf den Monat → Monatsansicht.
+- **Angebotsformular:** Felder Reinigungsmittel und pH-Wert entfernt (Kalkulation nutzt Standard-Chemie/empfohlenen pH; Auswahl bleibt Planer/Beladung). **Abrechnungsart** `qf-mode-HOURLY|PER_SQM|FLAT` (Nach Zeit / Nach m² / Pauschal) mit Marktrichtwert je Modus, Umrechnung beim Wechsel, Zeile `qf-equiv` (≈ €/Std. · €/m²). `BidPlan.pricingMode/fixedNet`; `runVisit` rechnet bei m²/Pauschal exakt `fixedNet` ab (schneller = mehr Marge), bei Nach Zeit weiter Stunden × Satz.
+- DE/EN/RU ergänzt. Test-Sektion 4t in botTest.ts; Playwright `v147_e2e.cjs`. Bot n=24: Marge 16,5 %, Pleiten 0 %.
+- **Ehrlich:** „+ Mietkosten“ erhöht den Umsatz nicht (Miete bleibt Kostenposten der Marge). Bei Pauschal/m² wird der Satz aus der Summe über den Marktpreis-Bezug umgerechnet (Umsatz linear im Satz). Offene Ausschreibungen nutzen den Äquivalenzsatz im Bieterverfahren. Bot nutzt weiterhin Stundenangebote.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

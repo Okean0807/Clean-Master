@@ -126,6 +126,7 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   { const fin = (v: unknown, def: number) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
     d.cash = fin(d.cash, 0); d.reputation = Math.min(100, Math.max(0, fin(d.reputation, 40))); d.debt = Math.max(0, fin(d.debt, 0)); d.monthSupplies = Math.max(0, fin(d.monthSupplies, 0));
     // v1.30: Bereichsbudget-Zähler getrennt von der GuV-Position (alte Stände: Objektleiter-Zähler stand in monthSupplies)
+    d.soldListings = Array.isArray(raw.soldListings) ? raw.soldListings.filter((x: unknown) => typeof x === 'string').slice(-40) : [];
     d.areaSpent = typeof raw.areaSpent === 'number' && Number.isFinite(raw.areaSpent) ? Math.max(0, raw.areaSpent) : d.boss ? d.monthSupplies : 0;
     if (!d.boss) d.areaSpent = 0;
     d.monthCapex = typeof raw.monthCapex === 'number' && Number.isFinite(raw.monthCapex) ? Math.round(raw.monthCapex * 100) / 100 : 0;

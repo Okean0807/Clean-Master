@@ -25,7 +25,7 @@ import { initMode, finishMode as finishModeEngine, bossAllows, type ModeId, type
 import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
 import { initialTax } from '../engine/tax';
-import { UPGRADES, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
+import { UPGRADES, soldKey, weekOf, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
 import { worksOnFire } from '../engine/betriebsrat';
 import { cloneData } from '../engine/clone';
 import { PROTOCOLS, CLOTH_REBUY, type ProtocolId } from '../engine/protocol';
@@ -727,9 +727,11 @@ export const useGameStore = create<GameStore>()(
       dismissOffice: (id) => set((s) => ({ officeStaff: s.officeStaff.filter((o) => o.id !== id) })),
       acquireVehicle: (offer, type) => {
         const s = get();
+        if ((s.soldListings ?? []).includes(soldKey(s.day, offer.id))) return fail('Dieses Inserat ist bereits verkauft.');
         const cost = type === 'BUY' ? offer.buyPrice : offer.leaseDownPayment;
         { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
         set({
+          soldListings: [...(s.soldListings ?? []).filter((k) => k.startsWith(`${weekOf(s.day)}|`)), soldKey(s.day, offer.id)],
           cash: s.cash - cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
           fleet: [...s.fleet, { id: pureId('veh', `${s.day}|${offer.modelName}|${s.fleet.length}`, s.fleet.map((v) => v.id)), dealerName: offer.dealerName, modelName: offer.modelName, vehicleClass: offer.vehicleClass, canCarryHeavyMachines: offer.canCarryHeavyMachines, acquisitionType: type, buyPrice: offer.buyPrice, monthlyLease: type === 'LEASE' ? offer.monthlyLease : 0, dailyFuel: offer.dailyFuel, condition: offer.initialCondition, mileageKm: offer.mileageKm ?? (offer.initialCondition >= 100 ? 0 : 60000), upgrades: [], boughtDay: s.day, plate: plateOf(pureId('plt', `${s.day}|${offer.modelName}|${s.fleet.length}`)) }],
         });

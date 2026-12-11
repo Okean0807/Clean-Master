@@ -33,7 +33,11 @@ const MODELS: { cls: FleetVehicle['vehicleClass']; names: string[]; price: [numb
 ];
 export const weekOf = (day: number) => Math.floor(day / 7);
 /** Wöchentlich wechselnder Bestand: die drei festen Katalog-Angebote + 5 Inserate (2 Kombi, 2 Kastenwagen, 1 Transporter). Deterministisch je Woche. */
-export function dealerStock(day: number): DealerOffer[] {
+export const soldKey = (day: number, id: string) => `${weekOf(day)}|${id}`;
+export function dealerStock(day: number, sold: string[] = []): DealerOffer[] {
+  return dealerStockAll(day).filter((o) => !sold.includes(soldKey(day, o.id)));
+}
+export function dealerStockAll(day: number): DealerOffer[] {
   const wk = weekOf(day); const r = mulberry32(90210 + wk * 7919); const out: DealerOffer[] = [...CAR_DEALER_OFFERS];
   const slots = [0, 0, 1, 1, 2];
   slots.forEach((mi, i) => {

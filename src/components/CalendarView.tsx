@@ -37,6 +37,9 @@ export default function CalendarView() {
   const stepMonth = (k: number) => setYm((v) => { const n = v.y * 12 + v.m + k; return { y: Math.floor(n / 12), m: n % 12 }; });
   const stepYear = (k: number) => setYm((v) => ({ y: v.y + k, m: v.m }));
   const events = useMemo(() => calendarEvents(s, start, end), [s.day, s.shift, s.invoices, s.contracts, s.events, s.offers, s.inspections, s.counters, s.employees, s.packMode, start, end]);
+  const yStart = Math.max(0, dayOfDate(ym.y, 0, 1)); const yEnd = dayOfDate(ym.y, 11, 31);
+  const yearEv = useMemo(() => (mode === 'year' ? calendarEvents(s, yStart, yEnd) : []), [mode, s.day, s.contracts, s.offers, s.employees, s.invoices, yStart, yEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weekOffers = useMemo(() => { const ev = events.filter((e) => e.offerId); const seen = new Set(ev.map((e) => e.offerId)); const extra = s.day >= start && s.day <= end ? s.offers.filter((o) => !seen.has(o.id)).map((o) => ({ id: `wk_${o.id}`, day: s.day, kind: 'OFFER' as const, icon: '📥', label: `Angebot: ${o.clientName} (bis ${fmtShort(s.day + (o.expiresInDays ?? 0))})`, tone: 'sky' as never, offerId: o.id })) : []; return [...ev, ...extra]; }, [events, s.offers, s.day, start, end]); // eslint-disable-line react-hooks/exhaustive-deps
   const byDay = (d: number) => events.filter((e) => e.day === d);
   const card = useMemo(() => dayCard(s, pick), [s.day, s.shift, s.invoices, s.contracts, s.events, s.offers, s.employees, s.chemicals, s.machines, s.fleet, s.loadouts, s.packMode, s.ledger, pick]);
   const days = Array.from({ length: mode === 'week' ? 7 : 0 }, (_, i) => start + i);
@@ -58,7 +61,7 @@ export default function CalendarView() {
           {(['week', 'month', 'year'] as const).map((m) => <button key={m} aria-pressed={mode === m} data-testid={`cal-mode-${m}`} onClick={() => { setMode(m); setOffset(0); }} className={`min-h-[32px] rounded-lg px-2.5 text-xs ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'week' ? 'Woche' : m === 'month' ? 'Monat' : 'Jahr'}</button>)}
         </div>}
         subtitle={mode === 'year' ? `${REAL_SEASON_LABEL[realSeason(ym.m)]} · 12 Monate` : `${fmtShort(start)} – ${fmtShort(end)} · ${REAL_SEASON_LABEL[realSeason(dateOf(start).m)]}`}>
-        {mode === 'week' && <WeekSlots start={start} pick={pick} onPick={setPick} />}
+        {mode === 'week' && <WeekSlots start={start} pick={pick} onPick={setPick} offers={weekOffers} />}
         {mode === 'month' && <div data-testid="cal-month">
           <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[0.6875rem] text-slate-500">{WD_SHORT.map((w) => <span key={w}>{w}</span>)}</div>
           <div className="grid grid-cols-7 gap-1">
@@ -69,6 +72,8 @@ export default function CalendarView() {
           {MONTH_NAMES.map((name, m) => { const cur = ym.y === t0.y && m === t0.m; const g = monthGrid(ym.y, m); const hol = Array.from({ length: daysInMonth(ym.y, m) }, (_, i) => holidayOf(ym.y, m, i + 1)).filter(Boolean).length;
             return <button key={name} type="button" data-testid={`cal-m-${m}`} onClick={() => { setYm({ y: ym.y, m }); setMode('month'); }} className={`subcard p-2 text-left ${cur ? 'ring-2 ring-sky-400' : ''}`}>
               <div className="mb-1 flex items-center justify-between text-xs font-semibold"><span>{name}</span><span className="text-[0.625rem] text-slate-500">{REAL_SEASON_LABEL[realSeason(m)].split(' ')[0]}{hol > 0 ? ` · ${hol} Ft.` : ''}</span></div>
+              {(() => { const a = dayOfDate(ym.y, m, 1), b = dayOfDate(ym.y, m, daysInMonth(ym.y, m)); const ev = yearEv.filter((e) => e.day >= a && e.day <= b); const nOff = new Set(ev.filter((e) => e.offerId).map((e) => e.offerId)).size; const nVis = ev.filter((e) => e.kind === 'SHIFTS').length; const nAbs = ev.filter((e) => e.kind === 'ABSENCE').length; const nPay = ev.filter((e) => e.kind === 'INCOME').length;
+                return <div className="mb-1 flex flex-wrap gap-1 text-[0.625rem]" data-testid={`cal-ind-${m}`}>{nOff > 0 && <span className="rounded bg-sky-900/70 px-1 text-sky-100" title="Neue Angebote">📥 {nOff}</span>}{nVis > 0 && <span className="rounded bg-emerald-900/70 px-1 text-emerald-100" title="Einsätze">🧹 {nVis}</span>}{nAbs > 0 && <span className="rounded bg-amber-900/70 px-1 text-amber-100" title="Urlaub / Krank / Unfall">🌴 {nAbs}</span>}{nPay > 0 && <span className="rounded bg-slate-700 px-1 text-slate-100" title="Zahlungseingänge">💶 {nPay}</span>}{!nOff && !nVis && !nAbs && !nPay && <span className="text-slate-600">–</span>}</div>; })()}
               <div className="grid grid-cols-7 gap-px text-center text-[0.5625rem] leading-4">{g.map((d, i) => d === null ? <span key={`n${i}`} /> : <span key={`d${i}`} className={`rounded ${d === s.day ? 'bg-sky-500 font-bold text-white' : holidayOfDay(d) ? 'text-rose-400' : d < s.day ? 'text-slate-600' : 'text-slate-300'}`}>{dateOf(d).d}</span>)}</div>
             </button>; })}
         </div>}

@@ -446,7 +446,8 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (skippedNames.length) addLog(s, 'WARNING', `⏱ ${o.title}: Zeit reicht nicht (${hours.toFixed(1)} h nötig, ${budgetHours.toFixed(1)} h Budget) – nicht gereinigt: ${skippedNames.join(', ')}.`);
 
   const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : workedHours * (team ? team.members.length : 1); // v1.34: Crew rechnet Personenstunden ab
-  const { amount, deduction } = bookInvoice(s, c, billedHours * c.agreedHourlyRateNet, quality, r);
+  const fixedNet = c.plan?.fixedNet && c.plan.pricingMode && c.plan.pricingMode !== 'HOURLY' ? c.plan.fixedNet : undefined; // v1.42.1: Pauschal / €/m² = vereinbarte Summe
+  const { amount, deduction } = bookInvoice(s, c, fixedNet ?? billedHours * c.agreedHourlyRateNet, quality, r);
 
   const fatBase = (1 - (1 - gearProfile(sv).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * seasonFx(s, o.serviceType).fatigue;
   for (const m of team ? team.members : [emp]) { // v1.34: jede beteiligte Person – Stunden, Fahrtlohn, Lohn, Minijob, Erschöpfung

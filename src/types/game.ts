@@ -60,7 +60,7 @@ export type SurfaceType =
   | 'INDUSTRIEBETON';
 
 /** v1.42: Soll-Besetzung der Kalkulation (ohne Namen). */
-export interface BidPlan { persons: 1 | 2 | 3 | 4; skill: 'HELFER' | 'FACHKRAFT'; extra: 'NONE' | 'ROLLGERUEST' | 'HEBEBUEHNE'; promisedHours?: number; onSiteHours?: number }
+export interface BidPlan { persons: 1 | 2 | 3 | 4; skill: 'HELFER' | 'FACHKRAFT'; extra: 'NONE' | 'ROLLGERUEST' | 'HEBEBUEHNE'; pricingMode?: 'HOURLY' | 'PER_SQM' | 'FLAT'; fixedNet?: number; promisedHours?: number; onSiteHours?: number }
 export type PollutionLevel = 'LEICHT' | 'MITTEL' | 'STARK';
 
 export type ChemicalBrandId =
