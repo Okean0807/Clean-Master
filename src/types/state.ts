@@ -118,6 +118,7 @@ export interface GameData {
   lastReport: MonthReport | null;
   gameOver: string | null;
   mode?: ModeState; // v1.14: Hardcore-Szenario / Objektleiter
+  incidentLast?: number; incidentStats?: Record<string, number>; // v1.39: Zwischenfälle (letzter Tag, Zähler je Art)
   fraud?: import('../engine/fraud').FraudState; // v1.17: Betrugsversuche
   life?: import('../engine/clientLife').LifeState; // v1.26: Kundenleben, Eilaufträge
   challenge?: import('../engine/challenges').ChallengeState; // v1.26: Herausforderungs-Wochen

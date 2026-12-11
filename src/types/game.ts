@@ -231,6 +231,7 @@ export interface Employee {
   pairWith?: { mentorId: string; until: number };
   homeOfferId?: string;
   perks?: { commuteNext?: number; voucherMonth?: number; gear?: boolean };
+  /** v1.39: Art der Krankmeldung (Anzeige) */ sickKind?: 'KRANK' | 'KIND';
   hoursCap?: number; hoursCapMonth?: number; licensePending?: number;
   controls?: number[]; lastFeedback?: number; praisedDay?: number;
   leavesDay?: number; leaveKind?: 'ORDENTLICH' | 'PROBEZEIT' | 'AUFHEBUNG';
@@ -374,6 +375,7 @@ export interface ActiveContract {
   /** v1.32: ganze Crew zugewiesen (Ausführende/r = assignedEmployeeId, Crew-Wirkung über Eingespieltheit) */ crewId?: string;
   scheduledDays: number[];
   /** v1.38: Einzelauftrag: geplanter Tag (undefined = nächster passender Slot). */ plannedDay?: number;
+  /** v1.39: Einsatz an diesem Tag abgesagt (Zwischenfall) – wird übersprungen. */ skipDay?: number;
   /** v1.38: Tagesvertretung: Tag → Mitarbeiter-ID (Wochenplan bleibt unberührt). */ subs?: Record<number, string>;
   subcontractedToPartner: boolean;
   partnerCutPercent: number;

@@ -103,15 +103,16 @@ export function dayCard(s: GameData, day: number): DayCard {
   }
   const vs = visitsOn(s, day);
   const swapOf = (c: ActiveContract) => (s.crew?.swaps ?? []).find((w) => w.day === day && w.contractId === c.id);
-  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === (swapOf(c)?.subId ?? c.assignedEmployeeId))?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift] }));
+  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === (swapOf(c)?.subId ?? c.subs?.[day] ?? c.assignedEmployeeId))?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift] }));
   const staff = [...new Set(visits.map((v) => v.empName))];
   const income = events.filter((e) => e.kind === 'INCOME').reduce((a, e) => a + (e.amount ?? 0), 0);
   const billing = vs.reduce((a, c) => a + c.estimatedHoursPerVisit * c.agreedHourlyRateNet, 0);
-  const wages = vs.reduce((a, c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); return a + (e && e.employmentType !== 'INHABER' ? (c.estimatedHoursPerVisit + 0.3) * e.hourlyGross : 0); }, 0);
+  const wages = vs.reduce((a, c) => { const e = s.employees.find((x) => x.id === (c.subs?.[day] ?? c.assignedEmployeeId)); return a + (e && e.employmentType !== 'INHABER' ? (c.estimatedHoursPerVisit + 0.3) * e.hourlyGross : 0); }, 0);
   const expense = wages + -events.filter((e) => e.kind === 'MONTH_END').reduce((a, e) => a + (e.amount ?? 0), 0);
   const risks: DayRisk[] = [];
   for (const c of vs) {
-    const t = c.offer.title; const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
+    const t = c.offer.title; const emp = s.employees.find((e) => e.id === (c.subs?.[day] ?? c.assignedEmployeeId));
+    { const ab = emp ? absenceOn(s, emp, day) : null; if (emp && ab) risks.push({ level: 'HOCH', text: `${t}: ${first(emp.name)} ist ${ab.label.toLowerCase()} – Vertretung nötig`, tab: 'cal' }); else if (c.subs?.[day] && emp) risks.push({ level: 'INFO', text: `${t}: Vertretung ${first(emp.name)} (nur dieser Tag)`, tab: 'cal' }); }
     const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0; const need = chemLitersNeeded(s, c.offer, c.selectedBrand);
     if (stock < need) risks.push({ level: 'HOCH', text: `${t}: Chemie reicht nicht (${stock.toFixed(0)} von ${need.toFixed(0)} L)`, tab: 'buy_chem' });
     else if (stock < need * 2) risks.push({ level: 'WARN', text: `${t}: Chemie nur noch für 1–2 Einsätze`, tab: 'buy_chem' });

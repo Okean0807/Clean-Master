@@ -24,6 +24,10 @@ export default function SettingsDialog() {
   return (
     <Dialog title={`⚙️ ${t('Einstellungen')}`} onClose={() => setDialog(null)}>
       <div className="mb-4"><LangSwitch /></div>
+      <fieldset className="mb-3"><legend className="label">{t('Live-Uhr')}</legend>
+        <label className="flex min-h-[40px] items-center gap-2 text-sm"><input type="checkbox" data-testid="set-autopause" checked={st.autoPause} onChange={(e) => st.set({ autoPause: e.target.checked })} />{t('Auto-Pause bei Ereignissen')}</label>
+        <p className="mt-1 text-xs text-slate-400">{t('Stoppt die Uhr, sobald ein neues Ereignis (Krankmeldung, Panne, Notdienst …) eintrifft, damit du reagieren kannst.')}</p>
+      </fieldset>
       <fieldset className="mb-4">
         <legend className="label">{t('Spielhilfe (Freischaltung der Bereiche)')}</legend>
         <div className="flex flex-wrap gap-1.5">{(Object.keys(GUIDANCE_LABEL) as GuidanceId[]).map((k) => <button key={k} type="button" aria-pressed={st.guidance === k} onClick={() => st.set({ guidance: k })} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${st.guidance === k ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700 hover:bg-slate-800'}`}>{GUIDANCE_LABEL[k].label}</button>)}</div>

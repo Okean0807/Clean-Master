@@ -35,6 +35,7 @@ import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick } from './world';
 import { modeMods, modeTick, bossAllows } from './hardcore';
 import { fraudTick } from './fraud';
+import { incidentTick } from './incidents';
 import { dynQ, siteFx, siteRoll, dynamicsWeekly, iso } from './dynamics';
 import { seasonFx } from './season';
 import { clientLifeTick } from './clientLife';
@@ -502,6 +503,7 @@ function executeShift(s: GameData, r: Rng) {
       if (oneTime) done.push(c.id);
       continue;
     }
+    if (c.skipDay === s.day) { addLog(s, 'INFO', `${o.title}: heute abgesagt (Zwischenfall).`); continue; } // v1.39
     const swapped = activeSwap(s, c); // v1.7: genehmigter Schichttausch
     const emp = swapped ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
     if (swapped) { swapped.morale = clamp(swapped.morale - 0.5, 0, 100); addLog(s, 'INFO', `🔁 ${swapped.name} springt bei ${o.title} ein (Schichttausch).`); }
@@ -571,6 +573,7 @@ function nextDay(s: GameData, r: Rng) {
 
   if (weekday(s.day) === 0) nextWeek(s, r);
   if (s.day % DAYS_PER_MONTH === 0) monthlyClosing(s, r);
+  incidentTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.39: Krankmeldungen + Zwischenfälle (Hash-Zufall)
   fraudTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.17: Betrugsversuche (eigener Zufallsstrom)
   if (s.day % 7 === 0) skillsWeekly(s); // v1.20: Führungserfahrung (ohne Zufall)
   careerTick(s, r); // v1.20: Gehaltswünsche

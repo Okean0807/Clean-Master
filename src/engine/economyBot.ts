@@ -15,6 +15,7 @@ import { book, supplyNote } from './ledger';
 import { buyGear, initialGear, stockKey, CLOTH_COLORS, type GearCat } from './gear';
 import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEngine';
 import { autoPolicy, resolveEvent } from './events';
+import { subNeeds, candidatesFor, setSubstitute } from './dispatch';
 import { mulberry32, type Rng } from './rng';
 import { initialWorld } from './worldTypes';
 import { autoAction, resolveMessage } from './comms';
@@ -77,6 +78,8 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   const premiseMax = HQ_PREMISES[s.hq!.premiseType].maxContracts;
   // Ereignisse: Standard-Strategie des Bots (Beschwerde → Entgegenkommen, Kontrolle → kooperieren)
   for (const e of [...s.events]) Object.assign(s, resolveEvent(s, e.id, autoPolicy(e), r).state);
+  // v1.39: Vertretung für heute/morgen (wie ein Spieler im Kalender): beste verfügbare Person ohne Regelverstoß
+  for (const n of subNeeds(s, s.day, 2)) { const cand = candidatesFor(s, n.contract.id, n.day, [n.emp.id]).find((c) => !c.err && !c.absent); if (cand) setSubstitute(s, n.contract.id, n.day, cand.emp.id); }
   // v1.29: Herausforderungen nach Regel (nur mit Puffer: Kasse, Team); Gegenangebote über die Engine (Kompromiss)
   { const cur = s.challenge?.current;
     if (cur?.status === 'OFFER') {

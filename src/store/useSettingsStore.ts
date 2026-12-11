@@ -7,9 +7,9 @@ export type ThemeId = 'soft3d' | 'graphit' | 'blau' | 'hell' | 'kontrast';
 export type AccentId = 'emerald' | 'blau' | 'amber' | 'violett' | 'koralle';
 export type GuidanceId = 'AUTO' | 'EINSTEIGER' | 'VOLL';
 export type TutorialMode = 'AUTO' | 'RUN' | 'OFF';
-export interface Settings { lang?: 'de' | 'ru' | 'en'; font: FontFamilyId; size: FontSizeId; theme: ThemeId; accent: AccentId; guidance: GuidanceId; tutorial: TutorialMode; tutorialStep: number }
+export interface Settings { lang?: 'de' | 'ru' | 'en'; font: FontFamilyId; size: FontSizeId; theme: ThemeId; accent: AccentId; guidance: GuidanceId; tutorial: TutorialMode; tutorialStep: number; autoPause: boolean }
 
-export const DEFAULT_SETTINGS: Settings = { lang: 'de', font: 'standard', size: 'standard', theme: 'soft3d', accent: 'emerald', guidance: 'AUTO', tutorial: 'AUTO', tutorialStep: 0 };
+export const DEFAULT_SETTINGS: Settings = { lang: 'de', font: 'standard', size: 'standard', theme: 'soft3d', accent: 'emerald', guidance: 'AUTO', tutorial: 'AUTO', tutorialStep: 0, autoPause: true };
 export const GUIDANCE_LABEL: Record<GuidanceId, { label: string; hint: string }> = {
   AUTO: { label: 'Schrittweise (empfohlen)', hint: 'Tag 1: Basis · Tag 2–3: Team & Lager · ab Tag 4: alles' },
   EINSTEIGER: { label: 'Einsteiger (langsamer)', hint: 'Basis bis Tag 3, Team & Lager bis Tag 7, danach alles' },
@@ -38,7 +38,7 @@ export const useSettingsStore = create<Settings & { set: (p: Partial<Settings>) 
       name: 'clean-master-settings-v1',
       version: 2, // v1.37: alte helle Oberfläche (hell/light) → soft3d (Kontrast bleibt geprüft nur dort)
       migrate: (persisted, v) => { const p = (persisted ?? {}) as { theme?: string }; if (v < 2 && (p.theme === 'hell' || p.theme === 'light')) p.theme = 'soft3d'; return p as never; },
-      partialize: (s) => ({ lang: s.lang, font: s.font, size: s.size, theme: s.theme, accent: s.accent, guidance: s.guidance, tutorial: s.tutorial, tutorialStep: s.tutorialStep }) as never,
+      partialize: (s) => ({ lang: s.lang, font: s.font, size: s.size, theme: s.theme, accent: s.accent, guidance: s.guidance, tutorial: s.tutorial, tutorialStep: s.tutorialStep, autoPause: s.autoPause }) as never,
       merge: (persisted, current) => ({ ...current, ...DEFAULT_SETTINGS, ...(persisted as Partial<Settings>) }),
     },
   ),

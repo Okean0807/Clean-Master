@@ -1,4 +1,6 @@
 import RunEndDialog from './components/RunEndDialog';
+import ClockChip from './components/ClockChip';
+import ClockDriver from './components/ClockDriver';
 import DaySummaryModal from './components/DaySummaryModal';
 import { ConfirmHost } from './components/ConfirmModal';
 import { ModeEndDialog } from './components/ModeCard';
@@ -102,7 +104,7 @@ export default function App() {
   const subTabs = SECTIONS.find((x) => x.id === curSection)!.subs.filter(visible);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <>{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<StartGuardDialog /><ConfirmHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<Toaster /><PlanHintHost /></>;
+  const dialogs = <><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<StartGuardDialog /><ConfirmHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<Toaster /><PlanHintHost /></>;
   if (screen === 'title') return <><TitleScreen />{dialogs}</>;
   if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← Hauptmenü</Btn></div><StartWizard />{dialogs}</>;
   const badge = (id: PageId) => id === 'offers' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
@@ -121,6 +123,7 @@ export default function App() {
           </div>
           <div className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</div>
           <Tip title={t("Firmenruf / Bewertung (1,0 – 5,0 ★)")} text={`${t("Privatkunden")}: ★ ${starsOf(repPrivate(repState)).toFixed(1)} (${t("Reputation bei Haushalten – bestimmt, wie viele private Anfragen kommen")}). ${t("Gewerbe")}: ${Math.round(repBiz(repState))} % (${t("Vertrauen bei Firmen – wirkt auf Zuschlagschance und Ausschreibungen")}). ${t("Beschwerden, Qualität, Ausfälle und Kontrollen verändern beide Werte.")}`} inline={false}><span className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep"><Sprite name="ruf" size={26} fallback="⭐" />★ {starsOf(repPrivate(repState)).toFixed(1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></span></Tip>
+          <ClockChip />
           <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[430px]:inline">Nächster </span>Tag</button>
         </div>
         {subTabs.length > 1 && <nav className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5" aria-label="Unterseiten" data-testid="subnav">

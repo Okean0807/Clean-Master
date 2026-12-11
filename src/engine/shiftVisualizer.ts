@@ -44,7 +44,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false
   const district = s.setup?.districts.find((d) => d.id === o.districtId)?.name ?? '–';
   const partner = c.subcontractedToPartner || !emp;
   // v1.33: Ausfallgründe wie im Schichtlauf (deterministisch): Kurs, Abwesenheit, Erschöpfung ≥ 95 → Einsatz fällt aus
-  const outage = !partner && emp ? (trainingOf(s, emp.id, s.day) ? 'im Kurs' : absentOf(emp, s.day) ? ABSENCE_LABEL[absentOf(emp, s.day)!] : emp.exhaustion >= 95 ? 'erschöpft (meldet sich krank)' : undefined) : undefined;
+  const outage = !partner && emp ? (c.skipDay === s.day ? 'abgesagt' : trainingOf(s, emp.id, s.day) ? 'im Kurs' : absentOf(emp, s.day) ? ABSENCE_LABEL[absentOf(emp, s.day)!] : emp.exhaustion >= 95 ? 'erschöpft (meldet sich krank)' : undefined) : undefined;
   // v1.29: gleiche Vorbereitung wie runVisit (Gerät-Konflikt, Fach-Chemie, Gepäck, Fehlteile); Zufall (Schlüssel vergessen) nicht prognostizierbar
   const tourVeh0 = groupTours(s).find((g) => g.tour.order.some((x) => x.id === c.id))?.vehicle ?? null;
   const busy = new Set<string>();
