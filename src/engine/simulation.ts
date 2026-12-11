@@ -634,13 +634,13 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   let wages = 0, social = 0, idle = 0;
   for (const e of s.employees) {
     const guaranteed = ECON.guaranteedHours[e.employmentType];
-    const idleHours = Math.max(0, guaranteed - e.monthlyHoursWorked);
+    const idleHours = Math.max(0, guaranteed - e.monthlyHoursWorked - (e.monthlySickHours ?? 0)); // v1.40: Krankheitsstunden sind bereits als Entgeltfortzahlung gebucht
     const idleCost = s.boss ? 0 : idleHours * e.hourlyGross; // v1.14: Objektleiter – Garantiestunden trägt die Zentrale
     idle += idleCost;
     const gross = e.monthlyEarningsGross + idleCost;
     wages += gross;
     social += gross * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : ECON.socialRate + ECON.leaveRate);
-    e.monthlyHoursWorked = 0; e.monthlyEarningsGross = 0; e.monthlyBonus = 0;
+    e.monthlyHoursWorked = 0; e.monthlySickHours = 0; e.monthlyEarningsGross = 0; e.monthlyBonus = 0;
   }
   const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
   const fixedIns = own ? ECON.insuranceFixed : 0; const bookk = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead : 0; // v1.14: Lohnabrechnung je Kopf ab dem 4. Mitarbeiter

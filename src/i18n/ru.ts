@@ -234,4 +234,12 @@ export const RU: Record<string, string> = {
   '1 Min.': '1 мин',
   '2 Min.': '2 мин',
   '⏱ Zwischenfall': '⏱ Происшествие',
+  'Entgeltfortzahlung (Krankheit/Unfall)': 'Продолжение выплаты зарплаты (болезнь/несчастный случай)',
+  'U1-Erstattung (Krankenkasse)': 'Возмещение U1 (больничная касса)',
+  'Krank (eAU)': 'Больничный (eAU)',
+  'Arbeitsunfall': 'Несчастный случай на работе',
+  'verunfallt (Arbeitsunfall)': 'травма (несчастный случай на работе)',
+  'Zwischenfall': 'Происшествие',
+  'Krankmeldung (eAU)': 'Больничный (eAU)',
+  'Folgebescheinigung': 'Продлевающий больничный',
 };

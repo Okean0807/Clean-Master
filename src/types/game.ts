@@ -232,6 +232,8 @@ export interface Employee {
   homeOfferId?: string;
   perks?: { commuteNext?: number; voucherMonth?: number; gear?: boolean };
   /** v1.39: Art der Krankmeldung (Anzeige) */ sickKind?: 'KRANK' | 'KIND';
+  /** v1.40: eAU-Fall (Kurzzeit/Standard/Langzeit), Beginn des Falls, geplante Folgebescheinigung (Tage), Anzahl Folgebescheinigungen, bezahlte Krankheitsstunden im Monat */ sickType?: 'KURZ' | 'STANDARD' | 'LANG'; sickCase?: number; sickExt?: number; sickFolge?: number; monthlySickHours?: number;
+  /** v1.40: Arbeits-/Wegeunfall (BG BAU) */ accFrom?: number; accUntil?: number; accKind?: 'RUTSCH' | 'LEITER' | 'CHEMIE' | 'RUECKEN' | 'WEG'; accReport?: 'OPEN' | 'VERBANDBUCH' | 'BG' | 'LATE';
   hoursCap?: number; hoursCapMonth?: number; licensePending?: number;
   controls?: number[]; lastFeedback?: number; praisedDay?: number;
   leavesDay?: number; leaveKind?: 'ORDENTLICH' | 'PROBEZEIT' | 'AUFHEBUNG';

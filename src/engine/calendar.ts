@@ -32,7 +32,7 @@ const first = (n: string) => n.split(' ')[0];
 export function calendarEvents(s: GameData, from: number, to: number): CalEvent[] {
   const out: CalEvent[] = []; const inR = (d: number) => d >= from && d <= to;
   // v1.38: Abwesenheiten (Urlaub/Krank/Freistellung/Kurs) und fehlende Vertretungen direkt im Kalender
-  for (const e of s.employees) for (let d = Math.max(from, 0); d <= to; d++) { const ab = absenceOn(s, e, d); if (ab) out.push({ id: `ab_${e.id}_${d}`, day: d, kind: 'ABSENCE', icon: ab.kind === 'KRANK' ? '🤒' : ab.kind === 'URLAUB' ? '🌴' : ab.kind === 'KURS' ? '🎓' : '⛔', label: `${e.employmentType === 'INHABER' ? 'Ich' : e.name}: ${ab.label}`, tone: 'amber', tab: 'cal' }); }
+  for (const e of s.employees) for (let d = Math.max(from, 0); d <= to; d++) { const ab = absenceOn(s, e, d); if (ab) out.push({ id: `ab_${e.id}_${d}`, day: d, kind: 'ABSENCE', icon: ab.kind === 'KRANK' ? '🤒' : ab.kind === 'ARBEITSUNFALL' ? '🩹' : ab.kind === 'URLAUB' ? '🌴' : ab.kind === 'KURS' ? '🎓' : '⛔', label: `${e.employmentType === 'INHABER' ? 'Ich' : e.name}: ${ab.label}`, tone: 'amber', tab: 'cal' }); }
   for (const n of subNeeds(s, Math.max(from, s.day), Math.max(1, Math.min(60, to - Math.max(from, s.day) + 1)))) if (inR(n.day)) out.push({ id: `sub_${n.contract.id}_${n.day}`, day: n.day, kind: 'SUB', icon: '⚠️', label: `Vertretung nötig: ${n.contract.offer.title} (${n.emp.name}: ${n.why})`, tone: 'red', tab: 'cal' });
   // Zahlungseingänge (offene Rechnungen)
   for (const i of s.invoices) if (inR(i.dueDay)) out.push({ id: `inv_${i.id}`, day: i.dueDay, kind: 'INCOME', icon: i.cat === 'NOTDIENST' ? '🚨' : '💶', label: `Zahlung ${i.clientName}`, amount: i.amountNet + i.vatAmount, tone: 'green', tab: 'books' });

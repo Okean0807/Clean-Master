@@ -234,4 +234,12 @@ export const EN: Record<string, string> = {
   '1 Min.': '1 min',
   '2 Min.': '2 min',
   '⏱ Zwischenfall': '⏱ Incident',
+  'Entgeltfortzahlung (Krankheit/Unfall)': 'Continued wages (illness/accident)',
+  'U1-Erstattung (Krankenkasse)': 'U1 refund (health insurer)',
+  'Krank (eAU)': 'Sick (eAU)',
+  'Arbeitsunfall': 'Work accident',
+  'verunfallt (Arbeitsunfall)': 'injured (work accident)',
+  'Zwischenfall': 'Incident',
+  'Krankmeldung (eAU)': 'Sick note (eAU)',
+  'Folgebescheinigung': 'Follow-up certificate',
 };

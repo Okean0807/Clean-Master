@@ -4,7 +4,8 @@ import { useGameStore } from '../store/useGameStore';
 import { Card, Empty } from './ui';
 import { FilterChips } from './Dynamics';
 import { fmtDate } from '../engine/realCalendar';
-import { useT } from '../i18n';
+import { useT, useLang } from '../i18n';
+import { localizeEngine } from '../engine/incText';
 
 // v1.37.1: chronologisches Ereignisprotokoll mit Kategorie-Filter, Tagesmarken und verstellbarer Höhe.
 import { LOG_DEFAULT, LOG_KEY, LOG_MAX, LOG_SIZES, clampLogH, parseLogH } from '../engine/logView';
@@ -16,7 +17,7 @@ function loadLogH(): number { try { return parseLogH(localStorage.getItem(LOG_KE
 const saveLogH = (h: number) => { try { localStorage.setItem(LOG_KEY, String(h)); } catch { /* ignore */ } };
 
 export default function EventLog() {
-  const t = useT();
+  const t = useT(); const lang = useLang(); const L = (x: string) => localizeEngine(lang, x);
   const { log, history } = useGameStore(useShallow((x) => ({ log: x.log, history: x.eventHistory })));
   const [cat, setCat] = useState<Cat>('ALL');
   const [h, setH] = useState<number>(loadLogH);
@@ -26,8 +27,8 @@ export default function EventLog() {
 
   const rows = useMemo(() => {
     const all = [
-      ...log.map((e, i) => ({ day: e.day, cat: e.type as Cat, text: e.text, k: `l${i}` })),
-      ...history.map((e, i) => ({ day: e.day, cat: 'DECISION' as Cat, text: `${e.title} → ${e.choice}${e.effect ? ` (${e.effect})` : ''}`, k: `h${i}` })),
+      ...log.map((e, i) => ({ day: e.day, cat: e.type as Cat, text: L(e.text), k: `l${i}` })),
+      ...history.map((e, i) => ({ day: e.day, cat: 'DECISION' as Cat, text: `${L(e.title)} → ${L(e.choice)}${e.effect ? ` (${L(e.effect)})` : ''}`, k: `h${i}` })),
     ];
     const f = cat === 'ALL' ? all : all.filter((r) => r.cat === cat);
     return f.sort((a, b) => b.day - a.day);

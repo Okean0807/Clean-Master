@@ -20,7 +20,7 @@ import { challengeNote } from './challenges';
 import { noteChronicle } from './retro';
 import { resolvePeerEvent, PEER_KINDS } from './peers';
 import { spendArea, areaCheck } from './spend';
-import { resolveIncident } from './incidents';
+import { resolveIncident, INCIDENT_BOT } from './incidents';
 
 export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE' | 'BOSS' | 'LIFE' | 'INCIDENT';
 export type EpisodeId = 'CLIENT_WISH' | 'CHEM_DOUBT' | 'TEMPO';
@@ -46,7 +46,7 @@ export interface PendingEvent {
   /** v1.14: Objektleiter-Ereignis. */
   bossEvent?: 'TRANSFER' | 'AUDIT' | 'TRAINING' | 'NORM' | 'BRANCH' | 'BOARD' | 'POACH' | 'PEER_HELP' | 'PEER_ENVY';
   /** v1.26: Vertragsleben (Erweiterung, Preisverhandlung, Mahnung, Eilauftrag) */ lifeKind?: import('./clientLife').LifeKind; hours?: number; peerId?: string;
-  /** v1.39: Zwischenfall (Krankmeldung, Schlüssel, Panne, Stau, Notdienst, Material) */ incident?: import('./incidents').IncidentKind; atMin?: number; subjectId?: string; offer?: import('../types/game').JobOffer;
+  /** v1.39: Zwischenfall (Krankmeldung, Schlüssel, Panne, Stau, Notdienst, Material) */ incident?: import('./incidents').IncidentKind; accKind?: string; accDays?: number; atMin?: number; subjectId?: string; offer?: import('../types/game').JobOffer;
   severity?: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
   /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
   amount?: number;
@@ -337,7 +337,7 @@ export function expireEvents(s: GameData, r: Rng): void {
 export function autoPolicy(e: PendingEvent): string {
   if (e.kind === 'COMPLAINT') return e.severity === 'LEICHT' ? 'DISCOUNT' : 'REDO';
   if (e.kind === 'EPISODE') return e.options[0].id;
-  if (e.kind === 'INCIDENT') return e.incident === 'NOTDIENST' ? 'DECLINE' : e.incident === 'SICK' ? 'OK' : e.options[0].id; // v1.39
+  if (e.kind === 'INCIDENT') return (e.incident && INCIDENT_BOT[e.incident]) || e.options[0].id; // v1.39/v1.40
   if (e.kind === 'LIFE') return e.lifeKind === 'URGENT' ? 'DECLINE' : e.lifeKind === 'GRUMBLE' ? 'FIX' : e.lifeKind === 'RATE' ? 'COUNTER' : 'ACCEPT';
   if (e.kind === 'INSPECTION') return e.phase === 'NOTICE' ? (e.risk === 'NIEDRIG' ? 'WAIT' : 'PREPARE') : 'COOPERATE';
   return e.options[0].id;

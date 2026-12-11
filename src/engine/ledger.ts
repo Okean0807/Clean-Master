@@ -7,11 +7,11 @@ import type { GameData } from '../types/state';
 
 export type LedgerCat =
   // Einnahmen
-  | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'REV_B2B' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE' | 'FIRM_SALE' | 'BONUS' | 'GEAR_REFUND' | 'FRAUD_REFUND' | 'BRANCH_REV'
+  | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'REV_B2B' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE' | 'FIRM_SALE' | 'BONUS' | 'GEAR_REFUND' | 'FRAUD_REFUND' | 'BRANCH_REV' | 'U1_REFUND'
   // Ausgaben
   | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'GEAR' | 'FRAUD' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
   | 'MARKETING' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
-  | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE' | 'HR' | 'BRANCH_COST';
+  | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE' | 'HR' | 'BRANCH_COST' | 'SICK_PAY';
 
 export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; icon: string }> = {
   REV_INVOICE: { label: 'Bezahlte Rechnungen', income: true, icon: '🧾' },
@@ -59,6 +59,8 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   CONCESSIONS: { label: 'Zugeständnisse an Kunden', income: false, icon: '🎁' },
   ACQUISITIONS: { label: 'Firmenübernahmen', income: false, icon: '🏢' },
   PRIVATE: { label: 'Privater Notfall', income: false, icon: '🚑' },
+  SICK_PAY: { label: 'Entgeltfortzahlung (Krankheit/Unfall)', income: false, icon: '🩺' },
+  U1_REFUND: { label: 'U1-Erstattung (Krankenkasse)', income: true, icon: '🏥' },
 };
 
 export interface LedgerEntry { tick: number; day: number; shift: ShiftType; m: number; cat: LedgerCat; label: string; amount: number }
@@ -86,9 +88,9 @@ export function book(s: Pick<GameData, 'day' | 'shift' | 'ledger'> & Partial<Pic
 }
 
 /** v1.30: Einmalige Buchungen, die sofort Kasse bewegen und im Monatsbericht als Sammelposten (Ergebnis) erscheinen. */
-export const ONE_TIME_CATS: ReadonlySet<LedgerCat> = new Set<LedgerCat>(['HR', 'TRAINING', 'B2B_COST', 'WORKS', 'UNION', 'EVENTS', 'FRAUD', 'FRAUD_REFUND', 'CONCESSIONS', 'BONUS', 'BRANCH_REV', 'BRANCH_COST']);
-export const ONE_TIME_ORDER: LedgerCat[] = ['BRANCH_REV', 'BRANCH_COST', 'HR', 'TRAINING', 'B2B_COST', 'WORKS', 'UNION', 'EVENTS', 'CONCESSIONS', 'FRAUD', 'FRAUD_REFUND'];
-export const ONE_TIME_LABEL: Partial<Record<LedgerCat, string>> = { HR: 'Personal (Gebühren, Prämien, Verträge)', TRAINING: 'Weiterbildung (Kurse)', B2B_COST: 'Firmen-Kooperation (Aushilfe, Boni)', WORKS: 'Betriebsrat (Wahl, Vereinbarungen)', UNION: 'Gewerkschaft & Tarif (Zuschläge)', EVENTS: 'Bußgelder, Kulanz & Ereignisse', CONCESSIONS: 'Zugeständnisse an Kunden', FRAUD: 'Betrug & Schulung', FRAUD_REFUND: 'Betrugsversicherung (Erstattung)', BRANCH_REV: 'Filialen: Umsatz (Ganz Deutschland)', BRANCH_COST: 'Filialen: Miete, Leitung, Personal' };
+export const ONE_TIME_CATS: ReadonlySet<LedgerCat> = new Set<LedgerCat>(['HR', 'TRAINING', 'B2B_COST', 'WORKS', 'UNION', 'EVENTS', 'FRAUD', 'FRAUD_REFUND', 'CONCESSIONS', 'BONUS', 'BRANCH_REV', 'BRANCH_COST', 'SICK_PAY', 'U1_REFUND']);
+export const ONE_TIME_ORDER: LedgerCat[] = ['SICK_PAY', 'U1_REFUND', 'BRANCH_REV', 'BRANCH_COST', 'HR', 'TRAINING', 'B2B_COST', 'WORKS', 'UNION', 'EVENTS', 'CONCESSIONS', 'FRAUD', 'FRAUD_REFUND'];
+export const ONE_TIME_LABEL: Partial<Record<LedgerCat, string>> = { HR: 'Personal (Gebühren, Prämien, Verträge)', TRAINING: 'Weiterbildung (Kurse)', B2B_COST: 'Firmen-Kooperation (Aushilfe, Boni)', WORKS: 'Betriebsrat (Wahl, Vereinbarungen)', UNION: 'Gewerkschaft & Tarif (Zuschläge)', EVENTS: 'Bußgelder, Kulanz & Ereignisse', CONCESSIONS: 'Zugeständnisse an Kunden', FRAUD: 'Betrug & Schulung', FRAUD_REFUND: 'Betrugsversicherung (Erstattung)', SICK_PAY: 'Entgeltfortzahlung (Krankheit/Unfall)', U1_REFUND: 'U1-Erstattung (Krankenkasse)', BRANCH_REV: 'Filialen: Umsatz (Ganz Deutschland)', BRANCH_COST: 'Filialen: Miete, Leitung, Personal' };
 /** v1.30: Bereichsbudget-Zähler (Objektleiter); im freien Spiel wirkungslos. */
 export function areaNote(s: { boss?: unknown; areaSpent?: number }, cost: number) { if (s.boss) s.areaSpent = Math.max(0, (s.areaSpent ?? 0) + cost); }
 /** v1.30: Sachaufwand der GuV (Chemie, Inventar, Reparaturen) + Bereichsbudget. */

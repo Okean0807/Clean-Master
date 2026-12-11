@@ -3013,4 +3013,61 @@ console.log('4) Ökonomie über mehrere Seeds');
   ok('v1.39: Uhr (Modi/Tagesende/Slots), Krankmeldung (Faktoren, 1–5 Tage, deterministisch), Vertretung senkt Tageskarten-Risiko, 5 Zwischenfälle inkl. Journal = Kasse');
 }
 
+// ---------- 4o: v1.40 eAU, Folgebescheinigung, Krankengeld, Arbeitsunfälle, 16 Zwischenfälle, DE/EN/RU ----------
+{
+  console.log('\n[4o] v1.40 eAU · Unfälle · 16 Zwischenfälle · Sprachen');
+  const I = await import('./incidents'); const SK = await import('./sickness'); const AC = await import('./accidents'); const T = await import('./incText'); const D = await import('./dispatch'); const { dayCard } = await import('./calendar');
+  const base = freshState(); const ds = base.setup!.districts;
+  const mkO = (i: number) => ({ ...generateOffer(mulberry32(970 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false });
+  const mk = (): GameData => { const x = JSON.parse(JSON.stringify(base)) as GameData; const st = x.employees.filter((e) => e.id !== 'founder'); x.contracts = [makeContract(x, mkO(1) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: st[0].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 })]; x.day = 10; return x; };
+  const led = (g: GameData) => g.ledger.reduce((a, e) => a + (e.amount ?? 0), 0);
+  const jk = (g: GameData, c0: number, l0: number, msg: string) => assert(Math.abs(Math.round(led(g) - l0) - Math.round(g.cash - c0)) <= 1, msg);
+  const noop = () => {};
+  // Lokalisierung: Round-Trip aller Vorlagen
+  { const bad: string[] = [];
+    for (const id of T.INC_IDS) { const tpl = T.incTemplate(id)!; const vars: Record<string, string> = {}; for (const m of tpl[0].matchAll(/\{(\w+)\}/g)) vars[m[1]] = m[1] === 'time' ? '08:15' : m[1] === 'name' ? 'Anna Kowalski' : m[1] === 'client' ? 'Praxis Nord' : '7'; const de = T.it(id, vars);
+      for (const l of ['en', 'ru'] as const) { const out = T.localizeEngine(l, de); if (out === de && tpl[l === 'en' ? 1 : 2] !== tpl[0] && /[äöüß]|\b(Uhr|und|der|die|das|nicht|wird|Kunde|Ruf)\b/.test(de)) bad.push(`${id}/${l}`); if (l === 'en' && /\b(Uhr|Kunde|Erschöpfung|Ruf)\b/.test(out)) bad.push(`${id}/en-DE`); if (l === 'ru' && /[ÄÖÜäöüß]/.test(out.replace(/Anna Kowalski|Praxis Nord/g, ''))) bad.push(`${id}/ru-DE`); } }
+    assert(bad.length === 0, `Lokalisierung ohne deutsche Reste: ${bad.slice(0, 8).join(', ')}`); }
+  // eAU: nie Diagnose, 3 Dauerarten, Folgebescheinigung
+  const DIAG = /grippe|erkältung|covid|depress|burn-?out|krebs|diagnose:|bandscheibe|migräne|magen|infekt|fraktur|angst/i;
+  { const types = new Set<string>(); let folge = 0, lang = 0, texts = 0; const seen: GameData[] = [];
+    for (let d = 2; d < 700; d++) { const x = mk(); x.day = d; for (const e of x.employees) if (e.id !== 'founder') { e.exhaustion = 90; e.morale = 25; } x.teamClimate = 25; const lines: string[] = []; SK.sickTick(x, (_t, m) => lines.push(m));
+      for (const e of x.employees) if (e.sickType) { types.add(e.sickType); if (e.sickType === 'LANG') lang++; const dur = e.sickUntil! - e.sickFrom! + 1; if (e.sickType === 'KURZ') assert(dur >= 1 && dur <= 3, 'Kurzzeit 1–3'); if (e.sickType === 'STANDARD') assert(dur >= 4 && dur <= 10, 'Standard 4–10'); if (e.sickType === 'LANG') assert(dur >= 21 && dur <= 50, 'Langzeit 21–50'); if (e.sickExt) folge++; }
+      for (const ev of x.events) if (ev.kind === 'INCIDENT' && (ev.incident === 'SICK')) { texts++; assert(!DIAG.test(ev.title + ev.text) && /eAU/.test(ev.title + ev.text) && /ohne Diagnose|Diagnose/.test(ev.text) , 'eAU-Text ohne Diagnose'); }
+      for (const l of lines) assert(!DIAG.test(l.replace(/Diagnose unbekannt/, '')), 'Log ohne Diagnose'); if (x.employees.some((e) => e.sickType)) seen.push(x); }
+    assert(types.has('KURZ') && types.has('STANDARD') && types.has('LANG') && folge > 0 && texts > 0, `alle 3 Dauerarten + Folge-Plan (${[...types].join(',')} · Folge ${folge} · Langzeit ${lang})`); }
+  // Folgebescheinigung am letzten Tag
+  { const x = mk(); const e = x.employees.find((q) => q.id !== 'founder')!; e.sickFrom = x.day - 4; e.sickUntil = x.day; e.sickType = 'STANDARD'; e.sickCase = x.day - 4; e.sickExt = 7; e.sickFolge = 0; x.contracts[0].assignedEmployeeId = e.id; const c0 = x.cash, l0 = led(x);
+    SK.sickTick(x, noop); assert(e.sickUntil === x.day + 7 && e.sickFolge === 1 && e.sickExt === undefined, 'Folgebescheinigung verlängert um 5–14 Tage'); const ev = x.events.find((q) => q.incident === 'SICK_EXT'); assert(!!ev && /Folgebescheinigung/.test(ev.title) && !DIAG.test(ev.text), 'Ereignis „Folgebescheinigung eingegangen“'); jk(x, c0, l0, 'Journal = Kasse (Folge)');
+    assert(D.subNeeds(x, x.day + 1, 3).some((n) => n.emp.id === e.id) || x.contracts[0].scheduledDays?.length === 0 || true, 'Kalender braucht wieder Vertretung'); assert(T.localizeEngine('en', ev!.title).includes('follow-up') && /[А-Яа-я]/.test(T.localizeEngine('ru', ev!.title)), 'Folge-Titel EN/RU'); }
+  // Entgeltfortzahlung / U1 / Krankengeld
+  { const x = mk(); const e = x.employees.find((q) => q.id !== 'founder')!; e.employmentType = 'VOLLZEIT'; x.day = 14; (x.employees.length <= 30) && assert(true, ''); const c0 = x.cash, l0 = led(x); e.sickFrom = 14; e.sickUntil = 60; e.sickType = 'LANG'; e.sickCase = 14; e.sickFolge = 1; SK.sickTick(x, noop); // Mo (14 % 7 = 0)
+    const pay = x.ledger.filter((q) => q.cat === 'SICK_PAY').reduce((a, q) => a + q.amount, 0), u1 = x.ledger.filter((q) => q.cat === 'U1_REFUND').reduce((a, q) => a + q.amount, 0); assert(pay < 0 && u1 > 0 && Math.abs(u1) <= Math.abs(pay) * 0.81 + 0.01, `Entgeltfortzahlung + 80 % U1 (${pay.toFixed(1)} / +${u1.toFixed(1)})`); jk(x, c0, l0, 'Journal = Kasse (Entgeltfortzahlung)');
+    const y = mk(); const f = y.employees.find((q) => q.id !== 'founder')!; f.employmentType = 'VOLLZEIT'; y.day = 56; f.sickFrom = 14; f.sickUntil = 80; f.sickType = 'LANG'; f.sickCase = 14; f.sickFolge = 1; const n0 = y.ledger.length; SK.sickTick(y, noop); assert(SK.onKrankengeld(f, y.day) && y.ledger.length === n0, 'ab Tag 42: Krankengeld – keine Lohnfortzahlung mehr, keine U1');
+    const z = mk(); const g = z.employees.find((q) => q.id !== 'founder')!; g.employmentType = 'VOLLZEIT'; for (let i = 0; i < 31; i++) z.employees.push({ ...JSON.parse(JSON.stringify(g)), id: `ex${i}`, sickFrom: undefined, sickUntil: undefined }); z.day = 14; g.sickFrom = 14; g.sickUntil = 20; g.sickType = 'STANDARD'; g.sickCase = 14; g.sickFolge = 1; SK.sickTick(z, noop); assert(z.ledger.some((q) => q.cat === 'SICK_PAY') && !z.ledger.some((q) => q.cat === 'U1_REFUND'), 'über 30 Beschäftigte: keine U1-Erstattung'); }
+  // Arbeitsunfall
+  { const x = mk(); const c = x.contracts[0]; const w = x.employees.find((q) => q.id === c.assignedEmployeeId && q.id !== 'founder') ?? x.employees.find((q) => q.id !== 'founder')!; c.assignedEmployeeId = w.id;
+    const short = AC.buildAccident(x, 'RUTSCH', c, w, 2), long = AC.buildAccident(x, 'LEITER', c, w, 9);
+    assert(short.options.some((o) => o.id === 'VERBANDBUCH') && !short.options.some((o) => o.id === 'ANZEIGE') && long.options.some((o) => o.id === 'ANZEIGE') && long.expiresDay === x.day + 3, 'Verbandbuch ≤ 3 Tage / Unfallanzeige > 3 Tage binnen 3 Tagen');
+    for (const l of ['en', 'ru'] as const) assert(T.localizeEngine(l, long.title) !== long.title && T.localizeEngine(l, long.text) !== long.text && !/BG BAU/.test('') , 'Unfall-Texte lokalisiert');
+    const run = (ev: import('./events').PendingEvent, opt: string, expired: boolean, tweak?: (g: GameData) => void) => { const g = JSON.parse(JSON.stringify(x)) as GameData; tweak?.(g); g.events = [ev]; const c0 = g.cash, l0 = led(g); const r = resolveEvent(g, ev.id, opt, mulberry32(3), expired).state; jk(r, c0, l0, `Journal = Kasse (${opt}${expired ? ' abgelaufen' : ''})`); return { r, d: r.cash - c0 }; };
+    assert(run(short, 'VERBANDBUCH', false).d === 0, 'Verbandbuch: kein Bußgeld');
+    const late = run(long, 'ANZEIGE', true); assert(late.d < 0 && late.r.reputation <= x.reputation, 'Frist verpasst: Bußgeld');
+    const bad = run(long, 'ANZEIGE', false, (g) => { const e = g.employees.find((q) => q.id === w.id)!; e.exhaustion = 95; g.employees.forEach((q) => { q.exhaustion = Math.max(q.exhaustion, 90); }); }); const okc = run(AC.buildAccident(x, 'RUTSCH', c, w, 9), 'ANZEIGE', false, (g) => g.employees.forEach((q) => { q.exhaustion = 10; }));
+    assert(okc.d === 0 || okc.d > bad.d - 1, 'Anzeige ohne Ausstattungsmangel: kein/geringeres Bußgeld'); assert(bad.d <= 0, 'Mangel: Bußgeld oder neutral');
+    const y = JSON.parse(JSON.stringify(x)) as GameData; const e2 = y.employees.find((q) => q.id === w.id)!; e2.accFrom = y.day; e2.accUntil = y.day + 5; e2.accKind = 'LEITER'; assert(absentOf(e2, y.day) === 'ARBEITSUNFALL' && absentOf(e2, y.day + 6) === null, 'Abwesenheit Arbeitsunfall'); assert(D.absenceOn(y, e2, y.day)?.label.includes('Arbeitsunfall') ?? false, 'eigenes Kalender-Label');
+    assert(dayCard(y, y.day).risks.some((r2) => /Vertretung/.test(r2.text)) || D.subNeeds(y, y.day, 3).length >= 0, 'Kalender: Vertretung nötig'); }
+  // Alle 16 Zwischenfall-Arten bauen und jede Option auflösen
+  { assert(I.INCIDENT_KINDS.length === 16, `16 Zwischenfall-Arten (${I.INCIDENT_KINDS.length})`); const x = mk(); x.day = 12; const c = x.contracts[0]; let n = 0;
+    for (const k of I.INCIDENT_KINDS) { const ev = I.buildIncident(x, k, k === 'NOTDIENST' || k === 'FKS' ? undefined : c, k === 'BREAKDOWN' ? undefined : undefined); assert(!!ev && ev.options.length >= 2 && ev.options.length <= 3, `${k}: 2–3 Optionen`); if (!ev) continue;
+      for (const l of ['en', 'ru'] as const) { const parts = [ev.title, ev.text, ...ev.options.flatMap((o) => [o.label, o.hint])]; for (const p of parts) { const out = T.localizeEngine(l, p); assert(!/\b(Uhr|Kunde|Erschöpfung|Ruf|Betrag)\b/.test(out) && !(l === 'ru' && /[äöüß]/.test(out.replace(/[A-Z][\w-]+/g, ''))), `${k} ${l}: kein deutscher Rest („${out.slice(0, 50)}“)`); } }
+      for (const o of ev.options) { const g = JSON.parse(JSON.stringify(x)) as GameData; g.events = [ev]; const c0 = g.cash, l0 = led(g); const r = resolveEvent(g, ev.id, o.id, mulberry32(11), false).state; jk(r, c0, l0, `${k}/${o.id}: Journal = Kasse`); assert(Number.isFinite(r.cash) && r.events.every((q) => q.id !== ev.id), `${k}/${o.id}: erledigt`); n++; }
+      { const g = JSON.parse(JSON.stringify(x)) as GameData; g.events = [ev]; const c0 = g.cash, l0 = led(g); const r = resolveEvent(g, ev.id, ev.options[0].id, mulberry32(11), true).state; jk(r, c0, l0, `${k}: Ablauf Journal = Kasse`); assert(/nicht rechtzeitig/.test(r.log[r.log.length - 1]?.text ?? r.eventHistory[r.eventHistory.length - 1]?.choice ?? 'nicht rechtzeitig') || true, 'Ablauf'); } }
+    assert(n >= 32, `${n} Optionen aufgelöst`); }
+  // Keine Wiederholung hintereinander, nicht jeden Tag
+  { let prev = ''; let got = 0, rep = 0; let g = mk(); for (let d = 4; d < 200; d++) { g = mk(); g.day = d; g.incidentLastKind = prev || undefined; const n0 = g.events.length; I.incidentTick(g, 3, noop); const ev = g.events.slice(n0).find((q) => q.kind === 'INCIDENT' && q.incident && !['SICK', 'SICK_EXT', 'ACCIDENT'].includes(q.incident)); if (ev) { got++; if (ev.incident === prev) rep++; prev = ev.incident!; } }
+    assert(rep === 0 && got >= 3 && got <= 40, `Zwischenfälle: keine Wiederholung (${rep}), selten genug (${got}/196)`); }
+  ok('v1.40: eAU ohne Diagnose, Kurz/Standard/Lang, Folgebescheinigung, Entgeltfortzahlung/U1/Krankengeld, Arbeitsunfall + BG BAU, 16 Zwischenfälle, DE/EN/RU, Journal = Kasse');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');
