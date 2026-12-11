@@ -1,5 +1,9 @@
+import { tr } from '../i18n';
 import { Sprite, PH_GROUP_SPRITE, machineSprite } from './Sprite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { FilterChips } from './Dynamics';
+import { SPECIAL_CHEM_IDS, SPECIAL_MACHINE_IDS } from '../data/services2';
+import { useUiStore } from '../store/useUiStore';
 import { notify } from '../store/notify';
 import type { PhGroup } from '../types/game';
 import { CHEMICAL_CATALOG } from '../data/catalog';
@@ -24,7 +28,10 @@ export type LagerPart = 'chem-stock' | 'chem-buy' | 'tech-stock' | 'tech-buy';
 export default function LagerView({ part }: { part: LagerPart }) {
   const show = (x: LagerPart) => x === part;
   const s = useGameStore();
-  const [ph, setPh] = useState<PhGroup>('NEUTRAL');
+  const [ph, setPh] = useState<PhGroup>('NEUTRAL'); const hl = useUiStore((x) => x.buyHighlight); const [cf, setCf] = useState<'ALL' | 'SPEZ' | 'STD'>('ALL'); const [mf, setMf] = useState<'ALL' | 'SPEZ' | 'STD'>('ALL');
+  useEffect(() => { if (hl && SPECIAL_CHEM_IDS.includes(hl)) setCf('SPEZ'); if (hl && SPECIAL_MACHINE_IDS.includes(hl)) setMf('SPEZ'); }, [hl]);
+  const pass = (f: 'ALL' | 'SPEZ' | 'STD', id: string, list: readonly string[]) => f === 'ALL' || (f === 'SPEZ') === list.includes(id);
+  useEffect(() => { if (!hl || (part !== 'chem-buy' && part !== 'tech-buy')) return; const t1 = window.setTimeout(() => document.querySelector(`[data-buy-id="${hl}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 150); const t2 = window.setTimeout(() => useUiStore.getState().clearHighlight(), 7000); return () => { window.clearTimeout(t1); window.clearTimeout(t2); }; }, [hl, part]);
   const [packs, setPacks] = useState(1);
   const [qty, setQty] = useState(1);
   const cap = chemOrder(s, 'KIEFER', 1);
@@ -57,11 +64,12 @@ export default function LagerView({ part }: { part: LagerPart }) {
               <span className="min-w-0 basis-full text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
             <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} tip="Lagerplatz für Chemie in Litern. Größere Räume und Regale fassen mehr; ist das Lager voll, kannst du nichts nachbestellen." label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
           </div>
+          <div className="mb-2"><FilterChips testid="chem-filter" value={cf} onChange={setCf} options={[['ALL', 'Alle'], ['SPEZ', '⭐ Spezial'], ['STD', 'Standard']] as const} /></div>
           <ul className="space-y-1.5">
-            {CHEMICAL_CATALOG.map((c) => { const od = chemOrder(s, c.id, packs); return (
-              <li key={c.id} className="subcard p-2 text-sm">
+            {CHEMICAL_CATALOG.filter((c) => pass(cf, c.id, SPECIAL_CHEM_IDS)).map((c) => { const od = chemOrder(s, c.id, packs); return (
+              <li key={c.id} className={`subcard p-2 text-sm ${hl === c.id ? 'ring-2 ring-amber-400' : ''}`} data-buy-id={c.id} data-testid={`chem-${c.id}`}>
                 <div className="flex items-center gap-2">
-                <Sprite name={PH_GROUP_SPRITE[ph] ?? 'chem_neutral'} size={38} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{c.name}{chemGenOf(s, c.id) > 0 && <Badge tone="sky" title="Neue Rezeptur: −8 % Verbrauch je Generation">Gen {chemGenOf(s, c.id) + 1}</Badge>}{isShort(s, c.id) && <Badge tone="red">knapp</Badge>}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><span>1:{c.dilutionRatio}</span><span>pH {c.phTypical[ph]}</span>{c.ecoCertified && <Badge tone="green">🌿 Eco</Badge>}{c.disinfectionRki && <Badge tone="amber">✚ RKI</Badge>}{c.damageRiskModifier > 1.2 && <Badge tone="red">⚠ schadensanfällig</Badge>}</div></div>
+                <Sprite name={PH_GROUP_SPRITE[ph] ?? 'chem_neutral'} size={38} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(c.name)}{chemGenOf(s, c.id) > 0 && <Badge tone="sky" title="Neue Rezeptur: −8 % Verbrauch je Generation">Gen {chemGenOf(s, c.id) + 1}</Badge>}{isShort(s, c.id) && <Badge tone="red">knapp</Badge>}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><span>1:{c.dilutionRatio}</span><span>pH {c.phTypical[ph]}</span>{c.ecoCertified && <Badge tone="green">🌿 Eco</Badge>}{c.disinfectionRki && <Badge tone="amber">✚ RKI</Badge>}{c.damageRiskModifier > 1.2 && <Badge tone="red">⚠ schadensanfällig</Badge>}</div></div>
                 <Btn size="sm" tone="ghost" disabled={!od.fitsStorage || od.short} title={!od.fitsStorage ? `Nur ${od.room.toFixed(0)} L Platz frei` : od.short ? 'Nicht lieferbar' : undefined} onClick={() => say(s.buyChemicals(c.id, ph, packs))}>+{od.liters} L · {eur(od.total)}{od.short ? ' ⚠' : ''}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="bulk-line">
@@ -125,11 +133,12 @@ export default function LagerView({ part }: { part: LagerPart }) {
             <span className="text-slate-400">Mengenrabatt: {MACHINE_TIERS.map((t) => `ab ${t.qty} Stück −${Math.round(t.pct * 100)} %`).join(' · ')}</span>
             <span className="text-slate-300">Stellplätze {machineOrder(s, allMachines(s)[0].id, 1).used}/{machineOrder(s, allMachines(s)[0].id, 1).slots}</span>
           </div>
+          <div className="mb-2"><FilterChips testid="mach-filter" value={mf} onChange={setMf} options={[['ALL', 'Alle'], ['SPEZ', '⭐ Spezial'], ['STD', 'Standard']] as const} /></div>
           <ul className="space-y-1.5">
-            {allMachines(s).map((m) => { const mo = machineOrder(s, m.id, qty); return (
-              <li key={m.id} className="subcard p-2 text-sm">
+            {allMachines(s).filter((m) => pass(mf, m.id, SPECIAL_MACHINE_IDS)).map((m) => { const mo = machineOrder(s, m.id, qty); return (
+              <li key={m.id} className={`subcard p-2 text-sm ${hl === m.id ? 'ring-2 ring-amber-400' : ''}`} data-buy-id={m.id} data-testid={`mach-${m.id}`}>
                 <div className="flex items-center gap-2">
-                <Sprite name={machineSprite(m.name)} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.name}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
+                <Sprite name={machineSprite(m.name)} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(m.name)}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
                 <Btn size="sm" tone="ghost" disabled={!mo.fitsSlots || mo.short} title={!mo.fitsSlots ? `Nur ${mo.freeSlots} Stellplätze frei` : undefined} onClick={() => say(s.buyMachine(m.id, qty))}>{qty > 1 ? `${qty}× ` : ''}{eur(mo.total)}{mo.short ? ' ⚠' : ''}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="machine-bulk-line">

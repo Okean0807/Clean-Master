@@ -92,8 +92,8 @@ export const SERVICE_CLIENTS: Record<NewService, ClientDef[]> = {
   FERIENWOHNUNG: [c('Ferienwohnung Seeblick (Hr. Kraus)', 'PRIVAT'), c('Apartments Altstadt (Fr. Bauer)', 'PRIVAT'), c('Airbnb-Vermieterin Fr. Jung', 'PRIVAT'), c('Boardinghouse Linde', 'KLEINGEWERBE')],
   MESSIE: [c('Fr. Winkler (Messie-Wohnung)', 'PRIVAT'), c('Hr. Pohl (Entrümpelung)', 'PRIVAT'), c('Wohnbau Süd GmbH – Räumungsfall', 'HAUSVERWALTUNG'), c('Fam. Ostermann (Nachlass)', 'PRIVAT')],
   SUPERMARKT: [c('Frischemarkt Brandt', 'MITTELSTAND'), c('NordKauf Supermarkt', 'GROSSKONZERN'), c('Drogeriemarkt Rosenberg', 'MITTELSTAND'), c('Elektro-Fachmarkt Voss', 'MITTELSTAND')],
-  FITNESS: [c('Fitnessstudio Vital', 'KLEINGEWERBE'), c('Wellness-Oase Therme Süd', 'MITTELSTAND'), c('Saunawelt Bergblick', 'MITTELSTAND'), c('Studio FitBox 24', 'KLEINGEWERBE')],
-  AUTOHAUS: [c('Autohaus Dreßler', 'MITTELSTAND'), c('Kfz-Werkstatt Meier & Söhne', 'MITTELSTAND'), c('Autohaus Nordstern', 'MITTELSTAND'), c('Reifen-Service Kühn', 'MITTELSTAND')],
+  FITNESS: [c('FitLife Fitnessclub', 'KLEINGEWERBE'), c('Wellness-Oase Therme Süd', 'MITTELSTAND'), c('Saunawelt Bergblick', 'MITTELSTAND'), c('Studio FitBox 24', 'KLEINGEWERBE')],
+  AUTOHAUS: [c('Autohaus Brandt & Söhne', 'MITTELSTAND'), c('Kfz-Werkstatt Meier & Söhne', 'MITTELSTAND'), c('Autohaus Nordstern', 'MITTELSTAND'), c('Reifen-Service Kühn', 'MITTELSTAND')],
   KITA_SCHULE: [c('Kita Sonnenschein', 'HAUSVERWALTUNG'), c('Grundschule am Park', 'HAUSVERWALTUNG'), c('Kita Kunterbunt (Träger AWO)', 'MITTELSTAND'), c('Gesamtschule Nord', 'HAUSVERWALTUNG')],
   PFLEGEHEIM: [c('Seniorenresidenz Abendsonne', 'MITTELSTAND'), c('Pflegeheim St. Josef', 'MITTELSTAND'), c('Pflegezentrum Lindenhof', 'MITTELSTAND'), c('Caritas-Seniorenstift', 'GROSSKONZERN')],
   BEHOERDE: [c('Rathaus Mitte', 'GROSSKONZERN'), c('Bezirksamt Nord', 'GROSSKONZERN'), c('Landratsamt Kreisverwaltung', 'GROSSKONZERN'), c('Stadtwerke Verwaltung', 'GROSSKONZERN')],
@@ -121,3 +121,7 @@ export function clientKind(name: string, serviceType?: ServiceType | string): Cl
   if (serviceType === 'BAUEND' || serviceType === 'WINTERDIENST') return 'INDUSTRIE';
   return 'BUERO';
 }
+
+/** v1.41: Geräte und Chemie, die für die neuen Auftragsarten dazugekommen sind (Filter „Spezial“ im Einkauf). */
+export const SPECIAL_MACHINE_IDS: readonly string[] = ['m_sweepmaster', 'm_hds_hot', 'm_aero_wetdry', 'm_drymaster', 'm_ozonpro', 'm_cleanroom_h14', 'm_whisper', 'm_foamjet'];
+export const SPECIAL_CHEM_IDS: readonly string[] = ['GRAFFITI_EX', 'OEL_RUSS', 'AQUADES', 'BIO_ENZYM', 'ESD_SPEZIAL'];

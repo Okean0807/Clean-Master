@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { fmtDate } from '../engine/realCalendar';
 import { empSprite, Sprite, buildingSprite } from './Sprite';
 import { VehSlotsInfo } from './VehGearPanel';
@@ -61,7 +62,7 @@ function Holder({ id, title, sub, cap, kind, vehicle, missing = 0 }: { id: strin
             <Btn size="sm" tone="ghost" onClick={() => add({ kind: 'PSA', ref: 'set', qty: 1 })}>🦺 PSA</Btn>
             <Btn size="sm" tone="ghost" onClick={() => add({ kind: 'TOOL', ref: 'kit', qty: 1 })}>🧰 Werkzeug</Btn>
             {kind === 'veh' && <Btn size="sm" tone="ghost" onClick={() => add({ kind: 'CART', ref: 'cart', qty: 1 })}>🛒 Wagen</Btn>}
-            {Object.keys(GEAR_LOAD).filter((c) => !!bestIn(gearOf(s), c as GearCat)).map((c) => <Btn key={c} size="sm" tone="ghost" onClick={() => add({ kind: 'GEAR', ref: c, qty: 1 })}>{GEAR_LOAD[c].icon} {GEAR_LOAD[c].label}</Btn>)}
+            {Object.keys(GEAR_LOAD).filter((c) => !!bestIn(gearOf(s), c as GearCat)).map((c) => <Btn key={c} size="sm" tone="ghost" onClick={() => add({ kind: 'GEAR', ref: c, qty: 1 })}>{GEAR_LOAD[c].icon} {tr(GEAR_LOAD[c].label)}</Btn>)}
           </div>
           <div className="flex flex-wrap gap-1">
             <select aria-label="Chemie wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={chem} onChange={(e) => setChem(e.target.value)}><option value="">🧴 Chemie…</option>{s.chemicals.map((c) => <option key={`${c.brandId}|${c.phGroup}`} value={`${c.brandId}|${c.phGroup}`}>{CHEMICAL_BY_ID[c.brandId]?.name} ({c.phGroup}) – Lager {c.litersRemaining.toFixed(0)} L</option>)}</select>
@@ -104,7 +105,7 @@ function ShiftCheck() {
         {gears.map((g) => (
           <li key={g.contract.id} className={`subcard p-2 text-sm ${g.check?.issues.length ? '!border-amber-700' : ''}`}>
             <div className="flex items-center gap-2">
-              <Sprite name={buildingSprite(g.contract.offer.serviceType, g.contract.id)} size={44} fallback="🏢" />
+              <Sprite name={buildingSprite(g.contract.offer.serviceType, g.contract.id, g.contract.offer.clientName)} size={44} fallback="🏢" />
               {g.emp && <Avatar role={empSprite(g.emp)} gender={g.emp.gender} name={g.emp.name} exhaustion={g.emp.exhaustion} morale={g.emp.morale} size={34} />}
               <div className="min-w-0 flex-1"><div className="truncate font-medium">{g.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{g.emp ? g.emp.name : '⚠ kein Mitarbeiter'}</div></div>
               {g.check?.issues.length ? <Badge tone="amber">⚠ {g.check.issues.length}</Badge> : <Badge tone="green">✓ komplett</Badge>}

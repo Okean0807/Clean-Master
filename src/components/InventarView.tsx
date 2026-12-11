@@ -1,13 +1,15 @@
+import { tr } from '../i18n';
 import { Sprite } from './Sprite';
 import VehGearPanel from './VehGearPanel';
 import { notify } from '../store/notify';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useUiStore } from '../store/useUiStore';
 import type { ClothColor } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { stageOf } from '../engine/guide';
 import { GEAR_LOAD } from '../engine/loadout';
-import { SUPPLY, openRecalls, recallOptions, supplyOf, supplyQuote, stockOfProduct, CLOTH_COLORS, CLOTH_LABEL, GEAR_CATS, PROFILE_LABEL, basicProducts, countOf, gearDiscount, gearOf, gearOrder, gearPackPrice, gearProfile, gearStorageCap, gearUsed, nextGearTier, type GearCat, type GearProduct } from '../engine/gear';
+import { SUPPLY, openRecalls, recallOptions, supplyOf, supplyQuote, stockOfProduct, CLOTH_COLORS, CLOTH_LABEL, GEAR_CATS, isSpecialCat, PROFILE_LABEL, basicProducts, countOf, gearDiscount, gearOf, gearOrder, gearPackPrice, gearProfile, gearStorageCap, gearUsed, nextGearTier, type GearCat, type GearProduct } from '../engine/gear';
 import { Badge, Bar, Btn, Card, PageHeader, eur } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
@@ -28,9 +30,9 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
   const [packs, setPacks] = useState(1); const [color, setColor] = useState<ClothColor>('ROT');
   const firm = gearOf(s).firms.find((f) => f.id === p.firm); const od = gearOrder(s, p.id, packs); const unit = gearPackPrice(s, p.id);
   const have = p.cat === 'CLOTH' ? CLOTH_COLORS.reduce((a, c) => a + countOf(s, p.id, c), 0) : countOf(s, p.id);
-  const nt = nextGearTier(packs);
+  const nt = nextGearTier(packs); const hl = useUiStore((x) => x.buyHighlight);
   return (
-    <div className="subcard p-3" data-testid={`gear-${p.id}`}>
+    <div className={`subcard p-3 ${hl === p.cat ? 'ring-2 ring-amber-400' : ''}`} data-testid={`gear-${p.id}`} data-buy-id={p.cat}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         {(p.cat === 'CLOTH' || p.cat === 'LADDER' || p.cat === 'CART') && <Sprite name={p.cat === 'CLOTH' ? 'cloths_4farben' : p.cat === 'LADDER' ? 'mach_leiter' : 'mach_reinigungswagen'} size={44} />}
         <div className="min-w-0">
@@ -117,9 +119,10 @@ function Supplies({ detail }: { detail: boolean }) {
 /** Inventar-Markt: Basis-Ansicht (Stufe 1) → Marken/Kennwerte (Stufe 2) → Markt, Firmen, Innovationen (Stufe 3). */
 export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
   const s = useGameStore(); const guidance = useSettingsStore((x) => x.guidance); const stage = stageOf(s.day, guidance);
-  const [cat, setCat] = useState<GearCat | 'ALL'>('ALL');
+  const [cat, setCat] = useState<GearCat | 'ALL' | 'SPEZ'>('ALL'); const hl = useUiStore((x) => x.buyHighlight);
+  useEffect(() => { if (!hl || part !== 'buy') return; if (isSpecialCat(hl)) setCat('SPEZ'); const t1 = window.setTimeout(() => document.querySelector(`[data-buy-id="${hl}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120); const t2 = window.setTimeout(() => useUiStore.getState().clearHighlight(), 7000); return () => { window.clearTimeout(t1); window.clearTimeout(t2); }; }, [hl, part]);
   const g = gearOf(s); const prof = gearProfile(s); const used = gearUsed(s); const cap = gearStorageCap(s);
-  const list = useMemo(() => (stage === 1 ? basicProducts(s) : g.products.filter((p) => cat === 'ALL' || p.cat === cat)).slice().sort((a, b) => a.cat.localeCompare(b.cat) || a.price - b.price), [stage, g.products, cat, s.day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => (stage === 1 ? basicProducts(s) : g.products.filter((p) => cat === 'ALL' || (cat === 'SPEZ' ? isSpecialCat(p.cat) : p.cat === cat))).slice().sort((a, b) => a.cat.localeCompare(b.cat) || a.price - b.price), [stage, g.products, cat, s.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const buy = useGameStore((x) => x.buyGear);
   return (
     <div>
@@ -149,10 +152,15 @@ export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
               <div className="space-y-2">{list.filter((p) => p.cat !== 'CLOTH').map((p) => <Row key={p.id} p={p} detail={false} brand={false} />)}</div>
             </Card>
           )}
+          {stage === 1 && (
+            <Card title="⭐ Spezial-Ausstattung" subtitle="Für besondere Auftragsarten (Messie, Serverraum, Dachrinne …) – im Planer steht, was die Art als Pflicht verlangt.">
+              <div className="space-y-2" data-testid="special-gear">{g.products.filter((p) => isSpecialCat(p.cat)).map((p) => <Row key={p.id} p={p} detail={false} brand={false} />)}</div>
+            </Card>
+          )}
           {stage >= 2 && (
             <>
               <div className="flex flex-wrap gap-1" role="tablist" aria-label="Kategorie">
-                {(['ALL', ...Object.keys(GEAR_CATS)] as (GearCat | 'ALL')[]).map((c) => <button key={c} onClick={() => setCat(c)} className={`rounded-lg px-2.5 py-1.5 text-xs ${cat === c ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-300'}`}>{c === 'ALL' ? 'Alle' : `${GEAR_CATS[c].icon} ${GEAR_CATS[c].label}`}</button>)}
+                {(['ALL', 'SPEZ', ...Object.keys(GEAR_CATS)] as (GearCat | 'ALL' | 'SPEZ')[]).map((c) => <button key={c} data-testid={`gear-cat-${c}`} onClick={() => setCat(c)} className={`rounded-lg px-2.5 py-1.5 text-xs ${cat === c ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-300'}`}>{c === 'ALL' ? 'Alle' : c === 'SPEZ' ? '⭐ Spezial' : `${GEAR_CATS[c].icon} ${tr(GEAR_CATS[c].label)}`}</button>)}
               </div>
               <div className="grid gap-2 md:grid-cols-2">{list.map((p) => <Row key={p.id} p={p} detail={stage >= 3} brand />)}</div>
             </>

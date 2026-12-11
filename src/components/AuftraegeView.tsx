@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { confirmThen } from './ConfirmModal';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
@@ -25,6 +26,10 @@ import { TIME, timeBudgetHours } from '../engine/roomModel';
 import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counterOffers';
 import { DISTRICT_LABEL } from '../engine/cityGenerator';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
+import ReqList from './ReqList';
+import { OFFER_FILTERS, offerCounts, offerMatches, type OfferFilter } from '../engine/offerFilter';
+import { FilterChips } from './Dynamics';
+import { useT } from '../i18n';
 import { Badge, Btn, Card, Empty, Field, PackageBadge, PageHeader, StatusBadge, Term, eur, pct, type Tone } from './ui';
 
 const SEG: Record<string, string> = { PRIVAT: 'Privat', KLEINGEWERBE: 'Kleingewerbe', HAUSVERWALTUNG: 'Hausverwaltung', MITTELSTAND: 'Mittelstand', GROSSKONZERN: 'Großkonzern' };
@@ -81,7 +86,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
         <RoomScene type={offer.serviceType} size={64} />
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{offer.title}<Hint title="Anfrage" text="Der Betrag ist der Umsatz pro Einsatz bei deinem Stundensatz. Davon gehen Lohn, Chemie und Fahrzeit ab." /></div>
-          <div className="text-xs text-slate-400">{SEG[offer.segment] ?? offer.segment} · {SERVICES[offer.serviceType].label} · {district.name} ({DISTRICT_LABEL[district.incomeClass]})</div>
+          <div className="text-xs text-slate-400">{SEG[offer.segment] ?? offer.segment} · {tr(SERVICES[offer.serviceType].label)} · {district.name} ({DISTRICT_LABEL[district.incomeClass]})</div>
         </div>
         <div className="text-right"><div className="text-base font-bold text-emerald-400">≈ {eur(hours * eff)}</div><div className="text-[0.6875rem] text-slate-400">pro Einsatz · {eff.toFixed(2)} €/h</div></div>
       </div>
@@ -97,6 +102,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
         <Badge tone={offer.expiresInDays <= 2 ? 'amber' : 'slate'} title="Angebotsfrist: So lange wartet der Kunde auf deine Antwort. Danach geht der Auftrag an die Konkurrenz.">⏳ noch {offer.expiresInDays} T</Badge>
       </div>
 
+      <ReqList serviceType={offer.serviceType} />
       {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <button className="mt-2 mr-3 text-xs text-sky-400 underline-offset-2 hover:underline" data-testid={`offer-who-${offer.id}`} onClick={() => goStaff(`o:${offer.id}`)}>👥 Wer passt dafür?</button>}
       {stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <span className="mt-1 block text-[0.6875rem] text-slate-500">Nur eine Vorschau der passenden Kandidaten – zugewiesen wird erst nach der Vertragsunterschrift (Kunden → Mitarbeiter zuweisen).</span>}
       <button className="mt-2 text-xs text-sky-400 underline-offset-2 hover:underline sm:hidden" onClick={() => setOpen((o) => !o)}>{open ? 'Angebot einklappen ▲' : 'Angebot konfigurieren ▼'}</button>
@@ -250,8 +256,8 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
   const s = useGameStore();
   const [counterRes, setCounterRes] = useState<{ ok: boolean; message: string } | null>(null);
   const [cq, setCq] = useState(''); const [cf, setCf] = useState<'ALL' | 'RISK' | 'OPEN' | 'VIP'>('ALL');
-  const needle = cq.trim().toLowerCase();
-  const shownContracts = s.contracts.filter((c) => (!needle || `${c.offer.title} ${c.offer.clientName} ${SERVICES[c.offer.serviceType].label}`.toLowerCase().includes(needle))
+  const needle = cq.trim().toLowerCase(); const tt = useT(); const [of, setOf] = useState<OfferFilter>('ALL');
+  const shownContracts = s.contracts.filter((c) => (!needle || `${c.offer.title} ${c.offer.clientName} ${tr(SERVICES[c.offer.serviceType].label)}`.toLowerCase().includes(needle))
     && (cf === 'ALL' || (cf === 'RISK' && (c.satisfaction < 60 || c.clientLoyalty < 40)) || (cf === 'OPEN' && !c.subcontractedToPartner && !s.employees.some((e) => e.id === c.assignedEmployeeId)) || (cf === 'VIP' && c.customerStatus !== 'NEUKUNDE')));
   return (
     <div className="space-y-4">
@@ -298,7 +304,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
             return (
               <div key={c.id} className="subcard p-2.5 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{c.offer.title}</span><span className="text-slate-300">{c.agreedHourlyRateNet.toFixed(2)} €/h</span></div>
-                <div className="mt-0.5 text-xs text-slate-400">{SERVICES[c.offer.serviceType].label} · {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'} · {who ?? <span className="text-rose-400">kein Mitarbeiter!</span>}</div>
+                <div className="mt-0.5 text-xs text-slate-400">{tr(SERVICES[c.offer.serviceType].label)} · {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'} · {who ?? <span className="text-rose-400">kein Mitarbeiter!</span>}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge tone={pct(c.satisfaction, 70, 50)} title="Zufriedenheit des Kunden">😊 {c.satisfaction}%</Badge><StatusBadge status={c.customerStatus} /><PackageBadge id={c.pricingPackage} /><SiteChips offer={c.offer} />
                   {!who && <Badge tone="red">⚠ besetzen</Badge>}
@@ -311,7 +317,8 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
         </div>
       </Card>}
       {part === 'offers' && <Card title={`Offene Anfragen (${s.offers.length})`} right={<span className="text-xs text-slate-400"><Term k="Notdienst" /> = Express-Tarif nötig</span>}>
-        <div data-tour="offers" className="space-y-2.5">{s.offers.map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Büro → Verwaltung).</Empty>}</div>
+        <div className="mb-2"><FilterChips testid="offer-filter" value={of} onChange={setOf} options={OFFER_FILTERS.map(([k, l]) => [k, `${tt(l)} (${offerCounts(s.offers)[k]})`] as const)} /></div>
+        <div data-tour="offers" className="space-y-2.5">{s.offers.filter((o) => offerMatches(of, o)).map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length > 0 && !s.offers.some((o) => offerMatches(of, o)) && <Empty icon="🔎">{tt('Keine Anfragen in dieser Gruppe.')}</Empty>}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Büro → Verwaltung).</Empty>}</div>
       </Card>}
     </div>
   );

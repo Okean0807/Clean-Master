@@ -1,3 +1,4 @@
+import { useUiStore } from '../store/useUiStore';
 import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { usePlanUi } from '../store/usePlanUi';
@@ -76,6 +77,12 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
             <div><div className="text-[0.6875rem] text-slate-400">{t('Fahrzeug')}</div><div className="min-h-[40px] rounded-lg bg-slate-800 px-2.5 py-2 text-sm ring-1 ring-slate-700">🚐 {eq.vehicle?.name ?? t('keins')}</div></div>
           </div>
           <div className="mt-2"><Bar label={`${t('Chemie')}: ${eq.chem.name}`} right={`${eq.chem.stock.toFixed(1)} / ${eq.chem.need.toFixed(1)} l`} value={eq.chem.need > 0 ? Math.min(100, (eq.chem.stock / eq.chem.need) * 100) : 100} tone={eq.chem.stock >= eq.chem.need ? 'emerald' : 'rose'} /></div>
+          {eq.reqs.length > 0 && <div className="mt-2 rounded-lg bg-slate-800/60 p-2 ring-1 ring-slate-700" data-testid="pl-reqs"><div className="label mb-1">{t('Pflicht & Empfohlen für diese Auftragsart')}</div>
+            <ul className="space-y-1">{eq.reqs.map((l, i) => <li key={i} className="flex flex-wrap items-center gap-1.5 text-xs" data-testid={`pl-req-${l.kind}-${l.buyId}`}>
+              <Badge tone={l.have ? 'green' : l.kind === 'MUST' ? 'red' : 'amber'}>{l.have ? '✓' : l.kind === 'MUST' ? t('Pflicht') : t('Empfohlen')}</Badge>
+              <span className="min-w-0 flex-1 break-words">{l.icon} {t(l.name)}</span>
+              {!l.have && <Btn size="sm" tone="ghost" data-testid={`pl-buy-${l.buyId}`} onClick={() => { onClose(); useUiStore.getState().goBuy(l.buy, l.buyId); }}>🛒 {t('Im Einkauf besorgen')}</Btn>}
+            </li>)}</ul></div>}
           {eq.warnings.length > 0 ? <ul className="mt-2 space-y-1" data-testid="pl-warn">{eq.warnings.map((w, i) => <li key={i} className="rounded-lg border border-amber-800 bg-amber-950/40 p-1.5 text-xs text-amber-200">⚠ {t(w)}</li>)}</ul> : <p className="mt-2 text-xs text-emerald-300" data-testid="pl-ready">✅ {t('Ausstattung vollständig.')}</p>}
         </section>
 

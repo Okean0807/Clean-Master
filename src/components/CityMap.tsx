@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { spriteUrl, Sprite, buildingSprite, vehicleSprite, type SpriteName } from './Sprite';
 import { Badge, Bar, Btn, Card, Empty } from './ui';
 import { SERVICES } from '../data/catalog';
@@ -96,7 +97,7 @@ export function DistrictDetail({ district, isHq, premise, contracts, fleet, park
           {Array.from({ length: cols * rows }, (_, k) => { const cx = k % cols, cy = Math.floor(k / cols); return <rect key={k} x={5 + cx * BW + 3} y={6 + cy * BH + 3} width={BW - 6} height={BH - 6} rx="2.2" fill={tint.fill} stroke={tint.stroke} strokeWidth=".5" />; })}
           {contracts.map((c, k) => { const cx = k % cols, cy = Math.floor(k / cols); const st = statusOf(c); const x = 5 + cx * BW, y = 6 + cy * BH;
             return (<g key={c.id} className="cursor-pointer" onClick={() => onOpenObject(c)} role="button" tabIndex={0} aria-label={`${c.offer.title}: ${st.label}`} data-testid={`l2-b-${c.id}`} onKeyDown={(e) => e.key === 'Enter' && onOpenObject(c)}>
-              <image href={spriteUrl(buildingSprite(c.offer.serviceType, c.id))} x={x + BW / 2 - 8} y={y + 2.5} width="16" height="16" />
+              <image href={spriteUrl(buildingSprite(c.offer.serviceType, c.id, c.offer.clientName))} x={x + BW / 2 - 8} y={y + 2.5} width="16" height="16" />
               <text x={x + BW / 2} y={y + BH - 7.6} textAnchor="middle" fontSize="2.5" fontWeight="700" fill="#1e293b">{cut(c.offer.clientName, 17)}</text>
               <rect x={x + 5} y={y + BH - 6.2} width={BW - 10} height="2.6" rx="1.3" fill="#fff" stroke="#cbd5e1" strokeWidth=".3" />
               <rect x={x + 5} y={y + BH - 6.2} width={(BW - 10) * Math.max(0.05, c.satisfaction / 100)} height="2.6" rx="1.3" fill={st.fill} />
@@ -113,7 +114,7 @@ export function DistrictDetail({ district, isHq, premise, contracts, fleet, park
       {contracts.length === 0 ? <Empty icon="🏘">Hier gibt es noch keine Objekte. Über „Angebote“ kannst du Aufträge in diesem Stadtteil gewinnen.</Empty> : (
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{contracts.map((c) => { const st = statusOf(c); return (
           <li key={c.id} className="subcard p-2 text-sm" data-testid={`l2-card-${c.id}`}>
-            <div className="flex items-center gap-2"><Sprite name={buildingSprite(c.offer.serviceType, c.id)} size={44} fallback="🏢" /><div className="min-w-0 flex-1"><b className="block truncate">{c.offer.title}</b><span className="block truncate text-xs text-slate-400">{SERVICES[c.offer.serviceType].label} · {c.offer.areaM2} m² · {empName(c)}</span></div><Badge tone={st.tone}>{st.label}</Badge></div>
+            <div className="flex items-center gap-2"><Sprite name={buildingSprite(c.offer.serviceType, c.id, c.offer.clientName)} size={44} fallback="🏢" /><div className="min-w-0 flex-1"><b className="block truncate">{c.offer.title}</b><span className="block truncate text-xs text-slate-400">{tr(SERVICES[c.offer.serviceType].label)} · {c.offer.areaM2} m² · {empName(c)}</span></div><Badge tone={st.tone}>{st.label}</Badge></div>
             <div className="mt-1.5"><Bar value={c.satisfaction} tone={cleanTone(c.satisfaction)} label="Sauberkeit / Zufriedenheit" right={`${Math.round(c.satisfaction)} %`} /></div>
             <div className="mt-1.5"><Btn size="sm" onClick={() => onOpenObject(c)} data-testid={`l2-open-${c.id}`}>Objektkarte öffnen</Btn></div>
           </li>); })}</ul>

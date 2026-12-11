@@ -126,7 +126,7 @@ export function CityDiorama({ layout, contracts, fleet, premise, selected, onSel
                   {cs.slice(0, 4).map((c) => { const st = statusOf(c); const v = vehAt(c); return (
                     <button key={c.id} data-testid={`dio-b-${c.id}`} onClick={guard(() => onContract(c))} className="relative flex flex-col items-center" title={`${c.offer.title} · ${st.label}`} aria-label={`${c.offer.title}: ${st.label}`}>
                       <span className="absolute bottom-1 left-1/2 h-3 w-14 -translate-x-1/2 rounded-full opacity-70 blur-[1px]" style={{ background: st.fill }} aria-hidden />
-                      <span style={{ filter: `drop-shadow(0 0 4px ${st.fill})` }}><Sprite name={buildingSprite(c.offer.serviceType, c.id)} size={66} fallback="🏢" /></span>
+                      <span style={{ filter: `drop-shadow(0 0 4px ${st.fill})` }}><Sprite name={buildingSprite(c.offer.serviceType, c.id, c.offer.clientName)} size={66} fallback="🏢" /></span>
                       <span className="absolute -right-1.5 -top-1.5 rounded-full px-1.5 py-px text-[10px] font-bold text-white shadow ring-2 ring-white" style={{ background: st.fill }}>{Math.round(c.satisfaction)}</span>
                       {v && <span className="absolute -bottom-2 -left-3" data-testid={`dio-v-${c.id}`}><Sprite name={vehicleSprite(v.modelName + v.vehicleClass)} size={34} /></span>}
                     </button>); })}

@@ -1,3 +1,4 @@
+import { clientKind } from '../data/services2';
 import { useState } from 'react';
 
 /** v1.36: 3D-Sprites aus public/assets/ (per scripts/sliceSprites.py geschnitten). Fehlt eine Datei, erscheint das Ersatz-Emoji. */
@@ -36,8 +37,16 @@ export const CLASS_SPRITE: Record<string, SpriteName> = { KOMBI: 'veh_kombi', KA
 export function VehicleImg({ cls, size = 64, broken = false }: { cls: string; size?: number; broken?: boolean }) { return <span className={broken ? 'opacity-60 grayscale' : ''}><Sprite name={CLASS_SPRITE[cls] ?? 'veh_kombi'} size={size} /></span>; }
 
 /** Gebäude-Sprite je Leistungsart (Haushalt: Wohnhaus oder Villa nach ID-Hash). */
-export function buildingSprite(serviceType: string, id = ''): SpriteName {
+export function buildingSprite(serviceType: string, id = '', clientName?: string): SpriteName {
   const h = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  // v1.41: Gebäude nach Kundentyp (Wohnen, Büro, Klinik, Laden, Industrie), nicht nach Leistung
+  if (clientName) switch (clientKind(clientName, serviceType)) {
+    case 'WOHNEN': return serviceType === 'TREPPENHAUS' ? 'bldg_treppenhaus' : h % 2 ? 'bldg_villa' : 'bldg_wohnhaus';
+    case 'KLINIK': return 'bldg_arztpraxis';
+    case 'LADEN': return 'bldg_supermarkt';
+    case 'INDUSTRIE': return 'bldg_industrie';
+    default: return 'bldg_buerogebaeude';
+  }
   switch (serviceType) {
     case 'HAUSHALT': return h % 2 ? 'bldg_villa' : 'bldg_wohnhaus';
     case 'TREPPENHAUS': return 'bldg_treppenhaus';

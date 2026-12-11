@@ -7,7 +7,7 @@
 import type { ClothColor } from '../types/game';
 import type { GameData } from '../types/state';
 import { GEAR_LOAD, kgOf, slotsOf, vehicleCap, type LoadItem, type Loadout } from './loadout';
-import { GEAR_CATS, WORN_AT, bestIn, gearOf, stockKey, vehWearKey, type GearCat } from './gear';
+import { GEAR_CATS, isSpecialCat, WORN_AT, bestIn, gearOf, stockKey, vehWearKey, type GearCat } from './gear';
 import { areaCheck, spendArea } from './spend';
 import { kitsOf, vehicleKits } from './kits';
 
@@ -61,7 +61,7 @@ export function canSetVehGear(s: GameData, vehicleId: string, kind: VehKind, ref
   const v = s.fleet.find((x) => x.id === vehicleId); if (!v) return { ok: false, reason: 'Fahrzeug nicht gefunden.' };
   if (!Number.isFinite(qty) || qty < 0 || qty > MAX_PER_ITEM) return { ok: false, reason: `Menge 0–${MAX_PER_ITEM}.` };
   if (qty === 0) return { ok: true };
-  if (kind === 'GEAR' && !VEH_GEAR_REFS.includes(ref as typeof VEH_GEAR_REFS[number])) return { ok: false, reason: 'Unbekanntes Inventar.' };
+  if (kind === 'GEAR' && !VEH_GEAR_REFS.includes(ref as typeof VEH_GEAR_REFS[number]) && !isSpecialCat(ref)) return { ok: false, reason: 'Unbekanntes Inventar.' };
   if (kind === 'CLOTH' && !VEH_CLOTH_COLORS.includes(ref as ClothColor)) return { ok: false, reason: 'Unbekannte Tuchfarbe.' };
   if (kind === 'GEAR' && ref === 'CART' && v.vehicleClass === 'KOMBI') return { ok: false, reason: `Reinigungswagen brauchen einen Kastenwagen oder Transporter – ${v.modelName} ist zu klein.` };
   const item = { kind, ref } as VehGearItem; const have = stockOf(s, item); const other = reserved(s, item, vehicleId);

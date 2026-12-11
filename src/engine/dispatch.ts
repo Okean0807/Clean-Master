@@ -9,7 +9,10 @@ import { trainingOf } from './training';
 import { fitFor } from './staffHub';
 import { validateAssignment } from './tenderEngine';
 import { crewList, assignVehicles, type FleetCrew } from './fleetOps';
-import { fillVehGear, vehStatus } from './vehGear';
+import { fillVehGear, vehStatus, setVehGear } from './vehGear';
+import { reqLines, hasReq, machineIsBase, type ReqLine } from './serviceReq';
+import { isSpecialCat } from './gear';
+import { GEAR_LOAD } from './loadout';
 import { buildNeeds, estimateHours } from './simulation';
 import { oneOffDay } from './planDue';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -151,7 +154,7 @@ export function estimateFor(s: GameData, c: ActiveContract, lead: Employee | und
   return n >= 2 ? h / Math.max(1, n * coordOf(n, true, 0)) : h;
 }
 
-export interface Equip { machines: { id: string; name: string; ok: boolean; why?: string }[]; machineId: string | null; chem: { name: string; need: number; stock: number }; rki?: { have: boolean }; vehicle: { id: string; name: string } | null; vehGearShort: string[]; warnings: string[] }
+export interface Equip { machines: { id: string; name: string; ok: boolean; why?: string }[]; machineId: string | null; chem: { name: string; need: number; stock: number }; rki?: { have: boolean }; vehicle: { id: string; name: string } | null; vehGearShort: string[]; warnings: string[]; /** v1.41: Pflicht-/Empfohlen-Ausstattung der Auftragsart */ reqs: ReqLine[] }
 /** Ausstattung & Fahrzeug für einen Vertrag (nur Lesen). */
 export function equipmentFor(s: GameData, c: ActiveContract): Equip {
   const lead = s.employees.find((e) => e.id === c.assignedEmployeeId) ?? s.employees[0];
@@ -169,7 +172,9 @@ export function equipmentFor(s: GameData, c: ActiveContract): Equip {
   const short = veh ? vehStatus(s, veh.id).filter((x) => !x.ok).map((x) => `${x.item.ref} ×${x.short}`) : [];
   if (!s.fleet.length) warnings.push('Kein Fahrzeug – Anfahrt zu Fuß/ÖPNV');
   if (short.length) warnings.push(`Fahrzeug-Inventar fehlt im Lager: ${short.join(', ')}`);
-  return { machines, machineId: c.assignedMachineId, chem: { name: brand?.name ?? c.selectedBrand, need, stock }, rki, vehicle: veh ? { id: veh.id, name: veh.modelName } : null, vehGearShort: short, warnings };
+  const reqs = reqLines(s, c.offer.serviceType);
+  for (const l of reqs) if (l.kind === 'MUST' && !l.have) warnings.unshift(`Pflicht fehlt: ${l.name}`);
+  return { reqs, machines, machineId: c.assignedMachineId, chem: { name: brand?.name ?? c.selectedBrand, need, stock }, rki, vehicle: veh ? { id: veh.id, name: veh.modelName } : null, vehGearShort: short, warnings };
 }
 export function setContractMachine(s: GameData, contractId: string, machineId: string | null): R {
   const c = s.contracts.find((x) => x.id === contractId); if (!c) return bad('Vertrag nicht gefunden.');
@@ -182,12 +187,19 @@ export function assignRecommended(s: GameData, contractId: string): R {
   const c = s.contracts.find((x) => x.id === contractId); if (!c) return bad('Vertrag nicht gefunden.');
   const parts: string[] = [];
   const cur = c.assignedMachineId && s.machines.find((m) => m.id === c.assignedMachineId && !m.brokenDown);
-  if (!cur) { const ok = equipmentFor(s, c).machines.filter((m) => m.ok).map((m) => s.machines.find((x) => x.id === m.id)!).sort((a, b) => b.speedFactor - a.speedFactor);
+  const wantM = new Set(reqLines(s, c.offer.serviceType).filter((l) => l.req.k === 'M').flatMap((l) => l.req.ids));
+  const isWant = (id: string) => { const m = s.machines.find((x) => x.id === id); return !!m && [...wantM].some((w) => machineIsBase(m, w)); };
+  if (!cur) { const ok = equipmentFor(s, c).machines.filter((m) => m.ok).map((m) => s.machines.find((x) => x.id === m.id)!).sort((a, b) => Number(isWant(b.id)) - Number(isWant(a.id)) || b.speedFactor - a.speedFactor);
     if (ok[0]) { c.assignedMachineId = ok[0].id; parts.push(`Gerät: ${ok[0].name}`); } }
+  // v1.41: Pflicht-/Empfohlen-Chemie (z. B. Bio-Enzym, ESD-Spezial) aus dem Lager wählen
+  for (const l of reqLines(s, c.offer.serviceType).filter((q) => q.req.k === 'C' && q.kind === 'MUST')) { const id = l.req.ids.find((i) => s.chemicals.some((x) => x.brandId === i && x.litersRemaining > 0.5)); const st = id && s.chemicals.find((x) => x.brandId === id && x.litersRemaining > 0.5); if (st && c.selectedBrand !== st.brandId) { c.selectedBrand = st.brandId; c.selectedPh = st.phGroup; parts.push(`Chemie: ${CHEMICAL_BY_ID[st.brandId]?.name ?? st.brandId}`); break; } }
   const crew = crewList(s).find((x) => x.id === c.crewId);
   if (crew && !crew.vehicleId && s.fleet.length) { const free = s.fleet.find((v) => !crewList(s).some((x) => x.vehicleId === v.id)); if (free && crew.memberIds.some((id) => s.employees.find((e) => e.id === id)?.hasDrivingLicense)) { crew.vehicleId = free.id; parts.push(`Fahrzeug: ${free.modelName}`); } }
   const veh = s.fleet.length ? assignVehicles(s, [c]).get(c.id) ?? null : null;
-  if (veh) { const r = fillVehGear(s, veh.id); if (r.ok) parts.push(`Inventar: ${r.added} Positionen`); }
+  if (veh) { const r = fillVehGear(s, veh.id); if (r.ok) parts.push(`Inventar: ${r.added} Positionen`);
+    // v1.41: Spezial-Inventar/PSA der Auftragsart (Pflicht + Empfohlen) auf das Fahrzeug
+    const sp: string[] = []; for (const l of reqLines(s, c.offer.serviceType).filter((q) => q.req.k === 'G' && q.have)) { const cat = l.req.ids.find((i) => hasReq(s, { k: 'G', ids: [i] })); if (!cat || !isSpecialCat(cat)) continue; if ((s.vehGear?.[veh.id] ?? []).some((x) => x.ref === cat)) continue; const rr = setVehGear(s, veh.id, 'GEAR', cat, 1); if (rr.ok) sp.push(GEAR_LOAD[cat]?.label ?? cat); }
+    if (sp.length) parts.push(`Spezial-Inventar: ${sp.join(', ')}`); }
   const w = equipmentFor(s, c).warnings;
   return good(`${parts.length ? parts.join(' · ') : 'Nichts Neues zuzuweisen'}${w.length ? ` – ⚠ ${w[0]}${w.length > 1 ? ` (+${w.length - 1})` : ''}` : ' – alles bereit.'}`);
 }

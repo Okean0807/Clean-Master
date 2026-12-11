@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
@@ -96,7 +97,7 @@ function MapPanel() {
           {byDistrict(selD.id).length === 0 ? <Empty icon="🏘">Hier gibt es noch keine Objekte.</Empty> : (
             <ul className="space-y-1.5">{byDistrict(selD.id).map((c) => { const e = emp(c.assignedEmployeeId); const st = statusOf(c, !!e); return (
               <li key={c.id} className="subcard p-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-1"><span className="flex min-w-0 items-center gap-2"><RoomScene type={c.offer.serviceType} size={36} /><b className="truncate">{c.offer.title}</b></span><Badge tone={st.tone}>{st.label}</Badge></div>
-                <div className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge>{SERVICES[c.offer.serviceType].label}</Badge><Badge>{c.offer.frequencyPerWeek ? c.scheduledDays.map((d) => WD[d]).join('/') : 'einmalig'}</Badge><Badge tone="sky">👷 {c.subcontractedToPartner ? 'Partner' : e?.name ?? '–'}</Badge><Badge>😊 {Math.round(c.satisfaction)} %</Badge></div></li>
+                <div className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge>{tr(SERVICES[c.offer.serviceType].label)}</Badge><Badge>{c.offer.frequencyPerWeek ? c.scheduledDays.map((d) => WD[d]).join('/') : 'einmalig'}</Badge><Badge tone="sky">👷 {c.subcontractedToPartner ? 'Partner' : e?.name ?? '–'}</Badge><Badge>😊 {Math.round(c.satisfaction)} %</Badge></div></li>
             ); })}</ul>
           )}
         </Card>

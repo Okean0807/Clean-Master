@@ -120,6 +120,7 @@ import { TIER_REL, stanceOf } from './worldTypes';
 import { makeSpecialist } from './specialist';
 import { evaluateRooms } from './roomModel';
 import { baseQuality, visitHours } from './simulation';
+import { SERVICES } from '../data/catalog';
 import { liveCompetitor, worldCompetitors } from './competitors';
 import { counterOptions, counterTerms, maybeCounter, resolveCounter } from './counterOffers';
 
@@ -3068,6 +3069,65 @@ console.log('4) Ökonomie über mehrere Seeds');
   { let prev = ''; let got = 0, rep = 0; let g = mk(); for (let d = 4; d < 200; d++) { g = mk(); g.day = d; g.incidentLastKind = prev || undefined; const n0 = g.events.length; I.incidentTick(g, 3, noop); const ev = g.events.slice(n0).find((q) => q.kind === 'INCIDENT' && q.incident && !['SICK', 'SICK_EXT', 'ACCIDENT'].includes(q.incident)); if (ev) { got++; if (ev.incident === prev) rep++; prev = ev.incident!; } }
     assert(rep === 0 && got >= 3 && got <= 40, `Zwischenfälle: keine Wiederholung (${rep}), selten genug (${got}/196)`); }
   ok('v1.40: eAU ohne Diagnose, Kurz/Standard/Lang, Folgebescheinigung, Entgeltfortzahlung/U1/Krankengeld, Arbeitsunfall + BG BAU, 16 Zwischenfälle, DE/EN/RU, Journal = Kasse');
+}
+
+// ---------- 4p: v1.41 17 neue Auftragsarten, Spezial-Technik/-Inventar/-Chemie, Pflicht/Empfohlen ----------
+{
+  console.log('\n[4p] v1.41 neue Auftragsarten · Spezialausstattung · Pflicht/Empfohlen');
+  const S2 = await import('../data/services2'); const SR = await import('./serviceReq'); const OF = await import('./offerFilter'); const D = await import('./dispatch'); const AC = await import('./accidents'); const RM = await import('./roomModel'); const GR = await import('./gear');
+  const base = freshState(); const ds = base.setup!.districts;
+  const ALL = S2.NEW_SERVICE_IDS as readonly string[];
+  assert(ALL.length === 17 && Object.keys(SERVICES).length === 12 + 17 || Object.keys(SERVICES).length >= 29, `29 Auftragsarten (${Object.keys(SERVICES).length})`);
+  // (a) alle Arten erzeugen gültige Angebote; (b) strikte Kunde↔Leistung
+  { const seen = new Set<string>(); const r = mulberry32(4141); let bad = 0;
+    for (let i = 0; i < 1500; i++) { const o = generateOffer(r, ds, { unlocked: [...ALL] as never, day: 90 }); seen.add(o.serviceType);
+      const nums = [o.areaM2, o.frequencyPerWeek, o.expiresInDays, marketRate(o, ds.find((d) => d.id === o.districtId))]; if (nums.some((n) => !Number.isFinite(n)) || o.areaM2 <= 0) bad++;
+      const owner = S2.SERVICE_NAME_OWNER.get(o.clientName); if (S2.isNewService(o.serviceType)) assert(owner === o.serviceType, `Kunde passt zur Art: ${o.clientName} ↔ ${o.serviceType}`); else assert(!owner, `Alte Art ohne Spezialkunden: ${o.clientName} (${o.serviceType})`);
+      if (/praxis|mvz/i.test(o.clientName) && o.requiresRki === false) { /* Medizin ohne RKI ist erlaubt (Wartebereich) */ } }
+    assert(bad === 0, `alle Angebote ohne NaN (${bad})`); const miss = ALL.filter((id) => !seen.has(id)); assert(miss.length === 0, `alle 17 neuen Arten erscheinen (${miss.join(',')})`);
+    const rr = mulberry32(7); for (let i = 0; i < 400; i++) { const o = generateOffer(rr, ds); assert(!S2.isNewService(o.serviceType), 'Standard-Pool bleibt unverändert (neue Arten nur freigeschaltet)'); }
+    const r2 = mulberry32(8); const o1 = generateOffer(r2, ds, { unlocked: [], day: 1 }); assert(!S2.isNewService(o1.serviceType), 'ohne Freischaltung keine neuen Arten'); }
+  // Freischaltung: Stufe 1 Tag 1, spätere Arten später
+  { const s1 = { day: 1, reputation: 50, employees: [], crews: [] } as never; const u1 = SR.unlockedServices(s1); assert(u1.includes('FERIENWOHNUNG' as never) && u1.includes('ROLLLADEN' as never) && u1.includes('DACHRINNE' as never) && u1.includes('SUPERMARKT' as never) && !u1.includes('SERVERRAUM' as never) && !u1.includes('BEHOERDE' as never), 'Tag 1: Ferienwohnung/Rollladen/Dachrinne/Laden, noch kein Serverraum/Behörde');
+    const u3 = SR.unlockedServices({ day: 80, reputation: 70, employees: [1, 2, 3, 4], crews: [] } as never); assert(u3.length === 17, 'Stufe 3: alle 17 freigeschaltet'); }
+  // Raummodell: Anteile = 1, Räume vorhanden, Prio gesetzt
+  for (const id of ALL) { const t = RM.roomTemplates({ serviceType: id as never }); assert(t.length >= 2 && Math.abs(t.reduce((a, x) => a + x.share, 0) - 1) < 0.001 && t.every((x) => x.prio), `Raumvorlage ${id}`); }
+  // Strenge Zeiten
+  assert(S2.SERVICE_NAME_OWNER.size >= 60, `Kundenpool ≥ 60 Namen (${S2.SERVICE_NAME_OWNER.size})`);
+  // (c) jede Pflicht-/Empfohlen-Position existiert und ist kaufbar
+  { const s = freshState(); s.cash = 200000; s.gear = initialGear(0); s.setup = { ...s.setup!, taxStatus: 'KLEINUNTERNEHMER' } as never;
+    for (const id of ALL) { const rq = S2.SERVICE_REQ[id as keyof typeof S2.SERVICE_REQ]; for (const q of [...rq.must, ...rq.rec]) for (const x of q.ids) {
+      if (q.k === 'M') { assert(!!MACHINE_CATALOG.find((m) => m.id === x), `Gerät ${x} im Katalog (${id})`); assert(machineOrder(s, x, 1).total > 0, `Gerät ${x} kaufbar`); }
+      else if (q.k === 'C') { assert(!!CHEMICAL_CATALOG.find((c) => c.id === x), `Chemie ${x} im Katalog`); assert(chemOrder(s, x, 1).total > 0, `Chemie ${x} kaufbar`); }
+      else { const p = s.gear!.products.find((p2) => p2.cat === x); assert(!!p, `Inventar ${x} im Markt (${id})`); assert(GR.gearOrder(s, p!.id, 1).ok, `Inventar ${x} kaufbar`); } } }
+    assert(['m_sweepmaster', 'm_hds_hot', 'm_aero_wetdry', 'm_drymaster', 'm_ozonpro', 'm_cleanroom_h14', 'm_whisper', 'm_foamjet'].every((i) => MACHINE_CATALOG.some((m) => m.id === i)) && ['GRAFFITI_EX', 'OEL_RUSS', 'AQUADES', 'BIO_ENZYM', 'ESD_SPEZIAL'].every((i) => CHEMICAL_CATALOG.some((c) => c.id === i)), '8 Geräte + 5 Spezialchemien vorhanden');
+    assert(MACHINE_CATALOG.find((m) => m.id === 'm_whisper')!.noiseDb === 54 && MACHINE_CATALOG.find((m) => m.id === 'm_cleanroom_h14')!.noiseDb === 58 && MACHINE_CATALOG.find((m) => m.id === 'm_hds_hot')!.noiseDb === 78, 'Geräuschwerte laut Spezifikation');
+    assert(GR.SPECIAL_CATS.length === 8 && GR.SPECIAL_CATS.every((c) => !!GEAR_LOAD[c]), '8 Spezial-Inventarsets, alle mit Rucksack-/Laderaumwerten'); }
+  // (d) Kauf → Pflicht erfüllt → Strafe weg → Beladung → Planer-Auto-Zuweisung
+  { const s = freshState(); s.cash = 200000; s.day = 30; s.gear = initialGear(0); s.setup = { ...s.setup!, taxStatus: 'KLEINUNTERNEHMER' } as never;
+    assert(SR.reqPenalty(s, 'MESSIE') === 2 * SR.REQ_PENALTY && SR.mustMissing(s, 'MESSIE').length === 2, 'Messie ohne Ausstattung: 2 Pflichtpositionen fehlen, Qualität −36');
+    const st = useGameStore.getState(); void st;
+    const hp = s.gear!.products.find((p) => p.cat === 'HEAVYPSA')!; const rb = GR.buyGear(s, hp.id, 1); assert(rb.ok, 'Schwerlast-PSA gekauft'); assert(SR.mustMissing(s, 'MESSIE').length === 1, 'nach PSA fehlt nur noch Bio-Enzym');
+    s.chemicals.push({ brandId: 'BIO_ENZYM', phGroup: 'NEUTRAL', litersRemaining: 20 } as never); assert(SR.reqPenalty(s, 'MESSIE') === 0, 'Pflicht erfüllt → keine Strafe'); assert(GR.needsGear(s, 'MESSIE').includes('HEAVYPSA'), 'Schwerlast-PSA gehört in den Rucksack/das Fahrzeug (needsGear)');
+    // Gerät kaufen: Instanz-ID (mach_…) zählt über den Namen
+    const m0 = MACHINE_CATALOG.find((m) => m.id === 'm_cleanroom_h14')!; s.machines.push({ ...m0, id: 'mach_x1', condition: 100, brokenDown: false } as never); assert(SR.hasReq(s, { k: 'M', ids: ['m_cleanroom_h14'] }), 'gekauftes Gerät (Instanz-ID) erfüllt Pflicht');
+    // Planer: Vertrag Messie → empfohlenes Set wählt Spezialgerät + Spezialchemie
+    const o = { ...generateOffer(mulberry32(5), ds, { unlocked: [...ALL] as never, day: 40 }), serviceType: 'MESSIE' as const, clientName: 'Hr. Weber (Messie)' }; const st2 = s.employees.filter((e) => e.id !== 'founder')[0] ?? s.employees[0];
+    const c = makeContract(s, o as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: st2.id, machineId: null, scheduledDays: [0, 2], effectiveRate: 30 }); s.contracts = [c];
+    const ar = D.assignRecommended(s, c.id); assert(ar.ok, 'Planer: empfohlenes Set zuweisen'); assert(c.selectedBrand === 'BIO_ENZYM', 'Planer wählt Pflicht-Chemie Bio-Enzym'); const eq = D.equipmentFor(s, c); assert(eq.reqs.length >= 3 && eq.reqs.some((l) => l.kind === 'MUST' && l.have), 'Planer zeigt Pflicht/Empfohlen mit Bestand');
+    const s2 = JSON.parse(JSON.stringify(s)) as GameData; s2.chemicals = s2.chemicals.filter((x) => x.brandId !== 'BIO_ENZYM'); const eq2 = D.equipmentFor(s2, s2.contracts[0]); assert(eq2.warnings.some((w) => /Pflicht fehlt: .*Enzym/.test(w)), `Planer nennt fehlende Pflicht beim Namen (${eq2.warnings[0]})`); assert(eq2.reqs.some((l) => !l.have && l.kind === 'MUST' && l.buy === 'chem' && l.buyId === 'BIO_ENZYM'), 'Einkaufsziel (Chemie, BIO_ENZYM) für „Im Einkauf besorgen“');
+    // Strafe wirkt in der Qualität (Prognose = Ergebnis über baseQuality)
+    const q0 = baseQuality(s, c.offer, st2, undefined, 0); const q1 = baseQuality(s2, s2.contracts[0].offer, st2, undefined, 0); assert(q0 - q1 >= SR.REQ_PENALTY - 0.01, `fehlende Pflicht senkt die Basisqualität (${q0.toFixed(1)} → ${q1.toFixed(1)})`); }
+  // Unfallrisiko: PSAgA / Schwerlast-PSA
+  { const s = freshState(); s.gear = initialGear(0); s.cash = 50000; const w = s.employees[0]; const c = { offer: { serviceType: 'DACHRINNE' }, assignedEmployeeId: w.id } as never as GameData['contracts'][number]; w.exhaustion = 30;
+    const wl0 = AC.accidentWeights(s, c, w).find((x) => x.kind === 'LEITER')!.w; GR.buyGear(s, s.gear!.products.find((p) => p.cat === 'GUTTER')!.id, 1); const wl1 = AC.accidentWeights(s, c, w).find((x) => x.kind === 'LEITER')!.w; assert(wl1 < wl0 * 0.6, `PSAgA senkt Leitersturz-Risiko (${wl0.toFixed(2)} → ${wl1.toFixed(2)})`);
+    const c2 = { offer: { serviceType: 'MESSIE' }, assignedEmployeeId: w.id } as never as GameData['contracts'][number]; const a0 = AC.accidentWeights(s, c2, w).find((x) => x.kind === 'CHEMIE')!.w; GR.buyGear(s, s.gear!.products.find((p) => p.cat === 'HEAVYPSA')!.id, 1); const a1 = AC.accidentWeights(s, c2, w).find((x) => x.kind === 'CHEMIE')!.w; assert(a1 < a0 * 0.5, `Schwerlast-PSA senkt Verätzungsrisiko (${a0.toFixed(2)} → ${a1.toFixed(2)})`); }
+  // Filter in Büro → Angebote
+  { const r = mulberry32(99); const offers = Array.from({ length: 200 }, () => generateOffer(r, ds, { unlocked: [...ALL] as never, day: 90 })); const cnt = OF.offerCounts(offers); assert(cnt.ALL === 200 && cnt.REGULAR + cnt.ONEOFF === 200 && cnt.SPECIAL > 0 && cnt.ONEOFF > 0 && cnt.PUBLIC >= 0, `Filter: ${JSON.stringify(cnt)}`);
+    assert(offers.filter((o) => OF.offerMatches('PUBLIC', o)).every((o) => isPublicTender(o) || o.serviceType === 'OEPNV'), 'Filter Öffentlich nur Ausschreibungen/ÖPNV'); }
+  // Gebäude-Sprites nach Kundentyp
+  { assert(S2.clientKind('Hausarztpraxis Dr. Sommer', 'UNTERHALT') === 'KLINIK' && S2.clientKind('Fitness Vital', 'FITNESS') === 'LADEN' && S2.clientKind('Fam. Lindner', 'ROLLLADEN') === 'WOHNEN' && S2.clientKind('Rechenzentrum Nord', 'SERVERRAUM') === 'INDUSTRIE' && S2.clientKind('Rathaus Mitte', 'BEHOERDE') === 'BUERO', 'Kundentyp → Gebäude (Wohnen/Büro/Klinik/Laden/Industrie)'); }
+  ok('v1.41: 17 Arten (gültig, strikt Kunde↔Leistung, Freischaltung), Raummodell, Pflicht/Empfohlen kaufbar, Kauf→Beladung→Planer, Unfallrisiko, Filter, Gebäudetypen');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -1,6 +1,7 @@
 /** v1.10: Vor-Schicht-Wächter – warnt vor riskanten Starts (reine Funktion, mutiert nichts). */
 import type { GameData } from '../types/state';
 import { readiness } from './guide';
+import { mustMissing } from './serviceReq';
 import { runway } from './insights';
 import { shiftGear } from './guide';
 import { vehStatus , wornItems, conditionPct } from './vehGear';
@@ -11,7 +12,7 @@ import { bondedNow, runsNow } from './crew';
 import { activeChallenge } from './challenges';
 import { SKILLS, skillLevel } from './skills';
 
-export type FixId = 'PACK' | 'SERVICE' | 'GEAR_SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET' | 'GO_EVENTS' | 'GO_JOBS' | 'GO_BUY_GEAR' | 'GO_BUY_CAR';
+export type FixId = 'PACK' | 'SERVICE' | 'GEAR_SERVICE' | 'GO_PLAN' | 'GO_STAFF' | 'GO_BOOKS' | 'GO_FLEET' | 'GO_EVENTS' | 'GO_JOBS' | 'GO_BUY_GEAR' | 'GO_BUY_CAR' | 'GO_BUY_TECH' | 'GO_BUY_CHEM';
 export interface StartRisk { id: string; icon: string; text: string; fix?: { id: FixId; label: string; arg?: string } }
 
 export function startRisks(s: GameData): StartRisk[] {
@@ -38,6 +39,7 @@ export function startRisks(s: GameData): StartRisk[] {
   // v1.27: weitere Engpässe (Hinweise ohne „kritisch“): Fahrzeug, Leitern, Chemie-Vorrat, Schlüsselkräfte
   { const now = s.contracts.filter((c) => !c.subcontractedToPartner && runsNow(s, c));
     if (now.length >= 3 && !s.fleet.length) out.push({ id: 'X:nocar', icon: '🚗', text: `${now.length} Einsätze ohne Fahrzeug – lange Wege, hoher Fahrtlohn.`, fix: { id: 'GO_BUY_CAR', label: 'Fahrzeug kaufen' } });
+    for (const c of now) { const mm = mustMissing(s, c.offer.serviceType); if (mm.length) out.push({ id: `X:req:${c.id}`, icon: '🧰', text: `„${c.offer.title}“: Pflicht-Ausstattung fehlt (${mm.map((l) => l.name).join(', ')}) – Qualität sinkt deutlich.`, fix: { id: mm[0].buy === 'tech' ? 'GO_BUY_TECH' : mm[0].buy === 'chem' ? 'GO_BUY_CHEM' : 'GO_BUY_GEAR', label: 'Im Einkauf besorgen' } }); }
     const glass = now.filter((c) => c.offer.serviceType === 'GLAS' || c.offer.serviceType === 'FASSADE_SOLAR');
     if (glass.length && s.gear) { const lad = bestIn(s.gear, 'LADDER'); if (!lad || (s.gear.stock[lad.id] ?? 0) < 1) out.push({ id: 'X:ladder', icon: '🪜', text: `${glass.length} Glas-/Fassaden-Einsatz ohne Leiter – langsamer und ermüdender.`, fix: { id: 'GO_BUY_GEAR', label: 'Leiter kaufen' } }); }
     { const LAB: Record<string, string> = { MOP: 'Mopp', BUCKET: 'Eimer', CART: 'Wagen', BROOM: 'Besen', SQUEEGEE: 'Abzieher', LADDER: 'Leiter', PSA: 'PSA' };

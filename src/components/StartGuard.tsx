@@ -16,7 +16,7 @@ function applyFix(r: StartRisk) {
   if (fx.id === 'PACK') { const res = st.packAuto(); ui.flash(res.message, res.ok ? 'green' : 'amber'); }
   else if (fx.id === 'GEAR_SERVICE' && fx.arg) { const res = st.serviceVehGear(fx.arg); ui.flash(res.message, res.ok ? 'green' : 'amber'); }
   else if (fx.id === 'SERVICE' && fx.arg) { const res = st.serviceVehicle(fx.arg); ui.flash(res.message, res.ok ? 'green' : 'red'); }
-  else { ui.setGuard(null); if (fx.id === 'GO_PLAN') ui.goPlan('pack'); else ui.setTab(fx.id === 'GO_STAFF' ? 'crew' : fx.id === 'GO_BUY_GEAR' ? 'buy_gear' : fx.id === 'GO_BUY_CAR' ? 'buy_car' : fx.id === 'GO_FLEET' ? 'fleet' : fx.id === 'GO_EVENTS' ? 'events' : fx.id === 'GO_JOBS' ? 'jobs' : 'books'); return; }
+  else { ui.setGuard(null); if (fx.id === 'GO_PLAN') ui.goPlan('pack'); else ui.setTab(fx.id === 'GO_STAFF' ? 'crew' : fx.id === 'GO_BUY_TECH' ? 'buy_tech' : fx.id === 'GO_BUY_CHEM' ? 'buy_chem' : fx.id === 'GO_BUY_GEAR' ? 'buy_gear' : fx.id === 'GO_BUY_CAR' ? 'buy_car' : fx.id === 'GO_FLEET' ? 'fleet' : fx.id === 'GO_EVENTS' ? 'events' : fx.id === 'GO_JOBS' ? 'jobs' : 'books'); return; }
   const g = ui.guard; if (g) ui.setGuard({ ...g, risks: startRisks(useGameStore.getState()) });
 }
 

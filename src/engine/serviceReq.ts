@@ -19,7 +19,9 @@ export interface ReqLine {
   /** Kaufziel: ID (Gerät `m_…`, Chemiemarke oder Inventar-Kategorie) und Einkaufs-Unterseite. */
   buyId: string; buy: TabHint;
 }
-const ownsMachine = (s: Pick<GameData, 'machines'>, id: string) => s.machines.some((m) => (m.id === id || m.id.startsWith(`${id}#`) || m.id.startsWith(`${id}_`)) && !m.brokenDown) || s.machines.some((m) => m.id === id);
+/** Gekaufte Geräte haben eine eigene Instanz-ID (`mach_…`) – die Katalog-Zugehörigkeit steckt im Namen (auch Folgegenerationen beginnen mit dem Katalognamen). */
+export const machineIsBase = (m: { id: string; name: string }, baseId: string): boolean => m.id === baseId || m.id.startsWith(`${baseId}#`) || (() => { const n = MACHINE_CATALOG.find((x) => x.id === baseId)?.name; return !!n && m.name.startsWith(n); })();
+const ownsMachine = (s: Pick<GameData, 'machines'>, id: string) => s.machines.some((m) => !m.brokenDown && machineIsBase(m, id));
 const ownsChem = (s: Pick<GameData, 'chemicals'>, id: string) => s.chemicals.some((c) => c.brandId === id && c.litersRemaining > 0.5);
 const ownsGear = (s: Pick<GameData, 'gear'>, id: string) => { const g = s.gear; return !!g && Object.keys(g.stock).length > 0 && !!bestIn(g, id as GearCat); };
 export function hasReq(s: Pick<GameData, 'machines' | 'chemicals' | 'gear'>, r: Req): boolean { return r.ids.some((id) => (r.k === 'M' ? ownsMachine(s, id) : r.k === 'C' ? ownsChem(s, id) : ownsGear(s, id))); }
