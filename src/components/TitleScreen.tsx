@@ -9,6 +9,7 @@ import { dataOf, loadData, metaOf, readSlots, SAVE_VERSION, type SaveMeta } from
 import { MODE_INFO } from '../engine/hardcore';
 import type { GameData } from '../types/state';
 import Dialog from './Dialog';
+import { LegalLinks } from './LegalModal';
 import { Btn, eur } from './ui';
 
 /** Hintergrund: Stadtsilhouette, Reinigungswagen, Blasen – reines SVG, folgt dem Theme über currentColor/CSS-Variablen. */
@@ -95,6 +96,7 @@ export default function TitleScreen() {
           <Btn size="lg" tone="ghost" onClick={() => setDialog('help')} className="w-full" data-testid="title-help">❓ {t('Hilfe & Info')}</Btn>
           <LangSwitch compact />
           <HallOfFame />
+          <LegalLinks className="pt-2" />
         </nav>
       </main>
     </div>

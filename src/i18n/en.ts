@@ -312,4 +312,9 @@ export const EN: Record<string, string> = {
   'Kalklöser mit Flächendesinfektion für Sauna, Duschen, Fliesen und Wellness.': 'Limescale remover with surface disinfection for saunas, showers, tiles and wellness.',
   'Enzyme bauen organische Rückstände und Gerüche ab – für Messie-Wohnungen, Pflege und Notdienst.': 'Enzymes break down organic residues and odours – for hoarder flats, care and emergency jobs.',
   'Alkoholfreies, ableitfähiges Spezialmittel für Serverräume und ESD-Zonen. Wasser und normale Chemie gefährden dort Technik.': 'Alcohol-free, dissipative special agent for server rooms and ESD zones. Water and normal chemicals endanger equipment there.',
+  'Rechtliches': 'Legal',
+  'Impressum': 'Legal notice (Impressum)',
+  'Datenschutz': 'Privacy',
+  'Hinweis': 'Notice',
+  'Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.': 'Legal notice, privacy policy, notice & disclaimer.',
 };

@@ -1,3 +1,4 @@
+import { LegalLinks } from './LegalModal';
 import { LEGAL, LANG_FX, taxOfLegal, trustOffsets, type LegalForm } from '../engine/foundation';
 import { useT } from '../i18n';
 import FaceEditor from './FaceEditor';
@@ -169,6 +170,7 @@ export default function StartWizard() {
           ))}
         </div>
       </Card>}
+      <LegalLinks className="pt-2" />
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 py-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center gap-3">
           <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">{boss ? `Bereichskasse · Zentrale ${bossCompany}` : 'Startkasse nach Kaution, Fahrzeug & Modulen'}</div>{boss ? <div className="text-xl font-bold text-emerald-400" data-testid="boss-cash">{eur(BOSS_START.cash)} <span className="text-xs font-normal text-slate-400">· Material {eur(BOSS_START.budget)}/Monat</span></div> : <><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">zu teuer – wähle weniger aus</div>}</>}</div>

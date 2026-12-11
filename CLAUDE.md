@@ -383,6 +383,12 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **i18n:** ~70 Einträge DE→EN/RU (Arten, Notizen, Geräte-/Chemiebeschreibungen, Inventarsets, Filter, Planer-Texte); Anzeige über `tr()` bei Art-/Gerätenamen/Inventar. **Ehrlich:** Kundennamen, Passport-Texte (Zusammensetzung, Einsatzgebiete) und Produkttexte des Spezial-Herstellers bleiben deutsch.
 - Keine Migration nötig (`SAVE_VERSION` unverändert; neue Spezialprodukte kommen über `ensureLadders`). Test-Sektion 4p in botTest.ts (17 Arten ohne NaN, strikte Kundenzuordnung, Freischaltung, Raumvorlagen, jede Pflichtposition im Katalog + kaufbar, Kauf → Pflicht erfüllt → Planer-Auswahl, Unfallrisiko, Filter, Kundentyp). Ältere Tests angepasst (zufallsabhängig: Minijob-Mitarbeiter, Gerätewahl, Inventar-Zähler). Bot n=24: Marge 16,5 %, Seeds < 1.000 € 0 %, Pleiten 0 %. Fuzz OK. Playwright `v143_e2e.cjs` (390×844/1400×1000).
 
+## v1.41.1 — Rechtliches: Impressum (§ 5 DDG), Datenschutz (DSGVO), Hinweis & Haftungsausschluss (ClMa_052)
+- **Config (`src/data/legalConfig.ts`):** `LEGAL` (operatorName, streetAddress, postalCity, email, phoneOrContact als **Platzhalter in `[…]`**, projectUrl, lastUpdated); `legalIncomplete()` zeigt im Modal einen Betreiber-Hinweis, solange Platzhalter stehen. **Vor öffentlichem Betrieb ausfüllen.**
+- **UI (`components/LegalModal.tsx`):** `LegalModal` (3 Reiter `legal-tab-*`, Rechtstext bleibt deutsch; bei RU/EN kurze Erklärung `legal-explain`), `LegalLinks` („Impressum · Datenschutz · Hinweis“, `legal-link-*`). Zustand `useUiStore.legal/openLegal/closeLegal`, Modal in `App.tsx` global gemountet. Zugang: Titelbildschirm, Gründungs-Assistent, Menü-Karte „Rechtliches“ (≤ 2 Klicks).
+- **Inhalt:** Impressum nach § 5 DDG (nicht TMG), § 18 Abs. 2 MStV, Beta-Hinweis; Datenschutz: Vercel-Hosting/Logfiles (Art. 6 Abs. 1 lit. f), EU-US DPF/SCC, localStorage, optionaler Hall-of-Fame-Endpunkt (nur bei eigener Eingabe), keine Cookies/Tracker/externen Schriften → kein Banner (§ 25 TDDDG), Betroffenenrechte; Hinweis: Spielmodelle ≠ Beratung, fiktive Namen, Haftung. Texte sind eine Vorlage, **keine Rechtsberatung**.
+- Geprüft: keine externen Fonts/CDNs/Tracker im Code/`index.html`; Playwright: keine Requests außer localhost. Test-Sektion 4q. Keine Änderung an Ökonomie/Spielstand.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

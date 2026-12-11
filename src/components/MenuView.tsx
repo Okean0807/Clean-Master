@@ -4,6 +4,7 @@ import { askConfirm, confirmThen } from './ConfirmModal';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { Btn, Card, PageHeader } from './ui';
+import { LegalLinks } from './LegalModal';
 
 /** v1.26 (ClMa_030): einziger Ort für Einstellungen, Spielstände, Hauptmenü und Neustart. */
 export default function MenuView() {
@@ -24,6 +25,9 @@ export default function MenuView() {
         </Card>
         <Card title={`🏠 ${t('Hauptmenü')}`} subtitle="Zurück zum Titelbildschirm. Das laufende Spiel bleibt zum Weiterspielen erhalten.">
           <Btn tone="ghost" onClick={toMenu} data-testid="menu-title">{t('Zum Hauptmenü')}</Btn>
+        </Card>
+        <Card title={`⚖️ ${t('Rechtliches')}`} subtitle="Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.">
+          <LegalLinks className="!justify-start text-sm" />
         </Card>
         <Card tone="red" title={`🗑 ${t('Neu beginnen')}`} subtitle="Löscht den aktuellen Spielstand und startet den Assistenten neu.">
           <Btn tone="danger" onClick={() => confirmThen({ title: 'Spielstand löschen und neu beginnen?', effects: ['Aktuelles Spiel wird verworfen', 'Vorher in einem Slot speichern!'], danger: true, okLabel: 'Neu beginnen' }, resetGame)} data-testid="menu-new">Neu beginnen</Btn>

@@ -312,4 +312,9 @@ export const RU: Record<string, string> = {
   'Kalklöser mit Flächendesinfektion für Sauna, Duschen, Fliesen und Wellness.': 'Средство от накипи с дезинфекцией для саун, душевых, плитки и спа.',
   'Enzyme bauen organische Rückstände und Gerüche ab – für Messie-Wohnungen, Pflege und Notdienst.': 'Ферменты расщепляют органику и запахи – для захламлённых квартир, ухода и аварийных заказов.',
   'Alkoholfreies, ableitfähiges Spezialmittel für Serverräume und ESD-Zonen. Wasser und normale Chemie gefährden dort Technik.': 'Безспиртовое антистатическое средство для серверных и ESD-зон. Вода и обычная химия опасны для техники.',
+  'Rechtliches': 'Правовая информация',
+  'Impressum': 'Выходные данные (Impressum)',
+  'Datenschutz': 'Конфиденциальность',
+  'Hinweis': 'Примечание',
+  'Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.': 'Impressum, политика конфиденциальности (DSGVO), примечание и отказ от ответственности.',
 };
