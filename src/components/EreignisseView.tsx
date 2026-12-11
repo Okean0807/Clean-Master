@@ -2,6 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/useGameStore';
 import { notify } from '../store/notify';
 import { AUTHORITY_LABEL, type PendingEvent } from '../engine/events';
+import EventLog from './EventLog';
 import { Badge, Bar, Btn, Card, Empty, Impact, PageHeader, RiskBadge, pct, toneEdge, type Tone } from './ui';
 
 const KIND = { COMPLAINT: { icon: '📣', label: 'Kundenbeschwerde', tone: 'amber' as Tone }, INSPECTION: { icon: '🏛', label: 'Behörde', tone: 'red' as Tone }, DIALOGUE: { icon: '💬', label: 'Team-Gespräch', tone: 'sky' as Tone }, BOSS: { icon: '🧑‍💼', label: 'Chef & Zentrale', tone: 'violet' as Tone }, EPISODE: { icon: '🧽', label: 'Unterwegs', tone: 'green' as Tone }, LIFE: { icon: '🤝', label: 'Kunden & Eilaufträge', tone: 'sky' as Tone } };
@@ -52,6 +53,7 @@ export default function EreignisseView() {
               <ul className="space-y-1.5 text-sm">{s.inspections.map((x) => <li key={x.id} className="subcard flex flex-wrap items-center gap-2 p-2"><b>{AUTHORITY_LABEL[x.authority]}</b>{x.followUp && <Badge tone="red">Nachkontrolle</Badge>}{x.prepared && <Badge tone="green">vorbereitet</Badge>}<span className="ml-auto text-slate-400">Tag {x.dueDay + 1} · in {Math.max(0, x.dueDay - s.day)} T</span></li>)}</ul>
             </Card>
           )}
+          <EventLog />
           <Card title="Verlauf der Entscheidungen">
             {s.eventHistory.length === 0 ? <Empty icon="🗒">Noch keine Entscheidungen getroffen.</Empty> : (
               <ul className="space-y-1.5 text-sm">{s.eventHistory.map((h, i) => <li key={i} className="subcard p-2"><div><span className="mr-1 text-slate-500">T{h.day + 1}</span><b>{h.title}</b></div><div className="text-xs text-slate-400">{h.choice}</div><div className="mt-1"><Impact text={h.effect} /></div></li>)}</ul>

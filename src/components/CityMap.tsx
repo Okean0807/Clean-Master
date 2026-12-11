@@ -12,6 +12,23 @@ const TINT: Record<string, { fill: string; stroke: string }> = {
   LUXUS: { fill: '#e9ddf7', stroke: '#a78bda' }, GEHOBEN: { fill: '#d9e8fb', stroke: '#7aa7e6' }, BUERGERLICH: { fill: '#dcf0dc', stroke: '#74b87a' },
   ARBEITER: { fill: '#fbecc9', stroke: '#e0b24a' }, BRENNPUNKT: { fill: '#f9dcdc', stroke: '#e07a7a' },
 };
+const riverY = (x: number) => 86 + 5 * Math.sin(x / 11) - x * 0.1;
+const BG_SPRITES: SpriteName[] = ['bldg_wohnhaus', 'bldg_villa', 'bldg_buerogebaeude', 'bldg_supermarkt', 'bldg_arztpraxis', 'bldg_industrie', 'bldg_treppenhaus', 'bldg_wohnhaus'];
+const hash2 = (a: number, b: number) => { let h = (a * 374761393 + b * 668265263) >>> 0; h = ((h ^ (h >> 13)) * 1274126177) >>> 0; return (h ^ (h >> 16)) >>> 0; };
+const PARKS: [number, number, number, number][] = [[6, 8, 14, 10], [82, 80, 14, 12], [3, 62, 12, 12], [84, 4, 12, 10], [38, 2, 10, 6]];
+/** Hintergrund-Gebäude (Straßenblöcke), die nicht unter Kacheln/Parks/Fluss liegen. */
+function bgSpots(tiles: { x: number; y: number; w: number; h: number }[]) {
+  const out: { x: number; y: number; k: SpriteName }[] = [];
+  for (const cx of [20, 40, 60, 80]) for (const cy of [20, 40, 60, 80]) for (const [ox, oy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
+    const x = cx + ox, y = cy + oy; const hv = hash2(x, y);
+    if (hv % 7 === 0) continue;
+    if (Math.abs(y - riverY(x)) < 6.5) continue;
+    if (PARKS.some(([px, py, pw, ph]) => x > px - 4 && x < px + pw + 4 && y > py - 4 && y < py + ph + 4)) continue;
+    if (tiles.some((t) => x > t.x - 4 && x < t.x + t.w + 4 && y > t.y - 4 && y < t.y + t.h + 4)) continue;
+    out.push({ x, y, k: BG_SPRITES[hv % BG_SPRITES.length] });
+  }
+  return out;
+}
 const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
 
 /** Ebene 1: Stadtplan mit Straßen, Stadtteil-Kacheln (Anzahl + Status), Firmensitz und Tour. */
@@ -20,29 +37,35 @@ export function CityMapL1({ layout, districts, contracts, offersIn, premise, tou
   tourPath: { x: number; y: number }[]; tourStops: { x: number; y: number }[]; selected: string | null; onOpen: (id: string) => void; statusOf: (c: ActiveContract) => StatusInfo;
 }) {
   const hq = layout.find((l) => l.isHq);
+  const TW = 25, TH = 16;
+  const tiles = layout.map((l) => ({ x: Math.max(1, Math.min(99 - TW, l.x - TW / 2)), y: Math.max(1, Math.min(99 - TH, l.y - TH / 2)), w: TW, h: TH }));
+  const bg = bgSpots(tiles);
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label="Stadtplan mit Stadtteilen, Straßen und Firmensitz" data-testid="city-map" className="aspect-square w-full max-h-[72vh] rounded-xl border border-slate-300 bg-[#e6eedc] sm:aspect-[4/3]" preserveAspectRatio="xMidYMid meet">
       <rect width="100" height="100" fill="#e6eedc" />
+      {/* Fluss mit Uferlinie */}
+      {(() => { const pts = Array.from({ length: 19 }, (_, i) => { const x = -2 + i * 6; return `${x},${riverY(x)}`; }).join(' '); return <g data-testid="map-river"><polyline points={pts} fill="none" stroke="#b9dcb0" strokeWidth="8.2" strokeLinejoin="round" /><polyline points={pts} fill="none" stroke="#7fc2ec" strokeWidth="6" strokeLinejoin="round" /><polyline points={pts} fill="none" stroke="#a9dcf7" strokeWidth="2" strokeLinejoin="round" opacity=".8" /></g>; })()}
       {/* Straßennetz: feines Raster + Ring + Hauptstraßen zum Firmensitz */}
       {[10, 30, 50, 70, 90].map((v) => <g key={v}><line x1={v} y1="0" x2={v} y2="100" stroke="#fff" strokeWidth="1.4" opacity=".7" /><line x1="0" y1={v} x2="100" y2={v} stroke="#fff" strokeWidth="1.4" opacity=".7" /></g>)}
       <ellipse cx="50" cy="50" rx="36" ry="32" fill="none" stroke="#c9d3df" strokeWidth="3.4" /><ellipse cx="50" cy="50" rx="36" ry="32" fill="none" stroke="#fff" strokeWidth="2.2" />
       {hq && layout.filter((l) => !l.isHq).map((l) => <g key={l.id}><line x1={hq.x} y1={hq.y} x2={l.x} y2={l.y} stroke="#c9d3df" strokeWidth="3.2" strokeLinecap="round" /><line x1={hq.x} y1={hq.y} x2={l.x} y2={l.y} stroke="#fff" strokeWidth="2" strokeLinecap="round" /></g>)}
-      {/* Grünflächen */}
-      {[[6, 8, 12, 9], [84, 82, 12, 10], [4, 80, 10, 12], [86, 6, 10, 9]].map(([x, y, w, h], i) => <rect key={i} x={x} y={y} width={w} height={h} rx="3" fill="#cfe5c3" stroke="#b6d5a6" strokeWidth=".4" />)}
+      {/* Parks mit Bäumen */}
+      {PARKS.map(([x, y, w, h], i) => <g key={i} data-testid="map-park"><rect x={x} y={y} width={w} height={h} rx="3" fill="#cfe5c3" stroke="#a8cf97" strokeWidth=".5" />{Array.from({ length: 5 }, (_, k) => <g key={k}><circle cx={x + 2.5 + ((k * 37) % (w - 4))} cy={y + 2.5 + ((k * 53) % (h - 4))} r="1.9" fill="#6fae63" /><circle cx={x + 2.1 + ((k * 37) % (w - 4))} cy={y + 2 + ((k * 53) % (h - 4))} r=".8" fill="#9bd18c" /></g>)}</g>)}
+      {bg.map((b, i) => <image key={i} href={spriteUrl(b.k)} x={b.x - 3.6} y={b.y - 5} width="7.2" height="7.2" opacity=".92" />)}
       {tourPath.length > 1 && <polyline points={tourPath.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#2563eb" strokeWidth="1.1" strokeDasharray="2.4 1.4" strokeLinecap="round" opacity=".9" />}
       {layout.map((l) => {
         const d = districts.find((x) => x.id === l.id); const cs = contracts.filter((c) => c.offer.districtId === l.id); const off = offersIn(l.id);
         const tint = l.isHq ? { fill: '#fff1c9', stroke: '#e8a21b' } : TINT[d?.incomeClass ?? 'BUERGERLICH'];
-        const w = 21, h = 15; const x = Math.max(1, Math.min(99 - w, l.x - w / 2)), y = Math.max(1, Math.min(99 - h, l.y - h / 2));
+        const ti = layout.indexOf(l); const { x, y, w, h } = tiles[ti];
         return (
           <g key={l.id} onClick={() => onOpen(l.id)} className="cursor-pointer" role="button" tabIndex={0} aria-label={`${l.name}: ${cs.length} Objekte${l.isHq ? ', Firmensitz' : ''}`} data-testid={`map-d-${l.id}`} onKeyDown={(e) => e.key === 'Enter' && onOpen(l.id)}>
             <rect x={x} y={y + 0.8} width={w} height={h} rx="2.4" fill="#0f172a" opacity=".12" />
             <rect x={x} y={y} width={w} height={h} rx="2.4" fill={tint.fill} stroke={selected === l.id ? '#1d4ed8' : tint.stroke} strokeWidth={selected === l.id ? 1.2 : 0.7} />
-            {l.isHq && <image href={spriteUrl(HQ_BY_PREMISE[premise] ?? 'hq_1_garage')} x={x + w - 9.5} y={y + h - 10} width="10" height="10" />}
-            <text x={x + 1.6} y={y + 5.2} fontSize="2.7" fontWeight="700" fill="#1e293b">{cut(l.name, l.isHq ? 12 : 14)}</text>
-            <text x={x + 1.6} y={y + 8.4} fontSize="2.2" fill="#475569">{d ? DISTRICT_LABEL[d.incomeClass] : ''}</text>
-            <text x={x + 1.6} y={y + 11.6} fontSize="2.7" fontWeight="700" fill="#0f172a">{cs.length} {cs.length === 1 ? 'Objekt' : 'Objekte'}</text>
-            <g>{cs.slice(0, 8).map((c, i) => <circle key={c.id} cx={x + 2.4 + i * 2.5} cy={y + 13.4} r="0.9" fill={statusOf(c).fill} stroke="#fff" strokeWidth=".3" />)}</g>
+            {l.isHq && <image href={spriteUrl(HQ_BY_PREMISE[premise] ?? "hq_1_garage")} x={x + w - 12} y={y + 1} width="9.5" height="9.5" />}
+            <text x={x + 1.6} y={y + 5.6} fontSize="3.5" fontWeight="800" fill="#0f172a" stroke="#fff" strokeWidth=".9" paintOrder="stroke" data-testid={`map-lbl-${l.id}`}>{cut(l.name, l.isHq ? 13 : 15)}</text>
+            <text x={x + 1.6} y={y + 9} fontSize="2.6" fill="#334155">{d ? DISTRICT_LABEL[d.incomeClass] : ''}</text>
+            <text x={x + 1.6} y={y + 12.3} fontSize="3" fontWeight="700" fill="#0f172a">{cs.length} {cs.length === 1 ? 'Objekt' : 'Objekte'}</text>
+            <g>{cs.slice(0, 8).map((c, i) => <circle key={c.id} cx={x + 2.4 + i * 2.5} cy={y + 14.3} r="0.95" fill={statusOf(c).fill} stroke="#fff" strokeWidth=".3" />)}</g>
             {off > 0 && <g><circle cx={x + w - 0.5} cy={y + 0.5} r="2.7" fill="#f59e0b" stroke="#fff" strokeWidth=".4" /><text x={x + w - 0.5} y={y + 1.5} textAnchor="middle" fontSize="2.8" fontWeight="700" fill="#fff">{off}</text><title>{off} offene Anfrage(n)</title></g>}
           </g>
         );

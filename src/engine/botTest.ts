@@ -2897,4 +2897,25 @@ console.log('4) Ökonomie über mehrere Seeds');
   ok('v1.37: Kalender, Rechtsform, Vertrauen, Kundenart ↔ Leistung');
 }
 
+// ---------- 4l: v1.37.1 Sprachlabel, Protokoll-Höhe, Porträt-Frisuren ----------
+{
+  console.log('\n[4l] v1.37.1 Sprachlabel · Protokoll-Höhe · Frisuren');
+  const { langLabel, LANG_DE } = await import('../i18n/langLabel');
+  const { translate } = await import('../i18n');
+  const lv = Object.keys(LANG_DE) as (keyof typeof LANG_DE)[];
+  for (const l of lv) for (const lang of ['de', 'en', 'ru'] as const) {
+    const txt = langLabel(l, (d) => translate(lang, d));
+    assert(!/_/.test(txt) && txt.length > 6, `Sprachlabel ${l}/${lang}: ${txt}`);
+    if (lang !== 'de') assert(txt !== langLabel(l, (d) => d), `Sprachlabel ${l} in ${lang} übersetzt`);
+  }
+  const lv2 = await import('./logView');
+  assert(lv2.clampLogH(10) === 120 && lv2.clampLogH(5000) === 900 && lv2.clampLogH(0) === 0 && lv2.clampLogH(NaN) === 340 && lv2.clampLogH(333.4) === 333, 'Protokoll-Höhe geklemmt');
+  assert(lv2.parseLogH(null) === 340 && lv2.parseLogH('abc') === 340 && lv2.parseLogH('560') === 560 && lv2.parseLogH('99999') === 900, 'Protokoll-Höhe lesen');
+  const av = await import('./avatar');
+  const seen = { M: new Set<number>(), F: new Set<number>() };
+  for (let i = 0; i < 4000; i++) { const g = i % 2 ? 'f' : 'm'; const p = av.portraitOf({ seed: `hs${i}`, name: g === 'f' ? 'Anna X' : 'Max X', gender: g, age: 25 + (i % 40) }); seen[p.gender].add(p.hairStyle); }
+  assert(seen.M.size >= 9 && seen.F.size === av.FEMALE_HAIR && [...seen.M].every((x) => x < av.MALE_HAIR) && [...seen.F].every((x) => x < av.FEMALE_HAIR), 'Frisuren-Abdeckung');
+  ok('v1.37.1: Sprachlabel DE/EN/RU, Protokoll-Höhe, Frisuren');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

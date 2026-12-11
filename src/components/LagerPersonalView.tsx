@@ -11,6 +11,8 @@ import { Avatar } from './Visuals';
 import { empSprite } from './Sprite';
 import { cvOf } from '../engine/resume';
 import Hint from './Hint';
+import { useT } from '../i18n';
+import { langLabel } from '../i18n/langLabel';
 import { ApplicantSkills, SkillPanel } from './SkillPanel';
 import { goStaff, useStaffUi } from '../store/useStaffUi';
 
@@ -18,6 +20,7 @@ const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfa
 const TYPE_LABEL: Record<EmploymentType, string> = { INHABER: 'Inhaber', MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: '★ Vorarbeiter' };
 
 export default function LagerPersonalView() {
+  const tt = useT();
   const s = useGameStore(useShallow((x) => ({ applicants: x.applicants, day: x.day, employees: x.employees, hireApplicant: x.hireApplicant, rejectApplicant: x.rejectApplicant, world: x.world })));
   const [types, setTypes] = useState<Record<string, Exclude<EmploymentType, 'INHABER' | 'VORARBEITER'>>>({});
   const crew = s.employees;
@@ -40,7 +43,7 @@ export default function LagerPersonalView() {
                     </div>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
-                    <Badge>🗣 Deutsch {a.languageLevel}</Badge><Badge tone={a.hasDrivingLicense ? 'green' : 'slate'}>{a.hasDrivingLicense ? '🚗 Führerschein' : 'kein Führerschein'}</Badge>
+                    <Badge title={tt('Deutschkenntnisse des Bewerbers (GER-Niveau).')}>🗣 {langLabel(a.languageLevel, tt)}</Badge><Badge tone={a.hasDrivingLicense ? 'green' : 'slate'}>{a.hasDrivingLicense ? '🚗 Führerschein' : 'kein Führerschein'}</Badge>
                     {a.hasFamily && <Badge tone="slate" title={a.familyNote}>👪 {a.childrenCount > 0 ? `${a.childrenCount} Kind(er)` : 'Familie'}</Badge>}
                     <CertBadges certs={a.certificates} />{a.fromFirm && <Badge tone="amber" title="Fachkraft aus einer Firma in Schwierigkeiten – nur kurz verfügbar">🧑‍🔧 frei von {a.fromFirm}</Badge>}
                     {a.visibleTraits.filter((tr) => !NEGATIVE_TRAITS.has(tr)).map((tr) => <Badge key={tr} tone="green">✓ {TRAIT_LABEL[tr]}</Badge>)}

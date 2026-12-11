@@ -4,54 +4,98 @@ import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES, portraitOf, type PortraitInput,
 const EYE = ['#3b2a1a', '#2f5d8a', '#3f7a4a', '#6b6f78'];
 const shade = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16); const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))); return `#${[c((n >> 16) & 255), c((n >> 8) & 255), c(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('')}`; };
 
-/** Haar hinter dem Kopf (lange Stile). */
+// v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den Schädel,
+// Kontaktschatten auf der Stirn). Alle Stile gehen von derselben Schädel-Ellipse aus, damit nichts vom Kopf abhebt.
+type Line = 'part' | 'quiff' | 'high' | 'sidepart' | 'center' | 'fringe' | 'bangs' | 'sweep' | 'receding';
+interface HairDef { vol: number; line: Line; side?: number; bumps?: number; thin?: boolean; bun?: boolean; locks?: number; tail?: 'side' | 'braid' }
+const MALE_STYLE: HairDef[] = [
+  { vol: 1.7, line: 'part', side: 32 }, { vol: 2.7, line: 'quiff', side: 31 }, { vol: 0.9, line: 'high', side: 30, thin: true },
+  { vol: 1.9, line: 'sidepart', side: 32 }, { vol: 2.6, line: 'high', bumps: 10, side: 33 }, { vol: 0.7, line: 'receding', side: 33 },
+  { vol: 2.3, line: 'sweep', side: 37 }, { vol: 1.9, line: 'fringe', side: 32 }, { vol: 3.2, line: 'fringe', side: 35 }, { vol: 1.5, line: 'part', side: 31 },
+];
+const FEMALE_STYLE: HairDef[] = [
+  { vol: 1.9, line: 'center', side: 33, locks: 47 }, { vol: 2.1, line: 'sidepart', side: 33, locks: 41 }, { vol: 1.5, line: 'sweep', side: 31, bun: true },
+  { vol: 1.9, line: 'part', side: 32, tail: 'side' }, { vol: 2.8, line: 'high', bumps: 10, side: 34, locks: 39 }, { vol: 1.5, line: 'fringe', side: 31 },
+  { vol: 2.3, line: 'center', side: 33, locks: 49 }, { vol: 1.9, line: 'part', side: 32, tail: 'braid' }, { vol: 2.1, line: 'bangs', side: 33, locks: 43 }, { vol: 2.1, line: 'sidepart', side: 33, locks: 41 },
+];
+const hairDef = (p: PortraitSpec): HairDef => (p.gender === 'F' ? FEMALE_STYLE : MALE_STYLE)[p.hairStyle] ?? MALE_STYLE[0];
+
+/** Hinterer Teil des Haares (hinter Kopf, Nacken und Schultern). */
 function BackHair({ p, W, fill }: { p: PortraitSpec; W: number; fill: string }) {
-  const L = 32 - W - 2.5, R = 32 + W + 2.5;
+  const L = 32 - W - 2.6, R = 32 + W + 2.6;
   if (p.gender === 'F') {
     switch (p.hairStyle) {
-      case 0: return <path d={`M${L} 28C${L - 2} 44 ${L} 54 ${L + 2} 58H${R - 2}C${R} 54 ${R + 2} 44 ${R} 28Z`} fill={fill} />;
-      case 1: case 9: return <path d={`M${L} 28C${L - 1} 38 ${L + 1} 42 ${L + 4} 43H${R - 4}C${R - 1} 42 ${R + 1} 38 ${R} 28Z`} fill={fill} />;
-      case 4: return <g fill={fill}>{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={L + 1 + i * ((R - L - 2) / 4)} cy={30 + (i % 2) * 6} r="5.5" />)}</g>;
+      case 0: return <path d={`M${L} 26C${L - 2} 44 ${L} 54 ${L + 2} 58H${R - 2}C${R} 54 ${R + 2} 44 ${R} 26Z`} fill={fill} />;
+      case 1: case 9: return <path d={`M${L} 26C${L - 1} 37 ${L + 1} 42 ${L + 4} 43H${R - 4}C${R - 1} 42 ${R + 1} 37 ${R} 26Z`} fill={fill} />;
+      case 4: return <g fill={fill}><ellipse cx="32" cy="30" rx={W + 4.5} ry="12" />{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={L + 0.5 + i * ((R - L - 1) / 4)} cy={32 + (i % 2) * 5} r="5" />)}</g>;
       case 6: return <path d={`M${L} 26C${L - 3} 38 ${L + 3} 46 ${L} 56C${L + 5} 60 ${R - 5} 60 ${R} 56C${R - 3} 46 ${R + 3} 38 ${R} 26Z`} fill={fill} />;
-      case 8: return <path d={`M${L} 28C${L - 1} 42 ${L + 1} 48 ${L + 3} 52H${R - 3}C${R - 1} 48 ${R + 1} 42 ${R} 28Z`} fill={fill} />;
+      case 8: return <path d={`M${L} 26C${L - 1} 40 ${L + 1} 46 ${L + 3} 49H${R - 3}C${R - 1} 46 ${R + 1} 40 ${R} 26Z`} fill={fill} />;
       default: return null;
     }
   }
-  if (p.hairStyle === 6) return <path d={`M${L + 1} 27C${L} 36 ${L + 2} 40 ${L + 4} 41H${R - 4}C${R - 2} 40 ${R} 36 ${R - 1} 27Z`} fill={fill} />;
-  if (p.hairStyle === 8) return <circle cx="32" cy="20" r={W + 5.5} fill={fill} />;
+  if (p.hairStyle === 6) return <path d={`M${L + 1.5} 27C${L + 1} 36 ${L + 2.5} 40 ${L + 5} 41H${R - 5}C${R - 2.5} 40 ${R - 1} 36 ${R - 1.5} 27Z`} fill={fill} />;
   return null;
 }
-/** Haar vor/auf dem Kopf. */
-function FrontHair({ p, W, fill, hl }: { p: PortraitSpec; W: number; fill: string; hl: string }) {
-  const a = 32 - W - 1.2, b = 32 + W + 1.2;
-  const cap = (top: number, line: number) => `M${a} 30C${a - 1} ${top + 4} ${32 - 6} ${top} 32 ${top}C${32 + 6} ${top} ${b + 1} ${top + 4} ${b} 30C${b - 1} 23 ${b - 4} ${line} 32 ${line}C${32 - W + 4} ${line} ${a + 1} 23 ${a} 30Z`;
-  const shine = <path d={`M${32 - 7} ${14}q7 -4 14 0`} stroke={hl} strokeWidth="1.6" fill="none" strokeLinecap="round" opacity=".5" />;
-  if (p.gender === 'F') {
-    switch (p.hairStyle) {
-      case 0: return <g><path d={`M${a} 30C${a - 2} 12 ${b + 2} 12 ${b} 30C${b - 2} 21 ${32 + 4} 17 ${32 - 8} 20C${a + 3} 22 ${a + 1} 26 ${a} 30Z`} fill={fill} />{shine}</g>;
-      case 1: return <g><path d={cap(10, 19)} fill={fill} />{shine}</g>;
-      case 2: return <g><circle cx="32" cy="8.5" r="5.2" fill={fill} /><path d={cap(11, 18)} fill={fill} />{shine}</g>;
-      case 3: return <g><path d={`M${b - 1} 20C${b + 7} 24 ${b + 6} 40 ${b + 1} 46C${b + 1} 36 ${b - 1} 28 ${b - 3} 24Z`} fill={fill} /><path d={cap(10, 18)} fill={fill} />{shine}</g>;
-      case 4: return <g fill={fill}>{[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} cx={a + 1 + i * ((b - a - 2) / 5)} cy={i % 2 ? 14 : 12.5} r="4.6" />)}</g>;
-      case 5: return <g><path d={`M${a} 28C${a - 1} 12 ${b + 1} 11 ${b} 26C${b - 2} 20 ${b - 6} 17 ${32 - 2} 17C${32 - 8} 18 ${a + 3} 22 ${a} 28Z`} fill={fill} />{shine}</g>;
-      case 6: return <g><path d={`M${a} 30C${a - 2} 11 ${b + 2} 11 ${b} 30C${b - 3} 22 ${32 + 2} 18 ${32 - 9} 21C${a + 4} 23 ${a + 1} 27 ${a} 30Z`} fill={fill} />{shine}</g>;
-      case 7: return <g><path d={cap(10, 18)} fill={fill} />{[0, 1, 2, 3].map((i) => <ellipse key={i} cx={b + 1.5 - i * 0.6} cy={32 + i * 4.6} rx="2.6" ry="2.4" fill={fill} />)}</g>;
-      case 8: return <g><path d={`M${a} 30C${a - 2} 11 ${b + 2} 11 ${b} 30C${b - 2} 24 ${32 + 6} 18 ${a + 3} 24C${a + 2} 25 ${a + 1} 27 ${a} 30Z`} fill={fill} />{shine}</g>;
-      default: return <g><path d={cap(10, 21)} fill={fill} /><path d={`M${a + 2} 22Q32 17 ${b - 2} 22`} stroke={shade(fill, 0.7)} strokeWidth="1" fill="none" />{shine}</g>;
+
+/** Vorderer Teil: Kappe über dem Schädel + Haaransatz + Schläfen/Koteletten + stilabhängige Extras. */
+function hairParts(p: PortraitSpec, W: number) {
+  const d = hairDef(p); const rx = W + 1.5 + d.vol * 0.35; const ry = 8.4 + d.vol; const cy = 28;
+  const L = 32 - rx, R = 32 + rx; const r0 = 32 + W - 0.7, l0 = 32 - W + 0.7; const sy = d.side ?? 31;
+  const lines: Record<Line, string> = {
+    part: `C${r0 - 0.4} 23 ${37} 20.6 ${31} 21.3C${26} 21.9 ${l0 + 1.6} 24 ${l0} 28`,
+    quiff: `C${r0} 22 ${38} 19.6 32 19.6C${26} 19.6 ${l0} 22 ${l0} 28`,
+    high: `C${r0} 24 ${38} 22 32 22C${26} 22 ${l0} 24 ${l0} 28`,
+    sidepart: `C${r0} 24 ${38} 21.6 ${34} 21.6C${30} 21.8 ${28.5} 24.4 ${25} 24.2C${l0 + 1.2} 24.2 ${l0} 26 ${l0} 28`,
+    center: `C${r0 - 0.3} 24 ${38} 21.4 32 20.2C${26} 21.4 ${l0 + 0.3} 24 ${l0} 28`,
+    fringe: `C${r0 - 0.4} 25 ${37} 24 ${35} 24.6Q${33} 22.6 ${30.5} 24.4Q${28} 22.8 ${25.5} 24.7C${l0 + 1} 24.9 ${l0} 26.4 ${l0} 28`,
+    bangs: `C${r0} 26 ${38} 24.2 32 24.2C${26} 24.2 ${l0} 26 ${l0} 28`,
+    sweep: `C${r0} 24 ${38} 21 32 21C${26} 21 ${l0} 24 ${l0} 28`,
+    receding: `C${r0 - 0.2} 25 ${37} 21.2 32 21C${27} 21.2 ${l0 + 0.2} 25 ${l0} 28`,
+  };
+  const t = rx - (W - 0.7);
+  const main = `M${L} ${sy}L${L} ${cy}A${rx} ${ry} 0 0 1 ${R} ${cy}L${R} ${sy}L${R - t} ${sy}L${R - t} 28L${r0} 28${lines[d.line]}L${L + t} 28L${L + t} ${sy}Z`;
+  const extras: React.ReactNode[] = [];
+  if (d.bumps) {
+    const n = d.bumps; const br = 4.6 + d.vol * 0.25;
+    for (let i = 0; i < n; i++) {
+      const th = Math.PI * (1.02 + (0.96 * i) / (n - 1)); // oben, links → rechts
+      extras.push(<circle key={`b${i}`} cx={32 + (rx - 0.6) * Math.cos(th)} cy={cy + (ry - 0.6) * Math.sin(th)} r={br} />);
     }
+    // Locken an den Seiten
+    extras.push(<circle key="sl" cx={L + 1.6} cy="31" r="4.2" />, <circle key="sr" cx={R - 1.6} cy="31" r="4.2" />);
+    if (p.gender === 'F') extras.push(<circle key="sl2" cx={L + 1.2} cy="37" r="4" />, <circle key="sr2" cx={R - 1.2} cy="37" r="4" />);
   }
-  switch (p.hairStyle) {
-    case 0: return <g><path d={cap(11, 19)} fill={fill} />{shine}</g>;
-    case 1: return <g><path d={cap(11, 19)} fill={fill} /><path d={`M${a + 1} 21Q${32 - 3} 14 ${b} 20Q${32 + 4} 18 ${a + 1} 21Z`} fill={shade(fill, 1.15)} />{shine}</g>;
-    case 2: return <path d={cap(13, 20)} fill={fill} opacity=".5" />;
-    case 3: return <g><path d={cap(11, 19)} fill={fill} /><path d={`M${a + 1} 22Q${32 + 2} 12 ${b} 21Q${32 + 6} 16 ${a + 1} 22Z`} fill={shade(fill, 0.85)} />{shine}</g>;
-    case 4: return <g fill={fill}>{[0, 1, 2, 3, 4].map((i) => <circle key={i} cx={a + 1.5 + i * ((b - a - 3) / 4)} cy={i % 2 ? 13.5 : 12} r="4.4" />)}</g>;
-    case 5: return <g fill={fill}><path d={`M${a} 31C${a - 1.5} 24 ${a} 20 ${a + 2} 18C${a + 2} 22 ${a + 2} 26 ${a + 3} 29Z`} /><path d={`M${b} 31C${b + 1.5} 24 ${b} 20 ${b - 2} 18C${b - 2} 22 ${b - 2} 26 ${b - 3} 29Z`} /></g>;
-    case 6: return <g><path d={cap(10, 18)} fill={fill} />{shine}</g>;
-    case 7: return <g><path d={cap(11, 17)} fill={fill} />{shine}</g>;
-    case 8: return <path d={cap(11, 18)} fill={fill} />;
-    default: return <path d={cap(12, 17)} fill={fill} opacity=".85" />;
+  if (d.bun) extras.push(<circle key="bun" cx="32" cy={cy - ry + 0.6} r="5.4" />, <circle key="bun2" cx="32" cy={cy - ry + 3} r="4.4" />);
+  if (d.locks) {
+    const ll = d.locks;
+    extras.push(
+      <path key="lk1" d={`M${L + 0.2} 29C${L - 1.6} ${(29 + ll) / 2} ${L - 0.4} ${ll - 3} ${L + 1} ${ll}L${L + t + 0.6} ${ll - 1.5}C${L + t - 0.2} 38 ${L + t - 0.6} 33 ${L + t} 28Z`} />,
+      <path key="lk2" d={`M${R - 0.2} 29C${R + 1.6} ${(29 + ll) / 2} ${R + 0.4} ${ll - 3} ${R - 1} ${ll}L${R - t - 0.6} ${ll - 1.5}C${R - t + 0.2} 38 ${R - t + 0.6} 33 ${R - t} 28Z`} />,
+    );
   }
+  if (d.tail === 'side') extras.push(<path key="tl" d={`M${R - 2.2} 22C${R + 8} 22 ${R + 9} 40 ${R + 3.6} 48C${R + 3.4} 40 ${R + 2} 34 ${R - 2.4} 30Z`} />);
+  if (d.tail === 'braid') for (let i = 0; i < 5; i++) extras.push(<ellipse key={`br${i}`} cx={R + 1.2 - i * 0.5} cy={33 + i * 4.8} rx="3.1" ry="2.7" />);
+  const shine = `M${32 - rx * 0.62} ${cy - ry * 0.55}Q${32 - rx * 0.1} ${cy - ry * 1.02} ${32 + rx * 0.45} ${cy - ry * 0.82}`;
+  return { main, extras, shine, rx, ry, cy, thin: d.thin, hairline: lines[d.line], r0 };
+}
+
+function FrontHair({ p, W, fill, hl, gid }: { p: PortraitSpec; W: number; fill: string; hl: string; gid: string }) {
+  const h = hairParts(p, W); const dk = shade(fill, 0.68);
+  return (
+    <g opacity={h.thin ? 0.78 : 1}>
+      <g fill={`url(#${gid})`}>
+        <path d={h.main} />{h.extras}
+      </g>
+      {/* Strähnen + Glanz */}
+      <g fill="none" strokeLinecap="round">
+        <path d={`M${32 - h.rx * 0.78} ${h.cy - h.ry * 0.3}Q${32 - h.rx * 0.3} ${h.cy - h.ry * 0.95} 32 ${h.cy - h.ry * 0.9}`} stroke={dk} strokeWidth=".7" opacity=".35" />
+        <path d={`M${32 + h.rx * 0.78} ${h.cy - h.ry * 0.3}Q${32 + h.rx * 0.3} ${h.cy - h.ry * 0.95} 32 ${h.cy - h.ry * 0.9}`} stroke={dk} strokeWidth=".7" opacity=".3" />
+        <path d={h.shine} stroke={hl} strokeWidth="1.7" opacity=".42" />
+      </g>
+      {/* weiche Haaransatz-Kante */}
+      <path d={`M${32 + W - 0.7} 28${h.hairline}`} fill="none" stroke={dk} strokeWidth=".7" opacity=".4" />
+    </g>
+  );
 }
 
 function Outfit({ p, id, accent }: { p: PortraitSpec; id: string; accent: string }) {
@@ -82,7 +126,9 @@ export function CharacterAvatar(props: PortraitInput & { size?: number; label?: 
   const hair = p.gray ? (p.band === 'SENIOR' ? '#c9ccd2' : '#8f9299') : HAIR_COLORS[p.hairColor];
   const base = OUTFIT_BASE[p.outfitKind](p); const outfitShadow = shade(base, 0.78);
   const mood = p.mood; const female = p.gender === 'F';
-  const eyeY = 29.5; const mouthY = 38.6;
+  const eyeY = 29.5;
+  const faceD = `M${32 - W} 28C${32 - W} 17 ${32 + W} 17 ${32 + W} 28C${32 + W} 38 ${32 + W * 0.55} 44.5 32 44.5C${32 - W * 0.55} 44.5 ${32 - W} 38 ${32 - W} 28Z`;
+  const hp = hairParts(p, W); const mouthY = 38.6;
   const mouth = mood === 'HAPPY' ? `M${28.2} ${mouthY - 0.4}Q32 ${mouthY + 3.4} ${35.8} ${mouthY - 0.4}` : mood === 'TIRED' ? `M28.8 ${mouthY + 1}Q32 ${mouthY - 0.6} 35.2 ${mouthY + 1}` : `M29 ${mouthY}Q32 ${mouthY + 1.4} 35 ${mouthY}`;
   const lipC = female ? '#c2566b' : '#a85a55';
   const pinInfo = p.role ? ROLE_PIN[p.role] : undefined;
@@ -95,6 +141,13 @@ export function CharacterAvatar(props: PortraitInput & { size?: number; label?: 
           <linearGradient id={`${id}o`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={shade(base, 1.08)} /><stop offset="1" stopColor={outfitShadow} /></linearGradient>
           <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={shade(base, 1.0)} /><stop offset="1" stopColor={shade(base, 0.85)} /></linearGradient>
           <linearGradient id={`${id}n`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={s2} /><stop offset="1" stopColor={s1} /></linearGradient>
+          <linearGradient id={`${id}hr`} gradientUnits="userSpaceOnUse" x1="22" y1="8" x2="42" y2="44"><stop offset="0" stopColor={shade(hair, 1.32)} /><stop offset=".45" stopColor={hair} /><stop offset="1" stopColor={shade(hair, 0.66)} /></linearGradient>
+          <radialGradient id={`${id}fv`} cx="46%" cy="38%" r="64%"><stop offset=".55" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor={shade(s2, 0.62)} stopOpacity=".5" /></radialGradient>
+          <linearGradient id={`${id}jw`} x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor={shade(s2, 0.5)} stopOpacity=".34" /></linearGradient>
+          <radialGradient id={`${id}ck`} cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#ff7f86" stopOpacity=".5" /><stop offset="1" stopColor="#ff7f86" stopOpacity="0" /></radialGradient>
+          <radialGradient id={`${id}ir`} cx="40%" cy="35%" r="70%"><stop offset="0" stopColor={shade(EYE[p.eyeColor], 1.7)} /><stop offset="1" stopColor={shade(EYE[p.eyeColor], 0.7)} /></radialGradient>
+          <filter id={`${id}bl`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".9" /></filter>
+          <clipPath id={`${id}fc`}><path d={faceD} /></clipPath>
           <clipPath id={`${id}c`}><circle cx="32" cy="32" r="31" /></clipPath>
           <filter id={`${id}f`} x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.1" floodColor="#1e2a44" floodOpacity=".28" /></filter>
         </defs>
@@ -104,10 +157,16 @@ export function CharacterAvatar(props: PortraitInput & { size?: number; label?: 
           <Outfit p={p} id={id} accent={base} />
           <path d="M26.5 38v7.5Q32 49 37.5 45.5V38Z" fill={`url(#${id}n)`} />
           <path d="M26.5 43.5Q32 47 37.5 43.5V41.5Q32 45 26.5 41.5Z" fill="#000" opacity=".09" />
-          <ellipse cx={32 - W - 0.4} cy="31.5" rx="2.2" ry="3.2" fill={s2} /><ellipse cx={32 + W + 0.4} cy="31.5" rx="2.2" ry="3.2" fill={s2} />
-          <path d={`M${32 - W} 28C${32 - W} 17 ${32 + W} 17 ${32 + W} 28C${32 + W} 38 ${32 + W * 0.55} 44.5 32 44.5C${32 - W * 0.55} 44.5 ${32 - W} 38 ${32 - W} 28Z`} fill={`url(#${id}h)`} />
-          <ellipse cx="25.8" cy="35.8" rx="2.6" ry="1.7" fill="#ff8a8a" opacity={female ? 0.3 : 0.2} /><ellipse cx="38.2" cy="35.8" rx="2.6" ry="1.7" fill="#ff8a8a" opacity={female ? 0.3 : 0.2} />
-          <FrontHair p={p} W={W} fill={hair} hl="#ffffff" />
+          <g fill={s2}><ellipse cx={32 - W + 0.1} cy="31.4" rx="1.9" ry="2.7" /><ellipse cx={32 + W - 0.1} cy="31.4" rx="1.9" ry="2.7" /></g>
+          <g fill={shade(s2, 0.78)} opacity=".55"><ellipse cx={32 - W - 0.1} cy="31.6" rx=".8" ry="1.5" /><ellipse cx={32 + W + 0.1} cy="31.6" rx=".8" ry="1.5" /></g>
+          <path d={faceD} fill={`url(#${id}h)`} />
+          <path d={faceD} fill={`url(#${id}fv)`} /><path d={faceD} fill={`url(#${id}jw)`} />
+          <ellipse cx="29" cy="22.6" rx="6.5" ry="2.8" fill="#fff" opacity=".22" />
+          <ellipse cx="25.4" cy="35.4" rx="3.6" ry="2.5" fill={`url(#${id}ck)`} opacity={female ? 1 : 0.7} /><ellipse cx="38.6" cy="35.4" rx="3.6" ry="2.5" fill={`url(#${id}ck)`} opacity={female ? 1 : 0.7} />
+          <path d={`M${32 - W * 0.55} 41.5Q32 47.6 ${32 + W * 0.55} 41.5`} stroke={shade(s2, 0.6)} strokeWidth="1.4" fill="none" opacity=".16" filter={`url(#${id}bl)`} />
+          {/* Kontaktschatten der Haare auf der Stirn */}
+          <g clipPath={`url(#${id}fc)`} filter={`url(#${id}bl)`}><path d={hp.main} transform="translate(0 1.5)" fill="#2a1a14" opacity=".3" /></g>
+          <FrontHair p={p} W={W} fill={hair} hl="#ffffff" gid={`${id}hr`} />
           {p.beard > 0 && (p.beard === 3
             ? <path d={`M28 ${mouthY - 2.6}Q32 ${mouthY - 4.2} 36 ${mouthY - 2.6}Q32 ${mouthY - 1.4} 28 ${mouthY - 2.6}Z`} fill={shade(hair, 0.85)} />
             : <path d={`M${32 - W + 0.6} 31C${32 - W} 42 ${32 - 5} 46 32 46C${32 + 5} 46 ${32 + W} 42 ${32 + W - 0.6} 31C${32 + W - 3} 38 ${32 + 6} 40.6 32 40.6C${32 - 6} 40.6 ${32 - W + 3} 38 ${32 - W + 0.6} 31Z`} fill={hair} opacity={p.beard === 1 ? 0.4 : 0.95} />)}
@@ -115,7 +174,7 @@ export function CharacterAvatar(props: PortraitInput & { size?: number; label?: 
           <path d={`M23.2 ${eyeY - 4}q3.2 -1.6 6 0M34.8 ${eyeY - 4}q3.2 -1.6 6 0`} stroke={shade(hair, 0.75)} strokeWidth={[1, 1.4, 0.8][p.brows] + (female ? -0.1 : 0.2)} strokeLinecap="round" fill="none" opacity=".9" transform={mood === 'TIRED' ? 'translate(0 .8)' : undefined} />
           {/* Augen */}
           {mood === 'TIRED' ? <g><path d={`M23.4 ${eyeY}q2.8 1.9 5.6 0M35 ${eyeY}q2.8 1.9 5.6 0`} stroke="#2a1f1f" strokeWidth="1.3" fill="none" strokeLinecap="round" /><path d={`M23.6 ${eyeY + 2.6}q2.6 1.2 5 0M35.2 ${eyeY + 2.6}q2.6 1.2 5 0`} stroke="#8d6a86" strokeWidth=".7" fill="none" opacity=".55" /></g> : (
-            <g>{[26.2, 37.8].map((x) => <g key={x}><ellipse cx={x} cy={eyeY} rx="2.9" ry={mood === 'HAPPY' ? 2.4 : 2.7} fill="#fff" /><circle cx={x} cy={eyeY + 0.2} r="1.75" fill={EYE[p.eyeColor]} /><circle cx={x} cy={eyeY + 0.2} r=".8" fill="#111" /><circle cx={x + 0.7} cy={eyeY - 0.6} r=".55" fill="#fff" /></g>)}
+            <g>{[26.2, 37.8].map((x) => <g key={x}><ellipse cx={x} cy={eyeY} rx="2.9" ry={mood === 'HAPPY' ? 2.4 : 2.7} fill="#fff" /><circle cx={x} cy={eyeY + 0.2} r="1.8" fill={`url(#${id}ir)`} /><path d={`M${x - 2.9} ${eyeY - 0.3}Q${x} ${eyeY - 3.6} ${x + 2.9} ${eyeY - 0.3}`} stroke="#3a2a2a" strokeWidth=".8" fill="none" strokeLinecap="round" opacity=".75" /><circle cx={x} cy={eyeY + 0.2} r=".8" fill="#111" /><circle cx={x + 0.7} cy={eyeY - 0.7} r=".6" fill="#fff" /><circle cx={x - 0.6} cy={eyeY + 0.8} r=".28" fill="#fff" opacity=".8" /></g>)}
               {female && <path d={`M23 ${eyeY - 1}q3.2 -2.2 6 .2M35 ${eyeY - .8}q2.8 -2.4 6 -.2`} stroke="#2a1f1f" strokeWidth=".7" fill="none" opacity=".8" />}</g>)}
           {/* Nase */}
           <path d={`M32 ${33}q${[1.4, 2, 1][p.nose]} 3 -.2 4.2`} stroke={shade(s2, 0.82)} strokeWidth=".9" fill="none" strokeLinecap="round" opacity=".7" />
