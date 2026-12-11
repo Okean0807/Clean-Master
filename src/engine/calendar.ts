@@ -17,10 +17,10 @@ import { chemLitersNeeded } from './simulation';
 import { COURSES, trainingOf } from './training';
 import { BOND, pairKey } from './crew';
 
-export type CalKind = 'INCOME' | 'MONTH_END' | 'URGENT' | 'TENDER' | 'INSPECTION' | 'STAFF' | 'SHIFTS' | 'TRAINING' | 'MARKET' | 'UNION' | 'COMMS' | 'ABSENCE' | 'SUB';
+export type CalKind = 'INCOME' | 'MONTH_END' | 'URGENT' | 'TENDER' | 'INSPECTION' | 'STAFF' | 'SHIFTS' | 'TRAINING' | 'MARKET' | 'UNION' | 'COMMS' | 'ABSENCE' | 'SUB' | 'OFFER';
 export type CalTone = 'green' | 'red' | 'amber' | 'sky' | 'violet' | 'slate';
-export interface CalEvent { id: string; day: number; kind: CalKind; icon: string; label: string; amount?: number; tone: CalTone; tab?: TabId }
-export const KIND_LABEL: Record<CalKind, string> = { ABSENCE: 'Urlaub / Krank', SUB: 'Vertretung nötig', INCOME: 'Zahlungseingang', MONTH_END: 'Monatsabschluss', URGENT: 'Frist / dringend', TENDER: 'Ausschreibung', INSPECTION: 'Behörde', STAFF: 'Personal', SHIFTS: 'Einsätze', TRAINING: 'Weiterbildung', MARKET: 'Markt', UNION: 'Gewerkschaft', COMMS: 'Nachricht' };
+export interface CalEvent { id: string; day: number; kind: CalKind; icon: string; label: string; amount?: number; tone: CalTone; tab?: TabId; offerId?: string; contractId?: string }
+export const KIND_LABEL: Record<CalKind, string> = { OFFER: 'Offener Auftrag / Angebot', ABSENCE: 'Urlaub / Krank', SUB: 'Vertretung nötig', INCOME: 'Zahlungseingang', MONTH_END: 'Monatsabschluss', URGENT: 'Frist / dringend', TENDER: 'Ausschreibung', INSPECTION: 'Behörde', STAFF: 'Personal', SHIFTS: 'Einsätze', TRAINING: 'Weiterbildung', MARKET: 'Markt', UNION: 'Gewerkschaft', COMMS: 'Nachricht' };
 
 /** Verträge, die an diesem Tag stattfinden (einmalige nur heute; Partner-Einsätze zählen nicht als eigene Fahrt). */
 export function visitsOn(s: Pick<GameData, 'contracts' | 'day'>, day: number): ActiveContract[] {
@@ -56,9 +56,10 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
   for (const o of s.offers) {
     const d = s.day + o.expiresInDays;
     if (!inR(d)) continue;
-    if (o.isUrgentNotdienst) out.push({ id: `nd_${o.id}`, day: d, kind: 'URGENT', icon: '🚨', label: `Notdienst-Anfrage läuft ab: ${o.clientName}`, tone: 'red', tab: 'offers' });
-    else if (isPublicTender(o)) out.push({ id: `td_${o.id}`, day: d, kind: 'TENDER', icon: '🏛', label: `Ausschreibung endet: ${o.clientName}`, tone: 'violet', tab: 'offers' });
-    else if (o.hotFrom) out.push({ id: `hot_${o.id}`, day: d, kind: 'MARKET', icon: '🔥', label: `Heißer Auftrag verfällt: ${o.clientName} (frei von ${o.hotFrom})`, tone: 'amber', tab: 'offers' });
+    if (o.isUrgentNotdienst) out.push({ offerId: o.id, id: `nd_${o.id}`, day: d, kind: 'URGENT', icon: '🚨', label: `Notdienst-Anfrage läuft ab: ${o.clientName}`, tone: 'red', tab: 'offers' });
+    else if (isPublicTender(o)) out.push({ offerId: o.id, id: `td_${o.id}`, day: d, kind: 'TENDER', icon: '🏛', label: `Ausschreibung endet: ${o.clientName}`, tone: 'violet', tab: 'offers' });
+    else if (o.hotFrom) out.push({ offerId: o.id, id: `hot_${o.id}`, day: d, kind: 'MARKET', icon: '🔥', label: `Heißer Auftrag verfällt: ${o.clientName} (frei von ${o.hotFrom})`, tone: 'amber', tab: 'offers' });
+    else out.push({ id: `of_${o.id}`, offerId: o.id, day: d, kind: 'OFFER', icon: '📥', label: `Angebot: ${o.clientName} (Frist)`, tone: o.expiresInDays <= 2 ? 'amber' : 'sky', tab: 'offers' });
   }
   // v1.7 Markt: freie Fachkräfte, Kurse, Nachrichten mit Frist, Streik, Schichttausch
   for (const a of s.applicants) if (a.fromFirm && inR(a.createdDay + 21)) out.push({ id: `sp_${a.id}`, day: a.createdDay + 21, kind: 'MARKET', icon: '🧑‍🔧', label: `Fachkraft aus ${a.fromFirm} nur noch kurz verfügbar: ${first(a.name)}`, tone: 'sky', tab: 'staff' });

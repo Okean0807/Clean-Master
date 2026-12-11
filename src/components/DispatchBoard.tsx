@@ -1,6 +1,9 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { usePlanUi } from '../store/usePlanUi';
+import { useUiStore } from '../store/useUiStore';
+import { marketRate } from '../data/catalog';
+import { estimateHours } from '../engine/simulation';
 import { notify } from '../store/notify';
 import Dialog from './Dialog';
 import { Badge, Btn, Card, Empty } from './ui';
@@ -18,7 +21,7 @@ export function urgentCount(s: GameData): number { return subNeeds(s).length + o
 
 /** Obere Leiste: Offen / Einplanen, Urlaub eintragen, Vertretungsbedarf. */
 export function DispatchTop() {
-  const t = useT(); const s = useGameStore(); const open = usePlanUi((u) => u.openPlanner); const setLeave = usePlanUi((u) => u.setLeaveOpen); const setSubFor = usePlanUi((u) => u.setSubFor);
+  const t = useT(); const s = useGameStore(); const open = usePlanUi((u) => u.openPlanner); const setLeave = usePlanUi((u) => u.setLeaveOpen); const setSubFor = usePlanUi((u) => u.setSubFor); const openContract = useUiStore((u) => u.openContract);
   const items = openItems(s); const needs = subNeeds(s); const urgent = urgentCount(s);
   const f = s.employees.find((e) => e.employmentType === 'INHABER'); const fl = f && f.leaveUntil !== undefined && f.leaveUntil >= s.day ? f : null;
   return (
@@ -28,7 +31,7 @@ export function DispatchTop() {
       <div className="mb-1 flex items-center justify-between"><div className="label">{t('Offen / Einplanen')}</div><Badge tone={items.length ? 'amber' : 'green'}><span data-testid="open-count">{items.length}</span></Badge></div>
       {items.length === 0 ? <p className="text-xs text-slate-400" data-testid="open-empty">✅ {t('Alle angenommenen Aufträge sind eingeplant.')}</p> : (
         <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" data-testid="open-list">{items.map((x) => (
-          <li key={x.contract.id} className="subcard flex items-center gap-2 p-1.5 text-sm"><div className="min-w-0 flex-1"><div className="truncate font-medium">{x.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{x.contract.offer.clientName} · {isOneOff(x.contract) ? t('Einzelauftrag') : t('Vertrag')} · {x.reasons.map((r) => t(r.replace(/^Tage (\d+)\/(\d+)$/, 'Tage $1/$2'))).join(' · ')}</div></div>
+          <li key={x.contract.id} className="subcard flex items-center gap-2 p-1.5 text-sm"><button type="button" data-testid={`open-info-${x.contract.id}`} onClick={() => openContract(x.contract.id)} className="min-w-0 flex-1 cursor-pointer text-left hover:underline" aria-label={t('Auftragsdetails & Angebot')}><div className="truncate font-medium">{x.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{x.contract.offer.clientName} · {isOneOff(x.contract) ? t('Einzelauftrag') : t('Vertrag')} · {x.reasons.map((r) => t(r.replace(/^Tage (\d+)\/(\d+)$/, 'Tage $1/$2'))).join(' · ')}</div></button>
             <Btn size="sm" data-testid={`open-plan-${x.contract.id}`} onClick={() => open({ contractId: x.contract.id })}>{t('Einplanen')}</Btn></li>))}</ul>)}
       {needs.length > 0 && <div className="mt-2" data-testid="sub-list"><div className="label mb-1">⚠️ {t('Vertretung nötig')}</div><ul className="space-y-1">{needs.slice(0, 6).map((n) => (
         <li key={`${n.contract.id}_${n.day}`} className="flex items-center gap-2 rounded-lg border border-rose-800 bg-rose-950/40 p-1.5 text-xs"><span className="min-w-0 flex-1 truncate">{fmtShort(n.day)} · {n.contract.offer.title} · {first(n.emp.name)}: {t(n.why)}</span><Btn size="sm" tone="warn" data-testid={`sub-assign-${n.contract.id}-${n.day}`} onClick={() => setSubFor({ contractId: n.contract.id, day: n.day })}>{t('Vertretung zuweisen')}</Btn></li>))}</ul></div>}
@@ -114,5 +117,21 @@ export function LeaveDialog() {
         <div className="flex gap-2"><Btn className="flex-1" onClick={save} data-testid="fl-save">{t('Urlaub speichern')}</Btn>{isF && founder?.leaveUntil !== undefined && (founder.leaveFrom ?? 0) > s.day && <Btn tone="ghost" onClick={() => { const r = s.cancelFounderLeave(); notify(r.message, r.ok); }}>{t('Stornieren')}</Btn>}</div>
       </div>
     </Dialog>
+  );
+}
+
+/** v1.41.2: alle verfügbaren Angebote (nach Frist sortiert), jedes ein Button → Details & Angebot. */
+export function OpenOffersPanel() {
+  const t = useT(); const s = useGameStore(); const openOffer = useUiStore((u) => u.openOffer);
+  const list = [...s.offers].sort((a, b) => a.expiresInDays - b.expiresInDays);
+  return (
+    <Card title={<>📥 {t('Verfügbare Angebote')}</>} subtitle={t('Tippe einen Auftrag für Details und um ein Angebot abzugeben.')} right={<Badge tone={list.length ? 'sky' : 'slate'}><span data-testid="offers-count">{list.length}</span></Badge>}>
+      {list.length === 0 ? <p className="text-xs text-slate-400" data-testid="offers-empty">{t('Keine offenen Anfragen.')}</p> : (
+        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" data-testid="offers-list">{list.slice(0, 12).map((o) => {
+          const d = s.setup?.districts.find((x) => x.id === o.districtId); const est = estimateHours(o, undefined, undefined) * marketRate(o, d);
+          return (<li key={o.id}><button type="button" data-testid={`offer-open-${o.id}`} onClick={() => openOffer(o.id)} className="subcard flex min-h-[48px] w-full cursor-pointer items-center gap-2 p-2 text-left text-sm hover:ring-1 hover:ring-sky-400 active:bg-slate-800">
+            <div className="min-w-0 flex-1"><div className="truncate font-medium">{o.isUrgentNotdienst ? '🚨 ' : ''}{o.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{o.clientName} · {o.areaM2} m² · ≈ {Math.round(est)} € · ⏳ {o.expiresInDays} {t('Tage')}</div></div><span aria-hidden className="text-slate-400">›</span></button></li>);
+        })}</ul>)}
+    </Card>
   );
 }

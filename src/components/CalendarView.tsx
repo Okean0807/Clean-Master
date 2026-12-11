@@ -9,6 +9,8 @@ import Hint from './Hint';
 import { RoomScene } from './Visuals';
 import { DispatchTop, WeekSlots, SlotPicker, SubSheet, LeaveDialog } from './DispatchBoard';
 import EinsatzPlaner from './EinsatzPlaner';
+import OfferDetailModal from './OfferDetailModal';
+import { OpenOffersPanel } from './DispatchBoard';
 
 const TONE: Record<CalTone, string> = { green: 'bg-emerald-900/60 text-emerald-200', red: 'bg-rose-900/60 text-rose-200', amber: 'bg-amber-900/60 text-amber-200', sky: 'bg-sky-900/60 text-sky-200', violet: 'bg-violet-900/60 text-violet-200', slate: 'bg-slate-800 text-slate-300' };
 const RISK_RING = { HOCH: 'ring-2 ring-rose-500', WARN: 'ring-2 ring-amber-500', INFO: '' } as const;
@@ -24,7 +26,7 @@ function Cell({ day, events, today, selected, risk, onPick }: { day: number; eve
 }
 
 export default function CalendarView() {
-  const s = useGameStore(); const setTab = useUiStore((u) => u.setTab);
+  const s = useGameStore(); const setTab = useUiStore((u) => u.setTab); const openOffer = useUiStore((u) => u.openOffer); const openContract = useUiStore((u) => u.openContract);
   const [mode, setMode] = useState<'week' | 'month' | 'year'>('week');
   const t0 = dateOf(s.day); const [ym, setYm] = useState({ y: t0.y, m: t0.m });
   const [offset, setOffset] = useState(0); // Wochen bzw. Monate relativ zu heute
@@ -41,12 +43,13 @@ export default function CalendarView() {
   const cells = mode === 'month' ? monthGrid(ym.y, ym.m) : [];
   const risks = useGameMemo(s, () => { const m = new Map<number, ReturnType<typeof worstRisk>>(); for (let d = Math.max(s.day, start); d <= end; d++) m.set(d, worstRisk(dayCard(s, d).risks)); return m; }, [start, end]); // v1.30: nicht je Render und Zelle neu
   const go = (d: number) => { if (d >= 0) setOffset(d); };
-  const legend = (['INCOME', 'MONTH_END', 'URGENT', 'TENDER', 'INSPECTION', 'STAFF', 'SHIFTS', 'ABSENCE', 'SUB'] as const);
-  const sample: Record<string, string> = { INCOME: '💶', MONTH_END: '📕', URGENT: '⚖️', TENDER: '🏛', INSPECTION: '🔍', STAFF: '👪', SHIFTS: '🧹', ABSENCE: '🌴', SUB: '⚠️' };
+  const legend = (['INCOME', 'MONTH_END', 'URGENT', 'TENDER', 'INSPECTION', 'STAFF', 'SHIFTS', 'ABSENCE', 'SUB', 'OFFER'] as const);
+  const sample: Record<string, string> = { INCOME: '💶', MONTH_END: '📕', URGENT: '⚖️', TENDER: '🏛', INSPECTION: '🔍', STAFF: '👪', SHIFTS: '🧹', ABSENCE: '🌴', SUB: '⚠️', OFFER: '📥' };
   return (
     <div className="space-y-3">
       <PageHeader title="Kalender">Einsatzplan & Disposition: Aufträge einplanen, Personal, Inventar, Urlaub und Vertretung – alles hier. Tippe einen Tag für die Tageskarte.</PageHeader>
       <DispatchTop />
+      <OpenOffersPanel />
       <Card title={<>📆 {mode === 'week' ? 'Woche' : mode === 'month' ? monthLabel(ym.y, ym.m) : `Jahr ${ym.y}`}<Hint title="Kalender" text="Echter Kalender (Start Januar 2026): echte Monatslängen, Wochentage und Feiertage. Farbige Symbole zeigen, was an dem Tag passiert. Ein roter oder gelber Rahmen heißt: dort droht ein Problem." /></>}
         right={<div className="flex flex-wrap gap-1.5">
           <Btn size="sm" tone="ghost" disabled={mode === 'week' && start <= 0} onClick={() => (mode === 'week' ? go(offset - 1) : mode === 'month' ? stepMonth(-1) : stepYear(-1))} aria-label="Zurück" data-testid="cal-prev">◀</Btn>
@@ -81,7 +84,7 @@ export default function CalendarView() {
         </div>
         {!card.past && card.visits.length > 0 && (
           <div className="mt-2"><div className="label">Objekte &amp; Personal</div>
-            <ul className="space-y-1.5">{card.visits.map((v) => <li key={v.contract.id} className="subcard flex items-center gap-2 p-1.5 text-sm"><RoomScene type={v.contract.offer.serviceType} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{v.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{v.shiftLabel} · 👷 {v.empName}</div></div></li>)}</ul>
+            <ul className="space-y-1.5">{card.visits.map((v) => <li key={v.contract.id} role="button" tabIndex={0} data-testid={`visit-${v.contract.id}`} onClick={() => openContract(v.contract.id)} onKeyDown={(e) => e.key === 'Enter' && openContract(v.contract.id)} className="subcard flex cursor-pointer items-center gap-2 p-1.5 text-sm hover:ring-1 hover:ring-sky-400 active:bg-slate-800"><RoomScene type={v.contract.offer.serviceType} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{v.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{v.shiftLabel} · 👷 {v.empName}</div></div></li>)}</ul>
           </div>
         )}
         {!card.past && card.visits.length === 0 && <div className="mt-2"><Empty icon="🛋">Keine Einsätze an diesem Tag.</Empty></div>}
@@ -92,12 +95,12 @@ export default function CalendarView() {
         )}
         {card.events.filter((e) => e.kind !== 'SHIFTS' && e.kind !== 'STAFF').length > 0 && (
           <div className="mt-2"><div className="label">Ereignisse</div>
-            <ul className="space-y-1">{card.events.filter((e) => e.kind !== 'SHIFTS' && e.kind !== 'STAFF').map((e) => <li key={e.id} className="flex items-center justify-between gap-2 text-sm"><span className={`rounded px-1.5 py-0.5 ${TONE[e.tone]}`}>{e.icon} {e.label}</span>{e.amount !== undefined && <b className={e.amount >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{e.amount >= 0 ? '+' : ''}{eur(e.amount)}</b>}</li>)}</ul>
+            <ul className="space-y-1">{card.events.filter((e) => e.kind !== 'SHIFTS' && e.kind !== 'STAFF').map((e) => <li key={e.id} className="flex items-center justify-between gap-2 text-sm">{e.offerId ? <button type="button" data-testid={`cal-offer-${e.offerId}`} onClick={() => openOffer(e.offerId!)} className={`flex min-h-[36px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1 text-left hover:ring-1 hover:ring-sky-400 active:brightness-125 ${TONE[e.tone]}`}><span className="min-w-0 break-words">{e.icon} {e.label}</span><span aria-hidden>›</span></button> : <span className={`rounded px-1.5 py-0.5 ${TONE[e.tone]}`}>{e.icon} {e.label}</span>}{e.amount !== undefined && <b className={e.amount >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{e.amount >= 0 ? '+' : ''}{eur(e.amount)}</b>}</li>)}</ul>
           </div>
         )}
         {card.past && card.income === 0 && card.expense === 0 && <Empty icon="📜">Für diesen Tag gibt es keine Buchungen im Journal.</Empty>}
       </Card>
-      <EinsatzPlaner /><SlotPicker /><SubSheet /><LeaveDialog />
+      <EinsatzPlaner /><OfferDetailModal /><SlotPicker /><SubSheet /><LeaveDialog />
     </div>
   );
 }

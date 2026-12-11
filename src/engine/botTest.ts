@@ -3143,4 +3143,19 @@ console.log('4) Ökonomie über mehrere Seeds');
   ok('v1.41.1: legalConfig vollständig, § 5 DDG, DSGVO-Pflichtangaben');
 }
 
+// ---------- 4r: v1.41.2 Kalender: Angebote klickbar ----------
+{
+  console.log('\n[4r] v1.41.2 Angebote im Kalender');
+  const { calendarEvents, KIND_LABEL } = await import('./calendar');
+  const s = freshState(); assert(s.offers.length > 0, 'Startangebote vorhanden');
+  const ev = calendarEvents(s, s.day, s.day + 30).filter((e) => e.offerId);
+  for (const o of s.offers) assert(ev.some((e) => e.offerId === o.id), `Angebot ${o.id} erscheint im Kalender mit offerId`);
+  assert(ev.every((e) => s.offers.some((o) => o.id === e.offerId)), 'offerId verweist auf echtes Angebot');
+  assert(ev.some((e) => e.kind === 'OFFER') || s.offers.every((o) => o.isUrgentNotdienst || o.hotFrom || isPublicTender(o)), 'OFFER-Ereignisse für reguläre Angebote');
+  assert(!!KIND_LABEL.OFFER, 'KIND_LABEL OFFER');
+  const modName: string = 'node:fs'; const fs: any = await import(modName); const src = fs.readFileSync('src/components/OfferDetailModal.tsx', 'utf8');
+  assert(src.includes('Auftragsdetails & Angebot') && src.includes('Im Kalender einplanen') && src.includes('Im Angebote-Tab öffnen'), 'Modal-Texte');
+  ok('v1.41.2: jedes Angebot als klickbares Kalender-Ereignis (offerId), Modal vorhanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -390,6 +390,13 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Inhalt:** Impressum nach § 5 DDG (nicht TMG), § 18 Abs. 2 MStV, Beta-Hinweis; Datenschutz: Vercel-Hosting/Logfiles (Art. 6 Abs. 1 lit. f), EU-US DPF/SCC, localStorage, optionaler Hall-of-Fame-Endpunkt (nur bei eigener Eingabe), keine Cookies/Tracker/externen Schriften → kein Banner (§ 25 TDDDG), Betroffenenrechte; Hinweis: Spielmodelle ≠ Beratung, fiktive Namen, Haftung. Texte sind eine Vorlage, **keine Rechtsberatung**.
 - Geprüft: keine externen Fonts/CDNs/Tracker im Code/`index.html`; Playwright: keine Requests außer localhost. Test-Sektion 4q. Keine Änderung an Ökonomie/Spielstand.
 
+## v1.41.2 — Kalender: Angebote klickbar, „Auftragsdetails & Angebot“ (ClMa_053, nur UI)
+- **Befund:** reguläre offene Angebote kamen im Kalender gar nicht vor; Notdienst/Ausschreibung/Heiß-Fristen waren reine Beschriftungen ohne Angebots-ID, die Tageskarten-Ereignisse nicht klickbar.
+- **Engine (`calendar.ts`):** `CalEvent.offerId`, neue `CalKind` `OFFER` (📥 „Angebot: <Kunde> (Frist)“) für jedes übrige Angebot; `nd_/td_/hot_` tragen `offerId`.
+- **UI:** `OfferDetailModal` („Auftragsdetails & Angebot“, `useUiStore.offerDetail/openOffer/openContract`): Kunde, Segment, Stadtteil, Auftragsart, m², Oberfläche, Rhythmus/Slot, Frist, Zahlungsziel, RKI/Öko/dB-Icons, Zertifikate, `ReqList` (Pflicht/Empfohlen, „Im Einkauf besorgen“), Mitarbeiter + Stundensatz, Umsatz/Marge/Zuschlag-Chance, **Angebot direkt abgeben** (`submitBid`; öffentliche Ausschreibung → `startTender`; Konzern-Sub zum Festpreis), „Im Angebote-Tab öffnen“ (`focusOffer`: Karte klappt auf, scrollt, Rahmen), nach Zuschlag „📅 Im Kalender einplanen“ (Einsatz-Planer). Snapshot hält das Fenster offen, auch wenn das Angebot nach der Abgabe aus `offers` verschwindet. Vertragsmodus (`contract-detail`): Zusammenfassung angenommener Aufträge (Kunde, Stadtteil, Art, m², Satz, Tage, Person) + „Im Kalender einplanen“.
+- **Kalender:** Panel „📥 Verfügbare Angebote“ (`OpenOffersPanel`, nach Frist, `offer-open-<id>`); Tageskarte: Angebots-Ereignisse als Buttons (`cal-offer-<id>`, Chevron/Hover), Einsatz-Einträge (`visit-<id>`) und „Offen / Einplanen“-Titel (`open-info-<id>`) öffnen die Auftragszusammenfassung. Legende um OFFER ergänzt.
+- DE/EN/RU-Einträge. Test-Sektion 4r in botTest.ts; Playwright `v145_e2e.cjs` (390×844/1400×1000). Keine Ökonomie-/Spielstandänderung.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

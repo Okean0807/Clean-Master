@@ -2,7 +2,8 @@ import { tr } from '../i18n';
 import { confirmThen } from './ConfirmModal';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useUiStore } from '../store/useUiStore';
 import { SearchBar, SiteChips } from './Dynamics';
 import { marginPlain } from '../engine/plain';
 import type { ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
@@ -40,6 +41,7 @@ function OfferRow({ offer }: { offer: JobOffer }) {
   const s = useGameStore();
   const district = s.setup!.districts.find((d) => d.id === offer.districtId)!;
   const market = marketRate(offer, district);
+  const focus = useUiStore((u) => u.focusOffer); const setFocus = useUiStore((u) => u.setFocusOffer); const rowRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [empId, setEmp] = useState('');
   const [pkg, setPkg] = useState<PricingPackageId>(offer.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS');
@@ -80,8 +82,9 @@ function OfferRow({ offer }: { offer: JobOffer }) {
   const timeTight = realHours !== null && realHours > budgetH + 1e-9;
   const wd = [0, 2, 4, 1, 3, 5].slice(0, offer.frequencyPerWeek).sort().map((d) => WEEKDAY_NAMES[d]).join(' ');
 
+  useEffect(() => { if (focus === offer.id) { setOpen(true); rowRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); const id = window.setTimeout(() => setFocus(null), 4000); return () => window.clearTimeout(id); } }, [focus, offer.id, setFocus]);
   return (
-    <div className="subcard p-3 text-sm">
+    <div ref={rowRef} id={`offer-${offer.id}`} data-testid={`offer-row-${offer.id}`} className={`subcard p-3 text-sm ${focus === offer.id ? 'ring-2 ring-sky-400' : ''}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <RoomScene type={offer.serviceType} size={64} />
         <div className="min-w-0 flex-1">
