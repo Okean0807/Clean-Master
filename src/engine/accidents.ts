@@ -38,7 +38,7 @@ export function accidentWeights(s: GameData, c: ActiveContract, w: Employee): { 
   const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
   return [
     { kind: 'RUTSCH', w: heavy * 1 * (bad(s) ? 1.5 : 1) * exh * (c.offer.pollution === 'STARK' ? 1.3 : 1) },
-    { kind: 'LEITER', w: (glass ? 1.2 * (gearUnits(s.gear, 'LADDER') <= 0 && psaga === 1 ? 2 : 1) : 0.1) * psaga },
+    { kind: 'LEITER', w: (c.plan && c.plan.extra !== 'NONE' ? 0.5 : 1) * (glass ? 1.2 * (gearUnits(s.gear, 'LADDER') <= 0 && psaga === 1 ? 2 : 1) : 0.1) * psaga },
     { kind: 'CHEMIE', w: heavy * 0.8 * (gearUnits(s.gear, 'PSA') <= 0 && heavy === 1 ? 2.5 : 1) * (w.stats.chemieKompetenz < 50 ? 1.6 : 1) },
     { kind: 'RUECKEN', w: heavy * 0.8 * (m && m.weightKg > 20 ? 1.6 : 1) * (w.exhaustion > 60 ? 1.8 : 1) },
     { kind: 'WEG', w: 0.7 * (bad(s) ? 1.8 : 1) },

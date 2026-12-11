@@ -20,7 +20,7 @@ export const COUNTER_CHANCE = { base: 0.28, overpriced: 0.2, cheapFactor: 0.25, 
 export const KIND_LABEL: Record<CounterKind, string> = { PRICE: 'Preisnachlass', DEEP_CLEAN: 'Gratis-Grundreinigung', QUALITY_CHECK: 'Gratis-Qualitätskontrolle' };
 
 export interface CounterAssignment {
-  pricingPackage: PricingPackageId; brandId: ChemicalBrandId; phGroup: PhGroup; employeeId: string; machineId: string | null; scheduledDays: number[]; partnerId?: string;
+  pricingPackage: PricingPackageId; brandId: ChemicalBrandId; phGroup: PhGroup; employeeId: string; machineId: string | null; scheduledDays: number[]; partnerId?: string; plan?: import('../types/game').BidPlan;
 }
 export interface CounterOffer {
   id: string;
@@ -116,7 +116,7 @@ export interface CounterResolution { state: GameData; signed: boolean; message: 
 export function resolveCounter(s: GameData, id: string, choice: CounterChoice, r: Rng): CounterResolution | { error: string } {
   const co = (s.counters ?? []).find((x) => x.id === id);
   if (!co) return { error: 'Gegenangebot abgelaufen.' };
-  const err = validateAssignment(s, co.offer, { ...co.assignment, scheduledDays: co.assignment.scheduledDays });
+  const err = validateAssignment(s, co.offer, { ...co.assignment, scheduledDays: co.assignment.scheduledDays, unassigned: !!co.assignment.plan });
   const without = (st: GameData) => { st.counters = (st.counters ?? []).filter((x) => x.id !== id); return st; };
   const lose = (why: string): CounterResolution => {
     const n = without(cloneData(s));

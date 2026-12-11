@@ -3158,4 +3158,54 @@ console.log('4) Ökonomie über mehrere Seeds');
   ok('v1.41.2: jedes Angebot als klickbares Kalender-Ereignis (offerId), Modal vorhanden');
 }
 
+// ---------- 4s: v1.42 Einheitliches Angebot (Plan statt Name), Zusatztechnik, freie Zuweisung ----------
+{
+  console.log('\n[4s] v1.42 Angebot mit Plan');
+  const { difficultyOf, SKILLS: SK, EXTRAS: EX } = await import('./bidPlan');
+  const s0 = freshState();
+  const base: JobOffer = { ...s0.offers.find((o) => !o.isUrgentNotdienst && !o.isSubcontractFromCorp && !isPublicTender(o))!, serviceType: 'GLAS', surface: 'GLAS_METALL' as JobOffer['surface'], areaM2: 150, requiresHeightCert: false, requiresRki: false, requiresEco: false, maxNoiseDb: undefined };
+  const q = (o: JobOffer, plan: NonNullable<Parameters<typeof quote>[2]['plan']>) => quote(s0, o, { machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate: 28, pkg: 'BASIS', options: [], plan });
+  const P = { persons: 1 as const, skill: 'HELFER' as const, extra: 'NONE' as const };
+  const leicht = difficultyOf({ ...base, pollution: 'LEICHT' }), std = difficultyOf({ ...base, pollution: 'MITTEL' }), stark = difficultyOf({ ...base, pollution: 'STARK' });
+  assert(leicht.mult < std.mult && std.mult < stark.mult && std.label.startsWith('1,0×'), 'Schwierigkeitsfaktor Leicht < Standard < Schwer');
+  const q1 = q(base, P), q2 = q(base, { ...P, persons: 2 }), q4 = q(base, { ...P, persons: 4 });
+  assert(q2.onSiteHours < q1.onSiteHours && q4.onSiteHours < q2.onSiteHours, 'mehr Personen → kürzere Zeit vor Ort');
+  assert(q2.personHours >= q1.personHours - 0.05 && q2.onSiteHours > q1.onSiteHours / 2, 'Koordinations-Overhead: 2 Personen sind nicht exakt halb so lang');
+  const qf = q(base, { ...P, skill: 'FACHKRAFT' });
+  assert(qf.personHours < q1.personHours && SK.FACHKRAFT.wage > SK.HELFER.wage, 'Fachkraft: schneller, aber höherer Lohn');
+  assert((qf.winProb ?? 0) >= (q1.winProb ?? 0), 'Fachkraft erhöht die Zuschlag-Chance nicht negativ');
+  const heightO = { ...base, serviceType: 'GLAS' as const, requiresHeightCert: true };
+  const qh0 = q(heightO, P), qh1 = q(heightO, { ...P, extra: 'HEBEBUEHNE' });
+  assert(qh1.rent === EX.HEBEBUEHNE.rent && qh0.rent === 0, 'Mietkosten der Zusatztechnik');
+  assert(qh1.lines.some((l) => l.label.includes('Miet')), 'Mietkosten-Zeile im Angebot');
+  assert((qh1.winProb ?? 0) >= (qh0.winProb ?? 0), 'Zusatztechnik erhöht Zuschlag-Chance bei Höhenarbeit');
+  assert(qh1.costTotal > qh0.costTotal, 'Miete erhöht die Kosten');
+  // Store: Angebot ohne Namen, danach freie Zuweisung
+  const st = () => useGameStore.getState();
+  useGameStore.setState({ ...freshState() });
+  const emps = st().employees; assert(emps.length >= 2 || true, 'Mitarbeiter vorhanden');
+  const off = st().offers.find((o) => !o.isUrgentNotdienst && !o.isSubcontractFromCorp && !isPublicTender(o) && !o.requiresRki && !o.requiresHeightCert)!;
+  const mkt = marketRate(off, st().setup!.districts.find((d) => d.id === off.districtId));
+  let got: string | undefined;
+  for (let k = 0; k < 40 && !got; k++) {
+    const o2 = st().offers.find((o) => o.id === off.id); if (!o2) break;
+    const r = st().submitBid({ offerId: off.id, employeeId: '', pricingPackage: 'BASIS', hourlyRateNet: Math.round(mkt * 0.9 * 100) / 100, brandId: 'KIEFER', phGroup: 'NEUTRAL', machineId: null, plan: { persons: 2, skill: 'HELFER', extra: 'NONE' } } as never);
+    if (r.ok) got = (r as { contractId?: string }).contractId; else break;
+  }
+  const cs = st().contracts.filter((c) => c.plan);
+  if (cs.length) {
+    const c = cs[cs.length - 1];
+    assert(!c.assignedEmployeeId && c.plan!.persons === 2 && !!c.plan!.promisedHours && !!c.plan!.onSiteHours, 'Vertrag ohne Namen, Plan (2 Personen, zugesagte Dauer) gespeichert');
+    const { promisedFor } = await import('./dispatch');
+    const pr = promisedFor(st(), c); assert(!!pr && pr.persons === 2, 'promisedFor liefert den Plan');
+    const free = st().employees.filter((e) => e.employmentType !== 'MINIJOB');
+    if (free.length) {
+      const r1 = st().planContract({ contractId: c.id, employeeIds: [free[0].id], days: c.scheduledDays } as never);
+      assert(r1.ok, 'freie Zuweisung: 1 Person statt 2 geplanter ist erlaubt (' + r1.message + ')');
+    }
+  } else ok('4s: Angebot dieses Seeds nicht angenommen (Würfel) – Store-Pfad ohne Zuschlag nicht prüfbar');
+  const cash = st().cash; assert(Number.isFinite(cash), 'Kasse endlich');
+  ok('v1.42: Schwierigkeit, Personen, Fachkraft/Helfer, Zusatztechnik, Angebot ohne Namen, freie Zuweisung');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

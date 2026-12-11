@@ -1,3 +1,4 @@
+import { SKILLS, EXTRAS } from '../engine/bidPlan';
 import { useUiStore } from '../store/useUiStore';
 import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
@@ -8,7 +9,7 @@ import { Badge, Bar, Btn } from './ui';
 import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
 import { useT } from '../i18n';
-import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, absenceOn, candidatesFor, equipmentFor, estimateFor, isOneOff, ONEOFF_HORIZON } from '../engine/dispatch';
+import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, absenceOn, candidatesFor, equipmentFor, estimateFor, promisedFor, isOneOff, ONEOFF_HORIZON } from '../engine/dispatch';
 import { fmtShort } from '../engine/realCalendar';
 import type { ShiftType } from '../types/game';
 
@@ -35,6 +36,7 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
   const lead = s.employees.find((e) => e.id === sel[0]);
   const hrs = estimateFor(s, c, lead, Math.max(1, sel.length));
   const eq = equipmentFor(s, c);
+  const pr = promisedFor(s, c); const actPH = hrs * Math.max(1, sel.length);
   const dateOptions = Array.from({ length: (urgent ? 2 : ONEOFF_HORIZON + 1) }, (_, i) => s.day + i);
   const save = () => { const r = s.planContract({ contractId: cid, slot, days: one ? undefined : days, plannedDay: one ? date : undefined, employeeIds: sel }); notify(r.message, r.ok); if (r.ok) onClose(); };
   const complete = one || days.length === c.offer.frequencyPerWeek;
@@ -58,6 +60,10 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
         </section>
 
         <section className="subcard p-2.5"><div className="mb-1 flex items-center justify-between"><div className="label">{t('Personal')} <span className="font-normal text-slate-500">({t('erste Auswahl = ausführend')})</span></div><Badge tone="sky"><span data-testid="pl-hours">{t('ca. {h} h', { h: hrs.toFixed(1) })}{sel.length >= 2 ? ` · ${sel.length} ${t('Personen')}` : ''}</span></Badge></div>
+          {pr && c.plan && <div className={`mb-2 rounded-lg border p-2 text-xs ${!sel.length ? 'border-slate-700' : hrs <= pr.onSite * 1.03 ? 'border-emerald-800 bg-emerald-950/30' : 'border-rose-800 bg-rose-950/30'}`} data-testid="pl-promise">
+            <div className="font-semibold">⏱ {t('Zugesagt im Angebot')}: {pr.personHours.toFixed(1)} {t('Std.')} · {c.plan.persons} {t('Pers.')} → {pr.onSite.toFixed(2)} {t('Std. vor Ort')} <span className="font-normal text-slate-400">({t(SKILLS[c.plan.skill].label)}{c.plan.extra !== 'NONE' ? ` · ${t(EXTRAS[c.plan.extra].label)}` : ''})</span></div>
+            {sel.length > 0 ? <div className="mt-0.5" data-testid="pl-promise-cmp">{t('Deine Besetzung')}: {sel.length} {t('Pers.')} → {hrs.toFixed(2)} {t('Std. vor Ort')} · {actPH.toFixed(1)} {t('Lohnstunden')} {hrs <= pr.onSite * 1.03 ? `✅ ${t('schafft die Zusage')}${actPH < pr.personHours - 0.05 ? ` – ${t('spart')} ${(pr.personHours - actPH).toFixed(1)} ${t('Lohnstunden')}` : ''}` : `⚠ ${t('Verzugs- und Beschwerderisiko')}: +${(hrs - pr.onSite).toFixed(2)} ${t('Std.')}`}</div> : <div className="mt-0.5 text-slate-400">{t('Wähle Personal – du entscheidest, ob mehr oder weniger Leute kommen als kalkuliert.')}</div>}
+          </div>}
           <ul className="space-y-1.5">{cands.map((x) => { const on = sel.includes(x.emp.id); const idx = sel.indexOf(x.emp.id); const fresh = Math.round(100 - x.emp.exhaustion); return (
             <li key={x.emp.id}><button type="button" aria-pressed={on} data-testid={`pl-emp-${x.emp.id}`} onClick={() => toggleEmp(x.emp.id, x.err)} className={`flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-sm ring-1 ${on ? 'bg-sky-900/60 ring-sky-400' : x.err ? 'bg-slate-900 opacity-70 ring-slate-800' : 'bg-slate-800 ring-slate-700'}`}>
               <Avatar name={x.emp.name} gender={x.emp.gender} age={x.emp.age} seed={x.emp.id} exhaustion={x.emp.exhaustion} morale={x.emp.morale} size={34} personRole={x.isFounder ? 'OWNER' : undefined} />

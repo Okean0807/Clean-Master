@@ -95,6 +95,7 @@ export interface BidInput {
   qualityBonus?: boolean;
   freeDeepClean?: boolean;
   options?: string[]; // v1.8: Leistungsoptionen der Angebots-Checkliste
+  plan?: import('../types/game').BidPlan; // v1.42: Kalkulation ohne Mitarbeiter-Namen
 }
 export type ActionResult = { ok: boolean; message: string };
 const ok = (message: string): ActionResult => ({ ok: true, message });
@@ -365,7 +366,7 @@ export const useGameStore = create<GameStore>()(
         const pkg = PRICING_PACKAGES[b.pricingPackage];
         const days = offer.frequencyPerWeek === 0 ? [] : defaultScheduleDays(offer.frequencyPerWeek);
         const ph = b.phGroup ?? recommendedPh(offer.surface);
-        const err = validateAssignment(s, offer, { employeeId: b.employeeId, machineId: b.machineId ?? null, partnerId: b.partnerId, brandId: b.brandId, pricingPackage: b.pricingPackage, scheduledDays: days });
+        const err = validateAssignment(s, offer, { employeeId: b.employeeId, machineId: b.machineId ?? null, partnerId: b.partnerId, brandId: b.brandId, pricingPackage: b.pricingPackage, scheduledDays: days, unassigned: !!b.plan && !b.employeeId });
         if (err) return fail(err);
 
         const district = s.setup.districts.find((d) => d.id === offer.districtId);
@@ -376,14 +377,14 @@ export const useGameStore = create<GameStore>()(
         const partner = b.partnerId ? liveCompetitor(s, b.partnerId) : undefined;
         const partnerNet = partner ? 1 - firmSubCut(s, partner.id) / 100 : 1;
         if (partner && rate * partnerNet < market * 0.4) return fail('Nach Partner-Abzug bleibt kaum Marge.');
-        const q = quoteOffer(s, offer0, { empId: b.employeeId, partnerId: b.partnerId, machineId: b.machineId ?? null, brandId: b.brandId, ph, rate: b.hourlyRateNet, pkg: b.pricingPackage, options: (b.options ?? []) as never });
+        const q = quoteOffer(s, offer0, { empId: b.employeeId, partnerId: b.partnerId, machineId: b.machineId ?? null, brandId: b.brandId, ph, rate: b.hourlyRateNet, pkg: b.pricingPackage, options: (b.options ?? []) as never, plan: b.plan });
         const p = q.winProb ?? quickBidWinProbability(s, offer, rate, partner);
         const remaining = s.offers.filter((o) => o.id !== offer.id);
         if (!chance(Math.random, p)) {
           set({ offers: remaining, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
           return fail(`Absage: ${offer.clientName} hat ein günstigeres/besseres Angebot erhalten.`);
         }
-        const assignment = { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId };
+        const assignment = { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, plan: b.plan && q ? { ...b.plan, promisedHours: q.personHours, onSiteHours: q.onSiteHours } : undefined };
         // v1.4: Kunde kann nachverhandeln (Gegenangebot) – Entscheidung im Aufträge-Tab
         const counter = maybeCounter(s, offer, assignment, rate, market, Math.random);
         if (counter) {
@@ -407,7 +408,7 @@ export const useGameStore = create<GameStore>()(
         const offer = withOptions(offer0, b.options);
         if (s.tender) return fail('Es läuft bereits eine Ausschreibung.');
         const days = offer.frequencyPerWeek === 0 ? [] : defaultScheduleDays(offer.frequencyPerWeek);
-        const res = startTender(s, offer, { pricingPackage: b.pricingPackage, hourlyRateNet: b.hourlyRateNet, brandId: b.brandId, phGroup: b.phGroup ?? recommendedPh(offer.surface), employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, qualityBonus: !!b.qualityBonus, freeDeepClean: !!b.freeDeepClean, partnerId: b.partnerId }, Math.random);
+        const res = startTender(s, offer, { pricingPackage: b.pricingPackage, hourlyRateNet: b.hourlyRateNet, brandId: b.brandId, phGroup: b.phGroup ?? recommendedPh(offer.surface), employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, qualityBonus: !!b.qualityBonus, freeDeepClean: !!b.freeDeepClean, partnerId: b.partnerId , plan: b.plan}, Math.random);
         if ('error' in res) return fail(res.error);
         set({ tender: res.session });
         return ok('Ausschreibung eröffnet – Runde 1.');

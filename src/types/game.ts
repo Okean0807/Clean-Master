@@ -59,6 +59,8 @@ export type SurfaceType =
   | 'TEXTIL_POLSTER'
   | 'INDUSTRIEBETON';
 
+/** v1.42: Soll-Besetzung der Kalkulation (ohne Namen). */
+export interface BidPlan { persons: 1 | 2 | 3 | 4; skill: 'HELFER' | 'FACHKRAFT'; extra: 'NONE' | 'ROLLGERUEST' | 'HEBEBUEHNE'; promisedHours?: number; onSiteHours?: number }
 export type PollutionLevel = 'LEICHT' | 'MITTEL' | 'STARK';
 
 export type ChemicalBrandId =
@@ -382,6 +384,7 @@ export interface ActiveContract {
   selectedBrand: ChemicalBrandId;
   selectedPh: PhGroup;
   assignedMachineId: string | null;
+  /** v1.42: Kalkulationsvorgabe aus dem Angebot (Orientierung für die Disposition). */ plan?: BidPlan;
   assignedEmployeeId: string;
   /** v1.32: ganze Crew zugewiesen (Ausführende/r = assignedEmployeeId, Crew-Wirkung über Eingespieltheit) */ crewId?: string;
   scheduledDays: number[];
@@ -552,6 +555,7 @@ export interface TenderBid {
 }
 
 export interface ActiveTenderSession {
+  plan?: BidPlan;
   offer: JobOffer;
   round: 1 | 2 | 3;
   isPublicTender: boolean;

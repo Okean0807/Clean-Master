@@ -10,6 +10,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { stageOf } from '../engine/guide';
 import { GEAR_LOAD } from '../engine/loadout';
 import { SUPPLY, openRecalls, recallOptions, supplyOf, supplyQuote, stockOfProduct, CLOTH_COLORS, CLOTH_LABEL, GEAR_CATS, isSpecialCat, PROFILE_LABEL, basicProducts, countOf, gearDiscount, gearOf, gearOrder, gearPackPrice, gearProfile, gearStorageCap, gearUsed, nextGearTier, type GearCat, type GearProduct } from '../engine/gear';
+import { purchaseThen } from './PurchaseConfirm';
 import { Badge, Bar, Btn, Card, PageHeader, eur } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
@@ -46,7 +47,7 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
       {p.cat === 'CLOTH' && <div className="mt-2 flex flex-wrap gap-1">{CLOTH_COLORS.map((c) => <button key={c} onClick={() => setColor(c)} className={`rounded px-2 py-1 text-xs ${color === c ? 'bg-accent-600 text-white' : 'bg-slate-800 text-slate-300'}`}>{CLOTH_LABEL[c]}{detail ? ` (${countOf(s, p.id, c)})` : ''}</button>)}</div>}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input type="number" min={1} max={50} value={packs} onChange={(e) => setPacks(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} className="field w-16" aria-label="Packungen" />
-        <Btn size="sm" disabled={!od.ok} onClick={() => say(buy(p.id, packs, p.cat === 'CLOTH' ? color : undefined))} data-testid={`buy-${p.id}`}>Kaufen · {eur(od.total)}</Btn>
+        <Btn size="sm" disabled={!od.ok} onClick={() => purchaseThen({ name: `${p.name}${p.cat === 'CLOTH' ? ' · ' + CLOTH_LABEL[color] : ''}`, category: tr('Inventar & Leitern'), qty: `${packs} × ${p.pack} ${tr('Stück')}`, total: od.total, discount: gearDiscount(packs) > 0 ? `${tr('Mengenrabatt')} −${Math.round(gearDiscount(packs) * 100)} %` : undefined }, () => say(buy(p.id, packs, p.cat === 'CLOTH' ? color : undefined)))} data-testid={`buy-${p.id}`}>🛒 {tr('Kaufen')} · {eur(od.total)}</Btn>
         {detail && gearDiscount(packs) > 0 && <Badge tone="green">Mengenrabatt −{Math.round(gearDiscount(packs) * 100)} %</Badge>}
         {detail && nt && <span className="text-[0.6875rem] text-slate-500">ab {nt.from} Packs −{Math.round(nt.pct * 100)} %</span>}
       </div>
@@ -148,7 +149,7 @@ export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
         <div className="space-y-3">
           {stage === 1 && (
             <Card title="Basis-Inventar" subtitle="Einfache Standard-Qualität – Marken und Kennwerte schaltet das Spiel später frei.">
-              <div className="mb-2"><Btn size="sm" onClick={() => { const p = basicProducts(s).find((x) => x.cat === 'CLOTH'); if (p) CLOTH_COLORS.forEach((c) => say(buy(p.id, 1, c))); }} data-testid="buy-cloth-set">🧽 Tücher-Set (alle 4 Farben) kaufen</Btn></div>
+              <div className="mb-2"><Btn size="sm" onClick={() => { const p = basicProducts(s).find((x) => x.cat === 'CLOTH'); if (p) purchaseThen({ name: tr('Tücher-Set (alle 4 Farben)'), category: tr('Inventar & Leitern'), qty: `4 × ${p.pack} ${tr('Stück')}`, total: gearOrder(s, p.id, 1).total * 4 }, () => CLOTH_COLORS.forEach((c) => say(buy(p.id, 1, c)))); }} data-testid="buy-cloth-set">🧽 Tücher-Set (alle 4 Farben) kaufen</Btn></div>
               <div className="space-y-2">{list.filter((p) => p.cat !== 'CLOTH').map((p) => <Row key={p.id} p={p} detail={false} brand={false} />)}</div>
             </Card>
           )}

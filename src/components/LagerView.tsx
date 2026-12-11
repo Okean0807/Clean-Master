@@ -12,6 +12,7 @@ import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useGameStore } from '../store/useGameStore';
 import { KitsCard } from './FuhrparkView';
 import { ChemPassportView, MachinePassportView } from './Passport';
+import { purchaseThen } from './PurchaseConfirm';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
@@ -70,7 +71,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
               <li key={c.id} className={`subcard p-2 text-sm ${hl === c.id ? 'ring-2 ring-amber-400' : ''}`} data-buy-id={c.id} data-testid={`chem-${c.id}`}>
                 <div className="flex items-center gap-2">
                 <Sprite name={PH_GROUP_SPRITE[ph] ?? 'chem_neutral'} size={38} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(c.name)}{chemGenOf(s, c.id) > 0 && <Badge tone="sky" title="Neue Rezeptur: −8 % Verbrauch je Generation">Gen {chemGenOf(s, c.id) + 1}</Badge>}{isShort(s, c.id) && <Badge tone="red">knapp</Badge>}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><span>1:{c.dilutionRatio}</span><span>pH {c.phTypical[ph]}</span>{c.ecoCertified && <Badge tone="green">🌿 Eco</Badge>}{c.disinfectionRki && <Badge tone="amber">✚ RKI</Badge>}{c.damageRiskModifier > 1.2 && <Badge tone="red">⚠ schadensanfällig</Badge>}</div></div>
-                <Btn size="sm" tone="ghost" disabled={!od.fitsStorage || od.short} title={!od.fitsStorage ? `Nur ${od.room.toFixed(0)} L Platz frei` : od.short ? 'Nicht lieferbar' : undefined} onClick={() => say(s.buyChemicals(c.id, ph, packs))}>+{od.liters} L · {eur(od.total)}{od.short ? ' ⚠' : ''}</Btn>
+                <Btn size="sm" tone="ghost" disabled={!od.fitsStorage || od.short} title={!od.fitsStorage ? `Nur ${od.room.toFixed(0)} L Platz frei` : od.short ? 'Nicht lieferbar' : undefined} onClick={() => purchaseThen({ name: tr(c.name), category: tr('Reinigungsmittel'), qty: `${packs} × 10 L (${od.liters} L)`, total: od.total, discount: od.pct > 0 ? `${tr('Mengenrabatt')} −${Math.round(od.pct * 100)} %` : undefined }, () => say(s.buyChemicals(c.id, ph, packs)))}>🛒 {tr('Kaufen')} · +{od.liters} L · {eur(od.total)}{od.short ? ' ⚠' : ''}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="bulk-line">
                   <span className="text-slate-400">Einzel {eur(od.unitBase)}/10 L{od.pct > 0 && <> → <b className="text-emerald-300">{od.unit.toFixed(2)} €/10 L</b> (−{Math.round(od.pct * 100)} %)</>}</span>
@@ -121,7 +122,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
                 <div className="mt-1 text-xs text-slate-300">{b.machines.length} Geräte · {o.liters} L Chemie · Einzeln {eur(o.listPrice)} → <b className="text-emerald-300">{eur(o.total)}</b> · Ersparnis <b className="text-emerald-300">{eur(o.saved)}</b>{s.setup?.taxStatus === 'REGELBESTEUERUNG' ? ` · nach Vorsteuer ≈ ${eur(o.netAfterVat)}` : ''}</div>
                 {o.needsTransporter && !o.hasTransporter && <div className="mt-1 text-xs text-amber-300">🚚 Enthält Geräte, die einen Transporter mit Rampe brauchen.</div>}
                 {o.reason && <div className="mt-1 text-xs text-rose-300">{o.reason}</div>}
-                <div className="mt-1.5"><Btn size="sm" disabled={!o.ok} onClick={() => say(s.buyBundle(b.id))}>Paket kaufen ({eur(o.total)})</Btn></div>
+                <div className="mt-1.5"><Btn size="sm" disabled={!o.ok} onClick={() => purchaseThen({ name: `${b.icon} ${b.label}`, category: tr('Geräte-Paket'), qty: `${b.machines.length} ${tr('Geräte')} + ${o.liters} L`, total: o.total, discount: `${tr('Ersparnis')} ${eur(o.saved)}` }, () => say(s.buyBundle(b.id)))}>Paket kaufen ({eur(o.total)})</Btn></div>
               </div>); })}
           </div>
         </Card>)}
@@ -139,7 +140,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
               <li key={m.id} className={`subcard p-2 text-sm ${hl === m.id ? 'ring-2 ring-amber-400' : ''}`} data-buy-id={m.id} data-testid={`mach-${m.id}`}>
                 <div className="flex items-center gap-2">
                 <Sprite name={machineSprite(m.name)} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(m.name)}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
-                <Btn size="sm" tone="ghost" disabled={!mo.fitsSlots || mo.short} title={!mo.fitsSlots ? `Nur ${mo.freeSlots} Stellplätze frei` : undefined} onClick={() => say(s.buyMachine(m.id, qty))}>{qty > 1 ? `${qty}× ` : ''}{eur(mo.total)}{mo.short ? ' ⚠' : ''}</Btn>
+                <Btn size="sm" tone="ghost" disabled={!mo.fitsSlots || mo.short || !mo.affordable} title={!mo.fitsSlots ? `Nur ${mo.freeSlots} Stellplätze frei` : undefined} data-testid={`buy-mach-${m.id}`} onClick={() => purchaseThen({ name: tr(m.name), category: tr('Elektrogeräte'), qty: `${qty} ${tr(qty > 1 ? 'Stück' : 'Stück')}`, total: mo.total, discount: mo.pct > 0 ? `${tr('Mengenrabatt')} −${Math.round(mo.pct * 100)} % (${tr('ab 2 Stück')})` : undefined }, () => say(s.buyMachine(m.id, qty)))}>🛒 {!mo.fitsSlots ? tr('Lager voll') : mo.short || !mo.affordable ? tr('Zu wenig Geld') : <>{tr('Kaufen')} · {qty > 1 ? `${qty}× ` : ''}{eur(mo.total)}</>}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="machine-bulk-line">
                   <span className="text-slate-400">Einzel {eur(mo.unitBase)}{mo.pct > 0 && <> → <b className="text-emerald-300">{eur(mo.unit)}/Stück</b> (−{Math.round(mo.pct * 100)} %)</>}</span>

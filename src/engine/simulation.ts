@@ -1,3 +1,4 @@
+import { EXTRAS } from './bidPlan';
 import { legalMonthly } from './foundation';
 import { oneOffReady } from './planDue';
 import type {
@@ -365,6 +366,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     else addLog(s, 'INFO', `🧺 ${o.title}: Tücher zwischendurch ausgewaschen (+${Math.round(CLOTH_WASH_H * n * 60)} min).`);
   }
   c.clothPlan = undefined;
+  if (c.plan && c.plan.extra !== 'NONE') { const rent = EXTRAS[c.plan.extra].rent; s.cash -= rent; supplyNote(s, rent); book(s, 'LEASING', -rent, `Miete ${EXTRAS[c.plan.extra].label} (${o.clientName})`); }
   if (protocolOf(o) === 'STRIKT') { const cost = PROTOCOLS.STRIKT.extraCost; s.cash -= cost; supplyNote(s, cost); book(s, 'CHEMICALS', -cost, `Tuchwäsche Strikt-Protokoll (${o.clientName})`); }
   if (gear.keyMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Schlüssel vergessen – 45 min verloren, bis er gebracht wird.`);
   if (gear.toolMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`);

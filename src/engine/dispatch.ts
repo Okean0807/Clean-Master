@@ -2,6 +2,7 @@
  * v1.38: Einsatzplan & Disposition (Büro → Kalender). Reine Funktionen auf `GameData`; die Daten bleiben beim Vertrag (`scheduledDays`,
  * `plannedDay`, `offer.requiredShift`, `assignedEmployeeId`, `crewId`, `assignedMachineId`, `subs`) – der Kalender ist nur die Bedienoberfläche.
  */
+import { SKILLS, crewCoord } from './bidPlan';
 import type { ActiveContract, Employee, ShiftType } from '../types/game';
 import type { GameData } from '../types/state';
 import { absentOf, ABSENCE_LABEL, type Absence } from './absence';
@@ -147,6 +148,14 @@ export function planContract(s: GameData, p: PlanInput): R {
   const est = estimateHours(c.offer, lead, c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId) : undefined);
   const hrs = ids.length >= 2 ? est / Math.max(1, ids.length * coordOf(ids.length, true, 0)) : est;
   return good(`${c.offer.title}: ${one ? `Tag ${plannedDay! + 1}` : days.map((d) => WD[d]).join(' ')} · ${SLOT_LABEL[slot]} · ${emps.map((e) => e!.name.split(' ')[0]).join(' + ')} (ca. ${hrs.toFixed(1)} h).${warn.length ? ` ⚠ ${warn.join('; ')}` : ''}`);
+}
+/** v1.42: im Angebot zugesagte Dauer (Personenstunden / vor Ort) – Vergleichswert für die Disposition. */
+export function promisedFor(s: GameData, c: ActiveContract): { persons: number; personHours: number; onSite: number } | null {
+  const pl = c.plan; if (!pl) return null;
+  const m = c.assignedMachineId ? s.machines.find((x) => x.id === c.assignedMachineId) : undefined;
+  const personHours = pl.promisedHours ?? Math.round((estimateHours(c.offer, undefined, m) / SKILLS[pl.skill].speed) * 10) / 10;
+  const onSite = pl.onSiteHours ?? personHours / (pl.persons * crewCoord(pl.persons));
+  return { persons: pl.persons, personHours, onSite };
 }
 /** Geschätzte Einsatzdauer mit n Personen (Anzeige im Planer). */
 export function estimateFor(s: GameData, c: ActiveContract, lead: Employee | undefined, n: number): number {

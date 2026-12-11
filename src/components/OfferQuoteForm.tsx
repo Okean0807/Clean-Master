@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from 'react';
+import { tr, useT } from '../i18n';
+import { useGameStore } from '../store/useGameStore';
+import { useUiStore } from '../store/useUiStore';
+import { goStaff } from '../store/useStaffUi';
+import { marginPlain } from '../engine/plain';
+import type { BidPlan, ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
+import { liveCompetitors } from '../engine/competitors';
+import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
+import { DUMPING_FLOOR, isPublicTender, tenderWeights } from '../engine/tenderEngine';
+import { chemLitersNeeded, firmSubCut, travelMinutes } from '../engine/simulation';
+import { ChemPassportView } from './Passport';
+import { ReqIcons, RoomScene } from './Visuals';
+import { CERT_LABEL, relevantCerts } from '../engine/training';
+import Hint from './Hint';
+import { quote } from '../engine/angebot';
+import { OPTION_IDS, SERVICE_OPTIONS, type ServiceOptionId } from '../engine/serviceOptions';
+import { stageOf } from '../engine/stage';
+import { DISTRICT_LABEL } from '../engine/cityGenerator';
+import { WEEKDAY_NAMES } from '../engine/jobGenerator';
+import { DEFAULT_PLAN, EXTRAS, SKILLS, SURFACE_LABEL, difficultyOf, heightRelevant } from '../engine/bidPlan';
+import { SHIFT_LABEL } from '../engine/simulation';
+import ReqList from './ReqList';
+import { Badge, Btn, Field, PackageBadge, eur, type Tone } from './ui';
+
+const SEG: Record<string, string> = { PRIVAT: 'Privat', KLEINGEWERBE: 'Kleingewerbe', HAUSVERWALTUNG: 'Hausverwaltung', MITTELSTAND: 'Mittelstand', GROSSKONZERN: 'Großkonzern' };
+const COMPAT_TONE: Record<string, Tone> = { BEST: 'green', OK: 'slate', RISK: 'amber', DAMAGE: 'red' };
+const COMPAT_LABEL: Record<string, string> = { BEST: 'ideal', OK: 'ok', RISK: 'riskant', DAMAGE: 'beschädigt!' };
+export interface BidResult { ok: boolean; message: string; contractId?: string; tender?: boolean }
+
+/** v1.42: EIN Angebots-Formular für Büro → Angebote und Kalender (ohne Mitarbeiter-Namen: Personen, Qualifikation, Technik, Schwierigkeit, Zusagedauer). */
+export default function OfferQuoteForm({ offer, embedded = false, onResult }: { offer: JobOffer; embedded?: boolean; onResult?: (r: BidResult) => void }) {
+  const t = useT(); const s = useGameStore();
+  const focus = useUiStore((u) => u.focusOffer); const setFocus = useUiStore((u) => u.setFocusOffer); const rowRef = useRef<HTMLDivElement>(null);
+  const district = s.setup!.districts.find((d) => d.id === offer.districtId)!;
+  const market = marketRate(offer, district);
+  const [open, setOpen] = useState(embedded);
+  const [pkg, setPkg] = useState<PricingPackageId>(offer.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS');
+  const [rate, setRate] = useState(market);
+  const [brand, setBrand] = useState<ChemicalBrandId>(offer.requiresRki ? 'ECOLAB_MED' : offer.requiresEco ? 'OEKOFROSCH' : 'KIEFER');
+  const [ph, setPh] = useState<PhGroup>(recommendedPh(offer.surface));
+  const [machineId, setMachine] = useState(''); const [partnerId, setPartner] = useState('');
+  const [qBonus, setQB] = useState(false); const [deep, setDeep] = useState(false);
+  const [opts, setOpts] = useState<ServiceOptionId[]>([]);
+  const [plan, setPlan] = useState<BidPlan>({ ...DEFAULT_PLAN, skill: offer.requiresRki || offer.requiresHeightCert ? 'FACHKRAFT' : 'HELFER' });
+  const [msg, setMsg] = useState(''); const [done, setDone] = useState(false);
+  const pub = isPublicTender(offer); const sub = !!offer.isSubcontractFromCorp;
+  const pk = PRICING_PACKAGES[pkg]; const diff = difficultyOf(offer); const high = heightRelevant(offer);
+  const q = quote(s as never, offer, { empId: undefined, partnerId: partnerId || undefined, machineId: machineId || null, brandId: brand, ph, rate, pkg, options: opts, plan });
+  const eff = q.effRate; const travel = travelMinutes(s, offer.districtId);
+  const stock = s.chemicals.find((c) => c.brandId === brand && c.phGroup === ph)?.litersRemaining ?? 0;
+  const need = chemLitersNeeded(s, offer, brand); const chemShort = !partnerId && stock < need;
+  const compat = PH_COMPAT[offer.surface][ph]; const priceDelta = Math.round((rate / market - 1) * 100);
+  const complex = stageOf(s.day, s.guidance) >= 3 && !offer.isUrgentNotdienst && !sub;
+  const wd = [0, 2, 4, 1, 3, 5].slice(0, offer.frequencyPerWeek).sort().map((d) => WEEKDAY_NAMES[d]).join(' ');
+  const partner = partnerId ? liveCompetitors(s).find((f) => f.id === partnerId) : undefined;
+  const winP = q.winProb;
+  useEffect(() => { if (focus === offer.id) { setOpen(true); rowRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); const id = window.setTimeout(() => setFocus(null), 4000); return () => window.clearTimeout(id); } }, [focus, offer.id, setFocus]);
+  const submit = () => {
+    const input = { offerId: offer.id, employeeId: '', pricingPackage: pkg, hourlyRateNet: rate, brandId: brand, phGroup: ph, machineId: partnerId ? null : machineId || null, partnerId: partnerId || undefined, qualityBonus: qBonus, freeDeepClean: deep, options: opts, plan: partnerId ? undefined : plan };
+    const r = pub ? s.startTender(input) : s.submitBid(input);
+    setMsg(r.ok ? '' : r.message);
+    const c = r.ok && !pub ? useGameStore.getState().contracts.find((x) => x.offer.id === offer.id) : undefined;
+    if (!pub && (r.ok || r.message.startsWith('Absage'))) setDone(true);
+    if (r.ok && !pub && !c && !embedded && r.message.includes('nachverhandeln')) window.scrollTo({ top: 0, behavior: 'smooth' });
+    onResult?.({ ok: r.ok, message: r.message, contractId: c?.id, tender: pub && r.ok });
+  };
+  const promised = `${t('ca.')} ${q.personHours.toFixed(1)} ${t('Std.')}${plan.persons > 1 && !partnerId ? ` (${t('bei {n} Pers.', { n: plan.persons })} = ${q.onSiteHours.toFixed(2)} ${t('Std. vor Ort')})` : ''}`;
+  return (
+    <div ref={rowRef} id={`offer-${offer.id}`} data-testid={embedded ? 'offer-form-modal' : `offer-row-${offer.id}`} className={`${embedded ? '' : 'subcard p-3'} text-sm ${focus === offer.id ? 'ring-2 ring-sky-400' : ''}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <RoomScene type={offer.serviceType} size={64} />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">{offer.title}<Hint title={t('Anfrage')} text="Der Betrag ist der Umsatz pro Einsatz bei deinem Stundensatz. Davon gehen Lohn, Chemie und Fahrzeit ab." /></div>
+          <div className="text-xs text-slate-400">{offer.clientName} · {t(SEG[offer.segment] ?? offer.segment)} · {district.name} ({t(DISTRICT_LABEL[district.incomeClass])})</div>
+          <div className="text-xs text-slate-400">{tr(SERVICES[offer.serviceType].label)} · {t(SURFACE_LABEL[offer.surface])}</div>
+        </div>
+        <div className="text-right"><div className="text-base font-bold text-emerald-400" data-testid="of-revenue">≈ {eur(q.revenueNet)}</div><div className="text-[0.6875rem] text-slate-400">{t('pro Einsatz')} · {eff.toFixed(2)} €/h</div></div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        <ReqIcons offer={offer} ph={ph} />
+        {pub && <Badge tone="sky" title="Öffentliche Ausschreibung: 3 Bieterrunden gegen Konkurrenten. Bewertet werden Preis, Qualität und Umwelt; Dumpingpreise unter 78 % Marktpreis scheiden aus.">🏛 {t('Ausschreibung · 3 Runden')}</Badge>}
+        {offer.hotFrom && <Badge tone="amber" title={`Frei geworden bei ${offer.hotFrom} – weniger Konkurrenz (Zuschlag-Chance +12 %)`}>🔥 {offer.hotFrom}</Badge>}
+        {relevantCerts(offer).map((c) => <Badge key={c} tone="slate">{CERT_LABEL[c].icon} {CERT_LABEL[c].label}</Badge>)}
+        {sub && <Badge tone="violet" title="Ein größerer Betrieb gibt dir einen Teil seines Auftrags zum festen Stundensatz weiter – kein Verhandeln, dafür sichere Auslastung.">Konzern-Subauftrag · Festpreis</Badge>}
+        <Badge title="Zu reinigende Fläche. Mehr Fläche = mehr Stunden, mehr Chemie und mehr Umsatz pro Einsatz.">{offer.areaM2} m²</Badge>
+        <Badge title="Vertragsrhythmus: wie oft pro Woche (und an welchen Tagen) gereinigt wird. „einmalig“ = ein einziger Einsatz.">{offer.frequencyPerWeek === 0 ? t('einmalig') : `${offer.frequencyPerWeek}×/${t('Woche')} (${wd})`} · {SHIFT_LABEL[offer.requiredShift ?? 'FRUEH']}</Badge>
+        <Badge title="Anfahrtszeit mit dem Auto vom Firmensitz. Sie wird als Fahrtlohn bezahlt und kostet Kraftstoff – weite Wege schmälern den Gewinn.">🚗 {travel} min</Badge>
+        <Badge title="Zahlungsziel: So viele Tage nach der Rechnung zahlt der Kunde. Lange Ziele binden Liquidität.">💳 {offer.paymentTermDays} T</Badge>
+        <Badge tone={offer.expiresInDays <= 2 ? 'amber' : 'slate'} title="Angebotsfrist: So lange wartet der Kunde auf deine Antwort. Danach geht der Auftrag an die Konkurrenz.">⏳ {t('noch {n} Tage', { n: offer.expiresInDays })}</Badge>
+        <Badge tone={diff.tone} title="Schwierigkeitsfaktor: Verschmutzung und Zustand des Objekts. Er verlängert Zeit und Chemiebedarf – und steckt damit im Preis.">⚙️ {t('Schwierigkeit')}: {t(diff.label)}</Badge>
+      </div>
+      <ReqList serviceType={offer.serviceType} />
+      {!embedded && <button className="mt-2 text-xs text-sky-400 underline-offset-2 hover:underline sm:hidden" onClick={() => setOpen((o) => !o)}>{open ? 'Angebot einklappen ▲' : 'Angebot konfigurieren ▼'}</button>}
+      {!embedded && stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <button className="mt-2 ml-3 text-xs text-sky-400 underline-offset-2 hover:underline" data-testid={`offer-who-${offer.id}`} onClick={() => goStaff(`o:${offer.id}`)}>👥 {t('Wer passt dafür?')}</button>}
+      {!done && <div className={`${open || embedded ? 'block' : 'hidden'} sm:block`} data-testid="quote-form">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label={t('Wer führt aus?')}><select className="field" value={partnerId} onChange={(e) => setPartner(e.target.value)} data-testid="qf-partner">
+            <option value="">{t('Eigene Besetzung')}</option>
+            {liveCompetitors(s).filter((f) => f.canActAsSubcontractor && !f.acquiredBy).map((f) => <option key={f.id} value={f.id}>Partner: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
+          </select></Field>
+          <Field label={t('Geplante Personen')}><select disabled={!!partnerId} className="field" value={plan.persons} onChange={(e) => setPlan({ ...plan, persons: +e.target.value as BidPlan['persons'] })} data-testid="qf-persons">
+            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} {n === 1 ? t('Person') : t('Personen')}</option>)}</select></Field>
+          <Field label={t('Personal-Qualifikation')}><select disabled={!!partnerId} className="field" value={plan.skill} onChange={(e) => setPlan({ ...plan, skill: e.target.value as BidPlan['skill'] })} data-testid="qf-skill">
+            {(Object.keys(SKILLS) as BidPlan['skill'][]).map((k) => <option key={k} value={k}>{t(SKILLS[k].label)}</option>)}</select></Field>
+          <Field label={t('Maschineneinsatz')}><select disabled={!!partnerId} className="field" value={machineId} onChange={(e) => setMachine(e.target.value)} data-testid="qf-machine">
+            <option value="">{t('Von Hand')}</option>
+            {s.machines.map((m) => <option key={m.id} value={m.id}>{tr(m.name)} {m.suitableServices.includes(offer.serviceType) ? '✓' : '✗'} {m.brokenDown ? '(defekt)' : `${m.condition}%`}</option>)}
+          </select></Field>
+          <Field label={t('Zusatztechnik / Mietgeräte')}><select disabled={!!partnerId} className="field" value={plan.extra} onChange={(e) => setPlan({ ...plan, extra: e.target.value as BidPlan['extra'] })} data-testid="qf-extra">
+            {(Object.keys(EXTRAS) as BidPlan['extra'][]).map((k) => <option key={k} value={k}>{t(EXTRAS[k].label)}{EXTRAS[k].rent ? ` · ${EXTRAS[k].rent} €/${t('Einsatz')}` : ''}</option>)}</select></Field>
+          <Field label={t('Preis-Paket')}><select className="field" value={pkg} onChange={(e) => setPkg(e.target.value as PricingPackageId)}>
+            {Object.entries(PRICING_PACKAGES).map(([k, v]) => <option key={k} value={k} disabled={!!v.urgentOnly !== offer.isUrgentNotdienst}>{v.label}</option>)}
+          </select></Field>
+          <Field label={t('Reinigungsmittel')}><select disabled={!!partnerId} className="field" value={brand} onChange={(e) => setBrand(e.target.value as ChemicalBrandId)}>
+            {CHEMICAL_CATALOG.map((c) => <option key={c.id} value={c.id}>{c.name}{c.ecoCertified ? ' 🌿' : ''}{c.disinfectionRki ? ' ✚' : ''}</option>)}
+          </select></Field>
+          <Field label={t('pH-Wert (Oberfläche)')}><select disabled={!!partnerId} className="field" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>
+            {(['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((p) => <option key={p} value={p}>pH {p} – {t(COMPAT_LABEL[PH_COMPAT[offer.surface][p]])}</option>)}
+          </select></Field>
+          <Field label={`${t('Stundensatz netto')} (${t('Markt')} ${market.toFixed(2)} €)`}><div className="flex items-center gap-2"><input disabled={sub} type="number" step="0.5" value={rate} onChange={(e) => setRate(+e.target.value)} className="field" data-testid="qf-rate" /><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></div></Field>
+        </div>
+        {high && plan.extra === 'NONE' && !partnerId && <div className="mt-1 text-xs text-amber-300">🪜 {t('Arbeiten in der Höhe: Rollgerüst oder Hebebühne senken das Unfallrisiko und erhöhen die Zuschlag-Chance.')}</div>}
+        {pub && (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={qBonus} onChange={(e) => setQB(e.target.checked)} /> Qualitätsgarantie (+7 Qualität, −3 % Preis)</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} /> Gratis-Grundreinigung (+6 Qualität, kostet Geld)</label>
+            <span className="text-slate-500">Gewichtung Preis/Qualität/Eco {Object.values(tenderWeights(offer)).map((w) => Math.round(w * 100)).join('/')} · unter {Math.round(DUMPING_FLOOR * 100)} % Marktpreis = Ausschluss</span>
+          </div>
+        )}
+        {complex && (
+          <div className="mt-3 rounded-lg bg-slate-900/70 p-2.5">
+            <div className="mb-1 text-xs font-semibold text-slate-300">🧾 {t('Leistungsumfang')} <span className="font-normal text-slate-500">– mehr Leistung = höherer Preis, mehr Zeit & Chemie, bessere Kundenbindung</span></div>
+            <div className="grid gap-1 sm:grid-cols-2">
+              {OPTION_IDS.map((id) => { const d = SERVICE_OPTIONS[id]; return (
+                <label key={id} className="flex items-start gap-1.5 text-xs text-slate-300" title={d.desc}><input type="checkbox" className="mt-0.5" checked={opts.includes(id)} onChange={(e) => setOpts(e.target.checked ? [...opts, id] : opts.filter((x) => x !== id))} /><span>{d.icon} {d.label} <span className="text-slate-500">{d.pricePct ? `+${Math.round(d.pricePct * 100)} % Preis` : ''}</span></span></label>); })}
+            </div>
+          </div>
+        )}
+        {/* Wirkung der Wahl */}
+        <div className="mt-3 rounded-lg bg-slate-900 p-2.5 text-xs" data-testid="qf-promise">
+          <div className="label">⏱ {t('Zugesagte Einsatzdauer')}</div>
+          <div className="text-base font-bold" data-testid="qf-promised">{promised}</div>
+          <div className="text-[0.6875rem] text-slate-500">{partnerId ? t('Der Partner führt aus.') : t('Das sagst du dem Kunden zu – wer wirklich kommt, entscheidest du nach dem Zuschlag im Kalender (Einsatz-Planer).')}</div>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="od-estimate">
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 {t('Umsatz/Einsatz')}</div><div className="text-base font-bold">{eur(q.revenueNet)}</div><div className="text-[0.6875rem] text-slate-500">{q.personHours.toFixed(1)} h × {eff.toFixed(2)} €/h</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">📈 {t('Marge')}</div><div className={`text-base font-bold ${q.margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{q.margin >= 0 ? '+' : ''}{eur(q.margin)}</div><div className="text-[0.6875rem] text-slate-500">{q.rent ? `${t('Mietkosten')} ${eur(q.rent)} · ` : ''}{q.marginPct} %</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">🧴 {t('Chemie')}</div><div className={`text-base font-bold ${chemShort ? 'text-rose-400' : ''}`}>{partnerId ? '–' : `${need} L`}</div><div className="text-[0.6875rem] text-slate-500">{partnerId ? 'Partner liefert' : `Lager ${stock.toFixed(1)} L${chemShort ? ' – reicht nicht' : ''}`}</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">{winP !== null ? `🎯 ${t('Zuschlag-Chance')}` : '⭐ Qualität/pH'}</div>
+            {winP !== null ? <div className={`text-base font-bold ${winP >= 0.6 ? 'text-emerald-400' : winP >= 0.35 ? 'text-amber-400' : 'text-rose-400'}`}>{Math.round(winP * 100)} %</div> : <div className="text-base font-bold"><Badge tone={COMPAT_TONE[compat]}>pH {t(COMPAT_LABEL[compat])}</Badge></div>}
+            <div className="text-[0.6875rem] text-slate-500">{winP !== null ? 'abhängig von Preis, Ruf, Vertrieb' : pub ? 'Punkte aus Preis, Qualität, Eco' : 'Festpreis – keine Konkurrenz'}</div></div>
+        </div>
+        {complex && (
+          <div className="mt-2 rounded-lg bg-slate-900/70 p-2.5 text-xs" aria-label="Angebotsrechnung">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-4">
+              <div><span className="text-slate-400">Netto</span> <b>{eur(q.revenueNet)}</b></div><div><span className="text-slate-400">USt</span> {eur(q.vat)}</div><div><span className="text-slate-400">Brutto</span> <b>{eur(q.gross)}</b></div>
+              <div className="col-span-2 text-xs text-slate-300" data-testid="margin-plain">{marginPlain(q.marginPct).text}</div>
+            </div>
+            <ul className="mt-1.5 space-y-0.5">{q.lines.map((l, i) => <li key={i} className={`flex justify-between gap-2 ${l.kind === 'TOTAL' ? 'border-t border-slate-700 pt-0.5 font-semibold' : l.kind === 'COST' ? 'text-slate-400' : ''}`}><span>{l.label}</span><span>{eur(l.value)}</span></li>)}</ul>
+            {q.winParts.length > 0 && <div className="mt-1.5 text-slate-500">({q.winParts.map((w) => `${w.label} ${w.value > 0 ? '+' : ''}${w.value}`).join(' · ')})</div>}
+            {q.rivals.length > 0 && <div className="mt-1 text-slate-400">Konkurrenz (€/h): {q.rivals.map((r) => `${r.name} ${r.rate.toFixed(2)}`).join(' · ')}</div>}
+          </div>
+        )}
+        {q.warnings.map((w, i) => <div key={i} className="mt-1 text-xs text-amber-400">⚠ {w}</div>)}
+        {(compat === 'DAMAGE' || compat === 'RISK') && <div className="mt-2 text-xs text-amber-400">⚠ pH {ph} ist für {t(SURFACE_LABEL[offer.surface])} {compat === 'DAMAGE' ? 'schädlich – hohes Schadensrisiko!' : 'riskant – Qualität −8, Schadensrisiko steigt.'}</div>}
+        {!partnerId && CHEMICAL_BY_ID[brand] && !embedded && <ChemPassportView brand={CHEMICAL_BY_ID[brand]} focus={ph} />}
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-slate-500"><PackageBadge id={pkg} /> {pk.description}</div>
+        {msg && <div className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 p-2 text-xs text-amber-300" data-testid="od-msg">{msg}</div>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Btn data-testid="od-submit" disabled={pub && !!s.tender} onClick={submit}>{pub ? `🏛 ${t('Ausschreibung starten')}` : sub ? t('Sub-Auftrag annehmen') : t('Angebot abgeben')}</Btn>
+        </div>
+      </div>}
+    </div>
+  );
+}

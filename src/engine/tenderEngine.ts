@@ -2,6 +2,7 @@
  * Tender-Engine: 3-Runden-Ausschreibung gegen den Konkurrenz-Pool, Subunternehmer-Logik und M&A.
  * Alle Funktionen sind rein (Eingabe-Zustand wird nie mutiert).
  */
+import { SKILLS, heightRelevant } from './bidPlan';
 import { foundationBidBonus } from './foundation';
 import { modeMods } from './hardcore';
 import { districtPressure } from './growth';
@@ -37,6 +38,7 @@ export interface TenderInput {
   qualityBonus: boolean; // Qualitätsgarantie: +Qualität, −3 % Preis
   freeDeepClean: boolean; // Gratis-Grundreinigung zum Start: +Qualität, kostet einmalig Geld
   partnerId?: string; // Weitergabe an Subunternehmer
+  plan?: import('../types/game').BidPlan; // v1.42: Kalkulation ohne Namen
 }
 
 // ---------- Regeln ----------
@@ -53,7 +55,7 @@ export function tenderWeights(o: JobOffer): ActiveTenderSession['weighting'] {
 }
 
 /** Gemeinsame Prüfung für Schnell-Angebot und Ausschreibung. Gibt Fehlertext oder null zurück. */
-export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId: string; machineId: string | null; partnerId?: string; brandId: ChemicalBrandId; pricingPackage: PricingPackageId; scheduledDays: number[] }): string | null {
+export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId: string; machineId: string | null; partnerId?: string; brandId: ChemicalBrandId; pricingPackage: PricingPackageId; scheduledDays: number[]; unassigned?: boolean }): string | null {
   if (!s.hq || !s.setup) return 'Kein Spiel aktiv.';
   const pkg = PRICING_PACKAGES[a.pricingPackage];
   if (pkg.urgentOnly && !offer.isUrgentNotdienst) return 'Express-Tarif nur für Notdienste.';
@@ -67,7 +69,8 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
     return null;
   }
   const emp = s.employees.find((e) => e.id === a.employeeId);
-  if (!emp) return 'Wähle einen Mitarbeiter.';
+  if (!emp && !a.unassigned) return 'Wähle einen Mitarbeiter.';
+  if (emp) {
   if (offer.requiresRki && !emp.certificates.includes('RKI')) return `${emp.name} hat kein RKI-Zertifikat.`;
   if (offer.requiresHeightCert && !emp.certificates.includes('HOEHENARBEIT')) return `${emp.name} hat keinen Höhenschein.`;
   const clash = s.contracts.some((c) => c.assignedEmployeeId === emp.id && c.offer.requiredShift === offer.requiredShift && c.scheduledDays.some((d) => a.scheduledDays.includes(d)));
@@ -77,6 +80,7 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
     const load = (o: JobOffer) => estimateHours(o, emp) * visitsPerMonth(o) * emp.hourlyGross;
     const projected = s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + load(c.offer), 0) + load(offer) + (emp.monthlyBonus ?? 0); // v1.29: Prämien zählen mit
     if (projected > MINIJOB_LIMIT) return `${emp.name} ist Minijobber (Grenze ${MINIJOB_LIMIT} €/Monat) – geplant wären ca. ${Math.round(projected)} €.`;
+  }
   }
   if (a.machineId) {
     const m = s.machines.find((x) => x.id === a.machineId);
@@ -146,6 +150,7 @@ function playerBid(s: GameData, session: ActiveTenderSession, market: number): T
     quality = 0.45 * repFor(s, o.segment) + 0.3 * (emp?.stats.sorgfalt ?? 40) + 0.1 * (emp?.stats.chemieKompetenz ?? 40) + 0.1 * (emp?.stats.kundenumgang ?? 40) + 5;
     if (machine && machine.suitableServices.includes(o.serviceType)) quality += 4;
     quality += skillTender(emp, o); // v1.20 Spezialisierung
+    if (session.plan) quality += SKILLS[session.plan.skill].quality + (heightRelevant(o) && session.plan.extra !== 'NONE' ? 3 : 0); // v1.42
     quality += Math.min(9, certMatch(emp, o) * 3); // v1.7 Weiterbildung: passende Zertifikate stärken das Gebot
     if (s.hq?.installedUpgrades.includes('GEWERBE_WAESCHEREI')) quality += 3;
     eco = brand?.ecoCertified ? 90 : brand?.allergenFree ? 55 : 30;
@@ -180,7 +185,7 @@ const withInput = (session: ActiveTenderSession, i: Partial<TenderInput>): Activ
 });
 
 export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r: Rng): { session: ActiveTenderSession } | { error: string } {
-  const err = validateAssignment(s, offer, input);
+  const err = validateAssignment(s, offer, { ...input, unassigned: !!input.plan && !input.employeeId });
   if (err) return { error: err };
   if (!isPublicTender(offer)) return { error: 'Für diese Anfrage gibt es keine Ausschreibung.' };
   const district = s.setup!.districts.find((d) => d.id === offer.districtId);
@@ -197,6 +202,7 @@ export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r:
   };
   const emp = s.employees.find((e) => e.id === input.employeeId);
   const hours = estimateHours(offer, emp);
+  (base as ActiveTenderSession).plan = input.plan;
   const bids = [playerBid(s, base, market), ...rivals.map((f) => competitorBid(f, offer, market, hours, r))];
   return { session: { ...base, bids: scoreBids(bids, base.weighting) } };
 }
@@ -232,11 +238,11 @@ export function advanceTender(s: GameData, session: ActiveTenderSession, update:
 
 // ---------- Vertrag ----------
 
-export function makeContract(s: GameData, offer: JobOffer, i: Pick<TenderInput, 'pricingPackage' | 'brandId' | 'phGroup' | 'employeeId' | 'machineId' | 'scheduledDays' | 'partnerId'> & { effectiveRate: number; loyaltyBonus?: number }): ActiveContract {
+export function makeContract(s: GameData, offer: JobOffer, i: Pick<TenderInput, 'pricingPackage' | 'brandId' | 'phGroup' | 'employeeId' | 'machineId' | 'scheduledDays' | 'partnerId' | 'plan'> & { effectiveRate: number; loyaltyBonus?: number }): ActiveContract {
   const emp = s.employees.find((e) => e.id === i.employeeId);
   const machine = i.machineId ? s.machines.find((m) => m.id === i.machineId) : undefined;
   return {
-    id: pureId('con', `${offer.id}|${s.day}`, s.contracts.map((x) => x.id)), offer, pricingPackage: i.pricingPackage, agreedHourlyRateNet: i.effectiveRate,
+    id: pureId('con', `${offer.id}|${s.day}`, s.contracts.map((x) => x.id)), plan: i.plan, offer, pricingPackage: i.pricingPackage, agreedHourlyRateNet: i.effectiveRate,
     estimatedHoursPerVisit: estimateHours(offer, emp, machine), selectedBrand: i.brandId, selectedPh: i.phGroup,
     assignedMachineId: i.partnerId ? null : i.machineId, assignedEmployeeId: i.partnerId ? '' : i.employeeId, scheduledDays: i.scheduledDays,
     subcontractedToPartner: !!i.partnerId, partnerCutPercent: i.partnerId ? firmSubCut(s, i.partnerId) : 0, partnerId: i.partnerId,
@@ -267,7 +273,7 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
     n.cash -= cost; areaNote(n, cost); book(n, 'CONCESSIONS', -cost, 'Gratis-Grundreinigung');
     log('WARNING', `Gratis-Grundreinigung kostet ${cost} €.`);
   }
-  const c = makeContract(n, o, { pricingPackage: session.pricingPackage, brandId: session.brandId, phGroup: session.phGroup, employeeId: session.employeeId, machineId: session.machineId, scheduledDays: session.scheduledDays, partnerId: session.partnerId, effectiveRate: me.hourlyRateNet, loyaltyBonus: 10 });
+  const c = makeContract(n, o, { pricingPackage: session.pricingPackage, brandId: session.brandId, phGroup: session.phGroup, employeeId: session.employeeId, machineId: session.machineId, scheduledDays: session.scheduledDays, partnerId: session.partnerId, plan: session.plan, effectiveRate: me.hourlyRateNet, loyaltyBonus: 10 });
   n.contracts.push(c);
   n.reputation = clamp(n.reputation + (o.segment === 'GROSSKONZERN' ? 2 : 1), 0, 100);
   log('SUCCESS', `Ausschreibung gewonnen: ${o.title} zu ${me.hourlyRateNet.toFixed(2)} €/h.`);
