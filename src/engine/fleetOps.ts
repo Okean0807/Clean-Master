@@ -3,6 +3,8 @@
  * Fahrzeugzuordnung je Einsatz (Crew → Fahrzeug, sonst Reihum), Beladungsplan (Slots + Nutzlast je Fahrzeug).
  * Rein; Mutationen nur auf Kopien (Store ruft die Funktionen mit `cloneData`-Zustand auf).
  */
+import { dealerView } from './livingSuppliers';
+import type { LiveSupplier } from './livingTypes';
 import type { ActiveContract, DealerOffer, FleetVehicle } from '../types/game';
 import type { GameData } from '../types/state';
 import { CAR_DEALER_OFFERS } from '../data/catalog';
@@ -34,9 +36,9 @@ const MODELS: { cls: FleetVehicle['vehicleClass']; names: string[]; price: [numb
 export const weekOf = (day: number) => Math.floor(day / 7);
 /** Wöchentlich wechselnder Bestand: die drei festen Katalog-Angebote + 5 Inserate (2 Kombi, 2 Kastenwagen, 1 Transporter). Deterministisch je Woche. */
 export const soldKey = (day: number, id: string) => `${weekOf(day)}|${id}`;
-export function dealerStock(day: number, sold: string[] = [], insolvency: DealerOffer[] = []): DealerOffer[] {
+export function dealerStock(day: number, sold: string[] = [], insolvency: DealerOffer[] = [], suppliers?: LiveSupplier[]): DealerOffer[] {
   const lots = insolvency.filter((o) => (o.insolvency?.expiresDay ?? 0) >= day); // v1.43: Spezialposten aus Firmeninsolvenzen
-  return [...lots, ...dealerStockAll(day).filter((o) => !sold.includes(soldKey(day, o.id)))];
+  return [...lots, ...dealerView(suppliers, dealerStockAll(day).filter((o) => !sold.includes(soldKey(day, o.id))))]; // v1.44: Händlerstatus (Aktion, Schließung)
 }
 export function dealerStockAll(day: number): DealerOffer[] {
   const wk = weekOf(day); const r = mulberry32(90210 + wk * 7919); const out: DealerOffer[] = [...CAR_DEALER_OFFERS];

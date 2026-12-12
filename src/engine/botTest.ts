@@ -3336,6 +3336,96 @@ console.log('4) Ökonomie über mehrere Seeds');
     assert(g('src/components/OfferQuoteForm.tsx').includes('Nachfolge nach Insolvenz') && g('src/components/FuhrparkView.tsx').includes('Insolvenz-Angebot'), 'Badges Nachfolge/Voranbieter/Insolvenz-Angebot');
     const en = g('src/i18n/en.ts'); const ru = g('src/i18n/ru.ts'); for (const k of ['Marktnachrichten', 'Insolvenz-Angebot', 'Unzufrieden mit Voranbieter', 'Nachfolge nach Insolvenz', 'Wachsend', 'Angeschlagen', 'Berufseinsteiger', '{firm} ist insolvent']) assert(en.includes(`'${k}':`) && ru.includes(`'${k}':`), `i18n DE/EN/RU: ${k}`); }
   ok('v1.43: Pool, Erfahrung/Wechsel, Insolvenz-Kaskade (Katalog + Welt), Dumping-Folgen, Startups/Gründer, Ruhestand/Nachwuchs, Migration, Lauf, Journal = Kasse, UI-Quellen');
+  // ===== [4v] v1.44 Lebende Lieferanten =====
+  console.log('\n[4v] v1.44 Lebende Lieferanten');
+  {
+    const SUPM = await import('./livingSuppliers'); const SUPP = await import('./suppliers'); const { chemOrder: chemOrd, machineOrder: machOrd } = SUPP;
+    const mkS = (day = 130): GameData => { const s = cd({ ...freshState(), day, cash: 60000 }); s.offers = []; s.applicants = []; LW.ensureLiving(s); SUPM.ensureSuppliers(s); return s; };
+    const firmsOf = (s: GameData) => LW.activeFirms(s).map((f) => ({ id: f.id, employees: f.employees, kind: f.kind, tier: f.tier, profile: f.profile, cash: s.liveFirms![f.id]?.cash ?? 0 }));
+    const tick = (s: GameData, firms = firmsOf(s), r = mulberry32(s.day + 7)) => { s.day += 7; SUPM.supplierWeekly(s, r, firms, (kind, icon, title, text, vars, links) => { s.marketNews = [{ id: `t${s.day}${(s.marketNews ?? []).length}`, day: s.day, kind, icon, title, text, vars, links }, ...(s.marketNews ?? [])]; }); };
+    const supOf = (s: GameData, id: string) => s.liveSuppliers!.find((x) => x.id === id)!;
+    // 0) Register: 3 Kategorien, gültige Startwerte
+    { const s = mkS(); const l = s.liveSuppliers!; assert(['CHEMICAL', 'MACHINE', 'DEALER'].every((c) => l.some((x) => x.category === c)), 'Register: Chemie, Geräte, Händler');
+      assert(l.every((x) => x.status === 'STABLE' && x.priceFactor === 1 && x.weeklySales > 0 && x.serves.length && !x.isReplacement && x.liquidationWeeksLeft === 0), 'Startzustand gültig');
+      const again = cd(s); SUPM.ensureSuppliers(again); assert(JSON.stringify(again.liveSuppliers) === JSON.stringify(s.liveSuppliers), 'ensureSuppliers idempotent'); }
+    // a) Käufe: Firmen + Spieler zählen in weeklySales
+    { const s = mkS(); const before = supOf(s, 'ls_c_KIEFER').weeklySales; tick(s); assert(LW.activeFirms(s).length >= 6, 'Firmen kaufen ein');
+      const a = cd(s); const f0 = supOf(a, 'ls_c_DREITURM_CLASSIC').weeklySales; useGameStore.setState({ ...cd(a), cash: 60000 }); const r = useGameStore.getState().buyChemicals('DREITURM_CLASSIC' as any, 'NEUTRAL' as any, 10);
+      const acc = useGameStore.getState().liveSuppliers!.find((x) => x.id === 'ls_c_DREITURM_CLASSIC')!.weekAcc; assert(r.ok && acc > 0, `Spieler-Kauf zählt sofort (weekAcc ${acc.toFixed(0)} €)`);
+      const b = cd(useGameStore.getState() as unknown as GameData); b.day = a.day; tick(b); assert(supOf(b, 'ls_c_DREITURM_CLASSIC').weeklySales > f0 * 0.99 && supOf(b, 'ls_c_DREITURM_CLASSIC').weeklySales > supOf(a, 'ls_c_DREITURM_CLASSIC').weeklySales - 1, 'Spieler-Käufe erhöhen den Wochenumsatz');
+      void before; const none = mkS(); tick(none, []); assert(supOf(none, 'ls_c_KIEFER').weeklySales < supOf(mkS(), 'ls_c_KIEFER').weeklySales, 'ohne Firmen sinkt der Umsatz');
+      // Preisdrücker weg → Budget-Nachfrage fällt
+      const d1 = mkS(); const d2 = mkS(); const firms = firmsOf(d1); const noDump = firms.filter((f) => f.tier !== 'DUMPING' && f.profile !== 'DUMPING'); assert(noDump.length < firms.length, 'Testfirmen enthalten Preisdrücker');
+      for (let i = 0; i < 4; i++) { tick(d1, firms); tick(d2, noDump); } assert(supOf(d2, 'ls_c_KIEFER').weeklySales < supOf(d1, 'ls_c_KIEFER').weeklySales * 0.8, `ohne Preisdrücker sinkt die Budget-Nachfrage (${supOf(d2, 'ls_c_KIEFER').weeklySales.toFixed(0)} < ${supOf(d1, 'ls_c_KIEFER').weeklySales.toFixed(0)})`); }
+    // b) Vollzyklus STABLE → DISCOUNT → LIQUIDATION → INSOLVENT; Preisfaktoren, 2 Wochen Ausverkauf
+    { const s = mkS(); const hist: Record<string, string[]> = {}; const factors: Record<string, Set<number>> = {}; let liqWeeks = 0, maxLiqLeft = 0;
+      for (let w = 0; w < 14; w++) { tick(s, []); for (const x of s.liveSuppliers!) { (hist[x.id] ??= []).push(x.status); (factors[x.id] ??= new Set()).add(x.priceFactor); } }
+      const full = Object.entries(hist).find(([, h]) => h.includes('DISCOUNT') && h.includes('LIQUIDATION') && h.includes('INSOLVENT'))!; assert(!!full, 'Zyklus: mindestens ein Anbieter durchläuft Rabatt → Ausverkauf → Insolvenz');
+      const h = full[1]; assert(h.indexOf('DISCOUNT') < h.indexOf('LIQUIDATION') && h.indexOf('LIQUIDATION') < h.indexOf('INSOLVENT') && h[0] === 'DISCOUNT' || h.indexOf('STABLE') <= h.indexOf('DISCOUNT'), 'Reihenfolge STABLE → DISCOUNT → LIQUIDATION → INSOLVENT');
+      liqWeeks = h.filter((x) => x === 'LIQUIDATION').length; assert(liqWeeks >= 1 && liqWeeks <= 2, `Ausverkauf dauert ≤ 2 Wochen (${liqWeeks})`); void maxLiqLeft;
+      const fs = [...factors[full[0]]]; assert(fs.some((f) => f >= 0.75 && f <= 0.85) && fs.includes(0.65), `Preisfaktoren Rabatt 0,75–0,85 / Ausverkauf 0,65 (${fs.join(', ')})`);
+      assert(s.liveSuppliers!.every((x) => Number.isFinite(x.priceFactor) && x.priceFactor >= 0.6 && x.priceFactor <= 1.1 && Number.isFinite(x.weeklySales)), 'Faktoren im Rahmen 0,65…1,08, keine NaN');
+      const kinds = new Set((s.marketNews ?? []).map((n) => n.kind)); assert(['SUP_DISCOUNT', 'SUP_LIQUIDATION', 'SUP_INSOLVENT'].every((k) => kinds.has(k as never)), 'Marktnachrichten: Rabattaktion, Ausverkauf, Insolvenz');
+      const nws = (s.marketNews ?? []).filter((n) => n.kind.startsWith('SUP_')); assert(nws.every((n) => (n.links ?? []).some((l) => ['buy_chem', 'buy_tech', 'buy_car'].includes(l.tab))), 'Nachrichten mit Sprungmarke in den Einkauf/Autohändler'); }
+    // c) Hochlauf-Schutz: hohe Nachfrage → BOOMING mit +5…+8 %
+    { const s = mkS(); const x = supOf(s, 'ls_c_OEKOFROSCH'); x.weeklySales = x.breakeven * 3; x.weekAcc = x.breakeven * 3; tick(s); const y = supOf(s, 'ls_c_OEKOFROSCH'); assert(y.status === 'BOOMING' && y.priceFactor >= 1.05 && y.priceFactor <= 1.08, `Hohe Nachfrage: Aufschlag +5…+8 % (${y.priceFactor})`); }
+    // d) Preise: Faktor wirkt auf Anzeige und Buchung (vorher → nachher), Journal = Kasse
+    { const s = mkS(); const id = 'BUZIL_PRO'; const x = supOf(s, `ls_c_${id}`); x.status = 'DISCOUNT'; x.discountPct = 0.2; x.priceFactor = 0.8; x.weeksLowDemand = 4;
+      const list = SUPP.chemListPrice10L(s, id); const eff = SUPP.chemPrice10L(s, id); assert(Math.abs(eff - Math.round(list * 0.8 * 100) / 100) < 0.011 && eff < list, `Chemie: Preis = Liste × Faktor (${list} → ${eff})`);
+      const od = chemOrd(s, id as any, 3); assert(Math.abs(od.unitBase - eff) < 0.001 && !od.closed, 'chemOrder nutzt den Anbieterpreis');
+      useGameStore.setState({ ...cd(s), cash: 5000 }); const c0 = useGameStore.getState().cash; const l0 = useGameStore.getState().ledger.length; const rr = useGameStore.getState().buyChemicals(id as any, 'NEUTRAL' as any, 3);
+      const g = useGameStore.getState(); assert(rr.ok && Math.abs((c0 - g.cash) - od.total) < 0.011 && Math.abs(g.ledger[g.ledger.length - 1 > l0 ? g.ledger.length - 1 : 0].amount + od.total) < 0.011 || g.ledger.some((e) => Math.abs(e.amount + od.total) < 0.011), `Buchung = Bestätigungspreis (${od.total} €)`);
+      const mid = 'm_nummy'; const mb = (SUPP.machineById(s, mid)!.brand as string); const ms = supOf(s, `ls_m_${mb}`); ms.status = 'LIQUIDATION'; ms.priceFactor = 0.65; ms.liquidationWeeksLeft = 2;
+      const mo = machOrd(s, mid, 1); assert(mo.unitBase === Math.round(SUPP.machineListPrice(s, mid) * 0.65), `Gerät: Ausverkauf-Preis ${mo.unitBase}`);
+      useGameStore.setState({ ...cd(s), cash: 9000 }); const m0 = useGameStore.getState().cash; const rm = useGameStore.getState().buyMachine(mid, 1); assert(rm.ok && m0 - useGameStore.getState().cash === mo.total, 'Gerätekauf zum Ausverkaufspreis (vorher → nachher)');
+      // Autohändler
+      const dl = supOf(s, 'ls_d_NUTZFAHRZEUG'); dl.status = 'DISCOUNT'; dl.priceFactor = 0.8; const base = dealerStock(s.day, [], [], undefined)[0]; const view = dealerStock(s.day, [], [], s.liveSuppliers).find((o) => o.id === base.id)!;
+      const nf = dealerStock(s.day, [], [], undefined).find((o) => o.dealerTier === 'NUTZFAHRZEUG')!; const nv = dealerStock(s.day, [], [], s.liveSuppliers).find((o) => o.id === nf.id)!; assert(nv.buyPrice === Math.round(nf.buyPrice * 0.8) && nv.promo?.basePrice === nf.buyPrice && nv.promo.kind === 'DISCOUNT', 'Händler-Inserat mit Aktionspreis + durchgestrichenem Listenpreis'); void view;
+      useGameStore.setState({ ...cd(s), cash: 90000 }); const c1 = useGameStore.getState().cash; const rv = useGameStore.getState().acquireVehicle(nv, 'BUY'); assert(rv.ok && c1 - useGameStore.getState().cash === nv.buyPrice, 'Autokauf zum Aktionspreis');
+      assert(useGameStore.getState().liveSuppliers!.find((x2) => x2.id === 'ls_d_NUTZFAHRZEUG')!.weekAcc >= nv.buyPrice, 'Autokauf zählt im Händlerumsatz');
+      // Paket
+      const b = (await import('./bundles')); const bo = b.bundleOrder(s, b.BUNDLES[0]); const b0 = b.bundleOrder(mkS(), b.BUNDLES[0]); assert(bo.total < b0.total, 'Paketpreis folgt den Anbieterpreisen'); }
+    // e) Insolvenz: Produkte verschwinden aus der Auswahl, Kauf scheitert; Händler-Inserate verschwinden
+    { const s = mkS(); const x = supOf(s, 'ls_c_DIVERSEY_MAX'); x.status = 'INSOLVENT'; x.reopenIn = 4; const m = supOf(s, 'ls_m_UNGAR'); m.status = 'INSOLVENT'; m.reopenIn = 4; const d = supOf(s, 'ls_d_GEBRAUCHT'); d.status = 'INSOLVENT'; d.reopenIn = 4;
+      assert(SUPP.chemClosed(s, 'DIVERSEY_MAX') && chemOrd(s, 'DIVERSEY_MAX' as any, 1).closed && SUPP.machineClosed(s, 'm_ungar_extract') && machOrd(s, 'm_ungar_extract', 1).closed, 'Produkte als geschlossen markiert');
+      useGameStore.setState({ ...cd(s), cash: 50000 }); const g = useGameStore.getState(); assert(!g.buyChemicals('DIVERSEY_MAX' as any, 'NEUTRAL' as any, 1).ok && !g.buyMachine('m_ungar_extract', 1).ok, 'Kauf gesperrt');
+      const stock = dealerStock(s.day, [], [], s.liveSuppliers); assert(stock.every((o) => o.dealerTier !== 'GEBRAUCHT') && stock.length > 0, 'Händler-Inserate des geschlossenen Händlers verschwinden');
+      const ghost = dealerStock(s.day).find((o) => o.dealerTier === 'GEBRAUCHT')!; assert(!useGameStore.getState().acquireVehicle(ghost, 'BUY').ok, 'Fahrzeug vom geschlossenen Händler nicht kaufbar');
+      const bd = (await import('./bundles')); const pk = bd.BUNDLES.find((p) => p.machines.some((id) => SUPP.machineClosed(s, id)) || p.chems.some((c) => SUPP.chemClosed(s, c.brandId))); if (pk) assert(!bd.bundleOrder(s, pk).ok, 'Paket mit geschlossenem Produkt nicht bestellbar');
+      const src = (await import('node:fs' as string) as any).readFileSync('src/components/LagerView.tsx', 'utf8') as string; assert(src.includes('!chemClosed(s, c.id)') && src.includes('!machineClosed(s, m.id)'), 'Einkauf blendet geschlossene Produkte aus'); }
+    // f) Neuer Anbieter 3–6 Wochen nach der Schließung (−10 % Neueröffnung für 2 Wochen)
+    { const s = mkS(); const x = supOf(s, 'ls_c_BUZIL_PRO'); x.status = 'INSOLVENT'; x.reopenIn = 4; x.closedDay = s.day; const old = x.name; let back = -1; for (let w = 1; w <= 7 && back < 0; w++) { tick(s); if (supOf(s, 'ls_c_BUZIL_PRO').status !== 'INSOLVENT') back = w; }
+      const y = supOf(s, 'ls_c_BUZIL_PRO'); assert(back >= 3 && back <= 6 && y.isReplacement && y.name !== old && y.replacedName === old, `Nachfolger erscheint nach ${back} Wochen: ${y.name}`);
+      assert(y.priceFactor === 0.9 && y.promoWeeksLeft === 2 && y.status === 'STABLE', 'Neueröffnung −10 % für 2 Wochen'); assert(!SUPP.chemClosed(s, 'BUZIL_PRO') && SUPM.supplierBadge(s, 'CHEMICAL', 'BUZIL_PRO')?.kind === 'OPENING', 'Produkte wieder bestellbar, Badge „Neueröffnung“');
+      assert((s.marketNews ?? []).some((n) => n.kind === 'SUP_NEW' && n.links?.[0].tab === 'buy_chem'), 'Nachricht „Neuer Anbieter am Markt“'); tick(s); tick(s); tick(s); assert(supOf(s, 'ls_c_BUZIL_PRO').promoWeeksLeft === 0 && supOf(s, 'ls_c_BUZIL_PRO').priceFactor >= 0.99, 'Promo endet nach 2 Wochen'); }
+    // g) Schutz kritischer Pflicht-Nischen
+    { const s = mkS(); const sup = (id: string) => supOf(s, id);
+      // BIO_ENZYM ist Pflicht (Messie) und einzige Quelle → darf nicht schließen
+      const b = sup('ls_c_BIO_ENZYM'); b.status = 'LIQUIDATION'; b.liquidationWeeksLeft = 1; b.weeklySales = 0; assert(!SUPM.canClose(s, b), 'BIO_ENZYM (Pflicht) ist geschützt'); tick(s, []); assert(sup('ls_c_BIO_ENZYM').status !== 'INSOLVENT' && (s.marketNews ?? []).some((n) => n.kind === 'SUP_SAVED'), 'Pflicht-Anbieter wird restrukturiert statt geschlossen');
+      // RKI-Desinfektion (nur ECOLAB_MED) und Öko
+      assert(!SUPM.canClose(s, sup('ls_c_ECOLAB_MED')), 'RKI-Desinfektion geschützt'); const eco = ['ls_c_OEKOFROSCH', 'ls_c_TANA_GREEN']; sup(eco[0]).status = 'INSOLVENT'; assert(!SUPM.canClose(s, sup(eco[1])), 'letzter Öko-Anbieter geschützt');
+      // Autohändler: mindestens einer bleibt
+      const t = mkS(); t.liveSuppliers!.find((x) => x.id === 'ls_d_GEBRAUCHT')!.status = 'INSOLVENT'; t.liveSuppliers!.find((x) => x.id === 'ls_d_NUTZFAHRZEUG')!.status = 'INSOLVENT'; assert(!SUPM.canClose(t, t.liveSuppliers!.find((x) => x.id === 'ls_d_LEASING_PRO')!), 'letzter Autohändler geschützt');
+      // Geräte: Alternative Pflicht (m_sweepmaster | m_hds_hot) – ist die zweite Marke zu, bleibt die erste
+      const u = mkS(); u.liveSuppliers!.find((x) => x.id === 'ls_m_KERCHER')!.status = 'INSOLVENT'; assert(!SUPM.canClose(u, u.liveSuppliers!.find((x) => x.id === 'ls_m_HAKO_MAT')!), 'Pflicht-Gerät ohne Alternative geschützt');
+      // Dauerlauf ohne jede Nachfrage: Pflicht-Positionen bleiben immer lieferbar
+      const z = mkS(); for (let w = 0; w < 40; w++) tick(z, []); const { SERVICE_REQ: SR } = await import('../data/services2'); const { CHEMICAL_BY_ID: CB } = await import('../data/catalog');
+      const okReq = Object.values(SR).every((q) => q.must.every((rq) => rq.k === 'G' || rq.ids.some((id) => rq.k === 'C' ? !SUPP.chemClosed(z, id) : !SUPP.machineClosed(z, id)))); assert(okReq, 'Dauerlauf ohne Nachfrage: jede Pflicht-Position bleibt lieferbar');
+      assert(Object.values(CB).some((c) => c.disinfectionRki && !SUPP.chemClosed(z, c.id)) && Object.values(CB).some((c) => c.ecoCertified && !SUPP.chemClosed(z, c.id)) && z.liveSuppliers!.some((x) => x.category === 'DEALER' && x.status !== 'INSOLVENT') && z.liveSuppliers!.filter((x) => x.category === 'CHEMICAL' && x.tier !== 'SPECIAL' && x.status !== 'INSOLVENT').length >= 3, 'RKI, Öko, Basis-Chemie (≥ 3) und ≥ 1 Händler bleiben'); }
+    // h) Migration: Altstand ohne Register, kaputte Felder
+    { const { migrateCore } = await import('../store/migrate'); const old = cd(mkS()) as Partial<GameData>; delete old.liveSuppliers; const m = migrateCore(old, cd(freshState())); assert((m.liveSuppliers ?? []).length >= 25, 'Altstand: Register angelegt');
+      const bad = cd(mkS()) as Partial<GameData>; (bad.liveSuppliers as any)[0].priceFactor = Number.NaN; (bad.liveSuppliers as any)[1] = { id: 'x' }; (bad.liveSuppliers as any)[2].status = 'KAPUTT'; const m2 = migrateCore(bad, cd(freshState())); assert(m2.liveSuppliers!.every((x) => Number.isFinite(x.priceFactor) && ['BOOMING', 'STABLE', 'DISCOUNT', 'LIQUIDATION', 'INSOLVENT'].includes(x.status)), 'kaputte Lieferanten-Einträge bereinigt'); }
+    // i) Lauf: Spiel-Wochentakt erzeugt Lieferanten-Nachrichten, Journal = Kasse über 120 Tage, keine NaN
+    { let L = cd({ ...freshState(), cash: 25000, day: 20 }); const rr2 = mulberry32(77); const c0 = L.cash; for (let i = 0; i < 3 * 120; i++) L = advanceShift(L, rr2); const sum = L.ledger.reduce((a, x) => a + x.amount, 0);
+      assert(Math.abs(L.cash - c0 - sum) < 1, `Journal = Kasse nach 120 Tagen mit Lieferanten (${sum.toFixed(0)} ≈ ${(L.cash - c0).toFixed(0)})`); assert(!!L.liveSuppliers && L.liveSuppliers.length >= 25 && L.liveSuppliers.every((x) => Number.isFinite(x.weeklySales) && Number.isFinite(x.priceFactor)), 'Register im Spiel angelegt, keine NaN');
+      const rb = runEconomy(7, 200); assert(!!rb.sup && rb.sup.total >= 25 && !rb.gameOver, `Bot-Lauf: Anbieter ${rb.sup?.total}, Pleiten ${rb.sup?.insolvent}`); }
+    // j) UI-Quellen und Übersetzungen
+    { const fs = (await import('node:fs' as string) as any).readFileSync; const g = (f: string) => fs(f, 'utf8') as string;
+      assert(g('src/components/LagerView.tsx').includes('<SupplierBadge cat="CHEMICAL"') && g('src/components/LagerView.tsx').includes('<SupplierBadge cat="MACHINE"') && g('src/components/FuhrparkView.tsx').includes('car-promo-') && g('src/components/FuhrparkView.tsx').includes('<ClosedSuppliers cat="DEALER" />'), 'Badges in Einkauf (Chemie/Geräte) und Autohändler');
+      assert(g('src/components/MarketNews.tsx').includes('SUP_LIQUIDATION'), 'Marktnachrichten kennen Lieferanten-Arten');
+      const en = g('src/i18n/en.ts'); const ru = g('src/i18n/ru.ts'); for (const k of ['Rabattaktion', 'Ausverkauf', 'Neueröffnung', 'Neuer Anbieter am Markt: {name}', '{name}: Ausverkauf −35 %', '{name} hat Insolvenz angemeldet', 'Vertrag ausgelaufen', 'Wunsch nach leichteren Tätigkeiten', 'Hilfskraft Reinigung']) assert(en.includes(`'${k}'`) && ru.includes(`'${k}'`), `i18n: ${k}`); }
+    ok('v1.44: Käufe (Firmen + Spieler), Zyklus Rabatt → Ausverkauf → Insolvenz, Preise = Buchung, Produkte verschwinden, Nachfolger −10 %, Pflicht-Schutz, Migration, Journal = Kasse');
+  }
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

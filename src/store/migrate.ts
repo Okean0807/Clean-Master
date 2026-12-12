@@ -15,6 +15,7 @@ import { initialComms } from '../engine/commsCore';
 import { initialUnion } from '../engine/union';
 import { initialCrew } from '../engine/crew';
 import { ensureLiving } from '../engine/livingWorld';
+import { ensureSuppliers } from '../engine/livingSuppliers';
 
 /** Ergänzt fehlende Felder (alte Spielstände) mit Standardwerten. */
 const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE']; // v1.29: SPITZE (v1.28) nicht mehr verwerfen
@@ -158,6 +159,16 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     d.insolvencyLots = Array.isArray(raw.insolvencyLots) ? raw.insolvencyLots.filter((o) => o && o.insolvency && typeof o.id === 'string') : [];
     if (!d.liveStaff || typeof d.liveStaff !== 'object') d.liveStaff = undefined;
     if (d.setup) ensureLiving(d); }
+  // v1.44: lebende Lieferanten – ungültige Einträge entfernen, Zahlen klemmen, fehlende Anbieter ergänzen
+  { const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
+    const ST = ['BOOMING', 'STABLE', 'DISCOUNT', 'LIQUIDATION', 'INSOLVENT']; const CAT = ['CHEMICAL', 'MACHINE', 'DEALER'];
+    if (Array.isArray(raw.liveSuppliers)) {
+      d.liveSuppliers = raw.liveSuppliers.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string' && CAT.includes(x.category) && Array.isArray(x.serves) && x.serves.length).map((x) => ({
+        ...x, status: ST.includes(x.status) ? x.status : 'STABLE', weeklySales: num(x.weeklySales, 0, 0, 1e7), weekAcc: num(x.weekAcc, 0, 0, 1e7), priceFactor: num(x.priceFactor, 1, 0.5, 1.2), weeksLowDemand: num(x.weeksLowDemand, 0, 0, 99),
+        liquidationWeeksLeft: num(x.liquidationWeeksLeft, 0, 0, 2), breakeven: num(x.breakeven, 10, 1, 1e6), discountPct: num(x.discountPct, 0.2, 0.1, 0.3), promoWeeksLeft: num(x.promoWeeksLeft, 0, 0, 4), reopenIn: num(x.reopenIn, 0, 0, 8), gen: num(x.gen, 0, 0, 99), isReplacement: !!x.isReplacement,
+      }));
+    } else d.liveSuppliers = undefined;
+    if (d.setup) ensureSuppliers(d); }
   return d;
 }
 

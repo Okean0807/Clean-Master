@@ -1,3 +1,4 @@
+import SupplierBadge, { ClosedSuppliers } from './SupplierBadge';
 import { VehicleImg } from './Sprite';
 import { confirmThen } from './ConfirmModal';
 import { notify } from '../store/notify';
@@ -54,7 +55,7 @@ function askCar(_cash: number, o: DealerOffer, type: 'BUY' | 'LEASE', fn: () => 
 export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
   const s = useGameStore(); const assignKit = useGameStore((x) => x.assignKit);
   const [name, setName] = useState('');
-  const stock = dealerStock(s.day, s.soldListings, s.insolvencyLots); const crews = crewList(s);
+  const stock = dealerStock(s.day, s.soldListings, s.insolvencyLots, s.liveSuppliers); const crews = crewList(s);
   const groups = useGameMemo(s, () => groupTours(s));
   const plan = useGameMemo(s, () => loadPlan(s, groups.flatMap((g) => g.tour.order), (c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e) return null; const n = buildNeeds(s, c, e, c.assignedMachineId); return { contractId: c.id, machineId: n.machineId, chemLiters: n.chemLiters, machineKg: 0 }; }));
   const free = (id: string) => !crews.some((c) => c.memberIds.includes(id));
@@ -64,6 +65,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
       <div className="grid gap-4 lg:grid-cols-2">
         {part === 'buy' && (
         <Card title="🏪 Autohaus" subtitle={`Angebote der Woche ${weekOf(s.day) + 1} – der Bestand wechselt jeden Montag.`}>
+          <ClosedSuppliers cat="DEALER" />
           {!stock.length && <Empty icon="🚗">{tr('Alle Inserate dieser Woche sind verkauft – am Montag kommen neue.')}</Empty>}
           <ul className="space-y-2">
             {stock.map((o) => (
@@ -73,6 +75,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{o.modelName}</div>
                     <div className="text-xs text-slate-400">{o.dealerName}</div>
+                    {o.promo && <div className="mt-1" data-testid={`car-promo-${o.id}`}><SupplierBadge cat="DEALER" k={o.dealerTier} listPrice={o.promo.basePrice} /></div>}
                     {o.insolvency && <div className="mt-1"><span data-testid={`ins-badge-${o.id}`}><Badge tone="amber" title={tr('Firmenwagen aus einer Insolvenz – kurz verfügbar, deutlich unter Händlerpreis.')}>🏚 {tr('Insolvenz-Angebot')} −{o.insolvency.discountPct} %</Badge></span></div>}
                     <div className="mt-1 flex flex-wrap gap-1"><Badge>{CLASS_LABEL[o.vehicleClass]}</Badge><Badge tone="sky">{VEHICLE_CAP[o.vehicleClass].slots} Slots · {VEHICLE_CAP[o.vehicleClass].kg} kg</Badge><Badge tone={o.initialCondition >= 80 ? 'green' : o.initialCondition >= 60 ? 'amber' : 'red'}>Zustand {o.initialCondition} %</Badge>{o.canCarryHeavyMachines && <Badge tone="violet">Rampe</Badge>}<Badge>⛽ {o.dailyFuel} €/Tag</Badge></div>
                   </div>

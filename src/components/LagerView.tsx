@@ -7,7 +7,8 @@ import { useUiStore } from '../store/useUiStore';
 import { notify } from '../store/notify';
 import type { PhGroup } from '../types/game';
 import { CHEMICAL_CATALOG } from '../data/catalog';
-import { allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots, brandLabel } from '../engine/suppliers';
+import SupplierBadge, { ClosedSuppliers } from './SupplierBadge';
+import { chemClosed, machineClosed, chemListPrice10L, machineListPrice, allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots, brandLabel } from '../engine/suppliers';
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useGameStore } from '../store/useGameStore';
 import { KitsCard } from './FuhrparkView';
@@ -65,9 +66,9 @@ export default function LagerView({ part }: { part: LagerPart }) {
               <span className="min-w-0 basis-full text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
             <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} tip="Lagerplatz für Chemie in Litern. Größere Räume und Regale fassen mehr; ist das Lager voll, kannst du nichts nachbestellen." label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
           </div>
-          <div className="mb-2"><FilterChips testid="chem-filter" value={cf} onChange={setCf} options={[['ALL', 'Alle'], ['SPEZ', '⭐ Spezial'], ['STD', 'Standard']] as const} /></div>
+          <ClosedSuppliers cat="CHEMICAL" /><div className="mb-2"><FilterChips testid="chem-filter" value={cf} onChange={setCf} options={[['ALL', 'Alle'], ['SPEZ', '⭐ Spezial'], ['STD', 'Standard']] as const} /></div>
           <ul className="space-y-1.5">
-            {CHEMICAL_CATALOG.filter((c) => pass(cf, c.id, SPECIAL_CHEM_IDS)).map((c) => { const od = chemOrder(s, c.id, packs); return (
+            {CHEMICAL_CATALOG.filter((c) => !chemClosed(s, c.id) && pass(cf, c.id, SPECIAL_CHEM_IDS)).map((c) => { const od = chemOrder(s, c.id, packs); return (
               <li key={c.id} className={`subcard p-2 text-sm ${hl === c.id ? 'ring-2 ring-amber-400' : ''}`} data-buy-id={c.id} data-testid={`chem-${c.id}`}>
                 <div className="flex items-center gap-2">
                 <Sprite name={PH_GROUP_SPRITE[ph] ?? 'chem_neutral'} size={38} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(c.name)}{chemGenOf(s, c.id) > 0 && <Badge tone="sky" title="Neue Rezeptur: −8 % Verbrauch je Generation">Gen {chemGenOf(s, c.id) + 1}</Badge>}{isShort(s, c.id) && <Badge tone="red">knapp</Badge>}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><span>1:{c.dilutionRatio}</span><span>pH {c.phTypical[ph]}</span>{c.ecoCertified && <Badge tone="green">🌿 Eco</Badge>}{c.disinfectionRki && <Badge tone="amber">✚ RKI</Badge>}{c.damageRiskModifier > 1.2 && <Badge tone="red">⚠ schadensanfällig</Badge>}</div></div>
@@ -75,6 +76,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="bulk-line">
                   <span className="text-slate-400">Einzel {eur(od.unitBase)}/10 L{od.pct > 0 && <> → <b className="text-emerald-300">{od.unit.toFixed(2)} €/10 L</b> (−{Math.round(od.pct * 100)} %)</>}</span>
+                  <SupplierBadge cat="CHEMICAL" k={c.id} listPrice={chemListPrice10L(s, c.id)} unit="€/10 L" />
                   {od.saved > 0 && <span className="text-emerald-300">Ersparnis {od.saved.toFixed(2)} €</span>}
                   {od.next && <span className="text-slate-500">ab {od.next.packs} Pack.: −{Math.round(od.next.pct * 100)} %</span>}
                   {s.setup?.taxStatus === 'REGELBESTEUERUNG' && <span className="text-slate-500">nach Vorsteuer ≈ {eur(od.netAfterVat)}</span>}
@@ -134,9 +136,9 @@ export default function LagerView({ part }: { part: LagerPart }) {
             <span className="text-slate-400">Mengenrabatt: {MACHINE_TIERS.map((t) => `ab ${t.qty} Stück −${Math.round(t.pct * 100)} %`).join(' · ')}</span>
             <span className="text-slate-300">Stellplätze {machineOrder(s, allMachines(s)[0].id, 1).used}/{machineOrder(s, allMachines(s)[0].id, 1).slots}</span>
           </div>
-          <div className="mb-2"><FilterChips testid="mach-filter" value={mf} onChange={setMf} options={[['ALL', 'Alle'], ['SPEZ', '⭐ Spezial'], ['STD', 'Standard']] as const} /></div>
+          <ClosedSuppliers cat="MACHINE" /><div className="mb-2"><FilterChips testid="mach-filter" value={mf} onChange={setMf} options={[['ALL', 'Alle'], ['SPEZ', '⭐ Spezial'], ['STD', 'Standard']] as const} /></div>
           <ul className="space-y-1.5">
-            {allMachines(s).filter((m) => pass(mf, m.id, SPECIAL_MACHINE_IDS)).map((m) => { const mo = machineOrder(s, m.id, qty); return (
+            {allMachines(s).filter((m) => !machineClosed(s, m.id) && pass(mf, m.id, SPECIAL_MACHINE_IDS)).map((m) => { const mo = machineOrder(s, m.id, qty); return (
               <li key={m.id} className={`subcard p-2 text-sm ${hl === m.id ? 'ring-2 ring-amber-400' : ''}`} data-buy-id={m.id} data-testid={`mach-${m.id}`}>
                 <div className="flex items-center gap-2">
                 <Sprite name={machineSprite(m.name)} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(m.name)}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
@@ -144,6 +146,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="machine-bulk-line">
                   <span className="text-slate-400">Einzel {eur(mo.unitBase)}{mo.pct > 0 && <> → <b className="text-emerald-300">{eur(mo.unit)}/Stück</b> (−{Math.round(mo.pct * 100)} %)</>}</span>
+                  <SupplierBadge cat="MACHINE" k={m.brand as string} listPrice={machineListPrice(s, m.id)} />
                   {mo.saved > 0 && <span className="text-emerald-300">Ersparnis {eur(mo.saved)}</span>}
                   {mo.next && <span className="text-slate-500">ab {mo.next.qty} Stück: −{Math.round(mo.next.pct * 100)} %</span>}
                   {s.setup?.taxStatus === 'REGELBESTEUERUNG' && <span className="text-slate-500">nach Vorsteuer ≈ {eur(mo.netAfterVat)}</span>}

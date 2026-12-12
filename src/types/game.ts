@@ -345,6 +345,8 @@ export interface DealerOffer {
   initialCondition: number;
   description: string;
   mileageKm?: number;
+  /** v1.44: Händler-Aktion (Preis ist schon angewendet). */
+  promo?: { kind: 'DISCOUNT' | 'LIQUIDATION' | 'OPENING' | 'BOOMING'; pct: number; basePrice: number; weeksLeft?: number };
   /** v1.43: Spezialposten aus einer Firmeninsolvenz (Preis bereits reduziert). */
   insolvency?: { firm: string; discountPct: number; expiresDay: number };
 }

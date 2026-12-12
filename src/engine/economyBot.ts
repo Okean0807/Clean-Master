@@ -1,5 +1,6 @@
 /** Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu messen. */
 import { firmCount } from './livingWorld';
+import { supplierSummary } from './livingSuppliers';
 import { initMode, type ModeId } from './hardcore';
 import { initialTax } from './tax';
 import { initialSuppliers } from './suppliers';
@@ -31,6 +32,7 @@ export interface EconomyResult {
   /** v1.33: Inventar-Bilanz des Bots (Ausgaben, Leitern, Mopps, Tücher im Lager am Ende) */
   gear?: { spent: number; ladders: number; mops: number; cloths: number };
   /** v1.43: Lebendige Welt am Ende des Laufs */
+  sup?: ReturnType<typeof supplierSummary> & { newsKinds: Record<string, number>; detail: { id: string; tier: string; status: string; ratio: number }[] };
   living?: { firms: number; maxFirms: number; minFirms: number; insolvencies: number; startups: number; free: number; pool: number; news: number; lots: number };
   /** v1.30: größte Abweichung der Monats-Überleitung (Rundung & Sonstiges), € */
   reconMax?: number;
@@ -221,6 +223,7 @@ function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResu
   }
   if (s.mode && res.modeStatus === undefined) res.modeStatus = 'RUN';
   { const g = s.gear; if (g) { const cnt = (cat: GearCat) => g.products.filter((p) => p.cat === cat).reduce((a, p) => a + (g.stock[p.id] ?? 0), 0); res.gear = { spent: Math.round(g.spent), ladders: cnt('LADDER'), mops: cnt('MOP'), cloths: Object.entries(g.stock).filter(([k]) => k.includes(':')).reduce((a, [, v]) => a + v, 0) }; } }
+  { const nk: Record<string, number> = {}; for (const n of s.marketNews ?? []) if (n.kind.startsWith('SUP_')) nk[n.kind] = (nk[n.kind] ?? 0) + 1; res.sup = { ...supplierSummary(s), newsKinds: nk, detail: (s.liveSuppliers ?? []).map((x) => ({ id: x.id, tier: x.tier, status: x.status, ratio: Math.round((x.weeklySales / x.breakeven) * 100) / 100 })) }; }
   { const ws = s.cityWorkers ?? []; res.living = { firms: firmCount(s), maxFirms: lvMax, minFirms: lvMin === 99 ? 0 : lvMin, insolvencies: (s.marketNews ?? []).filter((n) => n.kind === 'INSOLVENCY').length, startups: s.liveStartups ?? 0, free: ws.filter((w) => w.employerId === null && !w.retired).length, pool: ws.filter((w) => !w.retired).length, news: (s.marketNews ?? []).length, lots: (s.insolvencyLots ?? []).length }; }
   res.trust = s.boss ? Math.round(s.boss.trust) : undefined;
   res.finalCash = Math.round(s.cash); res.reputation = Math.round(s.reputation * 10) / 10; res.contracts = s.contracts.length; res.employees = s.employees.length;

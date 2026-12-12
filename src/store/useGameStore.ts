@@ -22,7 +22,8 @@ import { publishOnline } from './hallOnline';
 /** Meldet den jüngsten Eintrag online – nur wenn ein Anbieter eingestellt ist (sonst kein Netzwerkzugriff). */
 const announceHall = () => { const h = readHall().sort((a, b) => b.at - a.at)[0]; if (h) void publishOnline(h).catch(() => undefined); };
 import { initMode, finishMode as finishModeEngine, bossAllows, type ModeId, type FinishChoice } from '../engine/hardcore';
-import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines } from '../engine/suppliers';
+import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machineById, machinePrice, allMachines, chemClosed, machineClosed } from '../engine/suppliers';
+import { addSale, dealerOpen } from '../engine/livingSuppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
 import { initialTax } from '../engine/tax';
 import { UPGRADES, soldKey, weekOf, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
@@ -273,6 +274,7 @@ export const useGameStore = create<GameStore>()(
         const od = bundleOrder(s, b); if (!od.ok) return fail(od.reason ?? 'Paket nicht bestellbar.');
         const g = bossAllows(s, od.total); if (!g.ok) return fail(g.message);
         const d = cloneData(s); const label = `Paket ${b.label} (−${Math.round(b.discount * 100)} %)`;
+        { let ls = d.liveSuppliers; for (const id2 of b.machines) { const m2 = machineById(d, id2); if (m2) ls = addSale(ls, 'MACHINE', m2.brand as string, machinePrice(d, id2) * (1 - b.discount)); } for (const c2 of b.chems) ls = addSale(ls, 'CHEMICAL', c2.brandId, chemPrice10L(d, c2.brandId) * c2.packs * (1 - b.discount)); d.liveSuppliers = ls; }
         d.cash -= od.total; supplyNote(d, od.chemCost); areaNote(d, od.machinesCost); capexNote(d, od.machinesCost);
         d.ledger = pushLedger(d.ledger, d.day, d.shift, 'MACHINES', -od.machinesCost, `${label}: Geräte`); d.ledger = pushLedger(d.ledger, d.day, d.shift, 'CHEMICALS', -od.chemCost, `${label}: Chemie`);
         const kitMachines: string[] = [];
@@ -431,6 +433,7 @@ export const useGameStore = create<GameStore>()(
         const s = get();
         const brand = CHEMICAL_BY_ID[brandId];
         const n = Math.max(1, Math.floor(packs));
+        if (chemClosed(s, brandId)) return fail(`${brand.name}: Der Anbieter ist insolvent – derzeit nicht bestellbar.`);
         if (isShort(s, brandId)) return fail(`${brand.name} ist derzeit nicht lieferbar (Lieferengpass).`);
         const od = chemOrder(s as GameData, brandId, n); const cost = od.total;
         const gb = bossAllows(s as GameData, cost); if (!gb.ok) return fail(gb.message);
@@ -439,6 +442,7 @@ export const useGameStore = create<GameStore>()(
         const liters = n * 10;
         const has = s.chemicals.some((c) => c.brandId === brandId && c.phGroup === phGroup);
         set({
+          liveSuppliers: addSale(s.liveSuppliers, 'CHEMICAL', brandId, cost),
           cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, ledger: pushLedger(s.ledger, s.day, s.shift, 'CHEMICALS', -cost, od.pct ? `Chemie ${brand.name} ${n}×10 L (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined),
           chemicals: has ? s.chemicals.map((c) => (c.brandId === brandId && c.phGroup === phGroup ? { ...c, litersRemaining: Math.round((c.litersRemaining + liters) * 100) / 100 } : c)) : [...s.chemicals, { brandId, phGroup, litersRemaining: liters }],
         });
@@ -448,13 +452,14 @@ export const useGameStore = create<GameStore>()(
         const s = get(); const n = Math.max(1, Math.floor(qty));
         const m = machineById(s, catalogId);
         if (!m) return fail('Unbekanntes Gerät.');
+        if (machineClosed(s, catalogId)) return fail(`${m.name}: Der Hersteller ist insolvent – derzeit nicht bestellbar.`);
         if (isShort(s, catalogId)) return fail(`${m.name} ist derzeit nicht lieferbar (Lieferengpass).`);
         const od = machineOrder(s as GameData, catalogId, n); const price = od.total;
         const gb = bossAllows(s as GameData, price); if (!gb.ok) return fail(gb.message);
         if (!od.fitsSlots) return fail(`Zu wenig Stellplätze: ${od.freeSlots} frei (Lager ${od.slots}). Bestelle weniger oder verkaufe alte Geräte.`);
         if (s.cash < price) return fail('Nicht genug Geld.');
         const taken = new Set(s.machines.map((x) => x.id)); const fresh = Array.from({ length: n }, (_, k) => { const id = pureId('mach', `${s.day}|${m.id}|${s.machines.length + k}`, taken); taken.add(id); return { ...m, id, condition: 100, brokenDown: false }; });
-        set({ cash: s.cash - price, areaSpent: s.boss ? (s.areaSpent ?? 0) + price : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + price, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price, n > 1 ? `${n}× ${m.name} (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined), machines: [...s.machines, ...fresh] });
+        set({ liveSuppliers: addSale(s.liveSuppliers, 'MACHINE', m.brand as string, price), cash: s.cash - price, areaSpent: s.boss ? (s.areaSpent ?? 0) + price : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + price, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -price, n > 1 ? `${n}× ${m.name} (−${Math.round(od.pct * 100)} % Mengenrabatt)` : undefined), machines: [...s.machines, ...fresh] });
         return ok(n > 1 ? `${n}× ${m.name} für ${price} € gekauft – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %).` : `${m.name} gekauft.`);
       },
       repairMachine: (id) => {
@@ -732,9 +737,12 @@ export const useGameStore = create<GameStore>()(
         const s = get();
         if (!offer.insolvency && (s.soldListings ?? []).includes(soldKey(s.day, offer.id))) return fail('Dieses Inserat ist bereits verkauft.');
         if (offer.insolvency && !(s.insolvencyLots ?? []).some((o) => o.id === offer.id)) return fail('Dieses Insolvenz-Angebot ist nicht mehr verfügbar.');
+        if (!offer.insolvency && !dealerOpen(s, offer.dealerTier)) return fail('Dieser Autohändler hat Insolvenz angemeldet.');
+        if (!offer.insolvency && !dealerStock(s.day, s.soldListings, [], s.liveSuppliers).some((o) => o.id === offer.id && o.buyPrice === offer.buyPrice)) return fail('Dieses Angebot hat sich geändert – bitte neu laden.');
         const cost = type === 'BUY' ? offer.buyPrice : offer.leaseDownPayment;
         { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
         set({
+          ...(offer.insolvency ? {} : { liveSuppliers: addSale(s.liveSuppliers, 'DEALER', offer.dealerTier, cost) }),
           ...(offer.insolvency ? { insolvencyLots: (s.insolvencyLots ?? []).filter((o) => o.id !== offer.id) } : { soldListings: [...(s.soldListings ?? []).filter((k) => k.startsWith(`${weekOf(s.day)}|`)), soldKey(s.day, offer.id)] }),
           cash: s.cash - cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
           fleet: [...s.fleet, { id: pureId('veh', `${s.day}|${offer.modelName}|${s.fleet.length}`, s.fleet.map((v) => v.id)), dealerName: offer.dealerName, modelName: offer.modelName, vehicleClass: offer.vehicleClass, canCarryHeavyMachines: offer.canCarryHeavyMachines, acquisitionType: type, buyPrice: offer.buyPrice, monthlyLease: type === 'LEASE' ? offer.monthlyLease : 0, dailyFuel: offer.dailyFuel, condition: offer.initialCondition, mileageKm: offer.mileageKm ?? (offer.initialCondition >= 100 ? 0 : 60000), upgrades: [], boughtDay: s.day, plate: plateOf(pureId('plt', `${s.day}|${offer.modelName}|${s.fleet.length}`)) }],

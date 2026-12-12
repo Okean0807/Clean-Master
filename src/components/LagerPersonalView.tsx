@@ -54,7 +54,7 @@ export default function LagerPersonalView() {
                   <details className="mt-2 rounded-lg bg-slate-900/60 p-2 text-xs text-slate-300">
                     <summary className="cursor-pointer text-sky-400">📄 Lebenslauf & Unterlagen</summary>
                     {(() => { const cv = cvOf(a, s.world.firms.map((f) => f.name), s.day); return (<div className="mt-1.5 space-y-1.5">
-                      <ul className="space-y-0.5">{cv.entries.map((e, i) => <li key={i}>{e.fromYear}–{e.toYear}: <b>{e.employer}</b>{e.world ? ' 🏢' : ''} · {e.role} <span className="text-slate-500">({e.reason})</span></li>)}{!cv.entries.length && <li className="text-slate-500">Berufseinsteiger/in</li>}</ul>
+                      <ul className="space-y-0.5">{cv.entries.map((e, i) => <li key={i}>{e.fromYear}–{e.toYear}: <b>{e.employer}</b>{e.world ? ' 🏢' : ''} · {tt(e.role)} <span className="text-slate-500">({tt(e.reason)})</span></li>)}{!cv.entries.length && <li className="text-slate-500">Berufseinsteiger/in</li>}</ul>
                       <div>Stärken: {cv.strengths.join(', ') || '–'} · Wunsch: {cv.wish}</div>
                       <div className="flex flex-wrap gap-1">{cv.docs.map((d, i) => <Badge key={i} tone={d.kind === 'LICENSE' ? 'sky' : 'green'}>{d.icon} {d.label}</Badge>)}</div>
                       {cv.zeugnis.length > 0 && <div className="italic text-slate-400">Zeugnis: „{cv.zeugnis.join(' ')}“</div>}

@@ -5,7 +5,7 @@
 import type { ChemicalBrandId, PhGroup } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
-import { chemPrice10L, chemStock, chemStorageCap, isShort, machineById, machinePrice, machineSlots } from './suppliers';
+import { chemClosed, machineClosed, chemPrice10L, chemStock, chemStorageCap, isShort, machineById, machinePrice, machineSlots } from './suppliers';
 
 export interface EquipBundle {
   id: string; icon: string; label: string; crew: string; text: string; discount: number;
@@ -32,6 +32,7 @@ export function bundleOrder(s: GameData, b: EquipBundle): BundleOrder {
   const needsTransporter = b.machines.some((id) => !!machineById(s, id)?.requiresTransporter); const hasTransporter = s.fleet.some((v) => v.canCarryHeavyMachines);
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? total * 0.19 / 1.19 : 0;
   const fitsSlots = b.machines.length <= freeSlots; const fitsStorage = liters <= room; const affordable = s.cash >= total;
-  const reason = shortName ? `${shortName} nicht lieferbar (Engpass).` : !fitsSlots ? `Nur ${freeSlots} Stellplätze frei (Paket: ${b.machines.length}).` : !fitsStorage ? `Chemie-Lager: nur ${Math.floor(room)} L frei (Paket: ${liters} L).` : !affordable ? 'Nicht genug Geld.' : null;
+  const closedId = [...b.machines.filter((id) => machineClosed(s, id)), ...b.chems.filter((x) => chemClosed(s, x.brandId)).map((x) => x.brandId)][0]; const closedName = closedId ? (machineById(s, closedId)?.name ?? CHEMICAL_BY_ID[closedId as ChemicalBrandId]?.name ?? closedId) : null;
+  const reason = closedName ? `${closedName}: Anbieter ist insolvent – derzeit nicht bestellbar.` : shortName ? `${shortName} nicht lieferbar (Engpass).` : !fitsSlots ? `Nur ${freeSlots} Stellplätze frei (Paket: ${b.machines.length}).` : !fitsStorage ? `Chemie-Lager: nur ${Math.floor(room)} L frei (Paket: ${liters} L).` : !affordable ? 'Nicht genug Geld.' : null;
   return { id: b.id, listPrice: Math.round(list), total, saved: Math.round(list) - total, pct: b.discount, machinesCost, chemCost, netAfterVat: Math.round(total - vat), machineCount: b.machines.length, liters, freeSlots, room, fitsSlots, fitsStorage, affordable, short: shortName, needsTransporter, hasTransporter, ok: !reason, reason };
 }

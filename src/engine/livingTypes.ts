@@ -27,7 +27,7 @@ export interface LiveFirm {
   founderId?: string; founderName?: string; lastDelta: number; hiredRecently?: number; lostClients?: number; lastLost?: number;
 }
 
-export type NewsKind = 'INSOLVENCY' | 'STARTUP' | 'FOREMAN_LEFT' | 'CLIENTS_LOST' | 'HIRE' | 'RETIRE' | 'RECOVERY';
+export type NewsKind = 'INSOLVENCY' | 'STARTUP' | 'FOREMAN_LEFT' | 'CLIENTS_LOST' | 'HIRE' | 'RETIRE' | 'RECOVERY' | 'SUP_DISCOUNT' | 'SUP_LIQUIDATION' | 'SUP_INSOLVENT' | 'SUP_NEW' | 'SUP_SAVED';
 export interface NewsLink { label: string; tab: string }
 export interface MarketNews { id: string; day: number; kind: NewsKind; icon: string; title: string; text: string; vars?: Record<string, string | number>; firmId?: string; links?: NewsLink[] }
 
@@ -39,3 +39,16 @@ export const TREND_LABEL: Record<FirmTrend, { label: string; icon: string; tone:
   WACHSEND: { label: 'Wachsend', icon: '📈', tone: 'green' }, STABIL: { label: 'Stabil', icon: '➖', tone: 'slate' },
   ANGESCHLAGEN: { label: 'Angeschlagen', icon: '⚠️', tone: 'amber' }, INSOLVENZ: { label: 'Insolvenz', icon: '🏚', tone: 'red' },
 };
+
+// ---------- v1.44: lebende Lieferanten ----------
+export type SupCategory = 'CHEMICAL' | 'MACHINE' | 'DEALER';
+export type SupTier = 'BUDGET' | 'STANDARD' | 'PREMIUM' | 'SPECIAL';
+export type SupStatus = 'BOOMING' | 'STABLE' | 'DISCOUNT' | 'LIQUIDATION' | 'INSOLVENT';
+export interface LiveSupplier {
+  id: string; name: string; category: SupCategory; tier: SupTier; status: SupStatus;
+  /** Ø Umsatz der letzten Wochen (€/Woche), Käufe des Spielers und aller Firmen. */
+  weeklySales: number; /** laufende Woche (Spieler-Käufe sofort, Firmen beim Wochentakt) */ weekAcc: number;
+  priceFactor: number; weeksLowDemand: number; liquidationWeeksLeft: number; isReplacement: boolean;
+  /** Produkte: Chemie-Marken-IDs, Geräte-Marken oder Händler-Stufen (GEBRAUCHT/NUTZFAHRZEUG/LEASING_PRO). */
+  serves: string[]; breakeven: number; discountPct: number; promoWeeksLeft: number; reopenIn: number; closedDay?: number; replacedName?: string; gen: number;
+}

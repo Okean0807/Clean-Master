@@ -3,6 +3,8 @@ import { Btn, eur } from './ui';
 import { tr } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 
+/** Beträge mit Cent, wenn nötig – damit Anzeige und Abbuchung exakt übereinstimmen (z. B. Chemie à 38,72 €). */
+const money = (n: number) => (Math.abs(n - Math.round(n)) < 0.005 ? eur(n) : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 export interface PurchaseReq { name: string; category: string; qty: string; total: number; discount?: string; note?: string }
 interface St { req: (PurchaseReq & { resolve: (v: boolean) => void }) | null }
 const usePurchase = create<St>(() => ({ req: null }));
@@ -31,9 +33,9 @@ export function PurchaseHost() {
           {req.discount && <div className="text-xs text-emerald-300">{req.discount}</div>}
           {req.note && <div className="text-xs text-slate-400">{req.note}</div>}
         </div>
-        <div className="mt-2 flex items-center justify-between text-sm"><span className="text-slate-300">{tr('Gesamtkosten')}</span><b className="text-amber-200" data-testid="purchase-total">{eur(req.total)}</b></div>
+        <div className="mt-2 flex items-center justify-between text-sm"><span className="text-slate-300">{tr('Gesamtkosten')}</span><b className="text-amber-200" data-testid="purchase-total">{money(req.total)}</b></div>
         <div className="mt-1 rounded-lg border border-slate-700 p-2 text-sm" data-testid="purchase-balance">
-          <span className="text-slate-400">{tr('Kontostand')}: </span>{tr('vorher')} <b>{eur(cash)}</b> → {tr('nachher')} <b className={low ? 'text-rose-300' : 'text-emerald-300'}>{eur(after)}</b>
+          <span className="text-slate-400">{tr('Kontostand')}: </span>{tr('vorher')} <b>{money(cash)}</b> → {tr('nachher')} <b className={low ? 'text-rose-300' : 'text-emerald-300'}>{money(after)}</b>
         </div>
         {low && <div className="mt-1 text-xs text-amber-300" data-testid="purchase-warn">⚠ {tr('Danach bleibt wenig Geld für Löhne und Miete übrig.')}</div>}
         <div className="mt-3 flex gap-2"><Btn data-testid="purchase-ok" onClick={() => close(true)}>{tr('Kauf bestätigen')}</Btn><Btn tone="ghost" data-testid="purchase-cancel" onClick={() => close(false)}>{tr('Abbrechen')}</Btn></div>

@@ -11,6 +11,7 @@ import { COMPETITORS } from '../data/catalog';
 import { MIN_HOURLY_WAGE, NEGATIVE_POOL, POSITIVE_POOL } from './applicantGenerator';
 import { dealerStockAll } from './fleetOps';
 import { generateOffer } from './jobGenerator';
+import { supplierWeekly } from './livingSuppliers';
 import { PROFILE, initialWorld, type FirmProfile, type WorldFirm } from './worldTypes';
 import { clamp, hashStr, mulberry32, type Rng } from './rng';
 import { REASON_LABEL, type CityWorker, type LeaveReason, type LiveFirm, type NewsKind, type NewsLink, type WorkEntry, type WorkerQual } from './livingTypes';
@@ -333,6 +334,10 @@ export function livingWeekly(s: GameData, hooks: LivingHooks, log: Log) {
     }
   }
   s.cityWorkers = ws.filter((w) => !w.retired || s.day - (w.retiredDay ?? 0) < 60);
+  // 6) v1.44: Lieferanten – Käufe aller aktiven Firmen, Rabattaktion → Ausverkauf → Insolvenz, Neueröffnung
+  const sr = stream(s, 'suppliers');
+  supplierWeekly(s, sr, activeFirms(s).map((f) => ({ id: f.id, employees: f.employees, kind: f.kind, tier: f.tier, profile: f.profile, cash: lfs[f.id]?.cash ?? 0 })),
+    (kind, icon, title, text, vars, links) => addNews(s, sr, kind, icon, title, text, vars, undefined, links));
 }
 function foundByForeman(s: GameData, r: Rng, w: CityWorker, from: FirmRef, hooks: LivingHooks) {
   const lf = s.liveFirms![from.id]; closeStint(w, s.day, 'FOUNDED_FIRM'); lf.workerIds = lf.workerIds.filter((x) => x !== w.id); setHeads(s, from, -1);

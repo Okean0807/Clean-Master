@@ -10,6 +10,7 @@ import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, MACHINE_CATALOG } from '../data/catal
 import { postMessage, type Message } from './commsCore';
 import { book } from './ledger';
 import { clamp, pick, randInt, type Rng } from './rng';
+import { isClosed, supplierFactor } from './livingSuppliers';
 
 export type SupplierKind = 'CHEM' | 'MACHINE';
 /** v1.37: lesbare Markennamen (statt IDs wie DREITURM_CLASSIC). */
@@ -63,8 +64,13 @@ export function priceFactor(s: Pick<GameData, 'suppliers' | 'day'>, id: string, 
   return Math.round(f * 1000) / 1000;
 }
 export const isShort = (s: Pick<GameData, 'suppliers' | 'day'>, id: string) => (suppliersOf(s).shortage[id] ?? 0) > s.day;
-export const chemPrice10L = (s: Pick<GameData, 'suppliers' | 'day'>, brandId: string) => { const b = CHEMICAL_CATALOG.find((c) => c.id === brandId); return b ? Math.round(b.pricePer10L * priceFactor(s, brandId, brandId) * 100) / 100 : 0; };
-export const machinePrice = (s: Pick<GameData, 'suppliers' | 'day'>, id: string) => { const m = machineById(s, id); return m ? Math.round(m.price * priceFactor(s, id.replace(/^new_/, '').replace(/_g\d+$/, ''), MACHINE_BASE_BRAND(m))) : 0; };
+export const chemPrice10L = (s: Pick<GameData, 'suppliers' | 'day' | 'liveSuppliers'>, brandId: string) => { const b = CHEMICAL_CATALOG.find((c) => c.id === brandId); return b ? Math.round(b.pricePer10L * priceFactor(s, brandId, brandId) * supplierFactor(s, 'CHEMICAL', brandId) * 100) / 100 : 0; };
+/** v1.44: Liste ohne Anbieter-Aktion (für durchgestrichene Preise). */
+export const chemListPrice10L = (s: Pick<GameData, 'suppliers' | 'day'>, brandId: string) => { const b = CHEMICAL_CATALOG.find((c) => c.id === brandId); return b ? Math.round(b.pricePer10L * priceFactor(s, brandId, brandId) * 100) / 100 : 0; };
+export const chemClosed = (s: Pick<GameData, 'liveSuppliers'>, brandId: string) => isClosed(s, 'CHEMICAL', brandId);
+export const machineClosed = (s: Pick<GameData, 'suppliers' | 'liveSuppliers'>, id: string) => { const m = machineById(s, id); return !!m && isClosed(s, 'MACHINE', m.brand as string); };
+export const machinePrice = (s: Pick<GameData, 'suppliers' | 'day' | 'liveSuppliers'>, id: string) => { const m = machineById(s, id); return m ? Math.round(m.price * priceFactor(s, id.replace(/^new_/, '').replace(/_g\d+$/, ''), MACHINE_BASE_BRAND(m)) * supplierFactor(s, 'MACHINE', m.brand as string)) : 0; };
+export const machineListPrice = (s: Pick<GameData, 'suppliers' | 'day'>, id: string) => { const m = machineById(s, id); return m ? Math.round(m.price * priceFactor(s, id.replace(/^new_/, '').replace(/_g\d+$/, ''), MACHINE_BASE_BRAND(m))) : 0; };
 
 function news(st: SupplierState, day: number, icon: string, text: string) { st.news = [{ day, icon, text }, ...st.news].slice(0, 12); }
 
@@ -143,7 +149,7 @@ export const chemStorageCap = (s: Pick<GameData, 'setup'>): number => (CHEM_CAP[
 export const chemStock = (s: Pick<GameData, 'chemicals'>): number => s.chemicals.reduce((a, c) => a + c.litersRemaining, 0);
 export interface ChemOrder {
   packs: number; liters: number; unitBase: number; unit: number; pct: number; total: number; saved: number; netAfterVat: number;
-  next: { packs: number; pct: number; unit: number } | null; stock: number; cap: number; room: number; fitsStorage: boolean; affordable: boolean; short: boolean;
+  next: { packs: number; pct: number; unit: number } | null; stock: number; cap: number; room: number; fitsStorage: boolean; affordable: boolean; short: boolean; closed: boolean;
 }
 /** Bestellung einer Position: Stufenrabatt auf den aktuellen Marktpreis (Index 0,82–1,35, Exklusivvertrag, Engpass). */
 export function chemOrder(s: GameData, brandId: string, packs: number): ChemOrder {
@@ -151,7 +157,7 @@ export function chemOrder(s: GameData, brandId: string, packs: number): ChemOrde
   const unit = Math.round(unitBase * (1 - pct) * 100) / 100; const total = Math.round(unit * n * 100) / 100; const saved = Math.round((unitBase * n - total) * 100) / 100;
   const nt = nextBulkTier(n); const stock = Math.round(chemStock(s) * 10) / 10; const cap = chemStorageCap(s); const room = Math.max(0, cap - stock);
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? total * 0.19 / 1.19 : 0;
-  return { packs: n, liters: n * 10, unitBase, unit, pct, total, saved, netAfterVat: Math.round((total - vat) * 100) / 100, next: nt ? { packs: nt.packs, pct: nt.pct, unit: Math.round(unitBase * (1 - nt.pct) * 100) / 100 } : null, stock, cap, room, fitsStorage: n * 10 <= room + 1e-6, affordable: s.cash >= total, short: isShort(s, brandId) };
+  return { packs: n, liters: n * 10, unitBase, unit, pct, total, saved, netAfterVat: Math.round((total - vat) * 100) / 100, next: nt ? { packs: nt.packs, pct: nt.pct, unit: Math.round(unitBase * (1 - nt.pct) * 100) / 100 } : null, stock, cap, room, fitsStorage: n * 10 <= room + 1e-6, affordable: s.cash >= total, short: isShort(s, brandId), closed: chemClosed(s, brandId) };
 }
 
 // ---------- v1.13: Mengenrabatt Geräte ----------
@@ -163,7 +169,7 @@ export const MACHINE_SLOTS: Record<string, number> = { HOMEOFFICE_GARAGE: 3, GEW
 export const machineSlots = (s: Pick<GameData, 'setup'>): number => (MACHINE_SLOTS[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 3) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 2 : 0);
 export interface MachineOrder {
   id: string; qty: number; unitBase: number; unit: number; pct: number; total: number; saved: number; netAfterVat: number;
-  next: { qty: number; pct: number; unit: number } | null; slots: number; used: number; freeSlots: number; fitsSlots: boolean; affordable: boolean; short: boolean; needsTransporter: boolean; hasTransporter: boolean;
+  next: { qty: number; pct: number; unit: number } | null; slots: number; used: number; freeSlots: number; fitsSlots: boolean; affordable: boolean; short: boolean; closed: boolean; needsTransporter: boolean; hasTransporter: boolean;
 }
 /** Bestellung von `qty` Geräten desselben Modells: Stufenrabatt auf den aktuellen Herstellerpreis (Index, Engpass, Exklusivvertrag). */
 export function machineOrder(s: GameData, id: string, qty: number): MachineOrder {
@@ -171,5 +177,5 @@ export function machineOrder(s: GameData, id: string, qty: number): MachineOrder
   const unit = Math.round(unitBase * (1 - pct)); const total = unit * n; const saved = unitBase * n - total;
   const nt = nextMachineTier(n); const m = machineById(s, id); const used = s.machines.length; const slots = machineSlots(s); const freeSlots = Math.max(0, slots - used);
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? total * 0.19 / 1.19 : 0;
-  return { id, qty: n, unitBase, unit, pct, total, saved, netAfterVat: Math.round(total - vat), next: nt ? { qty: nt.qty, pct: nt.pct, unit: Math.round(unitBase * (1 - nt.pct)) } : null, slots, used, freeSlots, fitsSlots: n <= freeSlots, affordable: s.cash >= total, short: isShort(s, id), needsTransporter: !!m?.requiresTransporter, hasTransporter: s.fleet.some((v) => v.canCarryHeavyMachines) };
+  return { id, qty: n, unitBase, unit, pct, total, saved, netAfterVat: Math.round(total - vat), next: nt ? { qty: nt.qty, pct: nt.pct, unit: Math.round(unitBase * (1 - nt.pct)) } : null, slots, used, freeSlots, fitsSlots: n <= freeSlots, affordable: s.cash >= total, short: isShort(s, id), closed: machineClosed(s, id), needsTransporter: !!m?.requiresTransporter, hasTransporter: s.fleet.some((v) => v.canCarryHeavyMachines) };
 }
