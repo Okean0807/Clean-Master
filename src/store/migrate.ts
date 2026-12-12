@@ -14,6 +14,7 @@ import { initialWorld } from '../engine/worldTypes';
 import { initialComms } from '../engine/commsCore';
 import { initialUnion } from '../engine/union';
 import { initialCrew } from '../engine/crew';
+import { ensureLiving } from '../engine/livingWorld';
 
 /** Ergänzt fehlende Felder (alte Spielstände) mit Standardwerten. */
 const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE']; // v1.29: SPITZE (v1.28) nicht mehr verwerfen
@@ -148,6 +149,15 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     if (gm && typeof gm === 'object') { const bs = (Array.isArray(gm.branches) ? gm.branches : []).filter((b) => b && okCity(b.cityId)); const seen = new Set<string>(); const clean = bs.filter((b) => !seen.has(b.cityId) && seen.add(b.cityId)).slice(0, 4).map((b) => ({ ...b, id: `br_${b.cityId}`, openedDay: Number.isFinite(b.openedDay) ? b.openedDay : 0, staff: Math.max(1, Math.min(6, Math.floor(Number(b.staff) || 2))), months: Math.max(0, Math.floor(Number(b.months) || 0)), lastRevenue: Number(b.lastRevenue) || 0, lastCost: Number(b.lastCost) || 0, lastProfit: Number(b.lastProfit) || 0, utilization: Number(b.utilization) || 0, rep: Math.max(0, Math.min(100, Number(b.rep) || 0)), history: Array.isArray(b.history) ? b.history.slice(-12) : [] }));
       d.germany = { mode: gm.mode === 'DEUTSCHLAND' ? 'DEUTSCHLAND' : 'STADT', active: gm.active !== 'HOME' && clean.some((b) => b.cityId === gm.active) ? gm.active : 'HOME', branches: clean, lastTick: Number.isFinite(gm.lastTick) ? gm.lastTick : -1, total: Number.isFinite(gm.total) ? gm.total : 0 }; }
     else d.germany = { mode: d.setup?.germanyMode ? 'DEUTSCHLAND' : 'STADT', active: 'HOME', branches: [], lastTick: -1, total: 0 }; }
+  // v1.43: Lebendige Welt – Pool/Firmenzustand/Nachrichten bereinigen; alte Stände ohne Pool starten mit neuem Pool
+  { const num = (v: unknown, def: number, lo = -1e9, hi = 1e9) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
+    if (Array.isArray(raw.cityWorkers)) d.cityWorkers = raw.cityWorkers.filter((w) => w && typeof w.id === 'string' && w.stats && typeof w.stats === 'object').map((w) => ({ ...w, age: num(w.age, 30, 16, 80), wage: num(w.wage, 15, 8, 40), experienceMonths: num(w.experienceMonths, 0, 0, 600), satisfaction: num(w.satisfaction, 60, 0, 100), since: num(w.since, 0), traits: Array.isArray(w.traits) ? w.traits : [], certs: Array.isArray(w.certs) ? w.certs : ['BASIS'], workHistory: (Array.isArray(w.workHistory) ? w.workHistory : []).filter((x) => x && typeof x.firmName === 'string').map((x) => ({ firmName: x.firmName, months: num(x.months, 0, 0, 600), reasonLeft: x.reasonLeft })), employerId: typeof w.employerId === 'string' ? w.employerId : null }));
+    else d.cityWorkers = undefined;
+    if (raw.liveFirms && typeof raw.liveFirms === 'object') { const out: NonNullable<GameData['liveFirms']> = {}; for (const [k, v] of Object.entries(raw.liveFirms)) if (v && typeof v === 'object') out[k] = { ...v, cash: num(v.cash, 0), quality: num(v.quality, 50, 0, 100), climate: num(v.climate, 60, 0, 100), workerIds: Array.isArray(v.workerIds) ? v.workerIds.filter((x) => typeof x === 'string') : [], negWeeks: num(v.negWeeks, 0, 0, 999), overload: num(v.overload, 1, 0.3, 3), util: num(v.util, 0.8, 0.3, 1), lastDelta: num(v.lastDelta, 0), trend: v.trend ?? 'STABIL' }; d.liveFirms = out; } else d.liveFirms = undefined;
+    d.marketNews = Array.isArray(raw.marketNews) ? raw.marketNews.filter((n) => n && typeof n.title === 'string').slice(0, 40) : [];
+    d.insolvencyLots = Array.isArray(raw.insolvencyLots) ? raw.insolvencyLots.filter((o) => o && o.insolvency && typeof o.id === 'string') : [];
+    if (!d.liveStaff || typeof d.liveStaff !== 'object') d.liveStaff = undefined;
+    if (d.setup) ensureLiving(d); }
   return d;
 }
 

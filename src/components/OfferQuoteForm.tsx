@@ -87,7 +87,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
       <div className="mt-2 flex flex-wrap items-center gap-1">
         <ReqIcons offer={offer} ph={ph} />
         {pub && <Badge tone="sky" title="Öffentliche Ausschreibung: 3 Bieterrunden gegen Konkurrenten. Bewertet werden Preis, Qualität und Umwelt; Dumpingpreise unter 78 % Marktpreis scheiden aus.">🏛 {t('Ausschreibung · 3 Runden')}</Badge>}
-        {offer.hotFrom && <Badge tone="amber" title={`Frei geworden bei ${offer.hotFrom} – weniger Konkurrenz (Zuschlag-Chance +12 %)`}>🔥 {offer.hotFrom}</Badge>}
+        {offer.hotFrom && <Badge tone="amber" title={`Frei geworden bei ${offer.hotFrom} – weniger Konkurrenz (Zuschlag-Chance +12 %)`}>🔥 {offer.hotFrom}</Badge>}{offer.origin && <span data-testid={`origin-${offer.origin}`}><Badge tone={offer.origin === 'INSOLVENCY' ? 'red' : 'amber'} title={tr(offer.origin === 'INSOLVENCY' ? 'Der bisherige Auftragnehmer ist insolvent – der Kunde sucht dringend Ersatz.' : 'Der Kunde hat den bisherigen Dienstleister wegen schlechter Qualität verlassen.')}>{tr(offer.origin === 'INSOLVENCY' ? 'Nachfolge nach Insolvenz' : 'Unzufrieden mit Voranbieter')}</Badge></span>}
         {relevantCerts(offer).map((c) => <Badge key={c} tone="slate">{CERT_LABEL[c].icon} {CERT_LABEL[c].label}</Badge>)}
         {sub && <Badge tone="violet" title="Ein größerer Betrieb gibt dir einen Teil seines Auftrags zum festen Stundensatz weiter – kein Verhandeln, dafür sichere Auslastung.">Konzern-Subauftrag · Festpreis</Badge>}
         <Badge title="Zu reinigende Fläche. Mehr Fläche = mehr Stunden, mehr Chemie und mehr Umsatz pro Einsatz.">{offer.areaM2} m²</Badge>

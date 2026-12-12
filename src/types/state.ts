@@ -1,4 +1,5 @@
 import type { Renewal } from '../engine/renewals';
+import type { CityWorker, LiveFirm, MarketNews } from '../engine/livingTypes';
 import type { TaxState } from '../engine/tax';
 import type {
   ActiveContract, ActiveTenderSession, ChemicalStock, MachineItem, Applicant, CustomerRecord, DailyLogEntry, Employee, FleetVehicle, FounderLifeState,
@@ -128,6 +129,9 @@ export interface GameData {
   career?: import('../engine/hardcore').Career; // v1.16: Karriere-Bilanz
   boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
+  /** v1.43: Lebendige Welt – Arbeiter-Pool, Firmenzustand je KI-Firma, Marktnachrichten. */
+  cityWorkers?: CityWorker[]; liveFirms?: Record<string, LiveFirm>; marketNews?: MarketNews[]; insolvencyLots?: import('../types/game').DealerOffer[]; liveStartups?: number;
+  liveStaff?: Record<string, import('../engine/livingWorld').StaffSnap>; leaveNotes?: Record<string, { reason: import('../engine/livingTypes').LeaveReason; to?: string }>;
   soldListings?: string[]; // v1.42.1: verkaufte Autohaus-Inserate (`Woche|id`)
   vehGear?: Record<string, import('../engine/vehGear').VehGearItem[]>; // v1.21: Inventar je Fahrzeug (Reservierung aus dem Lager)
   kits?: OwnedKit[]; // v1.15: gekaufte Geräte-Pakete, Fahrzeug/Crew zugeordnet

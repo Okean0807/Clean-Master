@@ -1,4 +1,5 @@
 /** Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu messen. */
+import { firmCount } from './livingWorld';
 import { initMode, type ModeId } from './hardcore';
 import { initialTax } from './tax';
 import { initialSuppliers } from './suppliers';
@@ -29,6 +30,8 @@ import { initialCrew } from './crew';
 export interface EconomyResult {
   /** v1.33: Inventar-Bilanz des Bots (Ausgaben, Leitern, Mopps, Tücher im Lager am Ende) */
   gear?: { spent: number; ladders: number; mops: number; cloths: number };
+  /** v1.43: Lebendige Welt am Ende des Laufs */
+  living?: { firms: number; maxFirms: number; minFirms: number; insolvencies: number; startups: number; free: number; pool: number; news: number; lots: number };
   /** v1.30: größte Abweichung der Monats-Überleitung (Rundung & Sonstiges), € */
   reconMax?: number;
   seed: number;
@@ -199,6 +202,7 @@ function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResu
   if (mode) initMode(s, mode, r); // v1.14: Hardcore-Szenario / Objektleiter
   const res: EconomyResult = { seed, days, gameOver: null, gameOverDay: null, finalCash: 0, minCash: s.cash, daysBelow1000: 0, revenue: 0, profit: 0, lastMonthProfit: 0, reputation: 0, contracts: 0, employees: 0, lines: {}, months: [] };
   const state = { missedForCapacity: 0 };
+  let lvMax = 0, lvMin = 99;
   let lastReportMonth = 0;
   for (let i = 0; i < days * 3; i++) {
     if (i % 3 === 0) { s = { ...s }; botDecisions(s, r, state); }
@@ -210,12 +214,14 @@ function runEconomyInner(seed: number, days: number, mode?: ModeId): EconomyResu
       res.months.push({ revenue: s.lastReport.lines.find((l) => l.label.startsWith('Umsatz'))?.amount ?? 0, profit: s.lastReport.profit });
       for (const l of s.lastReport.lines) { res.lines[l.label] = (res.lines[l.label] ?? 0) + l.amount; if (l.label.startsWith('Umsatz')) res.revenue += l.amount; }
     }
+    if (i % 3 === 2) { const n = firmCount(s); if (s.day > 30) { lvMax = Math.max(lvMax, n); lvMin = Math.min(lvMin, n); } }
     if (i % 3 === 2) { res.minCash = Math.min(res.minCash, s.cash); if (s.cash < 1000) res.daysBelow1000++; }
     if (s.mode && s.mode.status !== 'RUN' && res.modeStatus === undefined) { res.modeStatus = s.mode.status; res.modeDay = s.day; res.modeReason = s.mode.reason; if (s.mode.status === 'LOST') break; }
     if (s.gameOver) { res.gameOver = s.gameOver; res.gameOverDay = s.day; break; }
   }
   if (s.mode && res.modeStatus === undefined) res.modeStatus = 'RUN';
   { const g = s.gear; if (g) { const cnt = (cat: GearCat) => g.products.filter((p) => p.cat === cat).reduce((a, p) => a + (g.stock[p.id] ?? 0), 0); res.gear = { spent: Math.round(g.spent), ladders: cnt('LADDER'), mops: cnt('MOP'), cloths: Object.entries(g.stock).filter(([k]) => k.includes(':')).reduce((a, [, v]) => a + v, 0) }; } }
+  { const ws = s.cityWorkers ?? []; res.living = { firms: firmCount(s), maxFirms: lvMax, minFirms: lvMin === 99 ? 0 : lvMin, insolvencies: (s.marketNews ?? []).filter((n) => n.kind === 'INSOLVENCY').length, startups: s.liveStartups ?? 0, free: ws.filter((w) => w.employerId === null && !w.retired).length, pool: ws.filter((w) => !w.retired).length, news: (s.marketNews ?? []).length, lots: (s.insolvencyLots ?? []).length }; }
   res.trust = s.boss ? Math.round(s.boss.trust) : undefined;
   res.finalCash = Math.round(s.cash); res.reputation = Math.round(s.reputation * 10) / 10; res.contracts = s.contracts.length; res.employees = s.employees.length;
   return res;

@@ -8,6 +8,7 @@ import { notify } from '../store/notify';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { requestAdvance } from './StartGuard';
 import GoalsCard from './GoalsCard';
+import MarketNews from './MarketNews';
 import { useUiStore } from '../store/useUiStore';
 import { DAYS_PER_MONTH, weekday } from '../engine/simulation';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
@@ -55,6 +56,7 @@ export default function DashboardView() {
       <div data-tour="lights"><TrafficLights /></div>
       <div data-tour="goals"><GoalsCard /></div>
       <SummaryCard />
+      <MarketNews compact />
       <ChallengeCard />
       {s.gameOver && <RetroCard defaultOpen />}
       {stage < 2 && <Card title="⏱ Zeit steuern">{controls}<div className="mt-2"><StageNote stage={stage} /></div></Card>}

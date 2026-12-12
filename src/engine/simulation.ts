@@ -9,7 +9,7 @@ import { MINIJOB_LIMIT } from './tenderEngine';
 import { taxTick, addTaxRevenue, inputVatOf } from './tax';
 import type { GameData, MonthReport } from '../types/state';
 import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
-import { generateApplicant } from './applicantGenerator';
+import { generateApplicant, MIN_HOURLY_WAGE } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
 import { unlockedServices, reqPenalty } from './serviceReq';
@@ -34,7 +34,8 @@ import { hasCert, trainingOf } from './training';
 import { absentOf, ABSENCE_LABEL } from './absence';
 import { staffOpsTick } from './staffOps';
 import { isStrikeToday } from './union';
-import { updateRelations, growthTick, mergerTick } from './world';
+import { updateRelations, growthTick, mergerTick, releaseWork } from './world';
+import { livingDaily, noteLeave } from './livingWorld';
 import { modeMods, modeTick, bossAllows } from './hardcore';
 import { fraudTick } from './fraud';
 import { incidentTick } from './incidents';
@@ -75,6 +76,7 @@ export const ECON = {
   leaveRate: 0.1, // Urlaub, Krankheit, Feiertage
   minijobRate: 0.3, // Pauschalabgaben
   insuranceFixed: 90, // Betriebshaftpflicht etc. / Monat
+  overheadRate: 0.06, // v1.43: Verwaltung & Nebenkosten (Telefon, Software, Verbrauchsmaterial, Kleinreparaturen) – Anteil am Netto-Umsatz
   payrollPerHead: 25, bookkeepingFixed: 150, // Steuerberater / Monat (entfällt mit Buchhaltungskraft)
   bgRate: 0.02, // Berufsgenossenschaft auf Bruttolohn
   repGainDamping: 100, // Ruf-Zuwachs sinkt linear mit Ruf: gain × (1 − rep/damping)
@@ -592,6 +594,7 @@ function nextDay(s: GameData, r: Rng) {
   branchMonthly(s, (t, x) => addLog(s, t, x)); // v1.35: Filialen (Tag%30==15)
   legalTick(s, (t, x) => addLog(s, t, x)); // v1.35: Kundenschutz-Klausel, Scheinselbstständigkeit
   if (s.day % 7 === 0) dynamicsWeekly(s, (t, x) => addLog(s, t, x)); // v1.26: Frust/Synergie
+  livingDaily(s, { releaseWork }, (t, x) => addLog(s, t, x)); // v1.43: Lebendige Welt (Pool, Firmenkassen, Insolvenz-Kaskade, Gründungen)
 }
 
 function nextWeek(s: GameData, r: Rng) {
@@ -611,6 +614,7 @@ function nextWeek(s: GameData, r: Rng) {
   // Kündigungen bei dauerhaft schlechter Stimmung
   for (const e of [...s.employees]) {
     if (e.employmentType !== 'INHABER' && e.loyalty < 15 && e.morale < 25 && chance(r, 0.35 * (worksMonthlyCost(s) > 0 ? WORKS.quitFactor : 1))) {
+      noteLeave(s, e.id, e.hourlyGross < MIN_HOURLY_WAGE + 1.2 ? 'LOW_PAY' : e.exhaustion > 60 ? 'OVERWORK' : 'BAD_CLIMATE');
       s.employees = s.employees.filter((x) => x.id !== e.id);
       for (const c of s.contracts) if (c.assignedEmployeeId === e.id) c.assignedEmployeeId = '';
       s.teamClimate = clamp(s.teamClimate - 6, 0, 100);
@@ -650,6 +654,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
   const fixedIns = own ? ECON.insuranceFixed : 0; const bookk = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead : 0; // v1.14: Lohnabrechnung je Kopf ab dem 4. Mitarbeiter
   const insurance = fixedIns + bookk + (own ? legalMonthly(s) : 0) + wages * ECON.bgRate;
+  const overhead = own ? Math.round(Math.max(0, s.monthRevenue) * ECON.overheadRate) : 0;
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
   const premise = own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
@@ -663,7 +668,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const repay = own ? Math.min(s.debt, tier.monthlyDebtService) : 0;
   const interest = own ? s.debt * 0.004 : 0;
 
-  add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Büropersonal', -office);
+  add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Verwaltung & Nebenkosten', -overhead); add('Büropersonal', -office);
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);
   add('Werbung', -s.monthMarketing); add('Kreditzinsen', -interest);
   add('Betriebsrat (Freistellung, Sachkosten)', -works); add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
@@ -674,7 +679,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const oneSum = ONE_TIME_ORDER.reduce((a, cat) => a + (one[cat] ?? 0), 0);
   const bonusIn = one.BONUS ?? 0; // Prämien/Starthilfe: Kasse, aber kein Betriebsergebnis
 
-  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest + oneSum;
+  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - overhead - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest + oneSum;
   const drawPaid = own ? Math.round(s.founder.monthlyPersonalDraw * (month <= 1 ? ECON.firstMonthDraw : 1)) : 0; // v1.11: Anlaufmonat – halbe Entnahme
   const incomeTax = own ? Math.max(0, (profitBeforeTax - drawPaid) * 0.2) : 0;
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
@@ -687,10 +692,10 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   // Umsatz/Marketing wurden bereits (bzw. wöchentlich) verbucht; echte Barabflüsse hier:
   const travelWage = Math.min(Math.max(0, s.monthTravelWages ?? 0), wages - idle);
   book(s, 'WAGES', -(wages - idle - travelWage)); book(s, 'TRAVEL', -travelWage); book(s, 'IDLE', -idle); book(s, 'SOCIAL', -social);
-  book(s, 'INSURANCE', -(fixedIns + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -bookk);
+  book(s, 'INSURANCE', -(fixedIns + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -bookk); book(s, 'OVERHEAD', -overhead);
   book(s, 'OFFICE_STAFF', -office); book(s, 'RENT', -premise); book(s, 'LEASING', -lease); book(s, 'VEHICLES', -maint); book(s, 'FUEL', -fuel); book(s, 'MACHINES', -machineMaint, 'Geräte-Wartung'); if (works) book(s, 'WORKS', -works, 'Betriebsrat (§37/§40 BetrVG)');
   book(s, 'HOLDINGS', holdings); book(s, 'INTEREST', -interest); book(s, 'TAX', -incomeTax); book(s, 'VAT_PAY', -vatPay, inVat ? `USt-Zahllast (Vorsteuer −${Math.round(inVat)} €)` : undefined); book(s, 'DEBT', -repay); book(s, 'DRAW', -drawPaid);
-  const outflow = wages + social + insurance + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + drawPaid;
+  const outflow = wages + social + insurance + overhead + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + drawPaid;
   s.cash -= outflow;
   s.debt = Math.max(0, s.debt - repay);
 

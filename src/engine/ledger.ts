@@ -10,7 +10,7 @@ export type LedgerCat =
   | 'REV_INVOICE' | 'REV_SOFORT' | 'REV_NOTDIENST' | 'REV_ZUSATZ' | 'REV_B2B' | 'VAT_IN' | 'HOLDINGS' | 'ASSET_SALE' | 'FIRM_SALE' | 'BONUS' | 'GEAR_REFUND' | 'FRAUD_REFUND' | 'BRANCH_REV' | 'U1_REFUND'
   // Ausgaben
   | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'GEAR' | 'FRAUD' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
-  | 'MARKETING' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
+  | 'MARKETING' | 'OVERHEAD' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
   | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE' | 'HR' | 'BRANCH_COST' | 'SICK_PAY';
 
 export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; icon: string }> = {
@@ -43,6 +43,7 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   VEHICLES: { label: 'Fahrzeuge (Kauf/Wartung)', income: false, icon: '🚐' },
   MARKETING: { label: 'Werbung (Büro-PC)', income: false, icon: '📣' },
   ACCOUNTANT: { label: 'Steuerberater', income: false, icon: '🧮' },
+  OVERHEAD: { label: 'Verwaltung & Nebenkosten', income: false, icon: '🗂' },
   INSURANCE: { label: 'Versicherung & BG', income: false, icon: '🛡' },
   OFFICE_STAFF: { label: 'Büropersonal', income: false, icon: '🖥' },
   DRAW: { label: 'Privatentnahme', income: false, icon: '🏡' },

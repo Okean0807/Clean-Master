@@ -201,6 +201,8 @@ export interface SkillState {
 }
 export interface Employee {
   gender?: 'm' | 'f'; // v1.36.3: explizit, steuert das Porträt
+  /** v1.43: Verknüpfung zum Stadt-Pool und frühere Stationen (bei Einstellung kopiert). */
+  cityWorkerId?: string; history?: Array<{ firmName: string; months: number; reasonLeft: string }>;
   minijobWarnMonth?: number; // v1.29: Monat der letzten Minijob-Warnung
   id: string;
   name: string;
@@ -278,6 +280,10 @@ export interface Applicant {
   createdDay: number;
   /** v1.7: Fachkraft, die durch Krise/Insolvenz einer Firma frei wurde. */
   fromFirm?: string;
+  /** v1.43: Person aus dem Stadt-Pool (`GameData.cityWorkers`) + echte Arbeitsgeschichte. */
+  cityWorkerId?: string;
+  history?: Array<{ firmName: string; months: number; reasonLeft: string }>;
+  qualLabel?: string;
 }
 
 // Office Staff (Büropersonal)
@@ -339,6 +345,8 @@ export interface DealerOffer {
   initialCondition: number;
   description: string;
   mileageKm?: number;
+  /** v1.43: Spezialposten aus einer Firmeninsolvenz (Preis bereits reduziert). */
+  insolvency?: { firm: string; discountPct: number; expiresDay: number };
 }
 
 export interface FounderLifeState {
@@ -368,6 +376,8 @@ export interface JobOffer {
   isSubcontractFromCorp?: boolean;
   /** v1.7: „heißer“ Auftrag, den eine Firma in Schwierigkeiten abgeben musste (weniger Konkurrenz). */
   hotFrom?: string;
+  /** v1.43: Herkunft eines frei gewordenen Auftrags (Badge „Nachfolge nach Insolvenz“ / „Unzufrieden mit Voranbieter“). */
+  origin?: 'INSOLVENCY' | 'UNHAPPY';
   /** v1.8: gewählte Leistungsoptionen des Angebots (Checkliste). */
   options?: string[];
   /** v1.9: Reinigungsprotokoll (Tuch-/Zonenwechsel); undefined = STANDARD. */

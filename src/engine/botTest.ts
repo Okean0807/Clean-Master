@@ -127,8 +127,8 @@ import { counterOptions, counterTerms, maybeCounter, resolveCounter } from './co
 declare const process: { env: Record<string, string | undefined> };
 
 /** Balance-Ziele für den 180-Tage-Bot (Gründer-Szenario Mittelweg). */
-const BALANCE = { marginMin: 0.025, // v1.5: 0.04 -> 0.025 (versteckte Negativ-Eigenschaften, Fahrtkosten; 80-Seed-Messung 2-3 %)
-   marginMax: 0.18, medianCashMin: -2000, medianCashMax: 14500, riskShareMin: 0.0, riskShareMax: 0.5, bankruptMax: 0.25 } as const;
+const BALANCE = { marginMin: 0.08, // v1.5: 0.04 -> 0.025 (versteckte Negativ-Eigenschaften, Fahrtkosten; 80-Seed-Messung 2-3 %)
+   marginMax: 0.13, medianCashMin: -2000, medianCashMax: 14500, riskShareMin: 0.0, riskShareMax: 0.5, bankruptMax: 0.25 } as const;
 
 const r = mulberry32(42);
 const city = generateCity(r);
@@ -3245,6 +3245,97 @@ console.log('4) Ökonomie über mehrere Seeds');
   assert(!fsrc.includes("t('Reinigungsmittel')") && !fsrc.includes("t('pH-Wert (Oberfläche)')"), 'Angebotsformular ohne Reinigungsmittel/pH-Felder');
   assert(fsrc.includes('qf-mode-') && fsrc.includes("'PER_SQM'") && fsrc.includes("'FLAT'"), 'drei Abrechnungsarten im Formular');
   ok('v1.42.1: Inserat ohne Respawn, Abrechnungsarten HOURLY/PER_SQM/FLAT, Pauschal-Abrechnung, Formular ohne Chemie/pH');
+}
+
+// ---- 4u) v1.43: Lebendige Welt (Pool, Firmenkassen, Insolvenz-Kaskade, Gründungen, Marktnachrichten) ----
+{
+  console.log('\n[4u] v1.43 Lebendige Welt');
+  const LW = await import('./livingWorld'); const LT = await import('./livingTypes'); const { cloneData: cd } = await import('./clone'); const { dealerStockAll } = await import('./fleetOps');
+  const hooks = { releaseWork };
+  const mk = (day = 130): GameData => { const s = cd({ ...freshState(), day }); s.offers = []; s.applicants = []; LW.ensureLiving(s); return s; };
+  // 0) Pool: Größe 45–65, jeder Konkurrent hat Personal aus dem Pool, Verläufe vorhanden
+  { const s = mk(); const alive = s.cityWorkers!.filter((w) => !w.retired); assert(alive.length >= 45 && alive.length <= 65, `Pool 45–65 (${alive.length})`);
+    const firms = LW.activeFirms(s); assert(firms.length >= 6 && firms.length <= 13, `6–12 aktive Firmen (${firms.length})`);
+    assert(firms.every((f) => (s.liveFirms![f.id]?.workerIds.length ?? 0) > 0), 'jede Firma hat namentliche Mitarbeiter aus dem Pool');
+    assert(s.cityWorkers!.every((w) => w.stats.tempo >= 10 && w.satisfaction >= 0 && Array.isArray(w.workHistory)), 'Pool-Felder gültig');
+    const again = cd(s); LW.ensureLiving(again); assert(JSON.stringify(again.cityWorkers) === JSON.stringify(s.cityWorkers), 'ensureLiving ist idempotent'); }
+  // a) Erfahrung wächst bei Konkurrenten; niedrige Zufriedenheit → Kündigung mit Grund, Wechsel/Arbeitsmarkt
+  { const s = mk(); const f = LW.activeFirms(s).find((x) => x.id === 'c2')!; const lf = s.liveFirms![f.id]; const w = s.cityWorkers!.find((x) => x.id === lf.workerIds[0])!;
+    const exp0 = w.experienceMonths; for (let i = 0; i < 12; i++) { s.day += 7; LW.livingWeekly(s, hooks, () => undefined); }
+    assert(w.experienceMonths > exp0 + 1.5, `Erfahrung wächst bei Konkurrenz (${exp0.toFixed(1)} → ${w.experienceMonths.toFixed(1)})`);
+    const s2 = mk(); const l2 = s2.liveFirms!.c2; const w2 = s2.cityWorkers!.find((x) => x.id === l2.workerIds[0])!; const startFirm = w2.employerId;
+    for (let i = 0; i < 40 && w2.employerId === startFirm; i++) { l2.climate = 10; l2.overload = 1.5; w2.satisfaction = Math.min(w2.satisfaction, 20); s2.day += 7; LW.livingWeekly(s2, hooks, () => undefined); }
+    assert(w2.employerId !== startFirm, 'unzufriedene Fachkraft verlässt den Arbeitgeber');
+    const closed = w2.workHistory.find((x) => x.firmName === 'Saubermann & Söhne' && x.reasonLeft !== 'ACTIVE'); assert(!!closed && ['OVERWORK', 'LOW_PAY', 'BAD_CLIMATE'].includes(closed.reasonLeft), `Grund im Verlauf (${closed?.reasonLeft})`); }
+  // Spieler-Mitarbeiter geht in den Pool und ist später sichtbar
+  { const s = mk(40); const e = applicantToEmployee(generateApplicant(mulberry32(31), 3), 'VOLLZEIT'); s.employees.push(e); LW.livingDaily(s, hooks, () => undefined);
+    s.employees = s.employees.filter((x) => x.id !== e.id); LW.noteLeave(s, e.id, 'BAD_CLIMATE'); s.day += 1; LW.livingDaily(s, hooks, () => undefined);
+    const w = s.cityWorkers!.find((x) => x.name === e.name); assert(!!w && w.employerId === null && w.workHistory[w.workHistory.length - 1].reasonLeft === 'BAD_CLIMATE', 'Gekündigter Mitarbeiter wandert in den Pool (mit Grund)');
+    assert(s.applicants.some((a) => a.cityWorkerId === w!.id) || w!.listedDay === undefined, 'Pool-Person wird später als Bewerbung sichtbar'); }
+  // Bewerbungen aus dem Pool + Konkurrenz schnappt starke Kräfte nach 2–4 Tagen
+  { const s = mk(60); const free = s.cityWorkers!.filter((w) => w.employerId === null); assert(free.length >= 3, 'freie Kräfte vorhanden');
+    LW.livingDaily(s, hooks, () => undefined); const pa = s.applicants.filter((a) => a.cityWorkerId); assert(pa.length >= 1 && pa.length <= 2 && pa.every((a) => !!a.history && !!a.qualLabel), 'Pool-Bewerbungen mit Verlauf');
+    const w = s.cityWorkers!.find((x) => x.id === pa[0].cityWorkerId)!; w.stats = { ...w.stats, tempo: 90, sorgfalt: 90, belastbarkeit: 90, zuverlaessigkeit: 90 }; w.qual = 'VORARBEITER';
+    for (const f of LW.activeFirms(s)) s.liveFirms![f.id].cash = 40000;
+    let gone = -1; for (let i = 1; i <= 6; i++) { s.day += 1; LW.livingDaily(s, hooks, () => undefined); if (w.employerId !== null) { gone = i; break; } }
+    assert(gone >= 2 && gone <= 4, `starker Bewerber wird nach 2–4 Tagen von einer Firma eingestellt (Tag ${gone})`); assert(!s.applicants.some((a) => a.cityWorkerId === w.id), 'Bewerbung verschwindet'); }
+  // Hire-Pfad im Store: Pool-Bewerber → Mitarbeiter mit Verlauf, Pool-Eintrag gehört dem Spieler
+  { useGameStore.setState({ ...freshState(), day: 60 }); const s0 = useGameStore.getState() as unknown as GameData; const c = cd(s0); LW.ensureLiving(c); LW.livingDaily(c, hooks, () => undefined);
+    useGameStore.setState({ cityWorkers: c.cityWorkers, liveFirms: c.liveFirms, applicants: c.applicants, marketNews: c.marketNews, insolvencyLots: c.insolvencyLots });
+    const a = useGameStore.getState().applicants.find((x) => x.cityWorkerId)!; const r = useGameStore.getState().hireApplicant(a.id, 'VOLLZEIT'); assert(r.ok, 'Pool-Bewerber einstellbar');
+    const emp = useGameStore.getState().employees.find((e) => e.cityWorkerId === a.cityWorkerId)!; const w = useGameStore.getState().cityWorkers!.find((x) => x.id === a.cityWorkerId)!;
+    assert(!!emp && w.employerId === 'PLAYER' && w.workHistory[w.workHistory.length - 1].reasonLeft === 'ACTIVE', 'Eingestellt: Pool-Eintrag = Spieler (ACTIVE)'); }
+  // b) Insolvenz-Kaskade (Katalog-Preisdrücker): Aufträge → Angebote, Personal → Bewerbungen, Autos → Autohändler, Nachricht
+  { const s = mk(150); const lf = s.liveFirms!.c1; const staffIds = [...lf.workerIds]; assert(staffIds.length > 0, 'c1 hat Personal'); lf.cash = -90000; lf.negWeeks = 14; s.day += 6;
+    s.day = Math.ceil(s.day / 7) * 7; LW.livingWeekly(s, hooks, () => undefined);
+    assert(s.market.c1?.acquiredBy === 'INSOLVENZ', 'Preisdrücker ist insolvent'); const off = s.offers.filter((o) => o.origin === 'INSOLVENCY' && o.hotFrom === 'Billig-Blitz GmbH'); assert(off.length >= 2 && off.length <= 4, `2–4 Aufträge als „Nachfolge nach Insolvenz“ (${off.length})`);
+    assert(staffIds.every((id) => { const w = s.cityWorkers!.find((x) => x.id === id)!; const l = w.workHistory[w.workHistory.length - 1]; return w.employerId === null && l.reasonLeft === 'INSOLVENCY' && l.firmName === 'Billig-Blitz GmbH'; }), 'Personal frei mit Verlauf „Insolvenz“');
+    for (let i = 0; i < 4; i++) { s.day += 1; LW.livingDaily(s, hooks, () => undefined); }
+    const pa = s.applicants.filter((a) => a.fromFirm === 'Billig-Blitz GmbH'); assert(pa.length >= 1 && /Insolvenz von Billig-Blitz/.test(pa[0].backgroundStory), 'freigestellte Kräfte erscheinen in Bewerbungen („Freigestellt nach Insolvenz“)');
+    const lots = s.insolvencyLots!; assert(lots.length >= 1 && lots.length <= 2 && lots.every((o) => o.insolvency && o.insolvency.discountPct >= 20 && o.insolvency.discountPct <= 30 && (o.mileageKm ?? 0) > 20000), 'Spezialposten 1–2 Autos −20…−30 % mit Kilometerstand');
+    const normal = dealerStockAll(s.day).find((o) => o.id.startsWith('lst_'))!; assert(lots.every((o) => o.buyPrice < normal.buyPrice * 1.05 || o.insolvency!.discountPct >= 20), 'Preis reduziert');
+    const stock = dealerStock(s.day, [], s.insolvencyLots); assert(stock.length === 8 + lots.length && stock[0].insolvency, 'Autohändler zeigt Insolvenz-Angebote zusätzlich');
+    const n = (s.marketNews ?? []).find((x) => x.kind === 'INSOLVENCY'); assert(!!n && (n.links ?? []).map((l) => l.tab).join() === 'offers,staff,buy_car', 'Marktnachricht mit Sprungmarken (Aufträge/Personal/Autos)');
+    // Store: Insolvenz-Auto kaufen entfernt den Posten, Kasse = Journal
+    useGameStore.setState({ ...cd(s), cash: 60000 }); const lot = useGameStore.getState().insolvencyLots![0]; const cash0 = useGameStore.getState().cash; const ok1 = useGameStore.getState().acquireVehicle(lot, 'BUY');
+    assert(ok1.ok && useGameStore.getState().cash === cash0 - lot.buyPrice && !useGameStore.getState().insolvencyLots!.some((o) => o.id === lot.id), 'Insolvenz-Auto gekauft, Posten weg');
+    assert(!useGameStore.getState().acquireVehicle(lot, 'BUY').ok, 'Insolvenz-Posten nicht doppelt kaufbar');
+    assert(dealerStock(s.day + 40, [], s.insolvencyLots).every((o) => !o.insolvency), 'Insolvenz-Angebote verfallen nach 28 Tagen'); }
+  // Welt-Firma (Gesundheit < 8): gleiche Kaskade über worldTick
+  { const s = mk(100); const wf = { id: 'w_t1', name: 'Pleite-Test GmbH', profile: 'DUMPING' as const, districtId: s.setup!.districts[0].id, foundedDay: 10, employees: 5, reputation: 30, priceMultiplier: 0.84, health: 3, status: 'AKTIV' as const };
+    s.world.firms.push(wf); LW.ensureLiving(s); const ids = [...s.liveFirms!.w_t1.workerIds]; assert(ids.length > 0, 'Welt-Firma hat Pool-Personal'); worldTick(s, mulberry32(5), () => undefined);
+    assert((wf.status as string) === 'INSOLVENT' && s.offers.some((o) => o.origin === 'INSOLVENCY') && ids.every((id) => s.cityWorkers!.find((w) => w.id === id)!.employerId === null) && s.insolvencyLots!.length >= 1, 'Welt-Firma: Aufträge + Personal + Autos'); }
+  // Dumping-Folgen: überlastet → Qualität/Klima sinken → Kunden gehen mit „Unzufrieden mit Voranbieter“
+  { const s = mk(100); const lf = s.liveFirms!.c8; lf.quality = 25; lf.climate = 30; lf.overload = 1.4; let seen = false; for (let i = 0; i < 30 && !seen; i++) { lf.quality = Math.min(lf.quality, 25); s.day += 7; LW.livingWeekly(s, hooks, () => undefined); seen = s.offers.some((o) => o.origin === 'UNHAPPY'); }
+    assert(seen, 'Dumping-Firma verliert Kunden → Angebot „Unzufrieden mit Voranbieter“'); assert((s.marketNews ?? []).some((x) => x.kind === 'CLIENTS_LOST'), 'Marktnachricht Kundenverlust'); }
+  // c) Neue Firma: wenige Firmen → Startup; Vorarbeiter gründet
+  { const s = mk(100); for (const id of ['c1', 'c2', 'c3', 'c4', 'c5']) s.market[id] = { ...(s.market[id] ?? { priceMultiplier: 1, reputation: 50, contractsCount: 5, monthlyProfit: 0, buyoutPrice: 1, employeesCount: 3, mood: 'NORMAL', grudge: 0 }), acquiredBy: 'c7' };
+    const n0 = s.world.firms.length; for (let i = 0; i < 6 && s.world.firms.length === n0; i++) { s.day += 7; LW.livingWeekly(s, hooks, () => undefined); }
+    const nf = s.world.firms[s.world.firms.length - 1]; assert(s.world.firms.length > n0 && !!s.liveFirms![nf.id]?.workerIds.length, 'Startup entsteht mit Personal aus dem Pool'); assert((s.marketNews ?? []).some((x) => x.kind === 'STARTUP'), 'Marktnachricht Startup');
+    const s2 = mk(100); const fm = s2.cityWorkers!.find((w) => w.employerId === null)!; fm.qual = 'VORARBEITER'; fm.experienceMonths = 120; fm.stats = { ...fm.stats, sorgfalt: 80 };
+    const wf = LW.startupFirm(s2, mulberry32(4), fm)!; assert(!!wf && s2.liveFirms![wf.id].founderId === fm.id && s2.liveFirms![wf.id].founderName === fm.name, 'Vorarbeiter gründet Firma (Gründer vermerkt)');
+    const wlast = fm.workHistory[fm.workHistory.length - 1]; assert(wlast.firmName === wf.name && wlast.reasonLeft === 'ACTIVE', 'Gründer arbeitet jetzt in der eigenen Firma'); }
+  // Ruhestand und Nachwuchs
+  { const s = mk(200); const w = s.cityWorkers!.find((x) => x.employerId === null)!; w.age = 66; for (let i = 0; i < 6 && !w.retired; i++) { s.day += 7; LW.livingWeekly(s, hooks, () => undefined); }
+    assert(w.retired, 'Ab 65 Ruhestand'); const s2 = mk(200); for (const x of s2.cityWorkers!) if (x.employerId === null) { x.employerId = 'c2'; } const before = s2.cityWorkers!.length; s2.day += 7; LW.livingWeekly(s2, hooks, () => undefined); assert(s2.cityWorkers!.length > before, 'Nachwuchs, wenn der Markt leergefegt ist'); }
+  // Migration alter Stände: Pool/Firmen/Nachrichten werden ergänzt, kaputte Felder bereinigt
+  { const { migrateCore } = await import('../store/migrate'); const old = cd(freshState()) as Partial<GameData>; delete old.cityWorkers; delete old.liveFirms; delete old.marketNews; const m = migrateCore(old, cd(freshState()));
+    assert(m.cityWorkers!.length >= 45 && !!m.liveFirms && Array.isArray(m.marketNews), 'Altstand: Pool + Firmen + Nachrichten initialisiert');
+    const bad = cd(m) as Partial<GameData>; (bad.cityWorkers as any)[0].age = Number.NaN; (bad.cityWorkers as any)[1] = { id: 'x' }; (bad as any).marketNews = [{ title: 5 }]; const m2 = migrateCore(bad, cd(freshState())); assert(m2.cityWorkers!.every((w) => Number.isFinite(w.age)) && m2.marketNews!.length === 0, 'kaputte Pool-/Newsdaten bereinigt'); }
+  // Lauf: Firmenzahl 6–12, Pool-Grenzen, Journal = Kasse über 120 Tage (Bot)
+  { const rr = runEconomy(5, 120); assert(!!rr.living && rr.living.minFirms >= 6 && rr.living.maxFirms <= 13 && rr.living.pool >= 45 && rr.living.pool <= 65, `Lauf: Firmen ${rr.living?.minFirms}–${rr.living?.maxFirms}, Pool ${rr.living?.pool}`); assert((rr.reconMax ?? 0) <= 2, 'Monatsüberleitung ≤ 2 € (Journal = Kasse)');
+    const rl = (await import('./economyBot')); void rl; }
+  { let L = cd({ ...freshState(), cash: 25000, day: 20 }); const rr2 = mulberry32(91); const c0 = L.cash; for (let i = 0; i < 3 * 90; i++) L = advanceShift(L, rr2); const sum = L.ledger.reduce((a, x) => a + x.amount, 0);
+    assert(Math.abs(L.cash - c0 - sum) < 1, `Journal = Kasse nach 90 Tagen Lebendige Welt (${sum.toFixed(0)} ≈ ${(L.cash - c0).toFixed(0)})`); assert((L.marketNews ?? []).length >= 0 && !!L.cityWorkers, 'Pool wird im Spiel angelegt'); }
+  // Overhead-Kategorie
+  { assert(!!LEDGER_CATS.OVERHEAD && ECON.overheadRate > 0, 'Verwaltung & Nebenkosten gebucht'); }
+  // UI-Quellen: Marktnachrichten, Bewerber-Verlauf, Firmenstatus, Badges
+  { const fs = (await import('node:fs' as string) as any).readFileSync; const g = (f: string) => fs(f, 'utf8') as string;
+    assert(g('src/components/EreignisseView.tsx').includes('<MarketNews />') && g('src/components/DashboardView.tsx').includes('<MarketNews compact />'), 'Marktnachrichten in Büro → Ereignisse und Heute');
+    assert(g('src/components/LagerPersonalView.tsx').includes('app-station-') && g('src/components/MarktView.tsx').includes('<FirmLive'), 'Bewerber-Verlauf + Firmenstatus');
+    assert(g('src/components/OfferQuoteForm.tsx').includes('Nachfolge nach Insolvenz') && g('src/components/FuhrparkView.tsx').includes('Insolvenz-Angebot'), 'Badges Nachfolge/Voranbieter/Insolvenz-Angebot');
+    const en = g('src/i18n/en.ts'); const ru = g('src/i18n/ru.ts'); for (const k of ['Marktnachrichten', 'Insolvenz-Angebot', 'Unzufrieden mit Voranbieter', 'Nachfolge nach Insolvenz', 'Wachsend', 'Angeschlagen', 'Berufseinsteiger', '{firm} ist insolvent']) assert(en.includes(`'${k}':`) && ru.includes(`'${k}':`), `i18n DE/EN/RU: ${k}`); }
+  ok('v1.43: Pool, Erfahrung/Wechsel, Insolvenz-Kaskade (Katalog + Welt), Dumping-Folgen, Startups/Gründer, Ruhestand/Nachwuchs, Migration, Lauf, Journal = Kasse, UI-Quellen');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -65,6 +65,7 @@ import { pushLedger, areaNote, supplyNote, capexNote } from '../engine/ledger';
 import { maybeCounter, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
+import { hireFromCity } from '../engine/livingWorld';
 import { startingCash } from '../engine/scenarios';
 import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
 import { unlockedServices } from '../engine/serviceReq';
@@ -350,9 +351,11 @@ export const useGameStore = create<GameStore>()(
         const a = s.applicants.find((x) => x.id === id);
         if (!a) return fail('Bewerber nicht mehr verfügbar.');
         if (s.employees.length >= 12) return fail('Maximal 12 Mitarbeiter in dieser Version.');
-        const emp = applicantToEmployee(a, type);
+        let emp = applicantToEmployee(a, type);
+        let pool = s.cityWorkers;
+        if (a.cityWorkerId) { const h = hireFromCity(s.cityWorkers, a, emp, s.setup?.companyName ?? 'Eigene Firma', s.day); emp = h.emp; pool = h.workers; } else if (a.history) emp = { ...emp, history: a.history };
         if (s.union?.wageBonus) emp.hourlyGross = Math.round((emp.hourlyGross + s.union.wageBonus) * 100) / 100; // v1.7: geltender Haustarif-Zuschlag
-        set({ employees: [...s.employees, emp], applicants: s.applicants.filter((x) => x.id !== id), log: [{ day: s.day, type: 'SUCCESS' as const, text: `${emp.name} eingestellt (${emp.employmentType}).` }, ...s.log].slice(0, 120) });
+        set({ cityWorkers: pool, employees: [...s.employees, emp], applicants: s.applicants.filter((x) => x.id !== id), log: [{ day: s.day, type: 'SUCCESS' as const, text: `${emp.name} eingestellt (${emp.employmentType}).` }, ...s.log].slice(0, 120) });
         return ok(`${emp.name} eingestellt.`);
       },
       rejectApplicant: (id) => set((s) => ({ applicants: s.applicants.filter((a) => a.id !== id) })),
@@ -727,11 +730,12 @@ export const useGameStore = create<GameStore>()(
       dismissOffice: (id) => set((s) => ({ officeStaff: s.officeStaff.filter((o) => o.id !== id) })),
       acquireVehicle: (offer, type) => {
         const s = get();
-        if ((s.soldListings ?? []).includes(soldKey(s.day, offer.id))) return fail('Dieses Inserat ist bereits verkauft.');
+        if (!offer.insolvency && (s.soldListings ?? []).includes(soldKey(s.day, offer.id))) return fail('Dieses Inserat ist bereits verkauft.');
+        if (offer.insolvency && !(s.insolvencyLots ?? []).some((o) => o.id === offer.id)) return fail('Dieses Insolvenz-Angebot ist nicht mehr verfügbar.');
         const cost = type === 'BUY' ? offer.buyPrice : offer.leaseDownPayment;
         { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
         set({
-          soldListings: [...(s.soldListings ?? []).filter((k) => k.startsWith(`${weekOf(s.day)}|`)), soldKey(s.day, offer.id)],
+          ...(offer.insolvency ? { insolvencyLots: (s.insolvencyLots ?? []).filter((o) => o.id !== offer.id) } : { soldListings: [...(s.soldListings ?? []).filter((k) => k.startsWith(`${weekOf(s.day)}|`)), soldKey(s.day, offer.id)] }),
           cash: s.cash - cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, type === 'BUY' ? `Fahrzeugkauf ${offer.modelName}` : `Leasing-Anzahlung ${offer.modelName}`),
           fleet: [...s.fleet, { id: pureId('veh', `${s.day}|${offer.modelName}|${s.fleet.length}`, s.fleet.map((v) => v.id)), dealerName: offer.dealerName, modelName: offer.modelName, vehicleClass: offer.vehicleClass, canCarryHeavyMachines: offer.canCarryHeavyMachines, acquisitionType: type, buyPrice: offer.buyPrice, monthlyLease: type === 'LEASE' ? offer.monthlyLease : 0, dailyFuel: offer.dailyFuel, condition: offer.initialCondition, mileageKm: offer.mileageKm ?? (offer.initialCondition >= 100 ? 0 : 60000), upgrades: [], boughtDay: s.day, plate: plateOf(pureId('plt', `${s.day}|${offer.modelName}|${s.fleet.length}`)) }],
         });

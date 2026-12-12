@@ -2,6 +2,7 @@
  * Tender-Engine: 3-Runden-Ausschreibung gegen den Konkurrenz-Pool, Subunternehmer-Logik und M&A.
  * Alle Funktionen sind rein (Eingabe-Zustand wird nie mutiert).
  */
+import { livingPressure } from './livingWorld';
 import { SKILLS, heightRelevant } from './bidPlan';
 import { foundationBidBonus } from './foundation';
 import { modeMods } from './hardcore';
@@ -102,7 +103,7 @@ export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRa
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
   const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s) + foundationBidBonus(s, offer.segment); // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
   const sens = modeMods(s).priceSens * clamp(ratio - 0.95, 0, 0.5) * 4; // v1.14: Haifischbecken – Kunden reagieren auf Aufpreise
-  return clamp(p - sens + taxFit(s, offer.segment) + districtPressure(s, offer.districtId), QUICK_BID.min, QUICK_BID.max);
+  return clamp(p - sens + taxFit(s, offer.segment) + districtPressure(s, offer.districtId) + livingPressure(s), QUICK_BID.min, QUICK_BID.max);
 }
 
 // ---------- Gebote ----------

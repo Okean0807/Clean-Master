@@ -14,8 +14,8 @@ const STORIES = [
   'Arbeitete zuvor in einer Großküche.', 'Quereinsteiger aus dem Einzelhandel.', 'Seit 3 Jahren in der Gebäudereinigung.',
   'Zuletzt arbeitslos gemeldet, motiviert.', 'Studentin/Student, sucht Nebenjob.', 'Hat im Hotel Zimmer gereinigt.', 'Ex-Hausmeister mit Technikerfahrung.',
 ];
-const POSITIVE: EmployeeTrait[] = ['PERFEKTIONIST', 'FRUEHAUFSTEHER', 'ANPACKER', 'KUNDENLIEBLING', 'ORGANISATIONSTALENT', 'CHEMIE_PROFI', 'MASCHINEN_FLUESSTERER', 'STAHL_MAGEN', 'NACHTEULE', 'SPRINGER_MENTALITAET'];
-const NEGATIVE: EmployeeTrait[] = ['MORGENMUFFEL', 'SCHLAMPIG', 'CHEMIESKEPTIKER', 'RUECKENPROBLEME', 'EINZELGAENGER', 'GERUCHSEMPFINDLICH', 'TECHNIK_MUFFEL', 'QUATSCHTASSE', 'SCHLUESSEL_SCHUSSEL', 'NOERGELER'];
+export const POSITIVE_POOL: EmployeeTrait[] = ['PERFEKTIONIST', 'FRUEHAUFSTEHER', 'ANPACKER', 'KUNDENLIEBLING', 'ORGANISATIONSTALENT', 'CHEMIE_PROFI', 'MASCHINEN_FLUESSTERER', 'STAHL_MAGEN', 'NACHTEULE', 'SPRINGER_MENTALITAET'];
+export const NEGATIVE_POOL: EmployeeTrait[] = ['MORGENMUFFEL', 'SCHLAMPIG', 'CHEMIESKEPTIKER', 'RUECKENPROBLEME', 'EINZELGAENGER', 'GERUCHSEMPFINDLICH', 'TECHNIK_MUFFEL', 'QUATSCHTASSE', 'SCHLUESSEL_SCHUSSEL', 'NOERGELER'];
 
 export const TRAIT_LABEL: Record<EmployeeTrait, string> = {
   PERFEKTIONIST: 'Perfektionist', FRUEHAUFSTEHER: 'Frühaufsteher', ANPACKER: 'Anpacker', KUNDENLIEBLING: 'Kundenliebling',
@@ -25,7 +25,7 @@ export const TRAIT_LABEL: Record<EmployeeTrait, string> = {
   GERUCHSEMPFINDLICH: 'Geruchsempfindlich', TECHNIK_MUFFEL: 'Technik-Muffel', QUATSCHTASSE: 'Quatschtasse',
   SCHLUESSEL_SCHUSSEL: 'Schlüssel-Schussel', NOERGELER: 'Nörgler',
 };
-export const NEGATIVE_TRAITS = new Set<EmployeeTrait>(NEGATIVE);
+export const NEGATIVE_TRAITS = new Set<EmployeeTrait>(NEGATIVE_POOL);
 
 const stat = (r: Rng, base: number) => clamp(Math.round(base + (r() - 0.5) * 50), 10, 98);
 
@@ -43,11 +43,11 @@ export function generateApplicant(r: Rng, day: number, channel: RecruitmentChann
   // Familie/Kinder sind reine Lebensumstände (seltene Betreuungs-Ausfälle, Schichtwunsch) – sie machen niemanden besser oder schlechter.
   // Charakter: 2–3 positive Merkmale (im Lebenslauf sichtbar) + 0–2 verborgene negative Merkmale, die sich erst im Betrieb zeigen.
   const conflicts: Partial<Record<EmployeeTrait, EmployeeTrait[]>> = { SCHLAMPIG: ['PERFEKTIONIST'], MORGENMUFFEL: ['FRUEHAUFSTEHER'], TECHNIK_MUFFEL: ['MASCHINEN_FLUESSTERER'], CHEMIESKEPTIKER: ['CHEMIE_PROFI'], RUECKENPROBLEME: ['STAHL_MAGEN', 'ANPACKER'] };
-  const positives = shuffle(r, POSITIVE).slice(0, chance(r, 0.45) ? 3 : 2);
+  const positives = shuffle(r, POSITIVE_POOL).slice(0, chance(r, 0.45) ? 3 : 2);
   const negatives: EmployeeTrait[] = [];
   for (const p of [0.7 - quality * 0.3, 0.15]) {
     if (!chance(r, p)) continue;
-    const opts = NEGATIVE.filter((n) => !negatives.includes(n) && !(conflicts[n] ?? []).some((c) => positives.includes(c)));
+    const opts = NEGATIVE_POOL.filter((n) => !negatives.includes(n) && !(conflicts[n] ?? []).some((c) => positives.includes(c)));
     if (opts.length) negatives.push(pick(r, opts));
   }
   const hiddenTraits = [...positives, ...negatives];

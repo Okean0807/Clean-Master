@@ -9,6 +9,7 @@ import { SearchBar, FrustChip } from './Dynamics';
 import { useStaffUi, type StaffFilter } from '../store/useStaffUi';
 import { Avatar } from './Visuals';
 import { SkillChips } from './SkillPanel';
+import { StationLine } from './MarketNews';
 import { Badge, Bar, Btn, Card, eur, type Tone } from './ui';
 import type { Employee } from '../types/game';
 import type { GameData } from '../types/state';
@@ -159,6 +160,7 @@ export default function MitarbeiterView() {
                   </div>
                 </div>
               </div>
+              {e.history && e.history.length > 0 && <StationLine history={e.history} />}
               <SkillChips emp={e} />
               <FrustChip emp={e} day={s.day} />
               {f && (f.reasons.length > 0 || f.warns.length > 0) && (

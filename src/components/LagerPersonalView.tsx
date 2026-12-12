@@ -1,3 +1,4 @@
+import { StationLine } from './MarketNews';
 import { useState } from 'react';
 import { notify } from '../store/notify';
 import { useShallow } from 'zustand/react/shallow';
@@ -40,12 +41,13 @@ export default function LagerPersonalView() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{a.name}, {a.age}</b><span className="text-xs text-slate-300">wünscht {TYPE_LABEL[a.desiredType]} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
                       <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>
+                      <div data-testid={`app-station-${a.id}`}><StationLine history={a.history} fallback={(() => { const e0 = cvOf(a, s.world.firms.map((f) => f.name), s.day).entries[0]; return e0 ? { employer: e0.employer, reason: e0.reason } : undefined; })()} /></div>
                     </div>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     <Badge title={tt('Deutschkenntnisse des Bewerbers (GER-Niveau).')}>🗣 {langLabel(a.languageLevel, tt)}</Badge><Badge tone={a.hasDrivingLicense ? 'green' : 'slate'}>{a.hasDrivingLicense ? '🚗 Führerschein' : 'kein Führerschein'}</Badge>
                     {a.hasFamily && <Badge tone="slate" title={a.familyNote}>👪 {a.childrenCount > 0 ? `${a.childrenCount} Kind(er)` : 'Familie'}</Badge>}
-                    <CertBadges certs={a.certificates} />{a.fromFirm && <Badge tone="amber" title="Fachkraft aus einer Firma in Schwierigkeiten – nur kurz verfügbar">🧑‍🔧 frei von {a.fromFirm}</Badge>}
+                    <CertBadges certs={a.certificates} />{a.fromFirm && <Badge tone="amber" title="Fachkraft aus einer Firma in Schwierigkeiten – nur kurz verfügbar">🧑‍🔧 frei von {a.fromFirm}</Badge>}{a.qualLabel && <Badge tone="violet" title={tt('Qualifikation aus dem Stadt-Arbeitsmarkt')}>{tt(a.qualLabel)}</Badge>}
                     {a.visibleTraits.filter((tr) => !NEGATIVE_TRAITS.has(tr)).map((tr) => <Badge key={tr} tone="green">✓ {TRAIT_LABEL[tr]}</Badge>)}
                   </div>
                   <ApplicantSkills a={a} />

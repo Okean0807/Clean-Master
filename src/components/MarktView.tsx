@@ -10,6 +10,7 @@ import { useGameStore } from '../store/useGameStore';
 import { Badge, Btn, Card, PageHeader, Term, eur } from './ui';
 import { firmViews } from '../engine/world';
 import { STANCE_LABEL } from '../engine/worldTypes';
+import { FirmLive } from './MarketNews';
 
 const TIER = { DUMPING: 'Dumping', SUB_PARTNER: 'Subunternehmer', FAMILIENBETRIEB: 'Familienbetrieb', SPEZIALIST: 'Spezialist', KONZERN: 'Konzern' } as const;
 const TIER_TONE = { DUMPING: 'red', SUB_PARTNER: 'sky', FAMILIENBETRIEB: 'green', SPEZIALIST: 'violet', KONZERN: 'amber' } as const;
@@ -33,6 +34,7 @@ export default function MarktView() {
                 <div className="flex flex-wrap items-center gap-1.5"><b>{v.icon} {v.name}</b></div>
                 <div className="mt-1 flex flex-wrap gap-1"><Badge tone="slate">{v.label}</Badge><Badge tone={STANCE_LABEL[v.stance].tone}>{STANCE_LABEL[v.stance].icon} {STANCE_LABEL[v.stance].label}</Badge>{v.status === 'KRISE' && <Badge tone="amber">⚠ in der Krise</Badge>}{v.status === 'INSOLVENT' && (v.acquiredBy ? <Badge tone="amber">🤝 übernommen</Badge> : <Badge tone="red">insolvent</Badge>)}</div>
                 <div className="mt-1 text-xs text-slate-400">{v.text}</div>
+                <FirmLive id={v.id} />
                 <div className="mt-1 text-xs text-slate-300">Ruf {v.reputation} · Preis ×{v.priceMultiplier.toFixed(2)} · {v.employees} MA · seit Tag {(v.since ?? 0) + 1}</div>
                 {(() => { const w = s.world.firms.find((x) => x.id === v.id); if (!w) return null; const sz = SIZE_INFO[sizeOf(w)]; const recent = w.lastGrowth !== undefined && s.day - w.lastGrowth <= 45; return <div className="mt-1 flex flex-wrap items-center gap-1 text-xs" data-testid="firm-growth"><Badge tone={w.employees >= 12 ? 'amber' : 'slate'}>{sz.icon} {sz.label}</Badge><span className="text-slate-400">🚐 {fleetOf(w)} Fahrzeuge</span>{recent && <Badge tone="green">📈 wächst</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance === 'KONKURRENT' && <Badge tone="red" title="Zuschlagschance im Stadtteil −2 %, wirbt häufiger Personal ab">Druck im Stadtteil</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance !== 'KONKURRENT' && <Badge tone="sky" title="Überlauf-Aufträge/Partnerschaft möglich">Partner-Chance</Badge>}</div>; })()}
                 {(() => { const q = acquireInfo(s, v.id); if (!q) return null; return (
@@ -60,7 +62,7 @@ export default function MarktView() {
               <div className="mb-2 flex flex-wrap gap-1">
                 {owned && <Badge tone="green">in Besitz</Badge>}
                 {!owned && !f.acquiredBy && stanceOfId(f.id) && <Badge tone={STANCE_LABEL[stanceOfId(f.id)!.stance].tone} title={`Beziehung ${stanceOfId(f.id)!.rel}`}>{STANCE_LABEL[stanceOfId(f.id)!.stance].icon} {STANCE_LABEL[stanceOfId(f.id)!.stance].label}</Badge>}
-                {buyer && <Badge>von {buyer.name} übernommen</Badge>}
+                {buyer && <Badge>von {buyer.name} übernommen</Badge>}{f.acquiredBy === 'INSOLVENZ' && <Badge tone="red">🏚 Insolvenz</Badge>}
                 {!f.acquiredBy && live?.mood === 'AGGRESSIV' && <Badge tone="red" title="Preissenkung und aggressives Abwerben">Preiskampf</Badge>}
                 {!f.acquiredBy && (live?.grudge ?? 0) > 0 && <Badge tone="amber" title="Groll gegen dich – wirbt häufiger deine Kunden ab">Groll {live!.grudge}</Badge>}
               </div>
@@ -69,6 +71,7 @@ export default function MarktView() {
                 <div className="subcard p-1.5"><dt className="text-[0.625rem] uppercase text-slate-400">Preis ×</dt><dd className="text-base font-bold">{f.priceMultiplier.toFixed(2)}{trend(base.priceMultiplier, f.priceMultiplier)}</dd></div>
                 <div className="subcard p-1.5"><dt className="text-[0.625rem] uppercase text-slate-400">Mitarbeiter</dt><dd className="text-base font-bold">{f.employeesCount}</dd></div>
               </dl>
+              {!f.acquiredBy && <FirmLive id={f.id} />}
               <div className="mt-2 flex flex-wrap justify-between gap-1 text-xs text-slate-400"><span>Gewinn {eur(f.monthlyProfit)}/Monat</span><span>{f.contractsCount} Objekte</span><span>{f.canActAsSubcontractor ? `Sub-Abzug ${owned ? 10 : f.subcontractorCutPercent} %` : 'kein Subunternehmer'}</span></div>
               {!owned && !f.acquiredBy && (
                 <div className="mt-3">

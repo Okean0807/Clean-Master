@@ -21,6 +21,7 @@ import { postMessage, channelOpen, type Message } from './commsCore';
 import { PROFILE, TIER_REL, initialWorld, stanceOf, worldAsCompetitor, type FirmProfile, type Stance, type WorldFirm } from './worldTypes';
 import { chance, clamp, pick, randInt, pureId, uid, type Rng } from './rng';
 import { spendArea, areaCheck } from './spend';
+import { insolvencyAftermath, livingStream, noteLeave, firmCount } from './livingWorld';
 
 export const MAX_ACTIVE_FIRMS = 4;
 export const MAX_FOUNDED = 8;
@@ -73,13 +74,13 @@ const news = (s: GameData, r: Rng, icon: string, title: string, text: string, go
   postMessage(s, r, { channel: 'MARKT', kind: 'NEWS', icon, from: 'Marktticker', title, text, actions: [], go, firmId });
 
 /** Eine Firma gibt Aufträge ab: „heiße“ Anfragen (4 Tage, weniger Konkurrenz) und evtl. eine freie Fachkraft. */
-export function releaseWork(s: GameData, r: Rng, firmName: string, hot: number, specialists: number) {
+export function releaseWork(s: GameData, r: Rng, firmName: string, hot: number, specialists: number, origin?: 'INSOLVENCY' | 'UNHAPPY') {
   let made = 0;
   for (let i = 0; i < hot; i++) {
     let o = generateOffer(r, s.setup!.districts);
     for (let t = 0; t < 4 && (o.isUrgentNotdienst || o.frequencyPerWeek === 0 || o.isSubcontractFromCorp); t++) o = generateOffer(r, s.setup!.districts);
     if (o.isUrgentNotdienst) continue;
-    s.offers.push({ ...o, hotFrom: firmName, expiresInDays: 4 }); made++;
+    s.offers.push({ ...o, hotFrom: firmName, expiresInDays: origin ? 7 : 4, ...(origin ? { origin } : {}) }); made++;
   }
   for (let i = 0; i < specialists; i++) s.applicants.push(makeSpecialist(s, r, firmName));
   return made;
@@ -90,7 +91,7 @@ export function worldTick(s: GameData, r: Rng, log: Log) {
   s.world = s.world ?? initialWorld();
   if (!s.setup) return;
   const active = activeWorldFirms(s);
-  if (s.day >= 8 && active.length < MAX_ACTIVE_FIRMS && s.world.founded < MAX_FOUNDED && chance(r, 0.03)) {
+  if (s.day >= 8 && active.length < MAX_ACTIVE_FIRMS && s.world.founded < MAX_FOUNDED && firmCount(s) < 12 && chance(r, 0.03)) {
     const f = newFirm(s, r); s.world.firms.push(f);
     const d = s.setup.districts.find((x) => x.id === f.districtId)?.name ?? 'der Stadt';
     news(s, r, PROFILE[f.profile].icon, `Neue Firma: ${f.name}`, `${f.name} (${f.employees} MA) startet in ${d}. Profil: ${PROFILE[f.profile].label} – ${PROFILE[f.profile].text}`, 'market', f.id);
@@ -108,7 +109,8 @@ export function worldTick(s: GameData, r: Rng, log: Log) {
     } else if (f.status === 'KRISE' && f.health >= 55) { f.status = 'AKTIV'; news(s, r, '📈', `${f.name} erholt sich`, `${f.name} hat sich stabilisiert und ist wieder im Rennen.`, 'market', f.id); }
     if (f.health < 8) {
       f.status = 'INSOLVENT'; f.endDay = s.day;
-      const hot = releaseWork(s, r, f.name, randInt(r, 2, 3), randInt(r, 1, 2));
+      const hot = releaseWork(s, r, f.name, randInt(r, 2, 3), randInt(r, 1, 2), 'INSOLVENCY');
+      insolvencyAftermath(s, livingStream(s, `ins${f.id}`), f, hot); // v1.43: Personal → Stadt-Pool, Autos → Autohändler
       news(s, r, '🏚', `${f.name} ist insolvent`, `Der Betrieb schließt. ${hot} heiße Anfrage(n) und freie Fachkräfte warten auf Aufträge/Personal.`, 'offers', f.id);
       log('WARNING', `🏚 ${f.name} ist insolvent – Aufträge und Fachkräfte werden frei.`);
       cityMessage(s, r, f.name);
@@ -207,7 +209,7 @@ export function resolvePoach(s: GameData, m: Message, action: string, r: Rng): {
   const e = s.employees.find((x) => x.id === m.empId);
   if (!e) return { ok: true, message: 'Die Person ist nicht mehr im Team.' };
   const f = m.firmId ? firmViews(s).find((x) => x.id === m.firmId) : undefined;
-  const leave = () => { removeEmployee(s, e.id); s.teamClimate = clamp(s.teamClimate - 3, 0, 100); if (m.firmId) adjustRel(s, m.firmId, -3); return { ok: true, message: `${e.name} wechselt zu ${f?.name ?? 'einer anderen Firma'}. Verträge neu besetzen!` }; };
+  const leave = () => { noteLeave(s, e.id, 'POACHED', m.firmId); removeEmployee(s, e.id); s.teamClimate = clamp(s.teamClimate - 3, 0, 100); if (m.firmId) adjustRel(s, m.firmId, -3); return { ok: true, message: `${e.name} wechselt zu ${f?.name ?? 'einer anderen Firma'}. Verträge neu besetzen!` }; };
   if (action === 'raise') { e.hourlyGross = Math.round((e.hourlyGross + POACH_RAISE) * 100) / 100; e.loyalty = clamp(e.loyalty + 15, 0, 100); e.morale = clamp(e.morale + 5, 0, 100); return { ok: true, message: `${e.name} bleibt: +${POACH_RAISE.toFixed(2)} €/h, Treue +15.` }; }
   // v1.27: weitere Gegenangebote (Prämie / Weiterbildung / Aufstieg) – alle über Journal `HR`, im Objektleiter-Modus gegen das Bereichsbudget
   if (action === 'bonus' || action === 'course') {
