@@ -27,7 +27,7 @@ export interface LiveFirm {
   founderId?: string; founderName?: string; lastDelta: number; hiredRecently?: number; lostClients?: number; lastLost?: number;
 }
 
-export type NewsKind = 'INSOLVENCY' | 'STARTUP' | 'FOREMAN_LEFT' | 'CLIENTS_LOST' | 'HIRE' | 'RETIRE' | 'RECOVERY' | 'SUP_DISCOUNT' | 'SUP_LIQUIDATION' | 'SUP_INSOLVENT' | 'SUP_NEW' | 'SUP_SAVED';
+export type NewsKind = 'INSOLVENCY' | 'STARTUP' | 'FOREMAN_LEFT' | 'CLIENTS_LOST' | 'HIRE' | 'RETIRE' | 'RECOVERY' | 'SUP_DISCOUNT' | 'SUP_LIQUIDATION' | 'SUP_INSOLVENT' | 'SUP_NEW' | 'SUP_SAVED' | 'NEW_BIZ' | 'BIZ_CLOSED' | 'RECOMMENDATION' | 'TARIFF';
 export interface NewsLink { label: string; tab: string }
 export interface MarketNews { id: string; day: number; kind: NewsKind; icon: string; title: string; text: string; vars?: Record<string, string | number>; firmId?: string; links?: NewsLink[] }
 

@@ -4,6 +4,7 @@
  * Unbeantwortete Ereignisse laufen ab und lösen die schlechteste Standard-Reaktion aus.
  * Alles rein: `resolveEvent` und `expireEvents` arbeiten auf einer Kopie.
  */
+import { districtBad } from './livingMarket';
 import { nudgeRep, nudgeSeg } from './reputation2';
 import { addTaxRevenue } from './tax';
 import { gainXp } from './skills';
@@ -99,6 +100,7 @@ const hasPending = (s: GameData, f: (e: PendingEvent) => boolean) => (s.events ?
 
 export function createComplaint(s: GameData, c: ActiveContract, quality: number, r: Rng, log: Logger, cause?: string): void {
   if ((s.events ?? []).length >= MAX_PENDING_EVENTS || hasPending(s, (e) => e.kind === 'COMPLAINT' && e.contractId === c.id)) return;
+  districtBad(s, c.offer.districtId); // v1.45: Beschwerde senkt den Stadtteil-Ruf
   const rec = s.customers[c.offer.clientName];
   const severity = quality < 30 ? 'KRITISCH' : rec && rec.jobsDone >= 3 && rec.avgQuality < 65 ? 'WIEDERHOLT' : 'LEICHT';
   const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);

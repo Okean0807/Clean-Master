@@ -12,6 +12,7 @@ import type {
   ActiveContract, ActiveTenderSession, ChemicalBrandId, CompetitorFirm, JobOffer, PhGroup, PricingPackageId, TenderBid,
 } from '../types/game';
 import type { GameData } from '../types/state';
+import { rateIdx, districtBidAdj } from './livingMarket';
 import { CHEMICAL_BY_ID, HQ_PREMISES, PRICING_PACKAGES, marketRate } from '../data/catalog';
 import { cloneData, estimateHours, firmSubCut } from './simulation';
 import { book, areaNote, capexNote } from './ledger';
@@ -97,13 +98,13 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
 export const QUICK_BID = { base: 0.5, priceSlope: 2.5, min: 0.03, max: 0.9 } as const;
 export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRate: number, partner?: CompetitorFirm): number {
   if (offer.isSubcontractFromCorp) return 0.95;
-  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId));
+  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId)) * rateIdx(s);
   const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
   const repBonus = bidRepBonus(s, offer.segment); // v1.35: Privat- bzw. Gewerbe-Reputation
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
   const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s) + foundationBidBonus(s, offer.segment); // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
   const sens = modeMods(s).priceSens * clamp(ratio - 0.95, 0, 0.5) * 4; // v1.14: Haifischbecken – Kunden reagieren auf Aufpreise
-  return clamp(p - sens + taxFit(s, offer.segment) + districtPressure(s, offer.districtId) + livingPressure(s), QUICK_BID.min, QUICK_BID.max);
+  return clamp(p - sens + taxFit(s, offer.segment) + districtPressure(s, offer.districtId) + livingPressure(s) + districtBidAdj(s, offer), QUICK_BID.min, QUICK_BID.max);
 }
 
 // ---------- Gebote ----------
@@ -190,7 +191,7 @@ export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r:
   if (err) return { error: err };
   if (!isPublicTender(offer)) return { error: 'Für diese Anfrage gibt es keine Ausschreibung.' };
   const district = s.setup!.districts.find((d) => d.id === offer.districtId);
-  const market = marketRate(offer, district);
+  const market = marketRate(offer, district) * rateIdx(s);
   const partner = input.partnerId ? liveCompetitor(s, input.partnerId) : undefined;
   const big = offer.segment === 'GROSSKONZERN' || offer.areaM2 >= 800;
   const pool = [...liveCompetitors(s), ...worldCompetitors(s)].filter((f) => !s.ownedFirms.includes(f.id) && !f.acquiredBy && f.id !== input.partnerId && (big || f.tier !== 'KONZERN'));
@@ -213,7 +214,7 @@ export interface TenderResult { won: boolean; winner: TenderBid; message: string
 /** Nächste Runde: Spieler passt Gebot an, Konkurrenz reagiert, schwächster Bieter scheidet aus. Runde 3 entscheidet. */
 export function advanceTender(s: GameData, session: ActiveTenderSession, update: Partial<TenderInput>, r: Rng): { session: ActiveTenderSession; result: TenderResult | null } {
   const district = s.setup!.districts.find((d) => d.id === session.offer.districtId);
-  const market = marketRate(session.offer, district);
+  const market = marketRate(session.offer, district) * rateIdx(s);
   const next = withInput({ ...session, round: Math.min(3, session.round + 1) as 1 | 2 | 3 }, update);
   const emp = s.employees.find((e) => e.id === next.employeeId);
   const machine = next.machineId ? s.machines.find((m) => m.id === next.machineId) : undefined;
@@ -260,7 +261,7 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
   n.offers = n.offers.filter((x) => x.id !== o.id);
   const log = (type: 'SUCCESS' | 'WARNING', text: string) => { n.log = [{ day: n.day, type, text }, ...n.log].slice(0, 120); };
   const district = n.setup?.districts.find((d) => d.id === o.districtId);
-  const mkt = marketRate(o, district);
+  const mkt = marketRate(o, district) * rateIdx(n);
   const cLog = (t: 'INFO' | 'WARNING', text: string) => { n.log = [{ day: n.day, type: t, text }, ...n.log].slice(0, 120); };
   if (!result.won) {
     log('WARNING', `Ausschreibung ${o.title} verloren: ${result.message}`);

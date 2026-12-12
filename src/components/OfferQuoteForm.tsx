@@ -1,3 +1,5 @@
+import OfferTags from './MarketBadges';
+import { rateIdx } from '../engine/livingMarket';
 import { useEffect, useRef, useState } from 'react';
 import { tr, useT } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
@@ -33,7 +35,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const t = useT(); const s = useGameStore();
   const focus = useUiStore((u) => u.focusOffer); const setFocus = useUiStore((u) => u.setFocusOffer); const rowRef = useRef<HTMLDivElement>(null);
   const district = s.setup!.districts.find((d) => d.id === offer.districtId)!;
-  const market = marketRate(offer, district);
+  const market = marketRate(offer, district) * rateIdx(s);
   const [open, setOpen] = useState(embedded);
   const [pkg, setPkg] = useState<PricingPackageId>(offer.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS');
   const [mode, setMode] = useState<NonNullable<BidPlan['pricingMode']>>('HOURLY'); const [val, setVal] = useState(market);
@@ -87,6 +89,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
       <div className="mt-2 flex flex-wrap items-center gap-1">
         <ReqIcons offer={offer} ph={ph} />
         {pub && <Badge tone="sky" title="Öffentliche Ausschreibung: 3 Bieterrunden gegen Konkurrenten. Bewertet werden Preis, Qualität und Umwelt; Dumpingpreise unter 78 % Marktpreis scheiden aus.">🏛 {t('Ausschreibung · 3 Runden')}</Badge>}
+        <OfferTags offer={offer} />
         {offer.hotFrom && <Badge tone="amber" title={`Frei geworden bei ${offer.hotFrom} – weniger Konkurrenz (Zuschlag-Chance +12 %)`}>🔥 {offer.hotFrom}</Badge>}{offer.origin && <span data-testid={`origin-${offer.origin}`}><Badge tone={offer.origin === 'INSOLVENCY' ? 'red' : 'amber'} title={tr(offer.origin === 'INSOLVENCY' ? 'Der bisherige Auftragnehmer ist insolvent – der Kunde sucht dringend Ersatz.' : 'Der Kunde hat den bisherigen Dienstleister wegen schlechter Qualität verlassen.')}>{tr(offer.origin === 'INSOLVENCY' ? 'Nachfolge nach Insolvenz' : 'Unzufrieden mit Voranbieter')}</Badge></span>}
         {relevantCerts(offer).map((c) => <Badge key={c} tone="slate">{CERT_LABEL[c].icon} {CERT_LABEL[c].label}</Badge>)}
         {sub && <Badge tone="violet" title="Ein größerer Betrieb gibt dir einen Teil seines Auftrags zum festen Stundensatz weiter – kein Verhandeln, dafür sichere Auslastung.">Konzern-Subauftrag · Festpreis</Badge>}

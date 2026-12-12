@@ -12,6 +12,7 @@ import { MIN_HOURLY_WAGE, NEGATIVE_POOL, POSITIVE_POOL } from './applicantGenera
 import { dealerStockAll } from './fleetOps';
 import { generateOffer } from './jobGenerator';
 import { supplierWeekly } from './livingSuppliers';
+import { macroTick, marketWeekly, priceTick, wageIdx } from './livingMarket';
 import { PROFILE, initialWorld, type FirmProfile, type WorldFirm } from './worldTypes';
 import { clamp, hashStr, mulberry32, type Rng } from './rng';
 import { REASON_LABEL, type CityWorker, type LeaveReason, type LiveFirm, type NewsKind, type NewsLink, type WorkEntry, type WorkerQual } from './livingTypes';
@@ -185,6 +186,7 @@ const strong = (w: CityWorker) => avg4(w.stats) >= LIVE.strongAvg || w.qual === 
 export function livingDaily(s: GameData, hooks: LivingHooks, log: Log) {
   if (!s.setup || s.day < 1) return;
   ensureLiving(s); reconcileStaff(s);
+  macroTick(s, log); priceTick(s); // v1.45: 1. Januar (Mindestlohn/Indexierung), verfallene Preis-Gegenvorschläge
   const ws = s.cityWorkers!; const all = activeFirms(s);
   // Starke Bewerber verschwinden nach 2–4 Tagen, wenn eine Firma einstellen kann
   const hiringFirms = all.filter((f) => { const lf = s.liveFirms![f.id]; return lf && lf.cash > f.employees * 1500 && lf.trend !== 'ANGESCHLAGEN' && f.employees < 40; });
@@ -243,7 +245,7 @@ export function insolvencyAftermath(s: GameData, r: Rng, firm: { id: string; nam
 export function livingWeekly(s: GameData, hooks: LivingHooks, log: Log) {
   ensureLiving(s);
   const r = stream(s, 'week'); const ws = s.cityWorkers!; const lfs = s.liveFirms!;
-  const demand = s.offers.length;
+  const demand = s.offers.length; const wIdx = wageIdx(s); const rIdx = s.macroEconomy?.rateIndex ?? 1; // v1.45: Löhne/Preise folgen der Jahresindexierung
   // 1) Arbeiter: Erfahrung, Alter, Ruhestand
   for (const w of ws) {
     if (w.retired) continue;
@@ -272,8 +274,8 @@ export function livingWeekly(s: GameData, hooks: LivingHooks, log: Log) {
     lf.quality = clamp(lf.quality + (stress > 0.08 ? -0.9 * (1 + stress) : 0.45) + (f.reputation - lf.quality) * 0.01, 8, 96);
     lf.climate = clamp(lf.climate + (stress > 0.08 ? -1.0 * (1 + stress) : 0.5), 8, 95);
     lf.util = clamp(0.62 + lf.quality / 300 + (f.reputation - 50) / 400 + Math.max(0, stress) * 0.4 + (demand > 18 ? 0.03 : 0) - (demand < 6 ? 0.04 : 0), 0.5, 0.97);
-    const wage = marketWage(f); const costFac = dump ? 0.9 : 1;
-    const rev = f.employees * LIVE.hoursPerWeek * LIVE.billRate * f.priceMultiplier * lf.util;
+    const wage = marketWage(f) * wIdx; const costFac = dump ? 0.9 : 1;
+    const rev = f.employees * LIVE.hoursPerWeek * LIVE.billRate * rIdx * f.priceMultiplier * lf.util;
     const cost = f.employees * (LIVE.hoursPerWeek * wage * LIVE.wageLoad + LIVE.overheadPerHead * costFac);
     lf.lastDelta = Math.round(rev - cost); lf.cash += lf.lastDelta;
     lf.negWeeks = lf.cash < 0 ? lf.negWeeks + 1 : 0;
@@ -334,6 +336,8 @@ export function livingWeekly(s: GameData, hooks: LivingHooks, log: Log) {
     }
   }
   s.cityWorkers = ws.filter((w) => !w.retired || s.day - (w.retiredDay ?? 0) < 60);
+  // 5b) v1.45: Stadtteil-Ruf, Empfehlungen, Neueröffnungen, Schließungen
+  marketWeekly(s, log);
   // 6) v1.44: Lieferanten – Käufe aller aktiven Firmen, Rabattaktion → Ausverkauf → Insolvenz, Neueröffnung
   const sr = stream(s, 'suppliers');
   supplierWeekly(s, sr, activeFirms(s).map((f) => ({ id: f.id, employees: f.employees, kind: f.kind, tier: f.tier, profile: f.profile, cash: lfs[f.id]?.cash ?? 0 })),

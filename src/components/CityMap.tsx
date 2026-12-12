@@ -1,4 +1,9 @@
 import { tr } from '../i18n';
+import { useGameStore } from '../store/useGameStore';
+import { districtRepOf, repLevel } from '../engine/livingMarket';
+
+const REP_FILL = { WARM: '#15803d', NEUTRAL: '#334155', KALT: '#b91c1c' } as const;
+export const repTip = (rep: number) => rep >= 75 ? 'Guter Ruf: Empfehlungen bringen warme Aufträge.' : rep < 35 ? 'Schwacher Ruf: Zuschlag-Chance −15 %.' : 'Neutraler Ruf im Stadtteil.';
 import { spriteUrl, Sprite, buildingSprite, vehicleSprite, type SpriteName } from './Sprite';
 import { Badge, Bar, Btn, Card, Empty } from './ui';
 import { SERVICES } from '../data/catalog';
@@ -37,6 +42,7 @@ export function CityMapL1({ layout, districts, contracts, offersIn, premise, tou
   layout: MapDistrict[]; districts: District[]; contracts: ActiveContract[]; offersIn: (id: string) => number; premise: string;
   tourPath: { x: number; y: number }[]; tourStops: { x: number; y: number }[]; selected: string | null; onOpen: (id: string) => void; statusOf: (c: ActiveContract) => StatusInfo;
 }) {
+  const dRep = useGameStore((x) => x.districtReputation);
   const hq = layout.find((l) => l.isHq);
   const TW = 25, TH = 16;
   const tiles = layout.map((l) => ({ x: Math.max(1, Math.min(99 - TW, l.x - TW / 2)), y: Math.max(1, Math.min(99 - TH, l.y - TH / 2)), w: TW, h: TH }));
@@ -55,7 +61,7 @@ export function CityMapL1({ layout, districts, contracts, offersIn, premise, tou
       {bg.map((b, i) => <image key={i} href={spriteUrl(b.k)} x={b.x - 3.6} y={b.y - 5} width="7.2" height="7.2" opacity=".92" />)}
       {tourPath.length > 1 && <polyline points={tourPath.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#2563eb" strokeWidth="1.1" strokeDasharray="2.4 1.4" strokeLinecap="round" opacity=".9" />}
       {layout.map((l) => {
-        const d = districts.find((x) => x.id === l.id); const cs = contracts.filter((c) => c.offer.districtId === l.id); const off = offersIn(l.id);
+        const d = districts.find((x) => x.id === l.id); const cs = contracts.filter((c) => c.offer.districtId === l.id); const off = offersIn(l.id); const rep = Math.round(districtRepOf({ districtReputation: dRep }, l.id));
         const tint = l.isHq ? { fill: '#fff1c9', stroke: '#e8a21b' } : TINT[d?.incomeClass ?? 'BUERGERLICH'];
         const ti = layout.indexOf(l); const { x, y, w, h } = tiles[ti];
         return (
@@ -66,7 +72,8 @@ export function CityMapL1({ layout, districts, contracts, offersIn, premise, tou
             <text x={x + 1.6} y={y + 5.6} fontSize="3.5" fontWeight="800" fill="#0f172a" stroke="#fff" strokeWidth=".9" paintOrder="stroke" data-testid={`map-lbl-${l.id}`}>{cut(l.name, l.isHq ? 13 : 15)}</text>
             <text x={x + 1.6} y={y + 9} fontSize="2.6" fill="#334155">{d ? DISTRICT_LABEL[d.incomeClass] : ''}</text>
             <text x={x + 1.6} y={y + 12.3} fontSize="3" fontWeight="700" fill="#0f172a">{cs.length} {cs.length === 1 ? 'Objekt' : 'Objekte'}</text>
-            <g>{cs.slice(0, 8).map((c, i) => <circle key={c.id} cx={x + 2.4 + i * 2.5} cy={y + 14.3} r="0.95" fill={statusOf(c).fill} stroke="#fff" strokeWidth=".3" />)}</g>
+            <text x={x + w - 1.6} y={y + 14.9} textAnchor="end" fontSize="2.8" fontWeight="800" fill={REP_FILL[repLevel(rep)]} data-testid={`rep-${l.id}`}>{tr('Ruf')} {rep}<title>{tr(repTip(rep))}</title></text>
+            <g>{cs.slice(0, 5).map((c, i) => <circle key={c.id} cx={x + 2.4 + i * 2.5} cy={y + 14.3} r="0.95" fill={statusOf(c).fill} stroke="#fff" strokeWidth=".3" />)}</g>
             {off > 0 && <g><circle cx={x + w - 0.5} cy={y + 0.5} r="2.7" fill="#f59e0b" stroke="#fff" strokeWidth=".4" /><text x={x + w - 0.5} y={y + 1.5} textAnchor="middle" fontSize="2.8" fontWeight="700" fill="#fff">{off}</text><title>{off} offene Anfrage(n)</title></g>}
           </g>
         );
@@ -83,12 +90,14 @@ export function DistrictDetail({ district, isHq, premise, contracts, fleet, park
   offers: number; onBack: () => void; onOpenObject: (c: ActiveContract) => void; statusOf: (c: ActiveContract) => StatusInfo; empName: (c: ActiveContract) => string;
 }) {
   const cols = 3; const rows = Math.max(1, Math.ceil(Math.max(contracts.length, 1) / cols)); const BW = 30, BH = 28; const W = cols * BW + 10, H = rows * BH + 22;
+  const repV = useGameStore((x) => districtRepOf(x, district.id));
   const tint = TINT[district.incomeClass] ?? TINT.BUERGERLICH;
   const parked: FleetVehicle[] = isHq ? fleet : [...new Map(contracts.map((c) => [parkedFor(c)?.id, parkedFor(c)] as const)).values()].filter((v): v is FleetVehicle => !!v);
   return (
     <div className="space-y-3" data-testid="district-detail">
       <Card title={`📍 ${district.name}${isHq ? ' · Firmensitz' : ''}`} subtitle={`${DISTRICT_LABEL[district.incomeClass]} · ${contracts.length} Objekte${offers ? ` · ${offers} offene Anfrage(n)` : ''}`}
         right={<Btn size="sm" tone="ghost" onClick={onBack} data-testid="l2-back">← Stadtplan</Btn>}>
+        <div className="mb-2 flex flex-wrap gap-1.5" data-testid="l2-rep"><Badge tone={repLevel(repV) === 'WARM' ? 'green' : repLevel(repV) === 'KALT' ? 'red' : 'slate'} title={tr(repTip(repV))}>🗣️ {tr('Stadtteil-Ruf')} {Math.round(repV)}</Badge></div>
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Stadtteil ${district.name}: Straßen, Blöcke und Kundenobjekte`} className="mx-auto block max-h-[440px] w-full rounded-xl border border-slate-300 bg-[#e6eedc]" data-testid="district-map">
           <rect width={W} height={H} fill="#e6eedc" />
           {Array.from({ length: cols + 1 }, (_, i) => <rect key={`v${i}`} x={5 + i * BW - 2.2} y="0" width="4.4" height={H} fill="#fff" opacity=".9" />)}

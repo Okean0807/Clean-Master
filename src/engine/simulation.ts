@@ -36,6 +36,7 @@ import { staffOpsTick } from './staffOps';
 import { isStrikeToday } from './union';
 import { updateRelations, growthTick, mergerTick, releaseWork } from './world';
 import { livingDaily, noteLeave } from './livingWorld';
+import { districtVisit, matIdx } from './livingMarket';
 import { modeMods, modeTick, bossAllows } from './hardcore';
 import { fraudTick } from './fraud';
 import { incidentTick } from './incidents';
@@ -473,7 +474,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
   if (hygieneIncident) { c.satisfaction = Math.round(clamp(c.satisfaction - 6, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - 4, 0, 100); if (chance(r, 0.35 * sensitivity(o))) createComplaint(s, c, quality, r, (tt, x) => addLog(s, tt, x), 'Hygiene-Mängel (verkürzte Tuch-/Zonenwechsel)'); }
   afterVisit(s, c, quality, r, plan.skippedShare > 0 ? { skippedShare: plan.skippedShare, complaintRisk: plan.complaintRisk, rooms: skippedNames } : undefined, emp);
-  visitRep(s, o.segment, quality); // v1.35: gute/schlechte Arbeit wirkt auf die Reputation der Kundengruppe
+  visitRep(s, o.segment, quality); districtVisit(s, o.districtId, quality); // v1.45: Stadtteil-Ruf // v1.35: gute/schlechte Arbeit wirkt auf die Reputation der Kundengruppe
   torchApply(s, c, roomResults, (rr, cause) => createComplaint(s, c, quality, rr, (t, x) => addLog(s, t, x), cause), (t, x) => addLog(s, t, x)); // v1.28: Taschenlampen-Kontrolle (deterministisch)
   maybeEpisode(s, r, c, emp.id, (ty, x) => addLog(s, ty, x)); // v1.10: Situation am Einsatzort
   for (const m of team ? team.members : [emp]) awardVisitXp(s, m, o, quality, { machine: !!machine, gearOk: !gear.gearMissing.length && !gear.toolMissing && !gear.keyMissing, satisfaction: c.satisfaction }); // v1.20/v1.34: Erfahrung je Person (deterministisch)
@@ -660,7 +661,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
   const maint = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
   const fuel0 = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
-  const fuel = fuel0 * modeMods(s).fuel; // v1.14: Kaltstart – höherer Verbrauch
+  const fuel = fuel0 * modeMods(s).fuel * matIdx(s); // v1.14: Kaltstart – höherer Verbrauch
   const machineMaint = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
   const works = worksMonthlyCost(s); // v1.8: Betriebsrat (Freistellung + Sachkosten)
   const holdings = s.ownedFirms.reduce((a, id) => a + (liveCompetitor(s, id)?.monthlyProfit ?? 0) * 0.5, 0);

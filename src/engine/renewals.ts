@@ -3,6 +3,7 @@
  * Verträge haben ein Ende (`endDay`). 7 Tage vorher stellt der Kunde Konditionen; der Spieler kann annehmen,
  * ein Gegenangebot (Preis, Laufzeit, Optionen) machen oder auslaufen lassen. Unbeantwortet gelten die Kundenkonditionen.
  */
+import { rateIdx } from './livingMarket';
 import type { ActiveContract, JobOffer } from '../types/game';
 import type { GameData } from '../types/state';
 import { PRICING_PACKAGES, marketRate } from '../data/catalog';
@@ -32,7 +33,7 @@ export const daysLeft = (s: Pick<GameData, 'day'>, c: Pick<ActiveContract, 'endD
 export function clientTerms(s: GameData, c: ActiveContract): { baseRate: number; reason: string; rivalRate: number | null } {
   const base = baseRateOf(c);
   const rivals = rivalRates(s, c.offer, 0); const best = rivals.length ? rivals[0].rate : null;
-  const district = s.setup?.districts.find((d) => d.id === c.offer.districtId); const market = marketRate(c.offer, district);
+  const district = s.setup?.districts.find((d) => d.id === c.offer.districtId); const market = marketRate(c.offer, district) * rateIdx(s);
   if (best !== null && best < base * 0.97 && c.satisfaction < 85) return { baseRate: Math.max(base * RENEW.minRate, Math.round(Math.max(best * 1.03, base * 0.88) * 100) / 100), reason: `Ein Konkurrent bietet ${best.toFixed(2)} €/h – der Kunde möchte nachverhandeln.`, rivalRate: best };
   if (c.satisfaction < 50) return { baseRate: Math.round(base * 0.94 * 100) / 100, reason: 'Der Kunde ist unzufrieden und verlangt einen Nachlass.', rivalRate: best };
   if (market > base * 1.06 && c.satisfaction >= 70) return { baseRate: Math.round(base * 1.02 * 100) / 100, reason: 'Zufrieden – Verlängerung mit leichter Preisanpassung.', rivalRate: best };

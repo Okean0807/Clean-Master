@@ -6,7 +6,7 @@ import { REASON_LABEL, TREND_LABEL, type LeaveReason } from '../engine/livingTyp
 import { lastStation, liveInfo, QUAL_LABEL } from '../engine/livingWorld';
 import { Badge, Btn, Card, Empty } from './ui';
 
-const KIND_TONE = { INSOLVENCY: 'red', STARTUP: 'green', FOREMAN_LEFT: 'amber', CLIENTS_LOST: 'amber', HIRE: 'sky', RETIRE: 'slate', RECOVERY: 'green', SUP_DISCOUNT: 'amber', SUP_LIQUIDATION: 'red', SUP_INSOLVENT: 'red', SUP_NEW: 'green', SUP_SAVED: 'sky' } as const;
+const KIND_TONE = { INSOLVENCY: 'red', STARTUP: 'green', FOREMAN_LEFT: 'amber', CLIENTS_LOST: 'amber', HIRE: 'sky', RETIRE: 'slate', RECOVERY: 'green', SUP_DISCOUNT: 'amber', SUP_LIQUIDATION: 'red', SUP_INSOLVENT: 'red', SUP_NEW: 'green', SUP_SAVED: 'sky', NEW_BIZ: 'green', BIZ_CLOSED: 'amber', RECOMMENDATION: 'green', TARIFF: 'red' } as const;
 
 /** v1.43: Marktnachrichten – Insolvenzen, Gründungen, Abgänge, Kundenverluste (mit Sprungmarken zu Aufträgen/Personal/Autos). */
 export default function MarketNews({ compact = false }: { compact?: boolean }) {

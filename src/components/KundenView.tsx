@@ -8,6 +8,7 @@ import { crewOfEmployee } from '../engine/fleetOps';
 import { assignVehicles } from '../engine/fleetOps';
 import { ContractAssign } from './AssignPicker';
 import RenewalCard from './RenewalCard';
+import PriceAdjustCard from './PriceAdjustCard';
 import ProtocolPanel from './ProtocolPanel';
 import RoomOrderPanel from './RoomOrderPanel';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -72,6 +73,7 @@ export default function KundenView() {
                     <div className="mt-2 flex flex-wrap gap-1"><Badge>👷 {e?.name ?? '—'}</Badge>{cr && <Badge tone="green">👥 {cr.name}</Badge>}{veh && <Badge tone="sky">🚐 {veh.modelName.slice(0, 20)}</Badge>}</div>
                     <ContractAssign contractId={c.id} />
                     <RenewalCard c={c} />
+                    <PriceAdjustCard c={c} />
                     {stage >= 3 && !c.subcontractedToPartner && <ProtocolPanel contractId={c.id} />}
                     {stage >= 3 && !c.subcontractedToPartner && <RoomOrderPanel contractId={c.id} />}
                   </Card>);

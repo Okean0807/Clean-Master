@@ -5,7 +5,7 @@
  */
 import type { ActiveContract, CertificateType } from '../types/game';
 import type { GameData } from '../types/state';
-import { MIN_HOURLY_WAGE } from './applicantGenerator';
+import { minWageOf } from './livingMarket';
 import { rivalRates, type RivalRate } from './angebot';
 import { relevantCerts, hasCert, CERT_LABEL } from './training';
 import { TARIFF_STEP } from './union';
@@ -23,7 +23,7 @@ export const isPublicContract = (c: Pick<ActiveContract, 'offer'>) => isPublicTe
 export function publicCheck(s: GameData, c: ActiveContract, options: readonly string[] = c.offer.options ?? []): PublicCheck {
   const emp = s.employees.find((e) => e.id === c.assignedEmployeeId);
   const certs = relevantCerts(c.offer).map((cert) => ({ cert, label: CERT_LABEL[cert]?.label ?? cert, have: hasCert(emp, cert) }));
-  const min = Math.round((MIN_HOURLY_WAGE + PUBLIC.tariffAbove + (s.union?.tariffSteps ?? 0) * TARIFF_STEP) * 100) / 100;
+  const min = Math.round((minWageOf(s) + PUBLIC.tariffAbove + (s.union?.tariffSteps ?? 0) * TARIFF_STEP) * 100) / 100;
   const wage = emp && emp.employmentType !== 'INHABER' ? emp.hourlyGross : min; // Inhaber/Partner/ohne MA: gilt als tariftreu
   const needEco = !!c.offer.requiresEco;
   return { certs, tariff: { min, wage, ok: wage >= min }, eco: { needed: needEco, ok: !needEco || options.includes('ECO') }, sla: options.includes('NOTDIENST_BEREIT'), rivals: rivalRates(s, c.offer, 0) };

@@ -1,3 +1,4 @@
+import { rateIdx, minWageOf, requestPriceAdjust as requestPriceAdjustEngine, answerPriceCounter as answerPriceCounterEngine } from '../engine/livingMarket';
 import { legalOf, taxOfLegal, trustOffsets } from '../engine/foundation';
 import * as dispatchEngine from '../engine/dispatch';
 import { BUNDLES, bundleOrder } from '../engine/bundles';
@@ -207,6 +208,8 @@ interface GameActions {
   liveReset: (contractId: string) => ActionResult;
   setClothPlan: (contractId: string, plan: 'WASCHEN' | 'NACHKAUFEN' | null) => ActionResult;
   answerRenewal: (renId: string, action: RenewalAction, counter?: RenewalCounter) => ActionResult;
+  requestPriceAdjust: (contractId: string, pct: number) => ActionResult;
+  answerPriceCounter: (contractId: string, accept: boolean) => ActionResult;
   switchTax: (to: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG') => ActionResult;
   worksAction: (id: WorksActionId) => ActionResult;
 }
@@ -356,6 +359,7 @@ export const useGameStore = create<GameStore>()(
         let emp = applicantToEmployee(a, type);
         let pool = s.cityWorkers;
         if (a.cityWorkerId) { const h = hireFromCity(s.cityWorkers, a, emp, s.setup?.companyName ?? 'Eigene Firma', s.day); emp = h.emp; pool = h.workers; } else if (a.history) emp = { ...emp, history: a.history };
+        emp.hourlyGross = Math.max(emp.hourlyGross, minWageOf(s)); // v1.45: Branchenmindestlohn
         if (s.union?.wageBonus) emp.hourlyGross = Math.round((emp.hourlyGross + s.union.wageBonus) * 100) / 100; // v1.7: geltender Haustarif-Zuschlag
         set({ cityWorkers: pool, employees: [...s.employees, emp], applicants: s.applicants.filter((x) => x.id !== id), log: [{ day: s.day, type: 'SUCCESS' as const, text: `${emp.name} eingestellt (${emp.employmentType}).` }, ...s.log].slice(0, 120) });
         return ok(`${emp.name} eingestellt.`);
@@ -375,7 +379,7 @@ export const useGameStore = create<GameStore>()(
         if (err) return fail(err);
 
         const district = s.setup.districts.find((d) => d.id === offer.districtId);
-        const market = marketRate(offer, district);
+        const market = marketRate(offer, district) * rateIdx(s);
         // Subunternehmer-Auftrag eines Konzerns: Festpreis mit Konzern-Abzug, keine Konkurrenz
         const corpCut = liveCompetitor(s, 'c7')?.subcontractorCutPercent ?? 35;
         const rate = offer.isSubcontractFromCorp ? Math.round(market * (1 - corpCut / 100) * 100) / 100 : Math.round(b.hourlyRateNet * pkg.rateMult * optionPriceFactor(offer.options) * 100) / 100;
@@ -728,6 +732,8 @@ export const useGameStore = create<GameStore>()(
         const d = cloneData(get() as GameData); const res = answerRenewalEngine(d, renId, action, counter, Math.random);
         set(d); return res.ok ? ok(res.message) : fail(res.message);
       },
+      requestPriceAdjust: (contractId, pct) => { const d = cloneData(get() as GameData); const res = requestPriceAdjustEngine(d, contractId, pct); if (!res.ok) return fail(res.message); set(d); return ok(res.message); },
+      answerPriceCounter: (contractId, accept) => { const d = cloneData(get() as GameData); const res = answerPriceCounterEngine(d, contractId, accept); if (!res.ok) return fail(res.message); set(d); return ok(res.message); },
       worksAction: (id) => {
         const d = cloneData(get() as GameData); const res = doWorksAction(d, id); if (!res.ok) return fail(res.message);
         set(d); return ok(res.message);

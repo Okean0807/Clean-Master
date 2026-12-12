@@ -1,4 +1,5 @@
 /** Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann). */
+import { ensureMacro, ensureDistrictRep, type DistrictRep, type MacroEconomy } from '../engine/livingMarket';
 import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, type VehGearItem } from '../engine/vehGear';
 import { SKILLS, skillsForEmployee, ceilXp, skillPremium } from '../engine/skills';
 import { ROLE_LIST } from '../engine/career';
@@ -169,6 +170,20 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
       }));
     } else d.liveSuppliers = undefined;
     if (d.setup) ensureSuppliers(d); }
+  // v1.45: Stadtteil-Ruf, Makroökonomie, Preisanpassung (alte Stände: neutrale Werte, keine rückwirkende Indexierung)
+  { const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
+    const dr: Record<string, DistrictRep> = {};
+    if (raw.districtReputation && typeof raw.districtReputation === 'object') for (const [k, v] of Object.entries(raw.districtReputation as Record<string, Partial<DistrictRep>>)) if (v && typeof v === 'object') dr[k] = { rep: num(v.rep, 50, 0, 100), good: num(v.good, 0, 0, 999), bad: num(v.bad, 0, 0, 999), n: num(v.n, 0, 0, 999), qSum: num(v.qSum, 0, 0, 1e6), lastRec: typeof v.lastRec === 'number' && Number.isFinite(v.lastRec) ? v.lastRec : undefined };
+    d.districtReputation = dr;
+    const m = raw.macroEconomy as Partial<MacroEconomy> | undefined;
+    if (m && typeof m === 'object') d.macroEconomy = { year: num(m.year, 2026, 2000, 2200), mindestlohn: num(m.mindestlohn, 14, 8, 60), matIndex: num(m.matIndex, 1, 0.5, 5), rateIndex: num(m.rateIndex, 1, 0.5, 5), lastIndexDay: typeof m.lastIndexDay === 'number' && Number.isFinite(m.lastIndexDay) ? m.lastIndexDay : undefined, history: Array.isArray(m.history) ? m.history.filter((h) => h && Number.isFinite(h.year) && Number.isFinite(h.mindestlohn)).slice(-20) : [] };
+    else d.macroEconomy = undefined;
+    if (d.setup) { ensureMacro(d); ensureDistrictRep(d); }
+    for (const c of d.contracts ?? []) {
+      if (c.lastPriceAsk !== undefined && !Number.isFinite(c.lastPriceAsk)) c.lastPriceAsk = undefined;
+      if (c.priceCounter && !(Number.isFinite(c.priceCounter.newRate) && Number.isFinite(c.priceCounter.expiresDay) && Number.isFinite(c.priceCounter.pct))) c.priceCounter = undefined;
+      if (c.priceHistory && !Array.isArray(c.priceHistory)) c.priceHistory = undefined;
+    } }
   return d;
 }
 

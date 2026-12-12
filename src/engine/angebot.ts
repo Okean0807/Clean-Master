@@ -3,6 +3,7 @@
  * (Lohn inkl. Sozialabgaben, Fahrt, Chemie, Kraftstoff), prognostizierte Marge und Zuschlag-Wahrscheinlichkeit.
  * Grundlage: aktuelle Marktpreise (Katalog × Konkurrenz-/Lieferantenindex). Rein, ohne Mutation.
  */
+import { rateIdx, matIdx } from './livingMarket';
 import { districtPressure } from './growth';
 import { taxFit, limitStatus, isKU } from './tax';
 import { SKILLS, EXTRAS, crewCoord, planWin, difficultyOf } from './bidPlan';
@@ -31,7 +32,7 @@ export interface Quote {
 
 /** Erwartete Stundensätze der stärksten Konkurrenz (Katalog + Weltfirmen) für den Leistungsumfang. */
 export function rivalRates(s: GameData, offer: JobOffer, scopePct: number): RivalRate[] {
-  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId));
+  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId)) * rateIdx(s);
   const cat = liveCompetitors(s).filter((f) => !f.acquiredBy && !s.ownedFirms.includes(f.id)).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * (f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 1 : f.tier === 'DUMPING' ? 0.4 : 0.7)) }));
   const wld = activeWorldFirms(s).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * 0.7) }));
   return [...cat, ...wld].map((x) => ({ ...x, rate: Math.round(x.rate * 100) / 100 })).sort((a, b) => a.rate - b.rate).slice(0, 3);
@@ -42,7 +43,7 @@ const SENS: Record<string, number> = { PRIVAT: 0.9, KLEINGEWERBE: 0.6, HAUSVERWA
 export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const offer = withOptions(offer0, i.options);
   const district = s.setup?.districts.find((d) => d.id === offer.districtId);
-  const market = marketRate(offer, district);
+  const market = marketRate(offer, district) * rateIdx(s);
   const scope = optionPriceFactor(i.options); const pk = PRICING_PACKAGES[i.pkg];
   const emp = i.partnerId ? undefined : s.employees.find((e) => e.id === i.empId);
   const machine = i.partnerId ? undefined : s.machines.find((m) => m.id === i.machineId);
@@ -64,7 +65,7 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const rent = plan ? EXTRAS[plan.extra].rent : 0;
   const chemLiters = i.partnerId ? 0 : chemLitersNeeded(s, offer, i.brandId);
   const chem = chemLiters * ((CHEMICAL_BY_ID[i.brandId] ? chemPrice10L(s, i.brandId) : 24) / 10);
-  const fuel = i.partnerId || !s.fleet.length ? 0 : trav * 60 * 2 * ROUTE.fuelPerMin;
+  const fuel = i.partnerId || !s.fleet.length ? 0 : trav * 60 * 2 * ROUTE.fuelPerMin * matIdx(s);
   const costTotal = labor + travel + chem + fuel + partnerCut + rent;
   const margin = revenueNet - costTotal;
   const lines: QuoteLine[] = [

@@ -380,6 +380,9 @@ export interface JobOffer {
   hotFrom?: string;
   /** v1.43: Herkunft eines frei gewordenen Auftrags (Badge „Nachfolge nach Insolvenz“ / „Unzufrieden mit Voranbieter“). */
   origin?: 'INSOLVENCY' | 'UNHAPPY';
+  /** v1.45: Geschäfts-Neueröffnung im Stadtteil. */ opening?: boolean;
+  /** v1.45: Empfehlung aus diesem Stadtteil (Stadtteil-ID). */ recommendedFrom?: string;
+  /** v1.45: Übergabereinigung eines schließenden Kunden. */ handover?: boolean;
   /** v1.8: gewählte Leistungsoptionen des Angebots (Checkliste). */
   options?: string[];
   /** v1.9: Reinigungsprotokoll (Tuch-/Zonenwechsel); undefined = STANDARD. */
@@ -433,6 +436,10 @@ export interface ActiveContract {
   /** v1.11: Preisgleitklausel (% pro Jahr, quartalsweise anteilig) aus öffentlicher Neuausschreibung. */
   indexPct?: number;
   indexNextDay?: number;
+  /** v1.45: Preisanpassung – letzte Anfrage (Tag), Gegenvorschlag, Verlauf. */
+  lastPriceAsk?: number;
+  priceCounter?: { pct: number; newRate: number; day: number; expiresDay: number };
+  priceHistory?: { day: number; pct: number; outcome: 'ZUGESTIMMT' | 'GEGENVORSCHLAG' | 'ABGELEHNT' | 'ANGENOMMEN' | 'VERFALLEN'; oldRate: number; newRate: number }[];
 }
 
 export interface ZusatzauftragOffer {

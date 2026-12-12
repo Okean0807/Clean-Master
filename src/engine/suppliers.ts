@@ -64,7 +64,7 @@ export function priceFactor(s: Pick<GameData, 'suppliers' | 'day'>, id: string, 
   return Math.round(f * 1000) / 1000;
 }
 export const isShort = (s: Pick<GameData, 'suppliers' | 'day'>, id: string) => (suppliersOf(s).shortage[id] ?? 0) > s.day;
-export const chemPrice10L = (s: Pick<GameData, 'suppliers' | 'day' | 'liveSuppliers'>, brandId: string) => { const b = CHEMICAL_CATALOG.find((c) => c.id === brandId); return b ? Math.round(b.pricePer10L * priceFactor(s, brandId, brandId) * supplierFactor(s, 'CHEMICAL', brandId) * 100) / 100 : 0; };
+export const chemPrice10L = (s: Pick<GameData, 'suppliers' | 'day' | 'liveSuppliers' | 'macroEconomy'>, brandId: string) => { const b = CHEMICAL_CATALOG.find((c) => c.id === brandId); return b ? Math.round(b.pricePer10L * (s.macroEconomy?.matIndex ?? 1) * priceFactor(s, brandId, brandId) * supplierFactor(s, 'CHEMICAL', brandId) * 100) / 100 : 0; };
 /** v1.44: Liste ohne Anbieter-Aktion (für durchgestrichene Preise). */
 export const chemListPrice10L = (s: Pick<GameData, 'suppliers' | 'day'>, brandId: string) => { const b = CHEMICAL_CATALOG.find((c) => c.id === brandId); return b ? Math.round(b.pricePer10L * priceFactor(s, brandId, brandId) * 100) / 100 : 0; };
 export const chemClosed = (s: Pick<GameData, 'liveSuppliers'>, brandId: string) => isClosed(s, 'CHEMICAL', brandId);

@@ -131,6 +131,8 @@ export interface GameData {
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
   /** v1.43: Lebendige Welt – Arbeiter-Pool, Firmenzustand je KI-Firma, Marktnachrichten. */
   cityWorkers?: CityWorker[]; liveFirms?: Record<string, LiveFirm>; marketNews?: MarketNews[]; insolvencyLots?: import('../types/game').DealerOffer[]; liveStartups?: number;
+  /** v1.45: Stadtteil-Ruf je Stadtteil */ districtReputation?: Record<string, import('../engine/livingMarket').DistrictRep>;
+  /** v1.45: Jahresindexierung (Mindestlohn, Material, Marktsätze) */ macroEconomy?: import('../engine/livingMarket').MacroEconomy;
   /** v1.44 */ liveSuppliers?: import('../engine/livingTypes').LiveSupplier[];
   liveStaff?: Record<string, import('../engine/livingWorld').StaffSnap>; leaveNotes?: Record<string, { reason: import('../engine/livingTypes').LeaveReason; to?: string }>;
   soldListings?: string[]; // v1.42.1: verkaufte Autohaus-Inserate (`Woche|id`)
