@@ -442,6 +442,9 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `migrateCore` ergänzt `districtReputation`/`macroEconomy` (alte Stände: neutral, Jahr = aktuelles Kalenderjahr, **keine Nachindexierung**), bereinigt Preisfelder am Vertrag. `SAVE_VERSION` unverändert (neue Felder optional). Test-Sektion 4w in botTest.ts.
 - **Balance:** Bot n=24 (180 T): Marge ≈ 8,5 %, Seeds < 1.000 € 4 %, Pleiten 0 %; 380 Tage (über den 1.1.2027, `BOT_DAYS=380`): Marge ≈ 14 %, Risiko 25 %, Pleiten 0 %. **Ehrlich:** die Marge bei 180 T sank von 9,6 auf 8,5 % (Schließungen + Mindest-Kostenindex), liegt knapp über der Untergrenze 8 %. Verhandlungsbereitschaft/„weniger Demping“ bei Empfehlungen wirkt nur über die Zuschlag-Chance. Ergebnistexte der Preisanpassung und Log-Zeilen sind deutsch.
 
+## v1.45.1 — Datenschutz-Hinweis, APP_VERSION
+- Titelbildschirm: Hinweisblock `privacy-note` (DE/RU/EN) unter Hall of Fame. `src/data/appVersion.ts`: `APP_VERSION` '1.45.1' (Anzeige: Titel, Feedback-Betreff/Diagnose), getrennt von `SAVE_VERSION` ('1.37', Spielstandformat). `package.json` version 1.45.1. Playwright: keine externen Requests, keine Cookies.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

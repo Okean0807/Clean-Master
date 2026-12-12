@@ -5,14 +5,14 @@ import { useT, useLang } from '../i18n';
 import { useUiStore } from '../store/useUiStore';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { SAVE_VERSION } from '../store/saves';
+import { APP_VERSION } from '../data/appVersion';
 import { LEGAL } from '../data/legalConfig';
 
 /** v1.41.1: Diagnose-Zeile ohne personenbezogene Daten (Version, Tag, Sprache, Theme, Bildschirmbreite). */
 export function diagnoseInfo(day: number | null, lang: string, theme: string, width: number): string {
-  return `Clean-Master Beta v${SAVE_VERSION} (v1.41.1) | Tag: ${day == null ? '-' : day + 1} | Sprache: ${lang} | Theme: ${theme} | Breite: ${width}px`;
+  return `Clean-Master Beta v${APP_VERSION} | Tag: ${day == null ? '-' : day + 1} | Sprache: ${lang} | Theme: ${theme} | Breite: ${width}px`;
 }
-const SUBJECT = 'Clean-Master Beta v1.41.1 – Feedback';
+const SUBJECT = `Clean-Master Beta v${APP_VERSION} – Feedback`;
 
 export default function FeedbackDialog() {
   const t = useT(); const lang = useLang();

@@ -585,4 +585,5 @@ export const RU: Record<string, string> = {
   '{client} in {district} gibt den Betrieb auf. Der Vertrag endet ohne Strafe; zum Abschied bittet der Kunde um eine Übergabereinigung (Zahlung in 14 Tagen).': '{client} в районе {district} закрывается. Договор заканчивается без штрафа; на прощание клиент просит сдаточную уборку (оплата через 14 дней).',
   'Geschäftsschließung in {district}': 'Закрытие бизнеса в районе {district}',
   'Ein Kunde von {firm} in {district} hat den Betrieb aufgegeben – der Konkurrent verliert einen Vertrag.': 'Клиент фирмы {firm} в районе {district} закрылся – конкурент теряет договор.',
+  '🔒 Keine Datenspeicherung: Clean-Master läuft komplett in deinem Browser. Es gibt kein Konto, kein Tracking und keine Analyse — Spielstände bleiben nur lokal auf deinem Gerät. Bei mir kommt nichts an.': '🔒 Никакого хранения данных: Clean-Master работает полностью в вашем браузере. Нет аккаунта, нет трекинга и нет аналитики — сохранения остаются только локально на вашем устройстве. Ко мне ничего не попадает.',
 };
