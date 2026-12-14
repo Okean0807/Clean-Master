@@ -3540,4 +3540,41 @@ console.log('4) Ökonomie über mehrere Seeds');
 
 }
 
+// ---- 4z) v1.46: Nebenkosten weiterberechnen (Fahrtlohn / Kraftstoff / Chemie) ----
+{
+  console.log('\n[4z] v1.46 Weiterberechnen');
+  const s0 = freshState(); s0.fleet.length || (s0 as any).fleet.push({ id: 'vx' });
+  const base = s0.offers.find((o) => !o.isUrgentNotdienst && !o.isSubcontractFromCorp && !isPublicTender(o))!;
+  const mk = (o: JobOffer, pass?: { travel?: boolean; fuel?: boolean; chem?: boolean }) => quote(s0, o, { machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate: 28, pkg: 'BASIS', options: [], plan: { persons: 1, skill: 'HELFER', extra: 'NONE', ...(pass ? { pass } : {}) } });
+  const einzel: JobOffer = { ...base, frequencyPerWeek: 0, areaM2: 40 }; const regular: JobOffer = { ...base, frequencyPerWeek: 3, areaM2: 40 };
+  for (const o of [einzel, regular]) {
+    const a = mk(o), b = mk(o, { travel: true, fuel: true, chem: true });
+    assert(a.passNet === 0 && a.netTotal === a.revenueNet, 'ohne Häkchen: unverändert (alte Spielstände/Bot)');
+    assert(Math.abs(b.passNet - (b.travel + b.fuel + b.chem)) < 0.05 && b.passNet > 0, `Nebenkosten = Selbstkosten (${b.passNet})`);
+    assert(Math.abs(b.netTotal - (b.revenueNet + b.passNet)) < 0.02 && b.revenueNet === a.revenueNet, 'Netto = Leistung + Nebenkosten, Leistung unverändert');
+    assert(b.margin > a.margin && Math.abs((b.margin - a.margin) - b.passNet) < 0.05, 'Marge steigt um die Nebenkosten');
+    const t1 = mk(o, { travel: true }); assert(Math.abs(t1.passNet - t1.travel) < 0.02 && t1.passAmt.fuel === 0 && t1.passAmt.chem === 0, 'einzelne Häkchen wirken einzeln');
+    if (s0.setup?.taxStatus === 'REGELBESTEUERUNG') assert(Math.abs(b.vat - b.netTotal * 0.19) < 0.02, 'USt auf Gesamt-Netto');
+  }
+  const eA = mk(einzel), eB = mk(einzel, { travel: true, fuel: true, chem: true }), rA = mk(regular), rB = mk(regular, { travel: true, fuel: true, chem: true });
+  const penE = eA.winProb! - eB.winProb!, penR = rA.winProb! - rB.winProb!;
+  assert(penE >= 0 && penE <= 0.04 + 0.001, `Einzelauftrag: minimaler Abzug (${penE.toFixed(3)})`);
+  assert(penR > penE && penR >= 0.03, `Regelmäßig: spürbarer Abzug (${penR.toFixed(3)} > ${penE.toFixed(3)})`);
+  assert(rB.passNote.length > 0 && eB.passNote.length > 0 && rB.winParts.some((w) => w.value < 0 && /Nebenkosten/.test(w.label)), 'Hinweis + Faktorzeile');
+  // Rechnung: Zusatzzeilen im Beleg
+  const bs = freshState(); bs.day = 30; const emp = freeEmp(bs); emp.exhaustion = 10;
+  const o2: JobOffer = { ...generateOffer(mulberry32(778), bs.setup!.districts), districtId: bs.setup!.districts[0].id, serviceType: 'TREPPENHAUS', segment: 'HAUSVERWALTUNG', surface: 'STANDARD_PVC', requiredShift: 'FRUEH', frequencyPerWeek: 7, isUrgentNotdienst: false, isSubcontractFromCorp: false } as JobOffer;
+  const mkc = (plan: object) => makeContract(bs, o2, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30, plan } as never);
+  const run = (plan: object) => { const st = cloneData(bs); st.contracts = [(() => { const c = mkc(plan); return c; })()]; st.invoices = []; let cur = st; for (let i = 0; i < 3; i++) cur = advanceShift(cur); return cur.invoices.filter((x) => x.clientName === o2.clientName); };
+  const plain = run({ persons: 1, skill: 'HELFER', extra: 'NONE' });
+  const withX = run({ persons: 1, skill: 'HELFER', extra: 'NONE', pass: { travel: true, fuel: true, chem: true }, passAmt: { travel: 14, fuel: 13, chem: 1 } });
+  assert(plain.length > 0 && plain.every((x) => !x.extras), 'alte Verträge: keine Zusatzzeilen');
+  assert(withX.length > 0 && withX.every((x) => x.extras && x.extras.length === 3 && Math.abs(x.extras.reduce((a, e) => a + e.amount, 0) - 28) < 0.01), 'Rechnung mit 3 Zusatzzeilen (28 €)');
+  assert(withX[0].extras!.map((e) => e.label).join('|') === 'Anfahrt / Fahrtlohn|Fahrtkosten / Kraftstoff|Chemie & Material', 'Zeilenbezeichnungen');
+  assert(Math.abs(withX[0].amountNet - plain[0].amountNet - 28) < 0.02, `Rechnung enthält +28 € (${withX[0].amountNet} vs ${plain[0].amountNet})`);
+  const f = (await import('node:fs' as string) as any).readFileSync('src/components/OfferQuoteForm.tsx', 'utf8');
+  assert(f.includes('qf-pass-') && f.includes('qf-pass-badge-') && f.includes("t('Nebenkosten weiterberechnen')"), 'Formular: Häkchen + Badge');
+  ok('v1.46: Nebenkosten (Selbstkosten) im Netto, Marge, Zuschlag-Abzug klein (Einzel) / groß (regelmäßig), Rechnungszeilen, Altverträge unberührt');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

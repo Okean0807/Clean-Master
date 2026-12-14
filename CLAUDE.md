@@ -453,6 +453,12 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 ## v1.45.3 — Zahlenfelder ohne „klebende Null“
 - `components/NumInput.tsx`: Textfeld mit `inputMode="decimal"`, eigener Entwurfs-String (Feld leerbar), `,` und `.` erlaubt, führende Nullen entfernt, beim Verlassen normalisiert (leer → 0). Eingesetzt in `OfferQuoteForm` (`qf-rate`), `StaffOpsPanels`, `MitarbeiterView`, `InventarView`, `AuftraegeView`. Abweichungs-Badge `qf-delta` ist `shrink-0 whitespace-nowrap`. Test-Sektion 4y in botTest.ts.
 
+## v1.46 — Nebenkosten weiterberechnen (Fahrtlohn / Kraftstoff / Chemie)
+- **Angebot (`angebot.ts`, `OfferQuoteForm` Block `qf-pass`):** `BidPlan.pass` {travel, fuel, chem} (Häkchen „An Kunden berechnen“), `Quote.passNet/netTotal/passAmt/passNote`; Nebenkosten zum Selbstkostenpreis, nur eigene Besetzung, nicht bei Konzern-Sub/öffentlicher Ausschreibung. `revenueNet` bleibt die Leistung (Pauschal/m²-Logik unberührt), `netTotal` = Leistung + Nebenkosten (Netto/USt/Brutto/Marge). Badge `+x € in Rechnung`, Zeile „Nebenkosten (weiterberechnet)“.
+- **Zuschlag-Chance:** Einzelauftrag/Notdienst Abzug ≤ 4 Pkt. (bei ≤ 3 h ×0,6); regelmäßige Reinigung bis −25 Pkt. (0,7 × Anteil) + Erklärung `qf-pass-note` und Faktorzeile. Leistungssatz wird weiter allein mit der Konkurrenz verglichen.
+- **Rechnung (`simulation.bookInvoice`):** `BidPlan.passAmt` (beim Angebot festgelegt) wird ohne Beanstandungsabzug auf `PendingInvoice.amountNet` addiert; `PendingInvoice.extras` (Anfahrt / Fahrtlohn · Fahrtkosten / Kraftstoff · Chemie & Material) in der Buchhaltung (`inv-extras-<id>`). Alte Stände/Bot: Felder optional, nichts ändert sich (Marge n=24 8,5 %, Pleiten 0 %).
+- DE/RU/EN. Test-Sektion 4z in botTest.ts; `npm run verify` + `test:fuzz` grün; Playwright 390×844 ohne Overflow.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

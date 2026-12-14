@@ -54,8 +54,9 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const marketFlat = q0.revenueNet; const marketSqm = offer.areaM2 > 0 ? marketFlat / offer.areaM2 : 0;
   const totalNet = mode === 'FLAT' ? val : mode === 'PER_SQM' ? val * offer.areaM2 : 0;
   const rate = mode === 'HOURLY' || q0.revenueNet <= 0 ? val : Math.round((market * totalNet / q0.revenueNet) * 1000) / 1000;
-  const planOut: BidPlan = { ...plan, pricingMode: mode, fixedNet: mode === 'HOURLY' ? undefined : Math.round(totalNet * 100) / 100 };
+  const planOut0: BidPlan = { ...plan, pricingMode: mode, fixedNet: mode === 'HOURLY' ? undefined : Math.round(totalNet * 100) / 100 };
   const q = quote(s as never, offer, qIn(rate));
+  const planOut: BidPlan = q.passNet > 0 ? { ...planOut0, passAmt: q.passAmt } : { ...planOut0, pass: undefined };
   const switchMode = (m: NonNullable<BidPlan['pricingMode']>) => { if (m === mode) return; const cur = q.revenueNet; setMode(m); setVal(m === 'HOURLY' ? Math.round(rate * 100) / 100 : m === 'PER_SQM' ? Math.round((cur / Math.max(1, offer.areaM2)) * 100) / 100 : Math.round(cur)); };
   const eff = q.effRate; const travel = travelMinutes(s, offer.districtId);
   const stock = s.chemicals.find((c) => c.brandId === brand && c.phGroup === ph)?.litersRemaining ?? 0;
@@ -85,7 +86,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="text-xs text-slate-400">{offer.clientName} · {t(SEG[offer.segment] ?? offer.segment)} · {district.name} ({t(DISTRICT_LABEL[district.incomeClass])})</div>
           <div className="text-xs text-slate-400">{tr(SERVICES[offer.serviceType].label)} · {t(SURFACE_LABEL[offer.surface])}</div>
         </div>
-        <div className="text-right"><div className="text-base font-bold text-emerald-400" data-testid="of-revenue">≈ {eur(q.revenueNet)}</div><div className="text-[0.6875rem] text-slate-400">{t('pro Einsatz')} · {eff.toFixed(2)} €/h</div></div>
+        <div className="text-right"><div className="text-base font-bold text-emerald-400" data-testid="of-revenue">≈ {eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-400">{t('pro Einsatz')} · {eff.toFixed(2)} €/h</div></div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
         <ReqIcons offer={offer} ph={ph} />
@@ -149,6 +150,20 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
             </div>
           </div>
         )}
+        {!sub && !pub && !partnerId && (
+          <div className="mt-2 rounded-lg bg-slate-900/60 p-2" data-testid="qf-pass">
+            <div className="mb-1 text-xs font-semibold text-slate-300">🧾 {t('Nebenkosten weiterberechnen')} <span className="font-normal text-slate-500">({t('An Kunden berechnen')})</span></div>
+            <ul className="space-y-1">
+              {([['travel', 'Fahrtlohn', 'Anfahrt / Fahrtlohn', q.travel], ['fuel', 'Kraftstoff', 'Fahrtkosten / Kraftstoff', q.fuel], ['chem', 'Chemie', 'Chemie & Material', q.chem]] as const).map(([k, lab, , amt]) => (
+                <li key={k} className="flex items-center justify-between gap-2 text-xs text-slate-300">
+                  <label className="flex min-w-0 items-center gap-1.5" title={t('An Kunden berechnen')}><input type="checkbox" className="shrink-0" data-testid={`qf-pass-${k}`} checked={!!plan.pass?.[k]} onChange={(e) => setPlan({ ...plan, pass: { ...plan.pass, [k]: e.target.checked } })} /><span className="truncate">{t(lab)}</span></label>
+                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums">{plan.pass?.[k] && amt > 0 && <span data-testid={`qf-pass-badge-${k}`}><Badge tone="green">+{amt < 10 ? amt.toFixed(1) : Math.round(amt)} € {t('in Rechnung')}</Badge></span>}<span>{eur(amt)}</span></span>
+                </li>
+              ))}
+            </ul>
+            {q.passNote && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-pass-note">{t(q.passNote)}</div>}
+          </div>
+        )}
         {/* Wirkung der Wahl */}
         <div className="mt-3 rounded-lg bg-slate-900 p-2.5 text-xs" data-testid="qf-promise">
           <div className="label">⏱ {t('Zugesagte Einsatzdauer')}</div>
@@ -156,7 +171,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="text-[0.6875rem] text-slate-500">{partnerId ? t('Der Partner führt aus.') : t('Das sagst du dem Kunden zu – wer wirklich kommt, entscheidest du nach dem Zuschlag im Kalender (Einsatz-Planer).')}</div>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="od-estimate">
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 {t('Umsatz/Einsatz')}</div><div className="text-base font-bold">{eur(q.revenueNet)}</div><div className="text-[0.6875rem] text-slate-500">{q.personHours.toFixed(1)} h × {eff.toFixed(2)} €/h</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 {t('Umsatz/Einsatz')}</div><div className="text-base font-bold" data-testid="of-total">{eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-500">{q.personHours.toFixed(1)} h × {eff.toFixed(2)} €/h{q.passNet > 0 ? ` + ${eur(q.passNet)} ${t('Nebenkosten')}` : ''}</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">📈 {t('Marge')}</div><div className={`text-base font-bold ${q.margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{q.margin >= 0 ? '+' : ''}{eur(q.margin)}</div><div className="text-[0.6875rem] text-slate-500">{q.rent ? `${t('Mietkosten')} ${eur(q.rent)} · ` : ''}{q.marginPct} %</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">🧴 {t('Material')}</div><div className="text-base font-bold">{partnerId ? '–' : eur(q.chem)}</div><div className="text-[0.6875rem] text-slate-500">{t('Standard-Richtwert')}</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">{winP !== null ? `🎯 ${t('Zuschlag-Chance')}` : '⭐ ' + t('Qualität')}</div>
@@ -166,7 +181,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
         {complex && (
           <div className="mt-2 rounded-lg bg-slate-900/70 p-2.5 text-xs" aria-label="Angebotsrechnung">
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-4">
-              <div><span className="text-slate-400">Netto</span> <b>{eur(q.revenueNet)}</b></div><div><span className="text-slate-400">USt</span> {eur(q.vat)}</div><div><span className="text-slate-400">Brutto</span> <b>{eur(q.gross)}</b></div>
+              <div><span className="text-slate-400">Netto</span> <b>{eur(q.netTotal)}</b></div><div><span className="text-slate-400">USt</span> {eur(q.vat)}</div><div><span className="text-slate-400">Brutto</span> <b>{eur(q.gross)}</b></div>
               <div className="col-span-2 text-xs text-slate-300" data-testid="margin-plain">{marginPlain(q.marginPct).text}</div>
             </div>
             <ul className="mt-1.5 space-y-0.5">{q.lines.map((l, i) => <li key={i} className={`flex justify-between gap-2 ${l.kind === 'TOTAL' ? 'border-t border-slate-700 pt-0.5 font-semibold' : l.kind === 'COST' ? 'text-slate-400' : ''}`}><span>{l.label}</span><span>{eur(l.value)}</span></li>)}</ul>

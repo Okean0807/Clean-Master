@@ -212,15 +212,18 @@ interface VisitCtx {
 }
 
 function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng) {
+  const pa = c.plan?.passAmt; // v1.46: weiterberechnete Nebenkosten (zum Angebotszeitpunkt festgelegt, ohne Beanstandungsabzug)
+  const extras: NonNullable<PendingInvoice['extras']> = pa ? ([['travel', 'Anfahrt / Fahrtlohn', pa.travel], ['fuel', 'Fahrtkosten / Kraftstoff', pa.fuel], ['chem', 'Chemie & Material', pa.chem]] as const).filter((x) => x[2] > 0).map((x) => ({ key: x[0], label: x[1], amount: x[2] })) : [];
+  const extraSum = Math.round(extras.reduce((a, x) => a + x.amount, 0) * 100) / 100;
   const o = c.offer;
   const deduction = quality < 45 ? (quality < 30 ? 0.5 : 0.25) : 0;
-  const amount = Math.round(amountGross * (1 - deduction) * challengeMods(s).pay * 100) / 100; // v1.26: Prüfwelle/Kadermangel/Materialwoche zahlen mehr
+  const amount = Math.round((Math.round(amountGross * (1 - deduction) * challengeMods(s).pay * 100) / 100 + extraSum) * 100) / 100; // v1.26: Prüfwelle/Kadermangel/Materialwoche zahlen mehr
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
   let term = PRICING_PACKAGES[c.pricingPackage].termDays;
   if (o.segment !== 'PRIVAT') term -= Math.round(officeBonus(s, 'BUCHHALTUNG') * 20);
   const dueIn = Math.max(3, term);
   const cat = c.pricingPackage === 'NOTDIENST_EXPRESS' ? 'NOTDIENST' as const : dueIn <= 3 ? 'SOFORT' as const : 'RECHNUNG' as const;
-  const inv: PendingInvoice = { id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + dueIn, segment: o.segment, cat };
+  const inv: PendingInvoice = { id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + dueIn, segment: o.segment, cat, ...(extras.length ? { extras } : {}) };
   applyS35a(s, c, inv); // v1.35: § 35a EStG – Arbeits-/Materialkosten getrennt ausweisen
   s.invoices.push(inv);
   return { amount, deduction };

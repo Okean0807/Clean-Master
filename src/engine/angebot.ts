@@ -20,6 +20,7 @@ import { ROUTE } from './routing';
 import { clamp } from './rng';
 
 export const VAT_RATE = 0.19;
+const regular0 = (o: JobOffer): boolean => o.frequencyPerWeek > 0 && !o.isUrgentNotdienst;
 export interface QuoteInput { empId?: string; partnerId?: string; machineId?: string | null; brandId: ChemicalBrandId; ph: PhGroup; rate: number; pkg: PricingPackageId; options: ServiceOptionId[]; plan?: BidPlan }
 export interface QuoteLine { label: string; value: number; kind: 'REV' | 'COST' | 'TOTAL' }
 export interface RivalRate { name: string; rate: number }
@@ -27,6 +28,8 @@ export interface Quote {
   offer: JobOffer; hours: number; market: number; marketScoped: number; effRate: number; revenueNet: number; vat: number; gross: number;
   labor: number; travel: number; chem: number; fuel: number; partnerCut: number; costTotal: number; margin: number; marginPct: number;
   personHours: number; onSiteHours: number; rent: number; difficulty: number;
+  /** v1.46: weiterberechnete Nebenkosten (netto) und Gesamt-Netto (Leistung + Nebenkosten) */
+  passNet: number; netTotal: number; passAmt: { travel: number; fuel: number; chem: number }; passNote: string;
   winProb: number | null; winParts: { label: string; value: number }[]; rivals: RivalRate[]; lines: QuoteLine[]; warnings: string[]; chemLiters: number;
 }
 
@@ -55,7 +58,6 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const effRate = Math.round(baseRate * (sub ? 1 : scope) * 100) / 100;
   const billedHours = pk.fixedPrice ? estimateHours(offer, undefined) : hours;
   const revenueNet = billedHours * effRate;
-  const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? revenueNet * VAT_RATE : 0;
   const partnerCut = i.partnerId ? revenueNet * (firmSubCut(s, i.partnerId) / 100) : 0;
   const trav = travelMinutes(s, offer.districtId) / 60;
   const wageF = plan ? SKILLS[plan.skill].wage * (1 + ECON.socialRate + ECON.leaveRate) : emp && emp.employmentType !== 'INHABER' ? emp.hourlyGross * (1 + ECON.socialRate + ECON.leaveRate) : 0;
@@ -67,9 +69,16 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const chem = chemLiters * ((CHEMICAL_BY_ID[i.brandId] ? chemPrice10L(s, i.brandId) : 24) / 10);
   const fuel = i.partnerId || !s.fleet.length ? 0 : trav * 60 * 2 * ROUTE.fuelPerMin * matIdx(s);
   const costTotal = labor + travel + chem + fuel + partnerCut + rent;
-  const margin = revenueNet - costTotal;
+  // v1.46: Nebenkosten einzeln weiterberechnen (zum Selbstkostenpreis, nur eigene Besetzung, keine Konzern-Subaufträge)
+  const pf = !i.partnerId && !sub ? plan?.pass : undefined;
+  const passAmt = { travel: pf?.travel ? Math.round(travel * 100) / 100 : 0, fuel: pf?.fuel ? Math.round(fuel * 100) / 100 : 0, chem: pf?.chem ? Math.round(chem * 100) / 100 : 0 };
+  const passNet = Math.round((passAmt.travel + passAmt.fuel + passAmt.chem) * 100) / 100;
+  const netTotal = revenueNet + passNet;
+  const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? netTotal * VAT_RATE : 0;
+  const margin = netTotal - costTotal;
   const lines: QuoteLine[] = [
     { label: `Leistung ${billedHours.toFixed(1)} h × ${effRate.toFixed(2)} €/h`, value: revenueNet, kind: 'REV' },
+    ...(passNet ? [{ label: 'Nebenkosten (weiterberechnet)', value: passNet, kind: 'REV' as const }] : []),
     { label: `Umsatzsteuer ${s.setup?.taxStatus === 'REGELBESTEUERUNG' ? '19 %' : '(Kleinunternehmer: keine)'}`, value: vat, kind: 'REV' },
     { label: 'Lohn inkl. Sozialabgaben & Rüstzeit', value: -labor, kind: 'COST' }, { label: 'Fahrtlohn', value: -travel, kind: 'COST' },
     { label: `Chemie ${chemLiters.toFixed(1)} L`, value: -chem, kind: 'COST' }, { label: 'Kraftstoff', value: -fuel, kind: 'COST' },
@@ -87,6 +96,13 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   // Zuschlag-Wahrscheinlichkeit
   const scopePct = scope - 1;
   const rivals = rivalRates(s, offer, scopePct);
+  let passNote = ''; let passPen = 0;
+  if (passNet > 0 && revenueNet > 0) {
+    const share = passNet / revenueNet; const regular = offer.frequencyPerWeek > 0 && !offer.isUrgentNotdienst;
+    if (regular) { passPen = -Math.min(0.25, 0.7 * share); passNote = 'Regelmäßige Reinigung: Kunden erwarten einen Preis „alles inklusive“ – separate Nebenkosten schrecken ab.'; }
+    else { passPen = -Math.min(0.04, 0.12 * share) * (hours <= 3 ? 0.6 : 1); passNote = 'Einzelauftrag/Notdienst: Anfahrt und Material auf der Rechnung sind üblich – kaum Nachteil, solange der Stundensatz marktüblich bleibt.'; }
+    passPen = Math.round(passPen * 100) / 100;
+  }
   let winProb: number | null = null; const winParts: Quote['winParts'] = [];
   if (!sub && !offer.isSubcontractFromCorp) {
     const partner = i.partnerId ? liveCompetitors(s).find((f) => f.id === i.partnerId) : undefined;
@@ -94,8 +110,9 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
     const fit = clamp(i.options.reduce((a, id) => a + 0.05 * (SERVICE_OPTIONS[id]?.fit(offer) ?? 0), 0), 0, 0.15); if (fit) winParts.push({ label: 'Leistungsumfang passt zum Kunden', value: fit });
     const over = -(SENS[offer.segment] ?? 0.5) * Math.max(0, scopePct - 0.2) * 0.8; if (over < -0.001) winParts.push({ label: 'Zu viele Extras für die Zielgruppe', value: Math.round(over * 100) / 100 });
     const low = rivals[0]?.rate; const rv = low && effRate > low * 1.05 ? -Math.min(0.12, (effRate / low - 1.05) * 0.8) : 0; if (rv) winParts.push({ label: `Konkurrenz günstiger (${rivals[0].name})`, value: Math.round(rv * 100) / 100 });
+    if (passPen) winParts.push({ label: regular0(offer) ? 'Nebenkosten extra (Kunde erwartet Komplettpreis)' : 'Nebenkosten auf der Rechnung', value: passPen });
     const pw = planWin(offer, plan); if (pw) winParts.push({ label: 'Fachkraft / Zusatztechnik', value: Math.round(pw * 100) / 100 });
-    winProb = clamp(base + fit + over + rv + pw, 0.02, 0.95);
+    winProb = clamp(base + fit + over + rv + pw + passPen, 0.02, 0.95);
   }
-  return { offer, hours, personHours: hours, onSiteHours: onSite, rent, difficulty: difficultyOf(offer).mult, market, marketScoped: Math.round(market * scope * 100) / 100, effRate, revenueNet: Math.round(revenueNet * 100) / 100, vat: Math.round(vat * 100) / 100, gross: Math.round((revenueNet + vat) * 100) / 100, labor, travel, chem, fuel, partnerCut, costTotal, margin: Math.round(margin * 100) / 100, marginPct: revenueNet > 0 ? Math.round((margin / revenueNet) * 1000) / 10 : 0, winProb, winParts, rivals, lines, warnings, chemLiters };
+  return { offer, hours, personHours: hours, onSiteHours: onSite, rent, difficulty: difficultyOf(offer).mult, market, marketScoped: Math.round(market * scope * 100) / 100, effRate, revenueNet: Math.round(revenueNet * 100) / 100, vat: Math.round(vat * 100) / 100, gross: Math.round((netTotal + vat) * 100) / 100, passNet, netTotal: Math.round(netTotal * 100) / 100, passAmt, passNote, labor, travel, chem, fuel, partnerCut, costTotal, margin: Math.round(margin * 100) / 100, marginPct: netTotal > 0 ? Math.round((margin / netTotal) * 1000) / 10 : 0, winProb, winParts, rivals, lines, warnings, chemLiters };
 }
