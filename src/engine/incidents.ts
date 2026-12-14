@@ -156,7 +156,7 @@ export function resolveIncident(s: GameData, ev: PendingEvent, optionId: string,
   } else if (kind === 'NOTDIENST') {
     if (optionId === 'PLAN' && ev.offer) {
       const d = (s.setup?.districts ?? []).find((x) => x.id === ev.offer!.districtId); const rate = ev.amount ?? Math.round(marketRate(ev.offer, d) * 1.45 * 100) / 100;
-      const con = makeContract(s, ev.offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: '', machineId: null, scheduledDays: [], effectiveRate: rate });
+      const con = makeContract(s, ev.offer, { pricingPackage: 'NOTDIENST_EXPRESS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: '', machineId: null, scheduledDays: [], effectiveRate: rate });
       con.assignedEmployeeId = ''; con.plannedDay = s.day; s.contracts.push(con); fx.parts.push(it('fx.nd'));
     }
   } else if (kind === 'ALARM') {

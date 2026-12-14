@@ -3500,6 +3500,30 @@ console.log('4) Ökonomie über mehrere Seeds');
     ok('v1.45: Neueröffnung/Schließung (Übergabereinigung, ohne Strafe), Stadtteil-Ruf + Empfehlung, 1. Januar (Mindestlohn/Index/Lohn-Floor), Preisanpassung (3 Ausgänge), Migration, Journal = Kasse');
   }
 
+  // ===== [4x] v1.45.2 Spontaner Notdienst: Express-Tarif, Planung, Migration, Planer-UI =====
+  console.log('\n[4x] v1.45.2 Spontaner Notdienst planbar (Express-Tarif), Migration, Planer-UI');
+  {
+    const I = await import('./incidents'); const D = await import('./dispatch'); const { resolveEvent } = await import('./events');
+    const base = freshState(); const x = JSON.parse(JSON.stringify(base)) as GameData; const emp = x.employees.find((e) => e.id !== 'founder') ?? x.employees[0];
+    const ev = I.buildIncident(x, 'NOTDIENST', undefined)!; x.events = [ev]; const y = resolveEvent(x, ev.id, 'PLAN', mulberry32(5)).state;
+    const nd = y.contracts[y.contracts.length - 1];
+    assert(nd.offer.isUrgentNotdienst && nd.pricingPackage === 'NOTDIENST_EXPRESS', 'Spontaner Notdienst entsteht mit Express-Tarif');
+    const r = D.planContract(y, { contractId: nd.id, slot: 'SPAET', plannedDay: y.day, employeeIds: [emp.id] });
+    assert(r.ok, `Notdienst im Planer planbar (${r.message})`);
+    // Alt-Spielstand: Notdienst-Vertrag mit BASIS → Migration repariert, danach planbar
+    const old = JSON.parse(JSON.stringify(x)) as GameData; const oc = JSON.parse(JSON.stringify(nd)); oc.pricingPackage = 'BASIS'; old.contracts = [...old.contracts, oc];
+    const bad = D.planContract(JSON.parse(JSON.stringify(old)) as GameData, { contractId: oc.id, slot: 'SPAET', plannedDay: old.day, employeeIds: [emp.id] }); assert(!bad.ok && /Express-Tarif/.test(bad.message), 'Vorbedingung: BASIS-Notdienst scheitert ohne Migration');
+    const fixed = migrateData(JSON.parse(JSON.stringify(old))); const fc = fixed.contracts.find((c) => c.id === oc.id)!;
+    assert(fc.pricingPackage === 'NOTDIENST_EXPRESS', 'Migration setzt Express-Tarif');
+    assert(D.planContract(fixed, { contractId: oc.id, slot: 'SPAET', plannedDay: fixed.day, employeeIds: [emp.id] }).ok, 'migrierter Notdienst planbar');
+    // normale Verträge bleiben unberührt
+    assert(fixed.contracts.filter((c) => !c.offer.isUrgentNotdienst).every((c) => c.pricingPackage !== 'NOTDIENST_EXPRESS'), 'andere Verträge unverändert');
+    // Planer-UI: Fehler inline (nicht als Toast über den Knöpfen), sticky Fußzeile, Kontrast der gewählten Karte
+    const fs = (await import('node:fs' as string) as any).readFileSync; const src = fs('src/components/EinsatzPlaner.tsx', 'utf8') as string;
+    assert(src.includes('data-testid="pl-error"') && src.includes('sticky bottom-0') && src.includes("!text-white") && src.includes("!text-white opacity-90"), 'Planer: Inline-Fehler, sticky Fußzeile, heller Text auf gewählter Karte'); assert(fs('src/components/PlanHintHost.tsx', 'utf8').includes('plannerOpen'), 'Planungs-Hinweis verdeckt den Planer nicht');
+    ok('v1.45.2: Spontaner Notdienst mit Express-Tarif, planbar, Migration alter Verträge, Planer-UI (Inline-Fehler/Kontrast)');
+  }
+
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

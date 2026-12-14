@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 
 /** v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalender planen“. */
 export default function PlanHintHost() {
-  const t = useT(); const hint = usePlanUi((u) => u.hint); const setHint = usePlanUi((u) => u.setHint); const open = usePlanUi((u) => u.openPlanner); const setTab = useUiStore((u) => u.setTab); const screen = useUiStore((u) => u.screen);
+  const t = useT(); const hint = usePlanUi((u) => u.hint); const setHint = usePlanUi((u) => u.setHint); const open = usePlanUi((u) => u.openPlanner); const setTab = useUiStore((u) => u.setTab); const screen = useUiStore((u) => u.screen); const plannerOpen = usePlanUi((u) => !!u.planner);
   const prev = useRef<{ ids: Set<string>; day: number } | null>(null);
   useEffect(() => {
     const snap = () => { const g = useGameStore.getState(); return { ids: new Set(g.contracts.map((c) => c.id)), day: g.day }; };
@@ -20,7 +20,7 @@ export default function PlanHintHost() {
     });
   }, [setHint]);
   useEffect(() => { if (!hint) return; const id = window.setTimeout(() => setHint(null), 14000); return () => window.clearTimeout(id); }, [hint, setHint]);
-  if (!hint || screen === 'title') return null;
+  if (!hint || screen === 'title' || plannerOpen) return null; // nie über dem Einsatz-Planer (verdeckte Fehlermeldung/Knöpfe)
   return (
     <div className="fixed inset-x-2 bottom-20 z-[65] mx-auto flex max-w-md items-center gap-2 rounded-xl border border-emerald-700 bg-slate-900 p-2.5 text-sm shadow-xl sm:bottom-4" role="status" data-testid="plan-hint">
       <span aria-hidden>✅</span><span className="min-w-0 flex-1 truncate">{t('Auftrag angenommen')}: <b>{hint.title}</b></span>

@@ -1,6 +1,6 @@
 import { SKILLS, EXTRAS } from '../engine/bidPlan';
 import { useUiStore } from '../store/useUiStore';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { usePlanUi } from '../store/usePlanUi';
 import { notify } from '../store/notify';
@@ -27,18 +27,21 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
   const [slot, setSlot] = useState<ShiftType>(preset.slot ?? c.offer.requiredShift);
   const initDays = useMemo(() => { const d = [...c.scheduledDays]; if (preset.day !== undefined && !one && !d.includes(preset.day % 7) && d.length < c.offer.frequencyPerWeek) d.push(preset.day % 7); return d.sort((a, b) => a - b); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [days, setDays] = useState<number[]>(initDays);
+  const [planErr, setPlanErr] = useState<string | null>(null);
   const [date, setDate] = useState<number>(preset.day !== undefined && one ? preset.day : c.plannedDay ?? s.day);
   const [sel, setSel] = useState<string[]>(() => { const ids = c.crewId ? (s.crews ?? []).find((x) => x.id === c.crewId)?.memberIds ?? [] : []; const first = c.assignedEmployeeId; return first ? [first, ...ids.filter((i) => i !== first)] : ids; });
   const refDay = one ? date : (() => { for (let i = 0; i < 7; i++) if (days.includes((s.day + i) % 7)) return s.day + i; return s.day; })();
   const cands = candidatesFor(s, cid, refDay);
-  const toggleEmp = (id: string, err: string | null) => { if (err && !sel.includes(id)) { notify(err, false); return; } setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : v.length >= 4 ? v : [...v, id])); };
+  const selKey = sel.join(',');
+  useEffect(() => { setPlanErr(null); }, [slot, date, selKey, days.join(',')]);
+  const toggleEmp = (id: string, err: string | null) => { if (err && !sel.includes(id)) { setPlanErr(err); return; } setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : v.length >= 4 ? v : [...v, id])); };
   const toggleDay = (d: number) => setDays((v) => (v.includes(d) ? v.filter((x) => x !== d) : v.length >= c.offer.frequencyPerWeek ? v : [...v, d].sort((a, b) => a - b)));
   const lead = s.employees.find((e) => e.id === sel[0]);
   const hrs = estimateFor(s, c, lead, Math.max(1, sel.length));
   const eq = equipmentFor(s, c);
   const pr = promisedFor(s, c); const actPH = hrs * Math.max(1, sel.length);
   const dateOptions = Array.from({ length: (urgent ? 2 : ONEOFF_HORIZON + 1) }, (_, i) => s.day + i);
-  const save = () => { const r = s.planContract({ contractId: cid, slot, days: one ? undefined : days, plannedDay: one ? date : undefined, employeeIds: sel }); notify(r.message, r.ok); if (r.ok) onClose(); };
+  const save = () => { const r = s.planContract({ contractId: cid, slot, days: one ? undefined : days, plannedDay: one ? date : undefined, employeeIds: sel }); if (r.ok) { setPlanErr(null); notify(r.message, true); onClose(); } else setPlanErr(r.message); };
   const complete = one || days.length === c.offer.frequencyPerWeek;
   return (
     <Dialog title={`${t('Einsatz-Planer')} · ${c.offer.title}`} onClose={onClose} wide>
@@ -67,8 +70,8 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
           <ul className="space-y-1.5">{cands.map((x) => { const on = sel.includes(x.emp.id); const idx = sel.indexOf(x.emp.id); const fresh = Math.round(100 - x.emp.exhaustion); return (
             <li key={x.emp.id}><button type="button" aria-pressed={on} data-testid={`pl-emp-${x.emp.id}`} onClick={() => toggleEmp(x.emp.id, x.err)} className={`flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-sm ring-1 ${on ? 'bg-sky-900/60 ring-sky-400' : x.err ? 'bg-slate-900 opacity-70 ring-slate-800' : 'bg-slate-800 ring-slate-700'}`}>
               <Avatar name={x.emp.name} gender={x.emp.gender} age={x.emp.age} seed={x.emp.id} exhaustion={x.emp.exhaustion} morale={x.emp.morale} size={34} personRole={x.isFounder ? 'OWNER' : undefined} />
-              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.isFounder ? `${t('Ich')} (${x.emp.name.split(' ')[0]})` : x.emp.name}{on && <span className="ml-1 text-sky-300">{idx === 0 ? `★ ${t('ausführend')}` : `#${idx + 1}`}</span>}</span>
-                <span className="flex flex-wrap items-center gap-1 text-[0.6875rem] text-slate-400"><span>{t('Frische')} {fresh} %</span><span>· {t('Eignung')} {Math.round(x.score)}</span>{x.load > 0 && <span>· {x.load}× {t('an diesem Tag')}</span>}<CertBadges certs={x.emp.certificates} /></span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.isFounder ? `${t('Ich')} (${x.emp.name.split(' ')[0]})` : x.emp.name}{on && <span className="ml-1 !text-white font-semibold">{idx === 0 ? `★ ${t('ausführend')}` : `#${idx + 1}`}</span>}</span>
+                <span className={`flex flex-wrap items-center gap-1 text-[0.6875rem] ${on ? '!text-white opacity-90' : 'text-slate-400'}`}><span>{t('Frische')} {fresh} %</span><span>· {t('Eignung')} {Math.round(x.score)}</span>{x.load > 0 && <span>· {x.load}× {t('an diesem Tag')}</span>}<CertBadges certs={x.emp.certificates} /></span></span>
               {x.err ? <Badge tone="red">{x.absent ?? '⚠'}</Badge> : on ? <Badge tone="green">✓</Badge> : null}
             </button></li>); })}</ul>
           {sel.some((id) => { const e = s.employees.find((x) => x.id === id); return e && (one ? absenceOn(s, e, date) : false); }) && <p className="mt-1 text-xs text-rose-300">{t('Mindestens eine Person ist an diesem Tag abwesend.')}</p>}
@@ -92,7 +95,9 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
           {eq.warnings.length > 0 ? <ul className="mt-2 space-y-1" data-testid="pl-warn">{eq.warnings.map((w, i) => <li key={i} className="rounded-lg border border-amber-800 bg-amber-950/40 p-1.5 text-xs text-amber-200">⚠ {t(w)}</li>)}</ul> : <p className="mt-2 text-xs text-emerald-300" data-testid="pl-ready">✅ {t('Ausstattung vollständig.')}</p>}
         </section>
 
-        <div className="flex gap-2"><Btn className="flex-1" disabled={!sel.length || !complete} onClick={save} data-testid="pl-save">✔ {t('Einplanen')}</Btn><Btn tone="ghost" onClick={onClose}>{t('Schließen')}</Btn></div>
+        <div className="sticky bottom-0 -mx-1 bg-slate-900 px-1 py-1.5">
+          {planErr && <div role="alert" data-testid="pl-error" className="mb-1.5 rounded-lg border border-amber-700 bg-amber-950 p-2 text-sm text-amber-100">⚠ {t(planErr)}</div>}
+          <div className="flex gap-2"><Btn className="flex-1" disabled={!sel.length || !complete} onClick={save} data-testid="pl-save">✔ {t('Einplanen')}</Btn><Btn tone="ghost" onClick={onClose}>{t('Schließen')}</Btn></div></div>
         <p className="text-[0.6875rem] text-slate-500">{t('Gespeichert wird direkt am Vertrag – Kunden, Mitarbeiter, Lager und Stadtplan/Tour zeigen denselben Stand.')}</p>
       </div>
     </Dialog>
