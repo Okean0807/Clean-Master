@@ -3524,6 +3524,20 @@ console.log('4) Ökonomie über mehrere Seeds');
     ok('v1.45.2: Spontaner Notdienst mit Express-Tarif, planbar, Migration alter Verträge, Planer-UI (Inline-Fehler/Kontrast)');
   }
 
+  // ===== [4y] v1.45.3 Zahlenfelder ohne klebrige Null =====
+  console.log('\n[4y] v1.45.3 NumInput: leeres Feld, Komma/Punkt, keine führende Null');
+  {
+    const { parseNum, cleanNumText } = await import('../components/NumInput');
+    assert(cleanNumText('') === '' && parseNum('') === 0, 'leer bleibt leer (Rechnung: 0)');
+    assert(cleanNumText('064') === '64' && cleanNumText('0') === '0' && cleanNumText('00') === '0' && cleanNumText('0,5') === '0,5' && cleanNumText('0.5') === '0.5', 'führende Nullen weg, 0,5 bleibt');
+    assert(parseNum('12,5') === 12.5 && parseNum('12.5') === 12.5 && parseNum(',') === 0 && parseNum('7,') === 7, 'Komma und Punkt');
+    assert(cleanNumText('1a') === null && cleanNumText('1,2,3') === null && cleanNumText('-3') === null, 'ungültige Zeichen abgewiesen');
+    const fs = (await import('node:fs' as string) as any).readFileSync; const g = (f: string) => fs(f, 'utf8') as string;
+    const q = g('src/components/OfferQuoteForm.tsx'); assert(q.includes('<NumInput') && q.includes('data-testid="qf-rate"') && q.includes('shrink-0 whitespace-nowrap'), 'Angebot: NumInput + Prozent-Badge in einer Zeile');
+    for (const f of ['StaffOpsPanels', 'MitarbeiterView', 'InventarView', 'AuftraegeView', 'OfferQuoteForm']) assert(!/type="number"/.test(g(`src/components/${f}.tsx`)), `${f}: kein type="number" mehr`);
+    ok('v1.45.3: Zahlenfelder ohne klebrige Null (leer, Komma/Punkt, keine führende Null), Prozent-Badge einzeilig');
+  }
+
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

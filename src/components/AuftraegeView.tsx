@@ -1,3 +1,4 @@
+import NumInput from './NumInput';
 import { tr } from '../i18n';
 import { confirmThen } from './ConfirmModal';
 import { useShallow } from 'zustand/react/shallow';
@@ -97,7 +98,7 @@ function TenderPanel() {
       )}
       {me && !t.counter && (
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          <Field label="Neuer Stundensatz"><input type="number" step="0.5" value={cur} onChange={(e) => setRate(+e.target.value)} className="field w-28" /></Field>
+          <Field label="Neuer Stundensatz"><NumInput value={cur} onChange={(n) => setRate(n)} className="field w-28" /></Field>
           <Btn onClick={() => { const r = s.advanceTender({ hourlyRateNet: cur }); setRate(null); notify(r.message, r.ok); }}>{t.round === 2 ? 'Finale Runde 3 → Entscheidung' : `Weiter zu Runde ${t.round + 1}`}</Btn>
           <Btn tone="ghost" onClick={s.abortTender}>Zurückziehen</Btn>
         </div>

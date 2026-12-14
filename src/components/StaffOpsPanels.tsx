@@ -1,3 +1,4 @@
+import NumInput from './NumInput';
 import { Sprite } from './Sprite';
 /** v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback. */
 import { useState } from 'react';
@@ -74,7 +75,7 @@ export function ContractPanel({ emp, run }: { emp: Employee; run: Run }) {
       </Sec>}
       {<Sec label="Stundenkontingent" testid="cap-box">
         <H>⏱ Stundenkontingent</H> <span className="text-slate-400">{emp.hoursCap ? `max. ${emp.hoursCap} h/Monat (bisher ${Math.round(emp.monthlyHoursWorked)} h)` : 'kein Limit'}</span>
-        <div className="flex flex-wrap items-center gap-2"><input type="number" min={20} max={200} step={5} value={cap} onChange={(e) => setCap(Number(e.target.value))} className="field !w-20 !py-1" aria-label="Stunden pro Monat" data-testid="cap-input" /><Btn size="sm" tone="ghost" data-testid="cap-go" onClick={() => run('hoursCap', emp.id, cap)}>Setzen</Btn>{emp.hoursCap && <Btn size="sm" tone="ghost" onClick={() => run('hoursCap', emp.id, null)}>Aufheben</Btn>}</div>
+        <div className="flex flex-wrap items-center gap-2"><NumInput value={cap} onChange={(n) => setCap(n)} className="field !w-20 !py-1" aria-label="Stunden pro Monat" data-testid="cap-input" /><Btn size="sm" tone="ghost" data-testid="cap-go" onClick={() => run('hoursCap', emp.id, cap)}>Setzen</Btn>{emp.hoursCap && <Btn size="sm" tone="ghost" onClick={() => run('hoursCap', emp.id, null)}>Aufheben</Btn>}</div>
       </Sec>}
       <Sec label="Urlaub" testid="leave-box">
         <H>🏖 Urlaub & Freizeitausgleich</H> {ab && <Badge tone="amber">gerade abwesend</Badge>}
@@ -98,7 +99,7 @@ export function ContractPanel({ emp, run }: { emp: Employee; run: Run }) {
           <Btn size="sm" tone="ghost" disabled={!!emp.perks?.gear} data-testid="perk-gear" onClick={() => run('workwear', emp.id)}>🧥 Arbeitskleidung {eur(OPS.gearCost)}</Btn>
           <Btn size="sm" tone="ghost" data-testid="perk-praise" onClick={() => run('praise', emp.id)}>🏅 Auszeichnen</Btn>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><input type="number" min={10} max={100} step={5} value={vch} onChange={(e) => setVch(Number(e.target.value))} className="field !w-20 !py-1" aria-label="Gutschein in Euro" data-testid="voucher-input" /><Btn size="sm" tone="ghost" data-testid="perk-voucher" onClick={() => run('voucher', emp.id, vch)}>🎟 Sachbezug-Gutschein</Btn><span className="text-slate-500">bis {OPS.voucherMax} €/Monat abgabenfrei</span></div>
+        <div className="flex flex-wrap items-center gap-2"><NumInput value={vch} onChange={(n) => setVch(n)} className="field !w-20 !py-1" aria-label="Gutschein in Euro" data-testid="voucher-input" /><Btn size="sm" tone="ghost" data-testid="perk-voucher" onClick={() => run('voucher', emp.id, vch)}>🎟 Sachbezug-Gutschein</Btn><span className="text-slate-500">bis {OPS.voucherMax} €/Monat abgabenfrei</span></div>
       </Sec>
     </>
   );

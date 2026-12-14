@@ -1,3 +1,4 @@
+import NumInput from './NumInput';
 import { empSprite } from './Sprite';
 /** v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung. */
 import { useMemo, useState } from 'react';
@@ -48,7 +49,7 @@ function Actions({ emp }: { emp: Employee }) {
       {crew && tab === 'talk' && <section aria-label="Gehalt" data-testid="raise-box">
         <b className="text-slate-100">💶 Gehalt erhöhen</b> <span className="text-slate-400">jetzt {emp.hourlyGross.toFixed(2)} €/h{gap >= 0.1 ? ` · Fachprämie offen ${gap.toFixed(2)} €/h` : ''}</span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1">+ <input type="number" min={0.1} max={3} step={0.1} value={raise} onChange={(e) => setRaise(Math.round(Number(e.target.value) * 10) / 10)} className="field !w-20 !py-1" aria-label="Erhöhung in Euro pro Stunde" data-testid="raise-input" /> €/h</label>
+          <label className="flex items-center gap-1">+ <NumInput value={raise} onChange={(n) => setRaise(Math.round(n * 10) / 10)} className="field !w-20 !py-1" aria-label="Erhöhung in Euro pro Stunde" data-testid="raise-input" /> €/h</label>
           <Btn size="sm" tone={raiseDue(emp) ? 'primary' : 'ghost'} disabled={!!rp.error} onClick={() => setMsg(act.giveRaise(emp.id, raise).message)} data-testid="raise-go">Erhöhen ({CAREER.raiseFee} € Gebühr)</Btn>
           {gap >= 0.1 && <Btn size="sm" tone="ghost" onClick={() => setRaise(Math.min(3, Math.round(gap * 10) / 10 || 0.1))}>Fachprämie ({gap.toFixed(2)})</Btn>}
         </div>
@@ -59,7 +60,7 @@ function Actions({ emp }: { emp: Employee }) {
         <b className="text-slate-100">🎁 Prämie zahlen</b> <span className="text-slate-400">einmalig, Journal „HR“{s.boss ? ` · Bereichsbudget frei ${eur(bossLeft(s))}` : ''}</span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {[50, 100, 250].map((v) => <Btn key={v} size="sm" tone={bonus === v ? 'primary' : 'ghost'} onClick={() => setBonus(v)}>{v} €</Btn>)}
-          <input type="number" min={HUB.bonusMin} max={HUB.bonusMax} step={25} value={bonus} onChange={(e) => setBonus(Math.round(Number(e.target.value)))} className="field !w-24 !py-1" aria-label="Prämie in Euro" data-testid="bonus-input" />
+          <NumInput value={bonus} onChange={(n) => setBonus(Math.round(n))} className="field !w-24 !py-1" aria-label="Prämie in Euro" data-testid="bonus-input" />
           <Btn size="sm" disabled={!!bErr} onClick={() => setMsg(act.payBonus(emp.id, bonus).message)} data-testid="bonus-go">Auszahlen</Btn>
         </div>
         {bErr && <p className="mt-1 text-rose-300">{bErr}</p>}

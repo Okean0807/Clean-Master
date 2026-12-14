@@ -450,6 +450,9 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Einsatz-Planer (`EinsatzPlaner.tsx`):** Fehler inline (`pl-error`, `role=alert`) in einer sticky Fußzeile direkt über „Einplanen“ statt als Toast darüber; wird bei Änderung von Slot/Datum/Tagen/Personal gelöscht. Gewählte Personalkarte: `!text-white` (soft3d invertierte Textfarben → dunkel auf dunkelblau). `PlanHintHost` blendet „Im Kalender planen“ aus, solange der Planer offen ist.
 - Test-Sektion 4x in botTest.ts (Express-Tarif, planbar, Migration, Planer-Quelltext); Playwright 390×844 (Fehlerfall, Auswahl, Erfolg). `APP_VERSION`/`package.json` 1.45.2.
 
+## v1.45.3 — Zahlenfelder ohne „klebende Null“
+- `components/NumInput.tsx`: Textfeld mit `inputMode="decimal"`, eigener Entwurfs-String (Feld leerbar), `,` und `.` erlaubt, führende Nullen entfernt, beim Verlassen normalisiert (leer → 0). Eingesetzt in `OfferQuoteForm` (`qf-rate`), `StaffOpsPanels`, `MitarbeiterView`, `InventarView`, `AuftraegeView`. Abweichungs-Badge `qf-delta` ist `shrink-0 whitespace-nowrap`. Test-Sektion 4y in botTest.ts.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

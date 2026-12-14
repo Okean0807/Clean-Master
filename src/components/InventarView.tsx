@@ -1,3 +1,4 @@
+import NumInput from './NumInput';
 import { tr } from '../i18n';
 import { Sprite } from './Sprite';
 import VehGearPanel from './VehGearPanel';
@@ -46,7 +47,7 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
       {detail && <><Effects p={p} /><div className="mt-1 text-[0.6875rem] text-slate-500">{p.text} Haltbarkeit ≈ {p.durability} Einsätze/Stück{p.density ? ` · Dichte ${p.density} g/m²` : ''} · Einsatz: {p.sector}</div></>}
       {p.cat === 'CLOTH' && <div className="mt-2 flex flex-wrap gap-1">{CLOTH_COLORS.map((c) => <button key={c} onClick={() => setColor(c)} className={`rounded px-2 py-1 text-xs ${color === c ? 'bg-accent-600 text-white' : 'bg-slate-800 text-slate-300'}`}>{CLOTH_LABEL[c]}{detail ? ` (${countOf(s, p.id, c)})` : ''}</button>)}</div>}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input type="number" min={1} max={50} value={packs} onChange={(e) => setPacks(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} className="field w-16" aria-label="Packungen" />
+        <NumInput value={packs} onChange={(n) => setPacks(Math.max(1, Math.min(50, n || 1)))} className="field w-16" aria-label="Packungen" />
         <Btn size="sm" disabled={!od.ok} onClick={() => purchaseThen({ name: `${p.name}${p.cat === 'CLOTH' ? ' · ' + CLOTH_LABEL[color] : ''}`, category: tr('Inventar & Leitern'), qty: `${packs} × ${p.pack} ${tr('Stück')}`, total: od.total, discount: gearDiscount(packs) > 0 ? `${tr('Mengenrabatt')} −${Math.round(gearDiscount(packs) * 100)} %` : undefined }, () => say(buy(p.id, packs, p.cat === 'CLOTH' ? color : undefined)))} data-testid={`buy-${p.id}`}>🛒 {tr('Kaufen')} · {eur(od.total)}</Btn>
         {detail && gearDiscount(packs) > 0 && <Badge tone="green">Mengenrabatt −{Math.round(gearDiscount(packs) * 100)} %</Badge>}
         {detail && nt && <span className="text-[0.6875rem] text-slate-500">ab {nt.from} Packs −{Math.round(nt.pct * 100)} %</span>}
@@ -105,8 +106,8 @@ function Supplies({ detail }: { detail: boolean }) {
           <div className="flex flex-wrap items-center gap-2">
             <select className="field !w-auto max-w-[14rem]" aria-label="Produkt" value={pid} onChange={(e) => setPid(e.target.value)} data-testid="supply-product">{g.products.filter((p) => !p.innovation || true).map((p) => <option key={p.id} value={p.id}>{p.name}{detail ? ` – ${g.firms.find((f) => f.id === p.firm)?.name ?? ''}` : ''}</option>)}</select>
             {prod?.cat === 'CLOTH' && <select className="field !w-auto" aria-label="Farbe" value={color} onChange={(e) => setColor(e.target.value as ClothColor)}>{CLOTH_COLORS.map((c) => <option key={c} value={c}>{CLOTH_LABEL[c]}</option>)}</select>}
-            <label className="text-xs text-slate-400">Packs <input type="number" min={1} max={SUPPLY.maxPacks} value={packs} onChange={(e) => setPacks(Math.max(1, Number(e.target.value) || 1))} className="field ml-1 w-16" aria-label="Packs je Lieferung" /></label>
-            <label className="text-xs text-slate-400">alle <input type="number" min={SUPPLY.minEvery} max={SUPPLY.maxEvery} value={every} onChange={(e) => setEvery(Number(e.target.value) || SUPPLY.minEvery)} className="field ml-1 w-16" aria-label="Intervall in Tagen" /> Tage</label>
+            <label className="text-xs text-slate-400">Packs <NumInput value={packs} onChange={(n) => setPacks(Math.max(1, n || 1))} className="field ml-1 w-16" aria-label="Packs je Lieferung" /></label>
+            <label className="text-xs text-slate-400">alle <NumInput value={every} onChange={(n) => setEvery(n || SUPPLY.minEvery)} className="field ml-1 w-16" aria-label="Intervall in Tagen" /> Tage</label>
             <label className="flex items-center gap-1 text-xs text-slate-400"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} data-testid="supply-lock" /> 🔒 Preisbindung (12 Wochen)</label>
             <Btn size="sm" disabled={!q.ok} onClick={() => say(sub(pid, packs, every, prod?.cat === 'CLOTH' ? color : undefined, lock))} data-testid="supply-add">Abschließen</Btn>
           </div>
