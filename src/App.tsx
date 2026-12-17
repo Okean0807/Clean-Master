@@ -18,7 +18,7 @@ import LagerView from './components/LagerView';
 import EreignisseView from './components/EreignisseView';
 import BuchhaltungView from './components/BuchhaltungView';
 import { useShallow } from 'zustand/react/shallow';
-import { useT } from './i18n';
+import { useT, tr } from './i18n';
 import { Sprite, SECTION_SPRITE } from './components/Sprite';
 import { repBiz, repPrivate, starsOf } from './engine/reputation2';
 import PlanView from './components/PlanView';
@@ -43,6 +43,7 @@ import FeedbackDialog from './components/FeedbackDialog';
 import StartGuardDialog from './components/StartGuard';
 import Toaster from './components/Toaster';
 import PlanHintHost from './components/PlanHintHost';
+import { UndoBar } from './components/UndoBar';
 import LoadoutPanel from './components/LoadoutPanel';
 import TutorialOverlay from './components/TutorialOverlay';
 import { startAutosave } from './store/saves';
@@ -107,9 +108,9 @@ export default function App() {
   const subTabs = SECTIONS.find((x) => x.id === curSection)!.subs.filter(visible);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<Toaster /><PlanHintHost /></>;
+  const dialogs = <><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</>;
   if (screen === 'title') return <><TitleScreen />{dialogs}</>;
-  if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← Hauptmenü</Btn></div><StartWizard />{dialogs}</>;
+  if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← {tr('Hauptmenü')}</Btn></div><StartWizard />{dialogs}</>;
   const badge = (id: PageId) => id === 'offers' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
   const secBadge = (id: SectionId, cls = 'ml-1') => {
     const n = id === 'buero' ? pendingEvents + asks + pendingCounters : 0; if (!n) return null;
@@ -129,8 +130,8 @@ export default function App() {
           <ClockChip />
           <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title="Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1" className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[430px]:inline">Nächster </span>Tag</button>
         </div>
-        {subTabs.length > 1 && <nav className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5" aria-label="Unterseiten" data-testid="subnav">
-          {subTabs.map((s2) => { const meta = TABS.find((x) => x.id === s2)!; return <button key={s2} onClick={() => setTab(s2)} aria-current={tab === s2 ? 'page' : undefined} data-testid={`sub-${s2}`} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ring-1 ${tab === s2 ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{meta.icon} {t(meta.label)}{badge(s2)}</button>; })}
+        {subTabs.length > 1 && <nav className="mt-1.5 flex flex-wrap gap-1 pb-0.5" aria-label="Unterseiten" data-testid="subnav">
+          {subTabs.map((s2) => { const meta = TABS.find((x) => x.id === s2)!; return <button key={s2} onClick={() => setTab(s2)} aria-current={tab === s2 ? 'page' : undefined} data-testid={`sub-${s2}`} className={`max-w-full shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs ring-1 ${tab === s2 ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{meta.icon} {t(meta.label)}{badge(s2)}</button>; })}
         </nav>}
       </header>
       <main>

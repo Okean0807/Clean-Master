@@ -1,4 +1,5 @@
 import { LegalLinks } from './LegalModal';
+import { tr, useLang } from '../i18n';
 import { LEGAL, LANG_FX, taxOfLegal, trustOffsets, type LegalForm } from '../engine/foundation';
 import { useT } from '../i18n';
 import FaceEditor from './FaceEditor';
@@ -13,8 +14,9 @@ import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { MODE_INFO, BOSS_COMPANIES, BOSS_START, bossChief, type ModeId } from '../engine/hardcore';
 import { Badge, Btn, Card, Field, Term, eur } from './ui';
+import { useSettingsStore, GUIDANCE_LABEL, type GuidanceId } from '../store/useSettingsStore';
 
-const STEPS = ['Szenario', 'Gründer', 'Stadt', 'Sitz & Fuhrpark', 'Module'];
+const STEPS = ['Start & Hilfe', 'Gründer', 'Stadt', 'Sitz & Fuhrpark', 'Module'];
 const BOSS_STEPS = ['Zentrale', 'Dein Profil', 'Einsatzgebiet'];
 
 function Choice<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { v: T; label: string; hint?: string }[] }) {
@@ -23,18 +25,20 @@ function Choice<T extends string>({ value, onChange, options }: { value: T; onCh
       {options.map((o) => (
         <button key={o.v} type="button" aria-pressed={value === o.v} onClick={() => onChange(o.v)} className={`relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm transition ${value === o.v ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
           {value === o.v && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
-          <div className="pr-5 font-medium">{o.label}</div>
-          {o.hint && <div className="mt-0.5 text-xs text-slate-400">{o.hint}</div>}
+          <div className="pr-5 font-medium">{tr(o.label)}</div>
+          {o.hint && <div className="mt-0.5 text-xs text-slate-400">{tr(o.hint)}</div>}
         </button>
       ))}
     </div>
   );
 }
 
-export default function StartWizard() {
+export default function StartWizard() { useLang();
   const tw = useT();
   const startGame = useGameStore((s) => s.startGame);
   const [seed, setSeed] = useState(0);
+  const [step, setStep] = useState(0); const [expert, setExpert] = useState(false);
+  const guidance = useSettingsStore((x) => x.guidance); const setSettings = useSettingsStore((x) => x.set);
   const city = useMemo(() => generateCity(Math.random), [seed]);
   const [scenarioId, setScenarioId] = useState<ScenarioId>('FREIES_SPIEL');
   const [hard, setHard] = useState<boolean>(false);
@@ -58,6 +62,8 @@ export default function StartWizard() {
   const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : city.districts[0].id;
   const cashLeft = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods, legalForm: boss ? undefined : legalForm });
   const trust = trustOffsets({ germanLevel, qualification: qual, legalForm }); const fmtOff = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+  const steps = boss ? BOSS_STEPS : STEPS; const last = steps.length - 1; const showAdv = expert || boss; const st = Math.min(step, last);
+  const setExpertMode = (on: boolean) => { setExpert(on); if (!on) { setScenarioId('FREIES_SPIEL'); setHard(false); setCap('MITTELWEG'); setLegal('EU_KU'); setGerMode(false); setPrem('GEWERBE_BOX'); setTransport('PRIVAT_KOMBI'); setMods([]); setExp(false); setGer('B2_C1'); } };
   const effCompany = boss ? bossCompany : companyName;
   const valid = effCompany.trim().length > 2 && founderName.trim().length > 1 && (boss || cashLeft >= 0);
   const districtName = city.districts.find((d) => d.id === districtId)?.name ?? '';
@@ -74,68 +80,72 @@ export default function StartWizard() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3 pb-36 pt-4 sm:px-4">
       <header>
-        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold">🧹 Clean-Master <span className="text-emerald-400">· {boss ? 'Dienstantritt' : 'Gründung'}</span></h1>
-          <div className="flex gap-2"><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('saves')}>📂 Spielstand laden</Btn><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('settings')}>⚙️ Einstellungen</Btn></div></div>
-        <p className="mt-1 text-sm text-slate-400">{boss ? 'Drei kurze Schritte bis zu deiner Stelle als angestellter Objektleiter. Zentrale, Einsatzgebiet und Bereichsbudget stehen schon fest – so wie du sie hier siehst, startest du.' : 'Fünf kurze Schritte bis zu deiner Reinigungsfirma. Alles lässt sich später im Spiel verändern – außer Szenario, Stadt und Gründerprofil.'}</p>
-        <ol className="mt-3 flex flex-wrap gap-1.5 text-xs">{(boss ? BOSS_STEPS : STEPS).map((t, i) => <li key={t}><Badge tone="slate">{i + 1} · {t}</Badge></li>)}</ol>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold">{tr(`🧹 Clean-Master`)} <span className="text-emerald-400">· {boss ? tr(`Dienstantritt`) : tr(`Gründung`)}</span></h1>
+          <div className="flex gap-2"><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('saves')}>{tr(`📂 Spielstand laden`)}</Btn><Btn tone="ghost" size="sm" onClick={() => useUiStore.getState().setDialog('settings')}>{tr(`⚙️ Einstellungen`)}</Btn></div></div>
+        <p className="mt-1 text-sm text-slate-400">{boss ? tr(`Drei kurze Schritte bis zu deiner Stelle als angestellter Objektleiter. Zentrale, Einsatzgebiet und Bereichsbudget stehen schon fest – so wie du sie hier siehst, startest du.`) : tr(`Fünf kurze Schritte bis zu deiner Reinigungsfirma. Alles lässt sich später im Spiel verändern – außer Szenario, Stadt und Gründerprofil.`)}</p>
+        <ol className="mt-3 flex flex-wrap gap-1.5 text-xs" data-testid="wiz-steps">{steps.map((t, i) => <li key={t}><button type="button" data-testid={`wiz-step-${i}`} aria-current={i === st ? 'step' : undefined} onClick={() => setStep(i)} className={`min-h-[32px] rounded-full px-3 py-1 ring-1 ${i === st ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{i + 1} · {tw(t)}</button></li>)}</ol>
       </header>
-      <Card title="0 · Spielmodus" subtitle="Freie Wahl: du bestimmst Szenario und Tempo. Hardcore: fester Ablauf mit klarer Siegbedingung und Niederlage.">
-        <Choice value={hard ? 'H' : 'F'} onChange={(v) => setHard(v === 'H')} options={[{ v: 'F', label: '🌱 Freie Wahl', hint: 'Klassisches Spiel mit frei wählbarem Szenario' }, { v: 'H', label: '🔥 Hardcore-Szenarien', hint: 'Vier Herausforderungen plus Objektleiter (Angestellten-Karriere)' }]} />
+      {st === 0 && <Card title={tw('Spielhilfe')} subtitle={tw('Wie viel führt dich das Spiel? Kannst du jederzeit in den Einstellungen ändern.')}>
+        <div className="grid gap-2 sm:grid-cols-3" data-testid="wiz-guidance">{(Object.keys(GUIDANCE_LABEL) as GuidanceId[]).map((k) => <button key={k} type="button" role="radio" aria-checked={guidance === k} data-testid={`wiz-guid-${k}`} onClick={() => setSettings({ guidance: k })} className={`sel-card relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm transition ${guidance === k ? 'is-on border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>{guidance === k && <span className="absolute right-2 top-2" aria-hidden>✓</span>}<div className="pr-5 font-medium">{tw(GUIDANCE_LABEL[k].label)}</div><div className="mt-0.5 text-xs opacity-80">{tw(GUIDANCE_LABEL[k].hint)}</div></button>)}</div>
+        <label className="mt-3 flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg border border-slate-700 p-2.5 text-sm"><input type="checkbox" data-testid="wiz-expert" className="mt-1 h-4 w-4 accent-emerald-500" checked={expert} onChange={(e) => setExpertMode(e.target.checked)} /><span><b>{tw('Experten-Modus / Erweitert')}</b><div className="text-xs text-slate-400">{!expert && <b className="text-emerald-600">✅ {tw('Empfohlen für Einsteiger')} · </b>}{expert ? tw('Alle Optionen: Szenarien, Hardcore, Rechtsform, Kapital, Sitz, Fuhrpark, Module.') : tw('Wenige Entscheidungen, sinnvolle Standardwerte (Geselle, Kleinunternehmer, Gewerbe-Box, Privat-Kombi). Häkchen setzen für alle Optionen.')}</div></span></label>
+      </Card>}
+      {st === 0 && showAdv && <Card title={tr(`0 · Spielmodus`)} subtitle={tr(`Freie Wahl: du bestimmst Szenario und Tempo. Hardcore: fester Ablauf mit klarer Siegbedingung und Niederlage.`)}>
+        <Choice value={hard ? 'H' : 'F'} onChange={(v) => setHard(v === 'H')} options={[{ v: 'F', label: tr(`🌱 Freie Wahl`), hint: tr(`Klassisches Spiel mit frei wählbarem Szenario`) }, { v: 'H', label: tr(`🔥 Hardcore-Szenarien`), hint: tr(`Vier Herausforderungen plus Objektleiter (Angestellten-Karriere)`) }]} />
         {hard && (<div className="mt-3 space-y-3" data-testid="hardcore-picker">
-          <Choice value={modeId} onChange={setModeId} options={(Object.keys(MODE_INFO) as ModeId[]).map((k) => ({ v: k, label: `${MODE_INFO[k].icon} ${MODE_INFO[k].label}`, hint: MODE_INFO[k].short }))} />
+          <Choice value={modeId} onChange={setModeId} options={(Object.keys(MODE_INFO) as ModeId[]).map((k) => ({ v: k, label: `${MODE_INFO[k].icon} ${tr(MODE_INFO[k].label)}`, hint: tr(MODE_INFO[k].short) }))} />
           <div className="subcard space-y-1 p-2.5 text-xs" data-testid="mode-detail">
-            <div className="font-medium text-slate-200">Besonderheiten</div><ul className="list-disc pl-4 text-slate-300">{MODE_INFO[modeId].mods.map((m) => <li key={m}>{m}</li>)}</ul>
-            <div className="text-emerald-300">🏆 Sieg: {MODE_INFO[modeId].goal}</div><div className="text-rose-300">💥 Niederlage: {MODE_INFO[modeId].lose}</div>
-            {boss && <div className="space-y-0.5 text-sky-300" data-testid="boss-preview"><div>🏢 Angestellt bei <b>{bossCompany}</b> ({bossChief(bossCompany)} ist deine Vorgesetzte/r).</div><div>📍 Einsatzgebiet: <b>{districtName}</b>{nearName ? ` + ${nearName}` : ''} – {BOSS_START.objectsMin}–{BOSS_START.objectsMax} Objekte mit Startteam (3 Personen).</div><div>💶 Bereichskasse zum Start: <b>{eur(BOSS_START.cash)}</b> · Materialbudget {eur(BOSS_START.budget)}/Monat. Keine eigene Firma, kein Startkapital, keine Miete.</div></div>}
+            <div className="font-medium text-slate-200">{tr(`Besonderheiten`)}</div><ul className="list-disc pl-4 text-slate-300">{MODE_INFO[modeId].mods.map((m) => <li key={m}>{tr(m)}</li>)}</ul>
+            <div className="text-emerald-300">{tr(`🏆 Sieg:`)} {tr(MODE_INFO[modeId].goal)}</div><div className="text-rose-300">{tr(`💥 Niederlage:`)} {tr(MODE_INFO[modeId].lose)}</div>
+            {boss && <div className="space-y-0.5 text-sky-300" data-testid="boss-preview"><div>{tr(`🏢 Angestellt bei`)} <b>{bossCompany}</b> ({bossChief(bossCompany)} {tr(`ist deine Vorgesetzte/r).`)}</div><div>{tr(`📍 Einsatzgebiet:`)} <b>{districtName}</b>{nearName ? ` + ${nearName}` : ''} – {BOSS_START.objectsMin}–{BOSS_START.objectsMax} {tr(`Objekte mit Startteam (3 Personen).`)}</div><div>{tr(`💶 Bereichskasse zum Start:`)} <b>{eur(BOSS_START.cash)}</b> {tr(`· Materialbudget`)} {eur(BOSS_START.budget)}{tr(`/Monat. Keine eigene Firma, kein Startkapital, keine Miete.`)}</div></div>}
           </div>
         </div>)}
-      </Card>
-      {!hard && <Card title="1 · Szenario" subtitle="Bestimmt Startkapital und Ziel.">
-        <Choice value={scenarioId} onChange={setScenarioId} options={(Object.keys(SCENARIOS) as ScenarioId[]).map((k) => ({ v: k, label: SCENARIOS[k].label, hint: SCENARIOS[k].description }))} />
       </Card>}
-      <Card title={boss ? '2 · Dein Profil' : '2 · Gründer'} subtitle="Dein Profil bestimmt Fachwissen, Tempo und Kundenumgang.">
+      {st === 0 && showAdv && !hard && <Card title={tr(`1 · Szenario`)} subtitle={tr(`Bestimmt Startkapital und Ziel.`)}>
+        <Choice value={scenarioId} onChange={setScenarioId} options={(Object.keys(SCENARIOS) as ScenarioId[]).map((k) => ({ v: k, label: tr(SCENARIOS[k].label), hint: tr(SCENARIOS[k].description) }))} />
+      </Card>}
+      {st === 1 && <Card title={boss ? '2 · Dein Profil' : '2 · Gründer'} subtitle={tr(`Dein Profil bestimmt Fachwissen, Tempo und Kundenumgang.`)}>
         <div className="grid gap-3 sm:grid-cols-2">
-          {boss ? <Field label="Zentrale (dein Arbeitgeber)"><select className="field" value={bossCompany} onChange={(e) => setBossCompany(e.target.value)} data-testid="boss-company">{BOSS_COMPANIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
-            : <Field label="Firmenname"><input className="field" value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></Field>}
-          <Field label="Dein Name"><input className="field" value={founderName} onChange={(e) => setFounderName(e.target.value)} /></Field>
+          {boss ? <Field label={tr(`Zentrale (dein Arbeitgeber)`)}><select className="field" value={bossCompany} onChange={(e) => setBossCompany(e.target.value)} data-testid="boss-company">{BOSS_COMPANIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            : <Field label={tr(`Firmenname`)}><input className="field" value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></Field>}
+          <Field label={tr(`Dein Name`)}><input className="field" value={founderName} onChange={(e) => setFounderName(e.target.value)} /></Field>
         </div>
-        <details className="mt-3 rounded-lg bg-slate-900/60 p-2"><summary className="cursor-pointer text-sm text-sky-400">🎨 Aussehen des Gründers (optional)</summary><div className="mt-2"><FaceEditor name={founderName} face={face} onChange={setFace} /></div></details>
+        <details className="mt-3 rounded-lg bg-slate-900/60 p-2"><summary className="cursor-pointer text-sm text-sky-400">{tr(`🎨 Aussehen des Gründers (optional)`)}</summary><div className="mt-2"><FaceEditor name={founderName} face={face} onChange={setFace} /></div></details>
         <div className="mt-3" data-testid="qual-box">
-          <div className="label">🎓 Deine Qualifikation</div>
+          <div className="label">{tr(`🎓 Deine Qualifikation`)}</div>
           <div className="grid gap-2 sm:grid-cols-3">
             {(Object.keys(QUALS) as QualId[]).map((id) => { const q = QUALS[id]; const on = qual === id; return (
               <button key={id} type="button" role="radio" aria-checked={on} data-testid={`qual-${id}`} onClick={() => setQual(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                 {on && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
-                <div className="pr-5 font-semibold">{q.icon} {q.label}</div>
-                <div className="mt-0.5 text-xs text-slate-300">{q.summary}</div>
+                <div className="pr-5 font-semibold">{q.icon} {tr(q.label)}</div>
+                <div className="mt-0.5 text-xs text-slate-300">{tr(q.summary)}</div>
                 <ul className="mt-1.5 space-y-0.5 text-[0.6875rem]">{q.pros.map((x) => <li key={x} className="text-emerald-300">＋ {x}</li>)}{q.cons.map((x) => <li key={x} className="text-rose-300">－ {x}</li>)}</ul>
               </button>); })}
           </div>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Choice value={hasExperience ? 'E' : 'N'} onChange={(v) => setExp(v === 'E')} options={[{ v: 'E', label: 'Berufserfahrung', hint: 'Tempo & Routine +' }, { v: 'N', label: 'Keine Erfahrung' }]} />
-          <Choice value={germanLevel} onChange={setGer} options={(Object.keys(LANG_FX) as FounderSetup['germanLevel'][]).map((k) => ({ v: k, label: LANG_FX[k].label, hint: LANG_FX[k].hint }))} />
+        {showAdv && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Choice value={hasExperience ? 'E' : 'N'} onChange={(v) => setExp(v === 'E')} options={[{ v: 'E', label: 'Berufserfahrung', hint: tr(`Tempo & Routine +`) }, { v: 'N', label: tr(`Keine Erfahrung`) }]} />
+          <Choice value={germanLevel} onChange={setGer} options={(Object.keys(LANG_FX) as FounderSetup['germanLevel'][]).map((k) => ({ v: k, label: tr(LANG_FX[k].label), hint: tr(LANG_FX[k].hint) }))} />
           {!boss && <Choice value={germanyMode ? 'DE' : 'ST'} onChange={(v) => setGerMode(v === 'DE')} options={[{ v: 'ST', label: tw('Modus: Stadt'), hint: tw('Eine Stadt, Filialen erst ab Tag 91') }, { v: 'DE', label: tw('Modus: Ganz Deutschland'), hint: tw('Filialen in 5 Städten schon ab Tag 31') }]} />}
-        </div>
-        {!boss && <div className="mt-3" data-testid="legal-box">
-          <div className="label">🏛 Rechtsform</div>
+        </div>}
+        {!boss && showAdv && <div className="mt-3" data-testid="legal-box">
+          <div className="label">{tr(`🏛 Rechtsform`)}</div>
           <div className="grid gap-2 sm:grid-cols-2">
             {(Object.keys(LEGAL) as LegalForm[]).map((id) => { const L = LEGAL[id]; const on = legalForm === id; return (
               <button key={id} type="button" role="radio" aria-checked={on} data-testid={`legal-${id}`} onClick={() => setLegal(id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${on ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                 {on && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
-                <div className="pr-5 font-semibold">{L.icon} {L.label}</div>
-                <div className="mt-0.5 text-xs text-slate-300">{L.summary}</div>
+                <div className="pr-5 font-semibold">{L.icon} {tr(L.label)}</div>
+                <div className="mt-0.5 text-xs text-slate-300">{tr(L.summary)}</div>
                 <ul className="mt-1.5 space-y-0.5 text-[0.6875rem]">{L.pros.map((x) => <li key={x} className="text-emerald-300">＋ {x}</li>)}{L.cons.map((x) => <li key={x} className="text-rose-300">－ {x}</li>)}</ul>
               </button>); })}
           </div>
-          <div className="mt-2 text-xs text-sky-300" data-testid="trust-preview">🤝 Start-Vertrauen: Privatkunden {fmtOff(trust.priv)} · Gewerbe {fmtOff(trust.biz)} (aus Ausbildung, Sprache und Rechtsform)</div>
+          <div className="mt-2 text-xs text-sky-300" data-testid="trust-preview">{tr(`🤝 Start-Vertrauen: Privatkunden`)} {fmtOff(trust.priv)} {tr(`· Gewerbe`)} {fmtOff(trust.biz)} {tr(`(aus Ausbildung, Sprache und Rechtsform)`)}</div>
         </div>}
-        {!boss && <div className="mt-3">
-          <Choice value={capitalTier} onChange={setCap} options={(Object.keys(CAPITAL_TIERS) as FounderSetup['capitalTier'][]).map((k) => ({ v: k, label: CAPITAL_TIERS[k].label, hint: `Start ${eur(CAPITAL_TIERS[k].cash)}${CAPITAL_TIERS[k].debt ? ` · Schulden ${eur(CAPITAL_TIERS[k].debt)}` : ''}` }))} />
+        {!boss && showAdv && <div className="mt-3">
+          <Choice value={capitalTier} onChange={setCap} options={(Object.keys(CAPITAL_TIERS) as FounderSetup['capitalTier'][]).map((k) => ({ v: k, label: tr(CAPITAL_TIERS[k].label), hint: `${tr('Start')}  ${eur(CAPITAL_TIERS[k].cash)}${CAPITAL_TIERS[k].debt ? ` · ${tr('Schulden')} ${eur(CAPITAL_TIERS[k].debt)}` : ''}` }))} />
         </div>}
-        <p className="mt-2 text-xs text-slate-500">Begriffe: <Term k="Kleinunternehmer" /> · <Term k="Regelbesteuerung" /> · <Term k="Privatentnahme" /></p>
-      </Card>
-      <Card title={boss ? `3 · Einsatzgebiet in ${city.cityName}` : `3 · Stadt ${city.cityName}`} subtitle={boss ? 'Hier liegen deine Objekte (dein Stadtteil plus der nächste Nachbar).' : 'Dein Standort bestimmt die Anfahrt (Wegezeit) zu jedem Auftrag.'} right={<Btn size="sm" tone="ghost" onClick={() => setSeed((x) => x + 1)}>🎲 Neue Stadt</Btn>}>
+        <p className="mt-2 text-xs text-slate-500">{tr(`Begriffe:`)} <Term k="Kleinunternehmer" /> · <Term k="Regelbesteuerung" /> · <Term k="Privatentnahme" /></p>
+      </Card>}
+      {st === 2 && <Card title={boss ? `3 · Einsatzgebiet in ${city.cityName}` : `3 · Stadt ${city.cityName}`} subtitle={boss ? 'Hier liegen deine Objekte (dein Stadtteil plus der nächste Nachbar).' : 'Dein Standort bestimmt die Anfahrt (Wegezeit) zu jedem Auftrag.'} right={<Btn size="sm" tone="ghost" onClick={() => setSeed((x) => x + 1)}>{tr(`🎲 Neue Stadt`)}</Btn>}>
         <div className="grid gap-2 sm:grid-cols-2">
           {city.districts.map((d) => {
             const avg = Math.round(city.districts.reduce((a, o) => a + city.travelMatrix[d.id][o.id], 0) / city.districts.length);
@@ -143,27 +153,29 @@ export default function StartWizard() {
               <button key={d.id} type="button" aria-pressed={districtId === d.id} onClick={() => setHqD(d.id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${districtId === d.id ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                 {districtId === d.id && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
                 <div className="font-medium">{d.name}</div>
-                <div className="mt-1 flex flex-wrap gap-1"><Badge>{DISTRICT_LABEL[d.incomeClass]}</Badge><Badge tone={d.priceMultiplier >= 1.1 ? 'green' : d.priceMultiplier < 0.95 ? 'amber' : 'slate'}>Preise ×{d.priceMultiplier}</Badge><Badge tone="sky">Ø Anfahrt {avg} min</Badge></div>
+                <div className="mt-1 flex flex-wrap gap-1"><Badge>{DISTRICT_LABEL[d.incomeClass]}</Badge><Badge tone={d.priceMultiplier >= 1.1 ? 'green' : d.priceMultiplier < 0.95 ? 'amber' : 'slate'}>{tr(`Preise ×`)}{d.priceMultiplier}</Badge><Badge tone="sky">{tr(`Ø Anfahrt`)} {avg} {tr(`min`)}</Badge></div>
               </button>
             );
           })}
         </div>
-        <details className="mt-3 hidden text-xs md:block"><summary className="cursor-pointer text-sky-400">Wegezeiten-Matrix (Minuten)</summary>
+        <details className="mt-3 hidden text-xs md:block"><summary className="cursor-pointer text-sky-400">{tr(`Wegezeiten-Matrix (Minuten)`)}</summary>
           <div className="mt-2 overflow-x-auto"><table className="w-full">
-            <thead><tr className="text-left text-slate-400"><th className="p-1">von \ nach</th>{city.districts.map((d) => <th key={d.id} className="px-1">{d.name.slice(0, 7)}</th>)}</tr></thead>
+            <thead><tr className="text-left text-slate-400"><th className="p-1">{tr(`von \\ nach`)}</th>{city.districts.map((d) => <th key={d.id} className="px-1">{d.name.slice(0, 7)}</th>)}</tr></thead>
             <tbody>{city.districts.map((d) => <tr key={d.id} className="border-t border-slate-800"><td className="p-1">{d.name}</td>{city.districts.map((o) => <td key={o.id} className="px-1 text-center text-slate-400">{city.travelMatrix[d.id][o.id]}′</td>)}</tr>)}</tbody>
           </table></div>
         </details>
-        <p className="mt-2 text-xs text-slate-500"><Term k="Wegezeit" /> wird bei jedem Einsatz bezahlt, aber nicht abgerechnet.</p>
-      </Card>
-      {!boss && <Card title="4 · Firmensitz & Fuhrpark" subtitle="Miete und Fahrzeug kosten Startkapital – mehr Platz erlaubt mehr Verträge.">
+        <p className="mt-2 text-xs text-slate-500"><Term k="Wegezeit" /> {tr(`wird bei jedem Einsatz bezahlt, aber nicht abgerechnet.`)}</p>
+      </Card>}
+      {!boss && st === 3 && !showAdv && <Card title={tw('Empfohlener Sitz & Fuhrpark')} subtitle={tw('Günstig starten – später im Spiel erweitern.')}><p className="text-sm" data-testid="wiz-preset">📦 {HQ_PREMISES[hqPremiseType].label} · 🚗 {TRANSPORT_OPTIONS[transport].label}</p></Card>}
+      {!boss && st === 3 && showAdv && <Card title={tr(`4 · Firmensitz & Fuhrpark`)} subtitle={tr(`Miete und Fahrzeug kosten Startkapital – mehr Platz erlaubt mehr Verträge.`)}>
         <Choice value={hqPremiseType} onChange={setPrem} options={(Object.keys(HQ_PREMISES) as HqPremiseType[]).map((k) => ({ v: k, label: HQ_PREMISES[k].label, hint: `${HQ_PREMISES[k].baseRent ? `${eur(HQ_PREMISES[k].baseRent)}/Monat` : 'keine Miete'} · max. ${HQ_PREMISES[k].maxContracts} Verträge` }))} />
         <div className="mt-3"><Choice value={transport} onChange={setTransport} options={(Object.keys(TRANSPORT_OPTIONS) as (keyof typeof TRANSPORT_OPTIONS)[]).map((k) => ({ v: k, label: TRANSPORT_OPTIONS[k].label, hint: TRANSPORT_OPTIONS[k].hint }))} /></div>
       </Card>}
-      {!boss && <Card title="5 · Module für die Basis (optional)" subtitle="Einmalige Investition – spart später Zeit oder erhöht die Qualität.">
+      {!boss && st === 4 && !showAdv && <Card title={tw('Module für die Basis')} subtitle={tw('Für den Start nicht nötig – du kannst sie später im Stadtplan nachrüsten.')}><p className="text-sm text-slate-300">✅ {tw('Startpaket steht. Mit „Firma gründen“ geht es los.')}</p></Card>}
+      {!boss && st === 4 && showAdv && <Card title={tr(`5 · Module für die Basis (optional)`)} subtitle={tr(`Einmalige Investition – spart später Zeit oder erhöht die Qualität.`)}>
         <div className="grid gap-2 sm:grid-cols-2">
           {(Object.keys(HQ_UPGRADES) as HqUpgradeId[]).map((m) => (
-            <label key={m} className={`flex cursor-pointer gap-2.5 rounded-lg border p-2.5 text-sm transition ${mods.includes(m) ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
+            <label key={m} className={`sel-label flex cursor-pointer gap-2.5 rounded-lg border p-2.5 text-sm transition ${mods.includes(m) ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
               <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-500" checked={mods.includes(m)} onChange={() => toggleMod(m)} />
               <span><b>{HQ_UPGRADES[m].label}</b> · {eur(HQ_UPGRADES[m].cost)}<div className="text-xs text-slate-400">{HQ_UPGRADES[m].description}</div></span>
             </label>
@@ -173,8 +185,10 @@ export default function StartWizard() {
       <LegalLinks className="pt-2" />
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 py-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center gap-3">
-          <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">{boss ? `Bereichskasse · Zentrale ${bossCompany}` : 'Startkasse nach Kaution, Fahrzeug & Modulen'}</div>{boss ? <div className="text-xl font-bold text-emerald-400" data-testid="boss-cash">{eur(BOSS_START.cash)} <span className="text-xs font-normal text-slate-400">· Material {eur(BOSS_START.budget)}/Monat</span></div> : <><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">zu teuer – wähle weniger aus</div>}</>}</div>
-          <Btn onClick={submit} disabled={!valid} size="lg" className="shrink-0">{boss ? '🧑‍💼 Stelle antreten' : '🚀 Firma gründen'}</Btn>
+          <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">{boss ? `Bereichskasse · Zentrale ${bossCompany}` : tr(`Startkasse nach Kaution, Fahrzeug & Modulen`)}</div>{boss ? <div className="text-xl font-bold text-emerald-400" data-testid="boss-cash">{eur(BOSS_START.cash)} <span className="text-xs font-normal text-slate-400">{tr(`· Material`)} {eur(BOSS_START.budget)}{tr(`/Monat`)}</span></div> : <><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">{tr(`zu teuer – wähle weniger aus`)}</div>}</>}</div>
+          {st > 0 && <Btn tone="ghost" size="lg" data-testid="wiz-back" className="shrink-0" onClick={() => setStep(st - 1)}>← {tw('Zurück')}</Btn>}
+          {st < last ? <Btn size="lg" data-testid="wiz-next" className="shrink-0" onClick={() => setStep(st + 1)}>{tw('Weiter')} →</Btn>
+            : <Btn onClick={submit} disabled={!valid} size="lg" data-testid="wiz-submit" className="shrink-0">{boss ? tr(`🧑‍💼 Stelle antreten`) : tr(`🚀 Firma gründen`)}</Btn>}
         </div>
       </div>
     </div>

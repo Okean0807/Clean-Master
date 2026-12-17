@@ -2,6 +2,7 @@
  * Spielstände (v1.5): Autosave + 4 manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
  * Alte Spielstände werden beim Laden mit Standardwerten für neue Felder ergänzt (`migrateData`).
  */
+import { APP_VERSION } from '../data/appVersion';
 import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, type VehGearItem } from '../engine/vehGear';
 import { SKILLS, skillsForEmployee, ceilXp, skillPremium } from '../engine/skills';
 import { ROLE_LIST } from '../engine/career';
@@ -25,7 +26,7 @@ export const SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
 export const SAVE_VERSION = '1.37';
 
-export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string }
+export interface SaveMeta { company: string; city: string; day: number; cash: number; reputation: number; savedAt: string; version: string; appVersion?: string }
 export interface SaveSlot { meta: SaveMeta; data: GameData }
 export interface SlotsFile { auto: SaveSlot | null; slots: (SaveSlot | null)[] }
 export type SlotId = 'auto' | 0 | 1 | 2 | 3;
@@ -35,7 +36,7 @@ export const dataOf = (state: object): GameData => {
   for (const [k, v] of Object.entries(state)) if (typeof v !== 'function') o[k] = v;
   return o as unknown as GameData;
 };
-export const metaOf = (d: GameData): SaveMeta => ({ company: d.setup?.companyName ?? '–', city: d.setup?.cityName ?? '–', day: d.day + 1, cash: Math.round(d.cash), reputation: Math.round(d.reputation), savedAt: new Date().toISOString(), version: SAVE_VERSION });
+export const metaOf = (d: GameData): SaveMeta => ({ company: d.setup?.companyName ?? '–', city: d.setup?.cityName ?? '–', day: d.day + 1, cash: Math.round(d.cash), reputation: Math.round(d.reputation), savedAt: new Date().toISOString(), version: SAVE_VERSION, appVersion: APP_VERSION });
 
 import { migrateCore } from './migrate';
 export { migrateCore } from './migrate';

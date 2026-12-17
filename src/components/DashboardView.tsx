@@ -32,6 +32,7 @@ export default function DashboardView() {
   const monthDay = s.day % DAYS_PER_MONTH;
   const pending = s.invoices.reduce((a, i) => a + i.amountNet + i.vatAmount, 0);
   const customers = Object.values(s.customers).sort((a, b) => b.jobsDone - a.jobsDone);
+  const clientTotal = new Set([...s.contracts.map((c) => c.offer.clientName), ...Object.keys(s.customers)]).size; // gleiche Quelle wie KundenView
   const goal = scenarioGoal(s);
   const rw = runway(s);
   const actions = useGameMemo(s, () => nextActions(s));
@@ -108,8 +109,8 @@ export default function DashboardView() {
 
 
 
-          <Card title={`🤝 Kunden: ${customers.length} im Stamm`} subtitle="Verträge, Angebote und Reklamationen findest du im Bereich Kunden." right={<Btn size="sm" tone="ghost" onClick={() => setTab('jobs')} data-testid="to-kunden">Zu Kunden</Btn>}>
-            <div className="text-xs text-slate-400">{customers.filter((c) => c.status === 'VIP_PARTNER').length} VIP · {customers.filter((c) => c.status === 'STAMMKUNDE').length} Stamm</div>
+          <Card title={`🤝 Kunden: ${clientTotal}`} subtitle="Verträge, Angebote und Reklamationen findest du im Bereich Kunden." right={<Btn size="sm" tone="ghost" onClick={() => setTab('jobs')} data-testid="to-kunden">Zu Kunden</Btn>}>
+            <div className="text-xs text-slate-400">{customers.filter((c) => c.status === 'NEUKUNDE').length} Neu · {customers.filter((c) => c.status === 'STAMMKUNDE').length} Stamm · {customers.filter((c) => c.status === 'VIP_PARTNER').length} VIP</div>
           </Card>
         </div> : <div className="lg:col-span-2"><details className="card p-3 text-sm"><summary className="cursor-pointer">Mehr Kennzahlen anzeigen</summary><div className="mt-2 grid grid-cols-2 gap-2"><Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} /><Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} /></div></details></div>}
 

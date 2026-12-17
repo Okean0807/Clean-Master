@@ -1,4 +1,5 @@
 import { useGameStore } from '../store/useGameStore';
+import { tr } from '../i18n';
 import { GOALS, goalProgress, goalDone } from '../engine/goals';
 import { Bar, Card } from './ui';
 
@@ -9,7 +10,7 @@ export default function GoalsCard() {
   if (!open.length) return null;
   const done = GOALS.length - open.length;
   return (
-    <Card title="🎯 Deine ersten Ziele" subtitle={`${done}/${GOALS.length} geschafft – jedes Ziel bringt eine Belohnung`} tone="sky">
+    <Card title={tr(`🎯 Deine ersten Ziele`)} subtitle={`${done}/${GOALS.length} geschafft – jedes Ziel bringt eine Belohnung`} tone="sky">
       <ul className="space-y-3">
         {open.map((g) => {
           const p = goalProgress(s, g);

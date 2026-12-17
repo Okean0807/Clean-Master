@@ -30,6 +30,7 @@ import { initialTax } from '../engine/tax';
 import { UPGRADES, soldKey, weekOf, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
 import { worksOnFire } from '../engine/betriebsrat';
 import { cloneData } from '../engine/clone';
+import { installUndo } from './undo';
 import { PROTOCOLS, CLOTH_REBUY, type ProtocolId } from '../engine/protocol';
 import { answerRenewal as answerRenewalEngine, type RenewalAction, type RenewalCounter } from '../engine/renewals';
 import { doWorksAction, type WorksActionId } from '../engine/betriebsrat';
@@ -798,7 +799,7 @@ export const useGameStore = create<GameStore>()(
     },
   ),
 );
-
+installUndo(useGameStore as unknown as Parameters<typeof installUndo>[0]); // v1.48: Rückgängig für Einstellung/Kauf
 
 /**
  * v1.30: Rechnet teure Ableitungen nur neu, wenn sich ein Feld des Spielstands tatsächlich ändert (Referenzvergleich je Feld),

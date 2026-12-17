@@ -1,5 +1,5 @@
 /**
- * v1.26 Saison & Wetter: Jahreszeit (360-Tage-Jahr, Spielstart im Herbst) beeinflusst Nachfrage-Last pro Leistungsart:
+ * v1.26 Saison & Wetter: Jahreszeit (360-Tage-Jahr, Spielstart 05.01. = Winter) beeinflusst Nachfrage-Last pro Leistungsart:
  * Laub/Schlamm am Eingang, Schnee- und Salzränder im Winter, Pollenfilm im Frühling, Hitze im Sommer.
  * Reine, deterministische Faktoren (kein Zufall) – `visitHours`/`runVisit` und der Visualizer teilen dieselbe Quelle.
  */
@@ -8,10 +8,13 @@ import type { GameData } from '../types/state';
 
 export type SeasonId = 'HERBST' | 'WINTER' | 'FRUEHLING' | 'SOMMER';
 export const YEAR_DAYS = 360;
-const ORDER: SeasonId[] = ['HERBST', 'WINTER', 'FRUEHLING', 'SOMMER'];
-export const seasonOf = (day: number): SeasonId => ORDER[Math.floor((Math.max(1, day) - 1) % YEAR_DAYS / (YEAR_DAYS / 4))];
+const ORDER: SeasonId[] = ['WINTER', 'FRUEHLING', 'SOMMER', 'HERBST'];
+/** v1.48: Spieltag 1 = 05.01. → Winter (meteorologisch: Dez–Feb); Versatz 35 Tage ab 1. Dezember. */
+const SEASON_OFFSET = 35;
+const pos = (day: number): number => (Math.max(1, day) - 1 + SEASON_OFFSET) % YEAR_DAYS;
+export const seasonOf = (day: number): SeasonId => ORDER[Math.floor(pos(day) / (YEAR_DAYS / 4))];
 /** Tage bis zum nächsten Saisonwechsel. */
-export const seasonDaysLeft = (day: number): number => { const len = YEAR_DAYS / 4; return len - ((Math.max(1, day) - 1) % len); };
+export const seasonDaysLeft = (day: number): number => { const len = YEAR_DAYS / 4; return len - (pos(day) % len); };
 export const SEASON_INFO: Record<SeasonId, { icon: string; label: string; driver: string; tip: string }> = {
   HERBST: { icon: '🍂', label: 'Herbst', driver: 'Laub & Schlamm', tip: 'Eingangsbereiche und Treppenhäuser sind schmutziger. Fußmatten und Zeit einplanen.' },
   WINTER: { icon: '❄️', label: 'Winter', driver: 'Schnee, Matsch & Streusalz', tip: 'Eingänge/Treppen brauchen mehr Zeit und Chemie (Salzränder), Glas ist träge. Winterdienst zieht an.' },

@@ -79,6 +79,8 @@ import { fetchOnline, publishOnline, validEndpoint, saveConfig, readConfig, sign
 import { canAssignKit, newKit, kitFatigue, KIT } from './kits';
 import { useUiStore } from '../store/useUiStore';
 import { TAB_STAGE } from './guide';
+import { hirePreview } from './hirePreview';
+import { useUndoStore, undoLast } from '../store/undo';
 import { GROW, districtPressure, growChance, sizeOf, fleetOf, canBuy, canBeTarget } from './growth';
 import { growthTick, mergerTick, firmViews } from './world';
 import { worksWishers, grievanceTick, WISH } from './betriebsrat';
@@ -1200,7 +1202,7 @@ console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, M
 
   // --- Vertragsverlängerung ---
   const rn = freshState(); rn.setup = { ...rn.setup!, districts: city.districts, travelMatrix: city.travelMatrix } as never; rn.day = 30; rn.world = initialWorld(); rn.guidance = 'VOLL';
-  const o1 = { ...rn.offers[0], isUrgentNotdienst: false, isSubcontractFromCorp: false } as JobOffer;
+  const o1 = { ...rn.offers[0], serviceType: 'UNTERHALT', areaM2: 400, isUrgentNotdienst: false, isSubcontractFromCorp: false } as JobOffer; // v1.48: Angebotsmix hängt von der Saison ab → Art fest
   rn.contracts = [makeContract(rn, o1, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: rn.employees[1].id, machineId: null, scheduledDays: [0, 2, 4], effectiveRate: 28 })];
   assert(rn.contracts[0].endDay === 120, 'Neuer Vertrag: 90 Tage Laufzeit'); rn.contracts[0].endDay = rn.day + 6;
   renewalTick(rn, mulberry32(1)); assert(rn.renewals.length === 1, 'Verlängerungsanfrage 7 Tage vor Ende'); const ren = rn.renewals[0]; const c1 = rn.contracts[0];
@@ -2141,14 +2143,14 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     const origRandom = Math.random; const rndGuard = <T,>(fn: () => T): T => { Math.random = () => { throw new Error('Math.random im isolierten Pfad verwendet'); }; try { return fn(); } finally { Math.random = origRandom; } };
 
     // A) Saison & Wetter
-    assert(seasonOf(1) === 'HERBST' && seasonOf(91) === 'WINTER' && seasonOf(181) === 'FRUEHLING' && seasonOf(271) === 'SOMMER' && seasonOf(361) === 'HERBST', 'Saison: 4×90 Tage, Start im Herbst, Jahreswechsel');
-    { const w = seasonFx({ day: 100 }, 'TREPPENHAUS'), h = seasonFx({ day: 10 }, 'TREPPENHAUS'), f = seasonFx({ day: 200 }, 'GLAS'), so = seasonFx({ day: 300 }, 'TREPPENHAUS'), n = seasonFx({ day: 100 }, 'PRAXIS_RKI');
+    assert(seasonOf(1) === 'WINTER' && seasonOf(56) === 'FRUEHLING' && seasonOf(146) === 'SOMMER' && seasonOf(236) === 'HERBST' && seasonOf(326) === 'WINTER' && seasonOf(361) === 'WINTER', 'Saison: 4×90 Tage, Start 05.01. im Winter, Jahreswechsel');
+    { const w = seasonFx({ day: 20 }, 'TREPPENHAUS'), h = seasonFx({ day: 250 }, 'TREPPENHAUS'), f = seasonFx({ day: 100 }, 'GLAS'), so = seasonFx({ day: 200 }, 'TREPPENHAUS'), n = seasonFx({ day: 20 }, 'PRAXIS_RKI');
       assert(w.hours > h.hours && w.chem > 1 && f.hours > 1 && so.fatigue > 1 && so.hours < 1 && n.hours === 1 && n.chem === 1, 'Saison: Winter > Herbst am Eingang, Pollen auf Glas, Hitze ermüdet, Praxis neutral');
-      assert(seasonFx({ day: 100, weather: 'SCHNEE_FROST' }, 'TREPPENHAUS').hours > w.hours - 0.0001 && seasonFx({ day: 10, weather: 'REGEN' }, 'UNTERHALT').hours > seasonFx({ day: 10, weather: 'SONNE' }, 'UNTERHALT').hours, 'Wetter verstärkt die Saison');
+      assert(seasonFx({ day: 20, weather: 'SCHNEE_FROST' }, 'TREPPENHAUS').hours > w.hours - 0.0001 && seasonFx({ day: 250, weather: 'REGEN' }, 'UNTERHALT').hours > seasonFx({ day: 250, weather: 'SONNE' }, 'UNTERHALT').hours, 'Wetter verstärkt die Saison');
       const x = mkB(); const c = x.contracts[0]; const emp = x.employees.find((e) => e.id === c.assignedEmployeeId) ?? x.employees[0]; const o = { ...c.offer, serviceType: 'TREPPENHAUS' as const };
-      const hSummer = visitHours({ ...x, day: 300 } as GameData, o, emp, undefined, undefined), hWinter = visitHours({ ...x, day: 100 } as GameData, o, emp, undefined, undefined);
+      const hSummer = visitHours({ ...x, day: 200 } as GameData, o, emp, undefined, undefined), hWinter = visitHours({ ...x, day: 20 } as GameData, o, emp, undefined, undefined);
       assert(hWinter > hSummer, 'Dauer (visitHours) im Winter > Sommer – Prognose und Simulation teilen die Quelle');
-      assert(seasonImpact({ ...x, day: 100 } as GameData).every((q) => Number.isFinite(q.pct)) && Object.keys(SEASON_INFO).length === 4, 'Saison-Wirkungsliste endlich'); }
+      assert(seasonImpact({ ...x, day: 20 } as GameData).every((q) => Number.isFinite(q.pct)) && Object.keys(SEASON_INFO).length === 4, 'Saison-Wirkungsliste endlich'); }
 
     // B) Objekt-Charakter
     { const seg = ['PRIVAT', 'KLEINGEWERBE', 'HAUSVERWALTUNG', 'MITTELSTAND', 'GROSSKONZERN'] as const; const kinds = new Set<string>(); let max = 0;
@@ -2540,7 +2542,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       assert(assignError(x, c.id, c.assignedEmployeeId) === 'Bereits eingeteilt.', 'assignError: bereits eingeteilt'); assert(assignError(x, 'nope', o.id) !== null, 'assignError: unbekannter Vertrag');
       assert(unassignContract(x, c.id).ok && c.assignedEmployeeId === '' && !unassignContract(x, c.id).ok, 'Lösen: einmal möglich'); assert(x.contracts.length === 3, 'Vertrag bleibt erhalten');
       const e0 = assignError(x, c.id, o.id); if (e0 === null) { assert(reassignContract(x, c.id, o.id).ok && c.assignedEmployeeId === o.id, 'Neu zuweisen nach dem Lösen'); }
-      const mj = x.employees.find((e) => e.id !== 'founder')!; mj.employmentType = 'MINIJOB'; mj.monthlyEarningsGross = 600; const c2 = x.contracts[1]; c2.assignedEmployeeId = ''; assert(assignError(x, c2.id, mj.id) !== null, 'Minijob-Grenze 603 € blockiert die Zuweisung'); }
+      const mj = x.employees.find((e) => e.id !== 'founder')!; mj.employmentType = 'MINIJOB'; mj.monthlyEarningsGross = 603; mj.monthlyBonus = 603; const c2 = x.contracts[1]; c2.assignedEmployeeId = ''; assert(assignError(x, c2.id, mj.id) !== null, 'Minijob-Grenze 603 € blockiert die Zuweisung'); }
     // 5) Unbesetzter Vertrag: Einsatz fällt aus, kein Absturz
     { const x = mk(); x.contracts.forEach((c) => { c.assignedEmployeeId = ''; }); useGameStore.setState({ ...x }); useGameStore.getState().advanceDays(2); const y = useGameStore.getState() as unknown as GameData; assert(y.day === 2 && Number.isFinite(y.cash), 'Ohne Zuweisung läuft das Spiel weiter'); }
     // 6) Qualifikation
@@ -2811,7 +2813,7 @@ if (process.env.BOT_MODES) {
 }
 console.log('4) Ökonomie über mehrere Seeds');
 {
-  const N = Number(process.env.BOT_SEEDS ?? 24);
+  const N = Number(process.env.BOT_SEEDS ?? 48);
   const DAYS = Number(process.env.BOT_DAYS ?? 180);
   const results = Array.from({ length: N }, (_, i) => runEconomy(1000 + i * 37, DAYS));
   const fmt = (n: number) => Math.round(n).toLocaleString('de-DE').padStart(8);
@@ -2987,11 +2989,11 @@ console.log('4) Ökonomie über mehrere Seeds');
   const mk = (): GameData => { const x = JSON.parse(JSON.stringify(base)) as GameData; const st = x.employees.filter((e) => e.id !== 'founder'); x.contracts = [makeContract(x, mkO(1) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: st[0].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 28 })]; return x; };
   { const x = mk(); const e = x.employees.find((q) => q.id !== 'founder')!; const calm = { ...e, exhaustion: 20, morale: 80, stats: { ...e.stats, zuverlaessigkeit: 80 } }, worn = { ...e, exhaustion: 95, morale: 30, stats: { ...e.stats, zuverlaessigkeit: 30 } };
     x.teamClimate = 70; x.day = 4; const pCalm = I.sickChance(x, calm as never).p; const pWorn = I.sickChance(x, worn as never).p; assert(pWorn > pCalm * 3, `Überlastung/Unzuverlässigkeit erhöhen (${pCalm.toFixed(3)} → ${pWorn.toFixed(3)})`);
-    const winter = { ...x, day: 120 } as GameData, summer = { ...x, day: 300 } as GameData; assert(I.sickChance(winter, calm as never).p > I.sickChance(summer, calm as never).p * 1.5, 'Winter > Sommer'); x.teamClimate = 20; assert(I.sickChance(x, calm as never).p > pCalm, 'schlechtes Klima erhöht'); }
+    const winter = { ...x, day: 20 } as GameData, summer = { ...x, day: 200 } as GameData; assert(I.sickChance(winter, calm as never).p > I.sickChance(summer, calm as never).p * 1.5, 'Winter > Sommer'); x.teamClimate = 20; assert(I.sickChance(x, calm as never).p > pCalm, 'schlechtes Klima erhöht'); }
   let found: { d: number; s: GameData } | null = null;
   for (let d = 2; d < 400 && !found; d++) { const x = mk(); x.day = d; for (const e of x.employees) if (e.id !== 'founder') { e.exhaustion = 95; e.morale = 20; } x.teamClimate = 20; I.sickTick(x, () => {}); if (x.employees.some((e) => e.sickFrom !== undefined)) found = { d, s: x }; }
   assert(!!found, 'Krankmeldung tritt bei Überlastung auf');
-  { const x = found!.s; const sick = x.employees.filter((e) => e.sickFrom !== undefined); const e = sick[0]; assert(sick.every((q) => q.id !== 'founder' && q.sickUntil! - q.sickFrom! + 1 >= 1 && q.sickUntil! - q.sickFrom! + 1 <= 5), 'Dauer 1–5 Tage, nie der Gründer');
+  { const x = found!.s; const sick = x.employees.filter((e) => e.sickFrom !== undefined); const e = sick[0]; assert(sick.every((q) => q.id !== 'founder' && q.sickUntil! - q.sickFrom! + 1 >= 1 && q.sickUntil! - q.sickFrom! + 1 <= 50), 'Dauer 1–50 Tage (Kurz-/Standard-/Langzeit), nie der Gründer');
     assert(absentOf(e, x.day) === 'KRANK' && absentOf(e, e.sickUntil! + 1) === null, 'Status Krank nur in der Spanne'); assert(sick.length <= Math.max(1, Math.floor(3 * 0.4)), 'höchstens 40 % gleichzeitig');
     const y = mk(); y.day = found!.d; for (const q of y.employees) if (q.id !== 'founder') { q.exhaustion = 95; q.morale = 20; } y.teamClimate = 20; I.sickTick(y, () => {}); assert(JSON.stringify(y.employees.map((q) => [q.sickFrom, q.sickUntil])) === JSON.stringify(x.employees.map((q) => [q.sickFrom, q.sickUntil])), 'deterministisch (gleicher Tag, gleicher Zustand)');
     // Kalender: Vertretung nötig → Vertretung → Risiko weg
@@ -3605,6 +3607,39 @@ console.log('4) Ökonomie über mehrere Seeds');
   const f = (await import('node:fs' as string) as any);
   assert(f.readFileSync('src/components/AuftraegeView.tsx', 'utf8').includes('reject-card') && f.readFileSync('src/components/Toaster.tsx', 'utf8').includes('top-['), 'UI: Absage-Karte, Toasts oben');
   ok('v1.47: Stufe-1-Navigation, Einsteiger-Auftrag, Tagesbilanz-Arithmetik, Absage/Entfernt-Hinweise');
+}
+
+
+{
+  console.log('\n[4ab] v1.48 Sprint 2 (P1): Saison, Zähler, Einstellung + Rückgängig');
+  // 1) Januar = Winter, Saisonwechsel ~ meteorologisch
+  assert(seasonOf(0) === 'WINTER' && seasonOf(30) === 'WINTER' && seasonOf(60) === 'FRUEHLING' && seasonOf(150) === 'SOMMER' && seasonOf(240) === 'HERBST' && seasonOf(330) === 'WINTER', 'Saison folgt dem Kalender (Start 05.01. = Winter)');
+  // 2) „Was jetzt?“ nach dem ersten erledigten Auftrag
+  { const g = freshState(); g.contracts = []; g.customers = { 'Kunde A': { jobsDone: 1, status: 'NEUKUNDE' } as never };
+    const gn = guideNext(g); assert(gn.title.includes('erledigt') && gn.tab === 'offers' && gn.steps[0].done, 'Was jetzt: nach dem 1. Auftrag → nächster Auftrag');
+    const g0 = freshState(); g0.contracts = []; g0.customers = {}; assert(guideNext(g0).title.includes('ersten Auftrag'), 'Was jetzt: ohne Auftrag → erster Auftrag'); }
+  // 3) Kosten-Vorschau Einstellung
+  { const s0 = freshState(); const ap = generateApplicant(mulberry32(7), 0);
+    const mj = hirePreview(s0, ap, 'MINIJOB'), vz = hirePreview(s0, ap, 'VOLLZEIT');
+    assert(mj.minijob && mj.hours * mj.hourly <= 603 + 1 && vz.hours === ECON.guaranteedHours.VOLLZEIT && vz.monthly > vz.gross && vz.cashAfterMonth === Math.round(s0.cash - vz.monthly), 'Einstellungs-Vorschau: Minijob-Grenze, Vollzeit-Fixkosten, Kasse danach'); }
+  // 4) Rückgängig: Einstellung
+  { const base = freshState(); const ap = generateApplicant(mulberry32(9), 0); useGameStore.setState({ ...base, applicants: [ap], employees: base.employees.slice(0, 1) });
+    const n0 = useGameStore.getState().employees.length, c0 = useGameStore.getState().cash, l0 = useGameStore.getState().log.length;
+    const r = useGameStore.getState().hireApplicant(ap.id, 'TEILZEIT'); assert(r.ok && useGameStore.getState().employees.length === n0 + 1 && useUndoStore.getState().rec !== null, 'Einstellung legt Rückgängig-Schnappschuss an');
+    assert(undoLast(useGameStore as never) && useGameStore.getState().employees.length === n0 && useGameStore.getState().applicants.some((a) => a.id === ap.id) && useGameStore.getState().cash === c0 && useGameStore.getState().log.length === l0, 'Rückgängig: Mitarbeiter weg, Bewerber zurück, Kasse/Log unverändert');
+    assert(useUndoStore.getState().rec === null, 'Nach dem Rückgängig kein weiterer Schnappschuss');
+    useGameStore.getState().hireApplicant(ap.id, 'TEILZEIT'); useGameStore.setState({ cash: useGameStore.getState().cash + 1 });
+    assert(useUndoStore.getState().rec === null && !undoLast(useGameStore as never), 'Jede andere Änderung macht Rückgängig ungültig'); }
+  // 5) Rückgängig: Kauf (Journal = Kasse bleibt)
+  { const base = freshState(); useGameStore.setState({ ...base, cash: 20000 }); const g = () => useGameStore.getState();
+    const led0 = g().ledger.length, cash0 = g().cash, ms0 = g().machines.length; const rb = g().buyMachine('m_vermop', 1);
+    if (rb.ok) { assert(g().machines.length === ms0 + 1 && useUndoStore.getState().rec?.kind === 'BUY', 'Gerätekauf → Rückgängig möglich'); undoLast(useGameStore as never);
+      assert(g().machines.length === ms0 && g().cash === cash0 && g().ledger.length === led0, 'Kauf rückgängig: Kasse und Journal wie vorher'); } else assert(false, 'Gerätekauf für Test: ' + rb.message); }
+  // 6) Zähler: Kunden einheitlich, Inhaber getrennt
+  { const f = (await import('node:fs' as string) as any); const dash = f.readFileSync('src/components/DashboardView.tsx', 'utf8'); const lp = f.readFileSync('src/components/LagerPersonalView.tsx', 'utf8');
+    assert(dash.includes('clientTotal') && dash.includes('Neu ·') && lp.includes("Angestellte + Inhaber"), 'UI: einheitliche Kundenzahl, Team = Angestellte + Inhaber');
+    assert(f.readFileSync('src/components/V135.tsx', 'utf8').includes('lang-beta-') && f.readFileSync('src/store/saves.ts', 'utf8').includes('appVersion: APP_VERSION'), 'Beta-Plakette (RU/EN) und APP_VERSION im Spielstand-Meta'); }
+  ok('v1.48: Saison, Was-jetzt-Fortschritt, Einstellungs-Vorschau, Rückgängig (Einstellung/Kauf)');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

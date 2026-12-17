@@ -99,6 +99,11 @@ export function guideNext(s: GameData): GuideNext {
     { id: 'start', label: 'Schicht starten', done: false },
   ];
   const urgent = nextActions(s).find((a) => a.tone === 'red' && a.id !== 'first' && a.id !== 'noemp');
+  const served = Object.values(s.customers).some((c) => c.jobsDone > 0); // v1.48: erster Auftrag erledigt (Einzelauftrag endet ohne Vertrag)
+  if (!hasC && served) {
+    const done = steps.map((x) => ({ ...x, done: x.id !== 'start' }));
+    return { steps: done, current: 'order', urgent, title: 'Erster Auftrag erledigt – hol dir den nächsten', text: 'Dein erster Einsatz ist abgerechnet. Nimm jetzt weitere Anfragen an, damit die Kasse wächst und dein Team ausgelastet bleibt.', cta: 'Zu den Anfragen', tab: 'offers' };
+  }
   const cur = steps.find((x) => !x.done)!.id;
   const base = { steps, current: cur, urgent };
   if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne „Aufträge“, nimm eine Anfrage in deiner Nähe, weise dich selbst zu und gib ein Angebot ab.', cta: 'Zu den Anfragen', tab: 'offers' };

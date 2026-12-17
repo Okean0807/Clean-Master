@@ -1,4 +1,5 @@
 import { useGameStore } from '../store/useGameStore';
+import { tr } from '../i18n';
 import { useUiStore } from '../store/useUiStore';
 import { startRisks, type StartRisk } from '../engine/startGuard';
 import { Btn } from './ui';
@@ -26,11 +27,11 @@ export default function StartGuardDialog() {
   if (!g) return null;
   const go = () => { useUiStore.setState({ ignored: { day: useGameStore.getState().day, ids: g.risks.map((r) => r.id) } }); setGuard(null); useGameStore.getState().advanceDays(g.n); };
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Warnung vor dem Start">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={tr(`Warnung vor dem Start`)}>
       <div className="max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-amber-700 bg-slate-900 p-4 shadow-xl">
-        <div className="text-lg font-semibold text-amber-300">✋ Moment – so besser nicht losfahren</div>
+        <div className="text-lg font-semibold text-amber-300">{tr(`✋ Moment – so besser nicht losfahren`)}</div>
         {g.risks.length === 0 ? (
-          <p className="rounded-lg bg-emerald-950/60 p-3 text-sm text-emerald-200">✅ Alles behoben – du kannst starten.</p>
+          <p className="rounded-lg bg-emerald-950/60 p-3 text-sm text-emerald-200">{tr(`✅ Alles behoben – du kannst starten.`)}</p>
         ) : (
           <ul className="space-y-2">
             {g.risks.map((r) => (
@@ -42,7 +43,7 @@ export default function StartGuardDialog() {
           </ul>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Btn tone="ghost" onClick={() => setGuard(null)}>Abbrechen</Btn>
+          <Btn tone="ghost" onClick={() => setGuard(null)}>{tr(`Abbrechen`)}</Btn>
           <Btn tone={g.risks.length ? 'danger' : 'primary'} onClick={go}>{g.risks.length ? 'Trotzdem starten' : '▶ Starten'}</Btn>
         </div>
       </div>

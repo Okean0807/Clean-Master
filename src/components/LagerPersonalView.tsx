@@ -7,6 +7,9 @@ import { NEGATIVE_TRAITS, TRAIT_LABEL } from '../engine/applicantGenerator';
 import { Bar, Badge, Btn, Card, Empty, PageHeader, Term, eur, pct } from './ui';
 import type { EmployeeStats, EmploymentType } from '../types/game';
 import { ECON } from '../engine/simulation';
+import { hirePreview } from '../engine/hirePreview';
+import { confirmThen } from './ConfirmModal';
+import type { GameData } from '../types/state';
 import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
 import { empSprite } from './Sprite';
@@ -67,7 +70,9 @@ export default function LagerPersonalView() {
                       <option value="TEILZEIT">Teilzeit – {ECON.guaranteedHours.TEILZEIT} h/Monat garantiert</option>
                       <option value="VOLLZEIT">Vollzeit – {ECON.guaranteedHours.VOLLZEIT} h/Monat garantiert</option>
                     </select>
-                    <Btn onClick={() => { const r = s.hireApplicant(a.id, types[a.id]); if (!r.ok) notify(r.message, r.ok); }}>Einstellen</Btn>
+                    <Btn data-testid={`hire-app-${a.id}`} onClick={() => { const ty = (types[a.id] ?? a.desiredType) as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT'; const hp = hirePreview(useGameStore.getState() as unknown as GameData, a, ty);
+                      confirmThen({ title: `${a.name} einstellen?`, lines: [`Anstellung: ${ty === 'MINIJOB' ? 'Minijob' : ty === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}.`, ...hp.lines], cost: hp.minijob ? `Bis ${Math.round(hp.monthly)} € Fixkosten/Monat nur bei Einsätzen (Minijob).` : `${eur(hp.monthly)} Fixkosten pro Monat (Lohn ${eur(hp.gross)} + Abgaben ${eur(hp.social)}).`, effects: [`Kasse heute ${eur(hp.cash)} → nach einem Monat Fixkosten ca. ${eur(hp.cashAfterMonth)}.`, 'Du kannst die Einstellung heute noch rückgängig machen, solange nichts anderes passiert ist.'], okLabel: 'Einstellen' },
+                        () => { const r = s.hireApplicant(a.id, ty); notify(r.message, r.ok); }); }}>Einstellen</Btn>
                     <Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn>
                   </div>
                   <div className="mt-1 text-[0.6875rem] text-slate-500">💶 ≈ {eur(a.desiredHourlyGross * ECON.guaranteedHours[t] * (t === 'MINIJOB' ? 0 : 1 + ECON.socialRate + ECON.leaveRate))} Fixkosten/Monat durch Garantiestunden</div>
@@ -78,7 +83,7 @@ export default function LagerPersonalView() {
           </div>
         </Card>
 
-        <Card title={`Team (${crew.length})`} subtitle="Gespräche, Gehalt, Kurse, Verträge und Kündigungen findest du im Mitarbeiter-Center.">
+        <Card title={`Team (${crew.filter((e) => e.employmentType !== 'INHABER').length} Angestellte + Inhaber)`} subtitle="Gespräche, Gehalt, Kurse, Verträge und Kündigungen findest du im Mitarbeiter-Center.">
           <ul className="space-y-1.5">
             {crew.map((e) => (
               <li key={e.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm" data-testid={`roster-${e.id}`}>

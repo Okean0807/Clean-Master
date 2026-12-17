@@ -140,6 +140,7 @@ export default function MitarbeiterView() {
           </div>
         )}
         {msg && <p className="mt-2 text-xs text-emerald-300" role="status">{msg}</p>}
+        {founder && <p className="mt-2 text-xs text-slate-400" data-testid="staff-owner-note">👤 Inhaber: {founder.name} – nicht in der Zählung der Angestellten ({ranked.length}).</p>}
         <div className="mt-3"><SearchBar value={q} onChange={setQ} placeholder="Mitarbeiter suchen (Name, Rolle, Vertrag)" testid="staff-search" count={list.length} total={ranked.length} /></div>
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter">
           {FILTERS.map((f) => <button key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} className={`rounded-full px-3 py-1 text-xs ring-1 ${filter === f.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{f.label}</button>)}

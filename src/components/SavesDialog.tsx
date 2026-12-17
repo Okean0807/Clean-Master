@@ -57,7 +57,7 @@ export default function SavesDialog() {
           <li key={String(id)} className="subcard p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b>{label}</b>
-              {slot ? <span className="text-[0.6875rem] text-slate-500">{fmtDate(slot.meta.savedAt)} · v{slot.meta.version}</span> : <Badge>leer</Badge>}
+              {slot ? <span className="text-[0.6875rem] text-slate-500">{fmtDate(slot.meta.savedAt)} · v{slot.meta.appVersion ?? slot.meta.version}</span> : <Badge>leer</Badge>}
             </div>
             {slot && <div className="mt-1.5 flex flex-wrap gap-1.5"><Badge tone="sky">🏢 {slot.meta.company}</Badge><Badge>📍 {slot.meta.city}</Badge><Badge>📅 Tag {slot.meta.day}</Badge><Badge tone={slot.meta.cash < 0 ? 'red' : 'green'}>💶 {eur(slot.meta.cash)}</Badge><Badge tone="amber">⭐ {slot.meta.reputation} %</Badge></div>}
             <div className="mt-2 flex flex-wrap gap-1.5">
