@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { notify } from '../store/notify';
 import { purchaseThen } from './PurchaseConfirm';
 import NumInput from './NumInput';
+const MACHINE_TYPE_NAME: Record<string, string> = Object.fromEntries(MACHINE_TYPES.map((x) => [x.id, x.name]));
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
 import { ARTICLES, ARTICLE_BY_ID, CAT_LABEL, SUPPLIERS, MARKET_VEHICLES, TIERS, TIER_INFO, quoteMarket, suppliersFor, tierTable, groupLabel, offerPct, seasonPct, outageLeft, marketUsed, hygieneEligible, hygieneMarkup, hygieneShare, rentPrice } from '../engine/market';
 import { marketOf } from '../engine/marketFx';
@@ -88,10 +89,12 @@ function ArticleRow({ a, sup }: { a: MarketArticle; sup: MSupplierId | 'ALL' }) 
 export default function GrossmarktView() {
   const t = useT(); const s = useGameStore(); const g = s as unknown as GameData; const guidance = useSettingsStore((x) => x.guidance);
   const [tab, setTab] = useState<Tab>('catalog'); const [basic, setBasic] = useState(guidance !== 'VOLL'); const [sup, setSup] = useState<MSupplierId | 'ALL'>('ALL'); const [cat, setCat] = useState<MarketCat>('CHEM'); const [tier, setTier] = useState<Tier | 'ALL'>('ALL'); const [q, setQ] = useState('');
+  const jump = useUiStore((u) => u.marketJump); const clearJump = useUiStore((u) => u.clearMarketJump); const [tag, setTag] = useState<string | null>(null); const [grp, setGrp] = useState<string | null>(null);
+  useEffect(() => { if (!jump) return; setBasic(false); setSup('ALL'); setTier('ALL'); setQ(jump.q && !jump.group ? jump.q : ''); setTag(jump.tag ?? null); setGrp(jump.group ?? null); setCat(jump.cat ?? 'CHEM'); setTab(jump.tab ?? 'catalog'); clearJump(); }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!s.bazaar) s.marketOpen(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const m = marketOf(g);
   const all = guidance === 'VOLL' || !basic;
-  const okA = (a: MarketArticle) => (all || ((a.tier === 'BUDGET' || a.tier === 'STANDARD') && !a.tags.some((x) => BASIC_TAGS.includes(x)))) && (tier === 'ALL' || a.tier === tier) && (sup === 'ALL' || suppliersFor(a).includes(sup)) && (!q.trim() || t(a.name).toLowerCase().includes(q.trim().toLowerCase()) || groupLabel(a).toLowerCase().includes(q.trim().toLowerCase()));
+  const okA = (a: MarketArticle) => (!tag || (a.tags as string[]).includes(tag)) && (!grp || a.group === grp) && (all || ((a.tier === 'BUDGET' || a.tier === 'STANDARD') && !a.tags.some((x) => BASIC_TAGS.includes(x)))) && (tier === 'ALL' || a.tier === tier) && (sup === 'ALL' || suppliersFor(a).includes(sup)) && (!q.trim() || t(a.name).toLowerCase().includes(q.trim().toLowerCase()) || groupLabel(a).toLowerCase().includes(q.trim().toLowerCase()));
   const list = ARTICLES.filter((a) => a.cat === cat && okA(a));
   const groups = [...new Set(list.map((a) => a.group))];
   const TABS: [Tab, string][] = [['catalog', `📚 ${t('Katalog')}`], ['deals', `🔥 ${t('Wochenangebote')}`], ['used', `♻️ ${t('Gebraucht & Miete')}`], ...(all ? [['fleet', `🚐 ${t('Fuhrpark')}`] as [Tab, string], ['hyg', `🧻 ${t('Hygiene-Service')}`] as [Tab, string]] : []), ['stock', `📦 ${t('Lager & Rechnungen')}`]];
@@ -103,6 +106,7 @@ export default function GrossmarktView() {
         <button type="button" data-testid="mk-basic" aria-pressed={!all} disabled={guidance === 'VOLL'} onClick={() => setBasic(!basic)} className="rounded-full bg-slate-800/60 px-3 py-1.5 text-xs ring-1 ring-inset ring-slate-700">{all ? `🧰 ${t('Alle Artikel / Großmarkt')}` : `⭐ ${t('Empfohlen / Basis')}`}</button>
         <span className="text-[0.6875rem] text-slate-400">{all ? t('Alle Stufen und Spezialartikel') : t('Nur Budget & Standard – tippe zum Umschalten auf alle Artikel')}</span>
       </div>
+      {(tag || grp) && <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs" data-testid="mk-jump-filter"><Badge tone="amber">{t('Filter')}: {tag ?? t(MACHINE_TYPE_NAME[grp ?? ''] ?? grp ?? '')}</Badge><Btn size="sm" tone="ghost" data-testid="mk-jump-clear" onClick={() => { setTag(null); setGrp(null); }}>✕ {t('Filter aufheben')}</Btn></div>}
       <div className="mb-3"><Chips id="mk-tab" value={tab} onChange={setTab} opts={TABS} /></div>
       {tab === 'catalog' && (
         <div className="space-y-3">

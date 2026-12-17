@@ -21,6 +21,8 @@ export const emptyMarket = (): MarketState => ({ tierOf: {}, stock: {}, week: -1
 export const marketOf = (s: Pick<GameData, 'bazaar'>): MarketState => s.bazaar ?? emptyMarket();
 /** Verbrauchsfaktor der Chemie je Preisstufe der Charge (Budget ×1,35 … Öko ×0,7); ohne Großmarkt-Einkauf 1. */
 export const tierUse = (s: { bazaar?: MarketState } | undefined, brandId: string): number => { const t = s?.bazaar?.tierOf[brandId]; return t ? TIER_INFO[t].use : 1; };
+/** v1.55: Zeit-/Beschwerdefaktor der Preisstufe (TIER_INFO) für die genutzte Marke; ohne Großmarkt-Einkauf 1. */
+export const tierFx = (s: { bazaar?: MarketState } | undefined, brandId: string): { hours: number; complaint: number } => { const t = s?.bazaar?.tierOf[brandId]; return t ? { hours: TIER_INFO[t].hours, complaint: TIER_INFO[t].complaint } : { hours: 1, complaint: 1 }; };
 /** Qualitätsbonus/-malus aus der Stufe der Chemie, die gerade im Lager liegt (Ø, −2 … +2). */
 export function marketQBonus(s: { bazaar?: MarketState; chemicals?: { brandId: string; litersRemaining: number }[] }): number {
   const m = s.bazaar; if (!m || !s.chemicals) return 0;

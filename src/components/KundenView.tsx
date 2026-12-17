@@ -1,3 +1,4 @@
+import ClientExtras from './ClientExtras';
 import QualityChecklist from './QualityChecklist';
 import { clientOutfit } from '../engine/avatar';
 import { Sprite, buildingSprite } from './Sprite';
@@ -82,6 +83,7 @@ export default function KundenView() {
                     <RescueCard c={c} />
                     <RenewalCard c={c} />
                     <PriceAdjustCard c={c} />
+            <ClientExtras c={c} />
                     {stage >= 3 && !c.subcontractedToPartner && <ProtocolPanel contractId={c.id} />}
                     {stage >= 3 && !c.subcontractedToPartner && <RoomOrderPanel contractId={c.id} />}
                   </Card>);

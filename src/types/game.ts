@@ -369,6 +369,8 @@ export interface JobOffer {
   starter?: true;
   /** v1.53: Saison-Nachfrage (Frühjahrsputz, Ferienzeit, Vorweihnachten). */
   seasonal?: true;
+  /** v1.55: Auftragsvorlage (`SERVICE_TPLS`), Richtsatz €/Std. statt Basisrate und Zusatzauftrag zu einem Vertrag (Upsell). */
+  tpl?: string; rateRef?: number; upsell?: string;
   title: string;
   clientName: string;
   segment: CustomerSegment;

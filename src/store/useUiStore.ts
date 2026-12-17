@@ -4,7 +4,7 @@ import { create } from 'zustand';
 export type PageId = 'dash' | 'cal' | 'events' | 'offers' | 'comms' | 'books' | 'admin' | 'clients' | 'jobs' | 'buy_chem' | 'buy_gear' | 'buy_tech' | 'buy_car' | 'buy_market' | 'st_chem' | 'st_gear' | 'st_tech' | 'st_fleet' | 'pack' | 'crew' | 'teams' | 'staff' | 'train' | 'plan' | 'menu';
 /** Alte Tab-Namen (Engine-Hinweise, alte Nachrichten in Spielständen) werden auf die neuen Seiten umgeleitet. */
 export type TabId = PageId | 'store' | 'gear' | 'fleet' | 'office' | 'firm' | 'market';
-export type AdminSub = 'firm' | 'hq' | 'partner' | 'market';
+export type AdminSub = 'firm' | 'spec' | 'hq' | 'partner' | 'market';
 import { resolveTab } from '../engine/guide';
 /** Reiner UI-Zustand (nicht persistiert): aktiver Tab, damit Hinweise zu einem Bereich springen können. */
 export type PlanSub = 'map' | 'week' | 'month' | 'pack';
@@ -14,7 +14,7 @@ export type LegalTab = 'impressum' | 'datenschutz' | 'hinweis';
 export interface StartGuardState { n: number; risks: import('../engine/startGuard').StartRisk[] }
 export interface Toast { id: number; text: string; tone: 'green' | 'amber' | 'red' | 'sky' }
 let toastId = 0;
-export const useUiStore = create<{ offerDetail: { kind: 'offer' | 'contract'; id: string } | null; openOffer: (id: string) => void; openContract: (id: string) => void; closeOffer: () => void; focusOffer: string | null; setFocusOffer: (id: string | null) => void; screen: Screen; setScreen: (s: Screen) => void; ignored: { day: number; ids: string[] }; guard: StartGuardState | null; setGuard: (g: StartGuardState | null) => void; toasts: Toast[]; flash: (text: string, tone?: Toast['tone']) => void; dismissToast: (id: number) => void; tab: PageId; setTab: (t: TabId) => void; adminSub: AdminSub; goAdmin: (s: AdminSub) => void; planSub: PlanSub; goPlan: (s: PlanSub) => void; dialog: DialogId; setDialog: (d: DialogId) => void; feedback: boolean; openFeedback: () => void; closeFeedback: () => void; legal: LegalTab | null; openLegal: (t: LegalTab) => void; closeLegal: () => void; buyHighlight: string | null; goBuy: (hint: 'tech' | 'chem' | 'gear' | 'car', id?: string) => void; clearHighlight: () => void }>((set, get) => ({
+export const useUiStore = create<{ offerDetail: { kind: 'offer' | 'contract'; id: string } | null; openOffer: (id: string) => void; openContract: (id: string) => void; closeOffer: () => void; focusOffer: string | null; setFocusOffer: (id: string | null) => void; screen: Screen; setScreen: (s: Screen) => void; ignored: { day: number; ids: string[] }; guard: StartGuardState | null; setGuard: (g: StartGuardState | null) => void; toasts: Toast[]; flash: (text: string, tone?: Toast['tone']) => void; dismissToast: (id: number) => void; tab: PageId; setTab: (t: TabId) => void; adminSub: AdminSub; goAdmin: (s: AdminSub) => void; planSub: PlanSub; goPlan: (s: PlanSub) => void; dialog: DialogId; setDialog: (d: DialogId) => void; feedback: boolean; openFeedback: () => void; closeFeedback: () => void; legal: LegalTab | null; openLegal: (t: LegalTab) => void; closeLegal: () => void; buyHighlight: string | null; /** v1.55: Sprung in den Großmarkt mit Filter */ marketJump: import('../engine/specializationReady').MarketGo | null; goMarket: (go: import('../engine/specializationReady').MarketGo) => void; clearMarketJump: () => void; goBuy: (hint: 'tech' | 'chem' | 'gear' | 'car', id?: string) => void; clearHighlight: () => void }>((set, get) => ({
   screen: 'title', setScreen: (screen) => { set({ screen, dialog: null }); if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo({ top: 0 }); },
   ignored: { day: -1, ids: [] }, guard: null, setGuard: (guard) => set({ guard }),
   toasts: [], dismissToast: (id) => set({ toasts: get().toasts.filter((x) => x.id !== id) }),
@@ -28,5 +28,7 @@ export const useUiStore = create<{ offerDetail: { kind: 'offer' | 'contract'; id
   legal: null, openLegal: (legal) => set({ legal, dialog: null, offerDetail: null, feedback: false }), closeLegal: () => set({ legal: null }),
   /** v1.41: „Im Einkauf besorgen“ – springt zur passenden Einkauf-Unterseite und hebt das Produkt hervor. */
   buyHighlight: null, clearHighlight: () => set({ buyHighlight: null }),
+  marketJump: null, clearMarketJump: () => set({ marketJump: null }),
+  goMarket: (go) => { set({ tab: 'buy_market', marketJump: go }); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); },
   goBuy: (hint, id) => { set({ tab: hint === 'tech' ? 'buy_tech' : hint === 'chem' ? 'buy_chem' : hint === 'car' ? 'buy_car' : 'buy_gear', buyHighlight: id ?? null }); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); },
 }));

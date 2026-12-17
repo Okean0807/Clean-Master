@@ -1,3 +1,7 @@
+import { askUpsell } from '../engine/specializationOffers';
+import { chooseSpec, dropSpec, specOf } from '../engine/specialization';
+import { tplBlock } from '../engine/specializationReady';
+import type { SpecId } from '../data/specializations';
 import { ensureMarket, buyMarket, buyUsed, rentMachine, rentLift, buyMarketVehicle, setHygiene, type BuyOpts } from '../engine/market';
 import type { MSupplierId } from '../data/suppliers';
 import type { Tier } from '../data/catalogChemie';
@@ -182,6 +186,7 @@ interface GameActions {
   marketLift: (optId: string, days: number) => ActionResult;
   marketVehicle: (vid: string, mode: 'NEW' | 'USED' | 'LEASE') => ActionResult;
   marketHygiene: (contractId: string, on: boolean) => ActionResult;
+  /** v1.55 */ specChoose: (id: SpecId) => ActionResult; specDrop: (id: SpecId) => ActionResult; askUpsell: (contractId: string) => ActionResult;
   topUpLoad: () => ActionResult;
   upgradeVehicle: (id: string, up: UpgradeId) => ActionResult;
   sellVehicle: (id: string) => ActionResult;
@@ -425,6 +430,7 @@ export const useGameStore = create<GameStore>()(
         const offer0 = s.offers.find((o) => o.id === b.offerId);
         if (!offer0) return fail('Angebot abgelaufen.');
         const offer = withOptions(offer0, b.options); // v1.8: Checkliste (Optionen) wirkt auf Stunden, Chemie, Preis, Lärmgrenze
+        const blk = tplBlock(s as unknown as GameData, offer); if (blk) return fail(blk); // v1.55: strenge Vorlagen brauchen Pflichtausstattung
         if (isPublicTender(offer)) return fail('Öffentliche Ausschreibung: bitte „Ausschreibung starten“ (3 Runden) nutzen.');
         const pkg = PRICING_PACKAGES[b.pricingPackage];
         const days = offer.frequencyPerWeek === 0 ? [] : defaultScheduleDays(offer.frequencyPerWeek);
@@ -465,7 +471,7 @@ export const useGameStore = create<GameStore>()(
           set({ offers: remaining, counters: [...(s.counters ?? []), counter], log: [{ day: s.day, type: 'INFO' as const, text: `🤝 ${offer.clientName} macht ein Gegenangebot (${counter.kind === 'PRICE' ? `−${counter.discountPct} % Preis` : counter.kind === 'DEEP_CLEAN' ? 'Gratis-Grundreinigung' : 'Gratis-Qualitätskontrolle'}).` }, ...s.log].slice(0, 120) });
           return ok(`🤝 ${offer.clientName} will nachverhandeln – antworte im Bereich „Gegenangebote“.`);
         }
-        set(signQuickBid(s, offer, assignment, { rate }));
+        set({ ...signQuickBid(s, offer, assignment, { rate }), ...(offer.upsell ? { spec: { ...specOf(s), upsellWon: specOf(s).upsellWon + 1 } } : {}) });
         return ok(`Zuschlag! ${offer.title}`);
       },
       resolveCounter: (id, choice) => {
@@ -481,6 +487,7 @@ export const useGameStore = create<GameStore>()(
         if (!offer0) return fail('Angebot abgelaufen.');
         const offer = withOptions(offer0, b.options);
         if (s.tender) return fail('Es läuft bereits eine Ausschreibung.');
+        const blk = tplBlock(s as unknown as GameData, offer); if (blk) return fail(blk); // v1.55
         if (b.partnerId && !hasSubContract(s, b.partnerId)) return fail('Noch kein Subunternehmer-Vertrag mit diesem Partner – bitte zuerst unter Büro → Verwaltung → Partner abschließen.');
         const days = offer.frequencyPerWeek === 0 ? [] : defaultScheduleDays(offer.frequencyPerWeek);
         const res = startTender(s, offer, { pricingPackage: b.pricingPackage, hourlyRateNet: b.hourlyRateNet, brandId: b.brandId, phGroup: b.phGroup ?? recommendedPh(offer.surface), employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, qualityBonus: !!b.qualityBonus, freeDeepClean: !!b.freeDeepClean, partnerId: b.partnerId , plan: b.plan}, Math.random);
@@ -659,6 +666,9 @@ export const useGameStore = create<GameStore>()(
       marketRent: (type, tier, days) => { const d = cloneData(get() as GameData); const r = rentMachine(d, type, tier, days); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       marketLift: (opt, days) => { const d = cloneData(get() as GameData); const r = rentLift(d, opt, days); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       marketVehicle: (vid, mode) => { const d = cloneData(get() as GameData); const r = buyMarketVehicle(d, vid, mode); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      askUpsell: (cid) => { const d = cloneData(get() as GameData); const r = askUpsell(d, cid); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      specChoose: (id) => { const d = cloneData(get() as GameData); const r = chooseSpec(d, id); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      specDrop: (id) => { const d = cloneData(get() as GameData); const r = dropSpec(d, id); set(d); return ok(r.message); },
       marketHygiene: (cid, on) => { const d = cloneData(get() as GameData); const r = setHygiene(d, cid, on); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       serviceVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');

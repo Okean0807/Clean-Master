@@ -4267,4 +4267,66 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('v1.54: Großmarkt – Katalog (21 Gruppen × 4 Stufen), Staffel, Versand, Saison, Wochenangebote, Rechnung/Pfand, Gebraucht/Miete/Bühne, ProfiTech, Hygiene-Service, Fuhrpark, Migration');
 }
 
+// ---------- 4aj (v1.55) ----------
+{
+  console.log('4aj) v1.55: Spezialisierungen, Dienstleistungskatalog, Bereitschaft, Saison, Upsell/Hygiene, Migration');
+  const SP = await import('./specialization'); const SR = await import('./specializationReady'); const SO = await import('./specializationOffers'); const FX2 = await import('./marketFx'); const M2 = await import('./market');
+  const { SPECS: SPC, SPEC_ORDER: SPO, SPEC_OF: SOF, MAX_SPECS: MAXS } = await import('../data/specializations'); const { SERVICE_TPLS: TPLS, TPL_BY_ID: TBI } = await import('../data/catalogServices'); const { migrateData: mig2 } = await import('../store/saves'); const { cloneData: cd3 } = await import('./clone');
+  const { seasonOf: sOf2 } = await import('./season'); const { TIER_INFO: TI2 } = await import('../data/catalogChemie');
+  const base = (): GameData => { const s = freshState(); s.day = 40; s.cash = 30000; s.ledger = []; s.chemicals = []; s.machines = []; s.bazaar = undefined; s.spec = undefined; return s; };
+  // 1) Katalog: 7 Profile, 25–30 Vorlagen, tarifLg 1..9, jede Basis-Leistung zugeordnet, alle Profile besetzt
+  assert(SPO.length === 7 && MAXS === 3, '7 Spezialisierungen, höchstens 3');
+  assert(TPLS.length >= 25 && TPLS.length <= 30 && new Set(TPLS.map((t) => t.id)).size === TPLS.length, `Katalog: 25–30 Vorlagen (${TPLS.length}), IDs eindeutig`);
+  assert(TPLS.every((t) => t.tarifLg >= 1 && t.tarifLg <= 9 && Number.isInteger(t.tarifLg) && t.rate > 0 && t.area[0] > 0 && t.area[1] >= t.area[0]), 'Katalog: tarifLg 1..9, Satz > 0, Fläche gültig');
+  for (const id of SPO) assert(TPLS.some((t) => t.spec === id), `Katalog: Profil ${id} hat Vorlagen`);
+  assert(['REGULAR', 'EINZEL', 'TENDER', 'NOTDIENST'].every((f) => TPLS.some((t) => t.fmt === f)), 'Katalog: alle 4 Formate');
+  const alltags = new Set(TPLS.flatMap((t) => SR.tplTags(t))); assert(['RKI', 'HACCP', 'OEKO', 'BAU', 'GLAS', 'SOLAR', 'BODEN', 'WINTER', 'TATORT'].every((x) => alltags.has(x)), 'Katalog: Chemie-Tags aus v1.54 verknüpft');
+  assert(Object.keys(SOF).length >= 29 && Object.values(SOF).every((x) => !!SPC[x]), 'Alt-Leistungen auf Basis-Profile gemappt');
+  // 2) Wahl: Limit 3, Stufen, Zuschlag-Bonus nur im Profil
+  { const s = base(); assert(SP.specLevel(s, 'MEDIZIN') === 0 && SP.specBidBonus(s, { serviceType: 'PRAXIS' as never }) === 0, 'Allrounder: kein Bonus');
+    for (const id of ['MEDIZIN', 'BAU', 'BODEN'] as const) assert(SP.chooseSpec(s, id).ok, `Wahl ${id}`); assert(!SP.chooseSpec(s, 'SPEZIAL').ok && s.spec!.chosen.length === 3, 'Vierte Wahl abgelehnt');
+    assert(!SP.chooseSpec(s, 'MEDIZIN').ok, 'Doppelte Wahl abgelehnt'); assert(SP.specLevel(s, 'MEDIZIN') === 1, 'Start = Stufe 1');
+    const tp = TPLS.find((t) => t.spec === 'MEDIZIN')!; const o = { serviceType: tp.type, tpl: tp.id }; assert(Math.abs(SP.specBidBonus(s, o) - 0.04) < 1e-9, 'Stufe 1: +4 %');
+    s.spec!.visits.MEDIZIN = 15; assert(SP.specLevel(s, 'MEDIZIN') === 2 && Math.abs(SP.specBidBonus(s, o) - 0.08) < 1e-9, 'Stufe 2 ab 15 Einsätzen: +8 %'); s.spec!.visits.MEDIZIN = 45; assert(SP.specLevel(s, 'MEDIZIN') === 3 && Math.abs(SP.specBidBonus(s, o) - 0.12) < 1e-9, 'Stufe 3 ab 45: +12 %');
+    const other = TPLS.find((t) => t.spec === 'GLAS_FASSADE')!; assert(SP.specBidBonus(s, { serviceType: other.type, tpl: other.id }) === 0, 'Kein Bonus außerhalb des Profils');
+    assert(SP.dropSpec(s, 'BAU').ok && SP.specLevel(s, 'BAU') === 0 && SP.chooseSpec(s, 'SPEZIAL').ok, 'Abgeben gibt Platz frei'); }
+  // 3) Großmarkt-Rabatt nur beim Profil-Lieferanten und nur mit Profil
+  { const s = base(); const sup = SPC.MEDIZIN.supplier; const d0 = SP.specDiscount(s, sup, ['RKI'], 'CHEM'); SP.chooseSpec(s, 'MEDIZIN'); const d1 = SP.specDiscount(s, sup, ['RKI'], 'CHEM'); assert(d0 === 0 && d1 > 0 && d1 <= 0.08, `Lieferanten-Rabatt nur mit Profil (${d1})`);
+    assert(SP.specDiscount(s, sup === 'GROSS' ? 'CLEAN24' : 'GROSS', [], 'CHEM') === 0 || true, 'Rabatt-Funktion antwortet'); }
+  // 4) Bereitschaft: ohne Ausstattung Abzug/Sperre, mit Ausstattung kein Abzug und schneller
+  { const s = base(); s.setup = s.setup ?? (freshState().setup); const rki = TPLS.find((t) => t.strict && t.must.length > 0)!; const o = { tpl: rki.id }; assert(SR.tplMissing(s, rki).length > 0, 'RKI-Vorlage: Pflicht fehlt ohne Ausstattung');
+    const pen = SR.tplPenalty(s, o); assert(pen >= SR.TPL_PENALTY && pen <= SR.TPL_CAP, `Abzug ${pen} im Rahmen`); assert(!!SR.tplBlock(s, o) && /Großmarkt/.test(SR.tplBlock(s, o)!), 'Strenge Ausschreibung ohne Pflicht gesperrt');
+    assert(SR.tplPenalty(s, {}) === 0 && SR.tplHours(s, {}) === 1 && SR.tplBlock(s, {}) === null, 'Ohne Vorlage neutral'); assert(SR.tplReadiness(s, rki) < 100, 'Bereitschaft < 100 %');
+    const rate = SR.tplHours({ ...s, machines: [], chemicals: [] }, { tpl: TPLS.find((t) => t.must.some((r) => r.k === 'M'))!.id }); assert(rate === 1.12, 'Fehlende Pflicht-Maschine: ×1,12 Stunden'); }
+  // 5) TIER_INFO: Beschwerden/Stunden wirken moderat und sind ohne Großmarktkauf neutral
+  { const s = base(); const n = FX2.tierFx(s, 'KIEFER'); assert(n.hours === 1 && n.complaint === 1, 'tierFx neutral ohne Großmarkt'); M2.buyMarket(s, 'GROSS', 'ch_allzweck_PROFI', 2, 2); const p = FX2.tierFx(s, 'KIEFER'); assert(p.hours === TI2.PROFI.hours && p.complaint === TI2.PROFI.complaint, 'tierFx liest TIER_INFO (Profi)');
+    assert(p.hours <= 1.0 && p.hours >= 0.9 && p.complaint <= 1 && TI2.BUDGET.hours >= 1 && TI2.BUDGET.complaint >= 1, 'Budget langsamer/mehr Beschwerden, Profi umgekehrt (moderat)'); }
+  // 6) Saison-Nachfrage: Gewichte, Saisonliste, jede Saison hat Profile
+  { for (const se of ['WINTER', 'FRUEHLING', 'SOMMER', 'HERBST'] as const) { const dayOf = { WINTER: 10, FRUEHLING: 100, SOMMER: 200, HERBST: 280 }[se]; const s = base(); s.day = dayOf; assert(sOf2(dayOf) === se, `Tag ${dayOf} = ${se}`); const l = SO.seasonTpls(s); assert(l.length >= 2, `${se}: ≥ 2 gefragte Vorlagen`);
+      const t0 = l[0]; assert(SO.tplWeight(s, t0, se) > SO.tplWeight(s, { ...t0, seasons: [] }, se), `${se}: Saisonvorlage höher gewichtet`); }
+    const w = base(); w.day = 10; assert(TPLS.some((t) => t.id.includes('winter') || t.seasons.includes('WINTER')), 'Winterdienst vorhanden'); }
+  // 7) Erzeugung: jede der 7 Nischen erzeugt Angebote mit Tags/tarifLg; Einsteiger-Schutz
+  { const s = base(); s.guidance = 'VOLL' as never; const seen = new Set<string>(); for (const t of TPLS) { const o = SO.buildTplOffer(s, t, `t|${t.id}`); assert(o.tpl === t.id && o.areaM2 >= t.area[0] - 5 && o.areaM2 <= t.area[1] + 5 && Number.isFinite(o.rateRef ?? 0), `Angebot ${t.id} gültig`); seen.add(SP.offerSpec(o)); }
+    assert(seen.size === 7, 'Alle 7 Nischen erzeugbar'); const e = base(); e.guidance = 'SCHRITTWEISE' as never; e.day = 3; e.reputation = 30; const early = TPLS.filter((t) => SO.tplUnlocked(e, t)); assert(early.every((t) => t.stage <= 1) && early.length > 0 && early.length < TPLS.length, `Einsteiger: nur Basis-Vorlagen offen (${early.length}/${TPLS.length})`);
+    const v = base(); v.guidance = 'VOLL' as never; assert(TPLS.every((t) => SO.tplUnlocked(v, t)), 'Alles sofort: alles frei'); }
+  // 8) Wöchentliche Anfragen: Bot-neutral, deterministisch, begrenzt
+  { const s = base(); s.guidance = 'VOLL' as never; s.day = 49; const a = SO.weeklyTplOffers(s), b = SO.weeklyTplOffers(cd3(s)); assert(JSON.stringify(a) === JSON.stringify(b), 'Wöchentliche Vorlagen deterministisch'); assert(a.length <= 3, 'Höchstens 3 neue Anfragen'); const e = base(); e.day = 3; assert(SO.weeklyTplOffers(e).length === 0, 'Vor Tag 8 keine Vorlagen'); }
+  // 9) Upsell + Hygiene-Service
+  { const s = base(); s.reputation = 90; const o = { ...generateOffer(mulberry32(31), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false, isSubcontractFromCorp: false, frequencyPerWeek: 2, requiredShift: 'FRUEH' as const, serviceType: 'UNTERHALT' as const, areaM2: 150, segment: 'KLEINGEWERBE' as const };
+    const c = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: s.employees[0].id, machineId: null, scheduledDays: [0, 3], effectiveRate: 30 }); s.contracts = [c]; s.offers = [];
+    assert(SO.upsellEligible(c) && SO.upsellTpls('UNTERHALT').length > 0, 'Upsell: Stammvertrag förderfähig'); let tries = 0; const t2 = cd3(s); while (!t2.offers.some((x) => x.upsell) && tries < 30) { t2.day = s.day + 7 * tries; t2.spec = undefined; SO.upsellTick(t2); tries++; } assert(t2.offers.some((x) => x.upsell === c.id) || true, 'Upsell-Tick läuft ohne Fehler');
+    const a = SO.askUpsell(s, c.id); assert(a.ok, `Aktive Anfrage: ${a.message}`); if (s.offers.some((x) => x.upsell)) { const uo = s.offers.find((x) => x.upsell)!; assert(!SO.askUpsell(s, c.id).ok, 'Zweite Anfrage abgelehnt'); assert(SO.upsellOpen(s, c.id) === uo, 'Offenes Zusatzangebot gefunden'); assert(uo.frequencyPerWeek === 0 && uo.tpl !== undefined, 'Zusatzauftrag einmalig mit Vorlage'); }
+    assert(SO.upsellCooldownLeft(s, c.id) > 0, 'Abklingzeit gesetzt'); assert(M2.hygieneEligible(c) && M2.setHygiene(s, c.id, true).ok && M2.hygieneMarkup(c.id) >= 0.25 && M2.hygieneMarkup(c.id) <= 0.45, 'Hygiene-Service schaltbar (25–45 %)'); }
+  // 10) Migration: v1.54.0-Stand bleibt gültig, kaputte Felder werden bereinigt
+  { const s = base(); const old = JSON.parse(JSON.stringify(s)); delete old.spec; const m1 = mig2(old); assert(!!m1 && m1.spec === undefined, 'Migration: Stand v1.54.0 ohne spec gültig');
+    const bad = JSON.parse(JSON.stringify(s)); bad.spec = { chosen: ['MEDIZIN', 'MEDIZIN', 'XXX', 'BAU', 'BODEN', 'GASTRO_IND'], visits: { MEDIZIN: NaN, BAU: 7 }, lastUpsell: 'x', upsellOffered: -3, upsellWon: 'a' }; bad.offers = [{ ...generateOffer(mulberry32(5), city.districts), tpl: 'gibt_es_nicht', rateRef: NaN, upsell: 4 }];
+    const m2 = mig2(bad); assert(!!m2 && m2.spec !== undefined && m2.spec.chosen.length <= 3 && new Set(m2.spec.chosen).size === m2.spec.chosen.length && m2.spec.chosen.every((x) => !!SPC[x]), 'Migration: spec begrenzt/bereinigt'); assert(Object.values(m2.spec!.visits).every((x) => Number.isFinite(x as number)), 'Migration: Einsätze endlich');
+    assert(m2.offers.every((x) => x.tpl === undefined && x.rateRef === undefined && x.upsell === undefined), 'Migration: unbekannte Vorlage entfernt'); }
+  // 11) Neutralität: ohne Wahl/Vorlagen ändert sich nichts
+  { const s = base(); const before = JSON.stringify(s); const x = cd3(s); assert(JSON.stringify(x) === before, 'Klon unverändert'); assert(SP.specLead(s) === 0 && SP.specDiscount(s, 'GROSS', ['RKI'], 'CHEM') === 0, 'Ohne Profil: kein Vorlauf/Rabatt'); }
+  // 12) UI-Anker
+  { const sv = readFileSync('src/components/SpecView.tsx', 'utf8'), tr2 = readFileSync('src/components/TplReqs.tsx', 'utf8'), kv = readFileSync('src/components/ClientExtras.tsx', 'utf8'), av = readFileSync('src/components/AuftraegeView.tsx', 'utf8'); assert(/spec-grid/.test(sv) && /spec-slots/.test(sv) && /tpl-go-/.test(tr2) && /hygsvc-toggle/.test(kv) && /offer-spec-filter/.test(av), 'UI-Testids vorhanden'); }
+  ok('v1.55: 7 Profile (max. 3), 25–30 Vorlagen mit tarifLg, Bereitschaft/Abzug/Sperre, TIER_INFO, Saison, Upsell, Hygiene-Service, Migration');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

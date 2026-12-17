@@ -204,8 +204,8 @@ const SEGMENT_PRICE: Record<CustomerSegment, number> = { PRIVAT: 1.1, KLEINGEWER
 /** Globaler Ökonomie-Hebel: Verrechnungssätze relativ zu den Basisraten in SERVICES (Balancing). */
 export const PRICE_LEVEL = 1.15;
 
-export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment'>, district: District | undefined): number {
-  return Math.round(SERVICES[offer.serviceType].baseRate * PRICE_LEVEL * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1) * 100) / 100;
+export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment' | 'rateRef'>, district: District | undefined): number {
+  return Math.round((offer.rateRef ?? SERVICES[offer.serviceType].baseRate) * PRICE_LEVEL * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1) * 100) / 100;
 }
 
 export const CLIENT_NAMES: Record<CustomerSegment, string[]> = {

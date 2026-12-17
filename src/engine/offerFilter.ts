@@ -2,6 +2,9 @@
 import type { JobOffer } from '../types/game';
 import { isNewService, type NewService, SERVICE_META, SERVICE_REQ } from '../data/services2';
 import { isPublicTender } from './tenderEngine';
+import { offerSpec } from './specialization';
+import { tplOf, tplTags } from './specializationReady';
+import type { SpecId } from '../data/specializations';
 
 export type OfferFilter = 'ALL' | 'REGULAR' | 'ONEOFF' | 'SPECIAL' | 'PUBLIC';
 export const OFFER_FILTERS: readonly (readonly [OfferFilter, string])[] = [['ALL', 'Alle'], ['REGULAR', 'Regelmäßig'], ['ONEOFF', 'Einzel / Notdienst'], ['SPECIAL', 'Spezial'], ['PUBLIC', 'Öffentlich']];
@@ -15,6 +18,11 @@ export function offerMatches(f: OfferFilter, o: JobOffer): boolean {
   const st = o.serviceType;
   return !!o.requiresRki || st === 'NOTDIENST_BIO' || (isNewService(st) && (SERVICE_META[st].group === 'SPECIAL' || SERVICE_REQ[st].must.length > 0));
 }
+/** v1.55: Filter nach Spezialisierung (Profil) bzw. Zusatzaufträgen und nach Anforderungs-Tag (RKI, Osmose, Hubbühne …). */
+export type SpecFilter = 'ALL' | SpecId | 'UPSELL';
+export const TAG_FILTERS = ['RKI', 'Osmose', 'Hubbühne', 'PSA', 'BAU', 'Hochdruck'] as const;
+export const specMatches = (f: SpecFilter, o: JobOffer): boolean => f === 'ALL' || (f === 'UPSELL' ? !!o.upsell : offerSpec(o) === f);
+export function tagMatches(tag: string, o: JobOffer): boolean { if (tag === 'ALL') return true; const t = tplOf(o); return !!t && tplTags(t).includes(tag); }
 export const offerCounts = (offers: JobOffer[]): Record<OfferFilter, number> => Object.fromEntries(OFFER_FILTERS.map(([k]) => [k, offers.filter((o) => offerMatches(k, o)).length])) as Record<OfferFilter, number>;
 
 // ---------- v1.52: Suche & Sortierung ----------

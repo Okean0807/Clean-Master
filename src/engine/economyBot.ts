@@ -141,7 +141,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
     if (s.contracts.length >= premiseMax) break;
     if (s.lastReport && s.lastReport.profit < -300 && s.cash < 6000 && s.contracts.length >= 6) break; // v1.28: kein weiteres Wachstum im Verlust bei dünner Kasse
     if (o.isUrgentNotdienst || o.requiresHeightCert || isPublicTender(o)) continue;
-    if (o.seasonal) continue; // v1.53: der Bot nutzt Saison-Anfragen nicht (Balance unberührt)
+    if (o.seasonal || o.tpl) continue; // v1.53: der Bot nutzt Saison-Anfragen nicht (Balance unberührt)
     if (mustMissing(s, o.serviceType).length) continue; // v1.41: ohne Pflichtausstattung kein Angebot (wie ein vorsichtiger Spieler)
     const days = o.frequencyPerWeek === 0 ? [] : defaultScheduleDays(o.frequencyPerWeek);
     const free = s.employees.filter((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))) && (!o.requiresRki || e.certificates.includes('RKI')));

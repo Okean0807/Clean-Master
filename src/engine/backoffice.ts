@@ -24,7 +24,7 @@ export function backofficeLines(s: GameData, role: BackRole): string[] {
 /** Täglich: Vertrieb bringt zusätzliche B2B-Anfragen, Buchhaltung warnt vor der Kleinunternehmer-Grenze. Rein hash-basiert (kein Spiel-RNG). */
 export function backofficeTick(s: GameData, log: (t: 'INFO' | 'WARNING' | 'SUCCESS' | 'DANGER', x: string) => void): void {
   if (s.boss || !s.setup) return;
-  if (has(s, 'VERTRIEB') && s.offers.length < 10 && iso(`${s.day}|lead`) < 0.17) {
+  if (has(s, 'VERTRIEB') && s.offers.filter((o) => !o.tpl).length < 10 && iso(`${s.day}|lead`) < 0.17) {
     let n = 0; const hr = () => iso(`${s.day}|leadr|${n++}`); const o = generateOffer(hr, s.setup.districts, { segments: ['HAUSVERWALTUNG', 'MITTELSTAND'] });
     if (!o.isUrgentNotdienst && !o.isSubcontractFromCorp) { s.offers.push({ ...o, id: `${o.id}v${s.day}` }); log('INFO', `🤝 Vertrieb: neue B2B-Anfrage von ${o.clientName}.`); }
   }

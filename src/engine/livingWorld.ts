@@ -246,7 +246,7 @@ export function insolvencyAftermath(s: GameData, r: Rng, firm: { id: string; nam
 export function livingWeekly(s: GameData, hooks: LivingHooks, log: Log) {
   ensureLiving(s);
   const r = stream(s, 'week'); const ws = s.cityWorkers!; const lfs = s.liveFirms!;
-  const demand = s.offers.length; const wIdx = wageIdx(s); const rIdx = s.macroEconomy?.rateIndex ?? 1; // v1.45: Löhne/Preise folgen der Jahresindexierung
+  const demand = s.offers.filter((o) => !o.tpl).length; const wIdx = wageIdx(s); const rIdx = s.macroEconomy?.rateIndex ?? 1; // v1.45: Löhne/Preise folgen der Jahresindexierung
   // 1) Arbeiter: Erfahrung, Alter, Ruhestand
   for (const w of ws) {
     if (w.retired) continue;
@@ -295,7 +295,7 @@ export function livingWeekly(s: GameData, hooks: LivingHooks, log: Log) {
       }
     }
     // Demping-Folgen: unzufriedene Kunden wandern zum Spieler-Markt
-    if (lf.quality < 40 && r() < (40 - lf.quality) / 70 && s.offers.length < 22 && s.day - (lf.lastLost ?? -99) >= 7) {
+    if (lf.quality < 40 && r() < (40 - lf.quality) / 70 && s.offers.filter((o) => !o.tpl).length < 22 && s.day - (lf.lastLost ?? -99) >= 7) {
       lf.lastLost = s.day; lf.lostClients = (lf.lostClients ?? 0) + 1;
       const made = hooks.releaseWork(s, r, f.name, 1, 0, 'UNHAPPY');
       if (made) addNews(s, r, 'CLIENTS_LOST', '📉', '{firm} verliert einen Kunden', 'Wegen Überlastung und schwacher Qualität ({q} %) kündigt ein Kunde – das Objekt steht als „Unzufrieden mit Voranbieter“ im Angebote-Tab.', { firm: f.name, q: Math.round(lf.quality) }, f.id, [{ label: 'Angebote', tab: 'offers' }]);

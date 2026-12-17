@@ -6,6 +6,7 @@ import { usePlanUi } from '../store/usePlanUi';
 import { useT, tr } from '../i18n';
 import Dialog from './Dialog';
 import ReqList from './ReqList';
+import TplReqs from './TplReqs';
 import OfferQuoteForm, { type BidResult } from './OfferQuoteForm';
 import { ReqIcons, RoomScene } from './Visuals';
 import { Badge, Btn, Field, StatusBadge, eur } from './ui';
@@ -96,6 +97,7 @@ function ContractBody({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="flex flex-wrap items-center gap-1.5 text-xs"><StatusBadge status={c.customerStatus} /><Badge>👷 {who ?? t('niemand zugewiesen')}</Badge><Badge>{c.scheduledDays.length ? c.scheduledDays.map((x) => WEEKDAY_NAMES[x]).join(' ') : t('einmalig')}</Badge><Badge>≈ {eur(c.estimatedHoursPerVisit * c.agreedHourlyRateNet)} / {t('Einsatz')}</Badge></div>
         {c.plan && <div className="rounded-lg bg-slate-900/70 p-2 text-xs" data-testid="cd-plan-info">⏱ {t('Kalkulation')}: {c.plan.persons} {t('Pers.')} · {t(SKILLS[c.plan.skill].label)}{c.plan.extra !== 'NONE' ? ` · ${t(EXTRAS[c.plan.extra].label)}` : ''}{c.plan.promisedHours ? ` · ${t('zugesagt')} ${c.plan.promisedHours.toFixed(1)} ${t('Std.')}` : ''}</div>}
         <ReqList serviceType={o.serviceType} />
+        <TplReqs offer={o} />
         <div className="flex flex-wrap gap-2">
           <Btn data-testid="cd-plan" onClick={() => { onClose(); setTab('cal'); open({ contractId: c.id }); }}>📅 {t('Im Kalender einplanen')}</Btn>
           <Btn tone="ghost" onClick={() => { onClose(); setTab('jobs'); }}>{t('Zu Kunden & Verträgen')}</Btn>

@@ -21,6 +21,10 @@ import { generateApplicant, MIN_HOURLY_WAGE } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
 import { unlockedServices, reqPenalty } from './serviceReq';
+import { tplPenalty, tplHours } from './specializationReady';
+import { specVisit } from './specialization';
+import { weeklyTplOffers, upsellTick } from './specializationOffers';
+import { tierFx } from './marketFx';
 import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
 import { ROUTE, legMinutes, planTour, dueContracts, groupTours, tourSaving } from './routing';
 import { optionChemFactor, optionHoursFactor, optionLoyalty } from './serviceOptions';
@@ -155,6 +159,7 @@ export function baseQuality(s: Pick<GameData, 'hq' | 'teamClimate' | 'gear' | 'e
   q += skillFx(s, emp, o).q; // v1.20: Erfahrung/Spezialisierung/Mentor
   q += dynQ(s, emp); // v1.26: Reibung/Synergie, Frust, Führungsstil
   q -= reqPenalty(s, o.serviceType); // v1.41: fehlende Pflichtausstattung (Spezialgerät/-chemie/-PSA)
+  q -= tplPenalty(s, o); // v1.55: Pflichtausstattung der Auftragsvorlage (Chemie-Tag/Technik/Inventar)
   if (o.requiresEco && !brand?.ecoCertified) q -= 22;
   if (o.requiresRki && !brand?.disinfectionRki) q -= 30;
   if (o.isUrgentNotdienst && !emp.certificates.includes('PSA_BIO')) q -= 10;
@@ -172,6 +177,7 @@ export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day'
   hours = Math.round(hours * crewTempo(s, emp.id) * 10) / 10; // v1.7: eingespielte Paare schneller, Konflikt-Paare langsamer
   hours = Math.round(hours * skillFx(s, emp, o).hours * 10) / 10; // v1.20: Erfahrung/Spezialisierung
   hours = Math.round(hours * seasonFx(s, o.serviceType).hours * 10) / 10; // v1.26: Saison/Wetter
+  hours = Math.round(hours * tplHours(s as Partial<GameData>, o) * tierFx(s as { bazaar?: GameData['bazaar'] }, brand?.id ?? '').hours * 10) / 10; // v1.55: Profil-Technik · Preisstufe der Chemie (TIER_INFO)
   if (o.protocol && o.protocol !== 'STANDARD') hours = protocolHours(hours, o, new Set(roomTemplates(o).map((x) => x.color)).size); // v1.9: Reinigungsprotokoll
   return hours;
 }
@@ -246,6 +252,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, tim
   const pkg = PRICING_PACKAGES[c.pricingPackage];
   const service = hasCert(emp, 'KUNDEN'); // v1.7: Kundenservice-Kurs
   c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3 + (service ? 1.5 : 0), 0, 100));
+  { const lv = specVisit(s, c, quality); if (lv) addLog(s, 'INFO', lv); } // v1.55: Profil-Fortschritt + Vertrauen in der Nische
   c.clientLoyalty = clamp(c.clientLoyalty + (quality >= 70 ? 2 + pkg.loyaltyBonus : quality < 45 ? -10 : 0), 0, 100);
   c.cleanVisitsStreak = quality >= 60 ? c.cleanVisitsStreak + 1 : 0;
   const repDelta = quality >= 85 ? 0.4 : quality >= 70 ? 0.15 : quality < 45 ? -0.8 : 0;
@@ -257,7 +264,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, tim
   const cm = challengeMods(s).complaint * earlyShield(s.day); // v1.26: Prüfwelle · v1.28: Anlaufschutz
   const timeoutComplaint = !!timeout && chance(r, Math.min(0.95, timeout.complaintRisk * cm));
   let mainComplaint = false;
-  if ((quality < 50 && chance(r, Math.min(0.95, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1) * complaintFactor(s, emp) * cm * Math.min(1.6, sf.complaint)))) || timeoutComplaint) { mainComplaint = true; createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined); }
+  if ((quality < 50 && chance(r, Math.min(0.95, (quality < 30 ? 0.6 : 0.3) * (service ? 0.6 : 1) * complaintFactor(s, emp) * cm * Math.min(1.6, sf.complaint) * tierFx(s, c.selectedBrand).complaint))) || timeoutComplaint) { mainComplaint = true; createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), timeoutComplaint && timeout ? `Zeitmangel: nicht gereinigt wurden ${timeout.rooms.join(', ')}` : undefined); }
   if (!mainComplaint && sf.sat > 0 && quality < 75 && siteRoll(c, s.day, s.shift) < 0.12 * sf.complaint * cm) createComplaint(s, c, quality, r, (t, x) => addLog(s, t, x), sf.notes[0]?.replace(/^\S+\s/, ''));
   if (rec.status !== 'NEUKUNDE' && s.zusatz.length < 6 && chance(r, rec.status === 'VIP_PARTNER' ? 0.25 : 0.1)) {
     const st = pick(r, ['TEPPICH_POLSTER', 'GLAS', 'SONDER_BODEN'] as const);
@@ -643,11 +650,15 @@ function nextWeek(s: GameData, r: Rng) {
   if (s.setup) for (const m of active) {
     for (let i = 0; i < m.extraOffersPerCycle; i++) s.offers.push(generateOffer(r, s.setup.districts, { segments: chance(r, m.privatReachBonus / (m.privatReachBonus + m.gewerbeReachBonus)) ? ['PRIVAT'] : ['KLEINGEWERBE', 'HAUSVERWALTUNG', 'MITTELSTAND'], unlocked: unlockedServices(s), day: s.day }));
   }
-  s.offers = s.offers.slice(-24);
+  { const tp = s.offers.filter((o) => o.tpl); s.offers = tp.length ? [...s.offers.filter((o) => !o.tpl).slice(-24), ...tp.slice(-8)] : s.offers.slice(-24); } // v1.55: Vorlagen-Anfragen verdrängen keine normalen Angebote
   { // v1.53: Saison-Nachfrage (Hash-gesteuert; Büro-Dämpfung im Sommer)
     const dm = seasonDemand(s.day);
     if (s.setup && dm.extra.length && iso(`sdem|${s.day}`) < dm.p) { const t = dm.extra[Math.floor(iso(`sdemt|${s.day}`) * dm.extra.length) % dm.extra.length]; const o = generateOffer(mulberry32(hashStr(`sdem|${s.day}`)), s.setup.districts, { force: t, day: s.day });/* eigener Zufallsstrom: Spiel-RNG bleibt unberührt */ s.offers.push({ ...o, seasonal: true }); addLog(s, 'INFO', `📈 Saison-Nachfrage: neue Anfrage „${o.title}“.`); }
     if (dm.officeDip && iso(`sdip|${s.day}`) < 0.15) { const i = s.offers.findIndex((o) => o.serviceType === 'UNTERHALT' && !o.starter); if (i >= 0) s.offers.splice(i, 1); }
+  }
+  { // v1.55: Profil-Anfragen (Auftragsvorlagen) + Zusatzaufträge bei Stammkunden – Hash-Strom, Spiel-RNG unberührt
+    for (const o of weeklyTplOffers(s)) { s.offers.push(o); addLog(s, 'INFO', `🆕 Neue Anfrage: ${o.title}`); }
+    const um = upsellTick(s); if (um) addLog(s, 'INFO', um);
   }
   // Bewerber
   const fresh = Array.from({ length: randInt(r, 2, 4) }, () => generateApplicant(r, s.day));

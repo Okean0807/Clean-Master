@@ -27,6 +27,7 @@ import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import { DEFAULT_PLAN, EXTRAS, SKILLS, SURFACE_LABEL, difficultyOf, heightRelevant } from '../engine/bidPlan';
 import { SHIFT_LABEL } from '../engine/simulation';
 import ReqList from './ReqList';
+import TplReqs from './TplReqs';
 import { Badge, Btn, Field, PackageBadge, eur, type Tone } from './ui';
 
 const SEG: Record<string, string> = { PRIVAT: 'Privat', KLEINGEWERBE: 'Kleingewerbe', HAUSVERWALTUNG: 'Hausverwaltung', MITTELSTAND: 'Mittelstand', GROSSKONZERN: 'Großkonzern' };
@@ -112,6 +113,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
         <Badge tone={diff.tone} title="Schwierigkeitsfaktor: Verschmutzung und Zustand des Objekts. Er verlängert Zeit und Chemiebedarf – und steckt damit im Preis.">⚙️ {t('Schwierigkeit')}: {t(diff.label)}</Badge>
       </div>
       <ReqList serviceType={offer.serviceType} />
+      <TplReqs offer={offer} compact={!open && !embedded} />
       {!embedded && <button className="mt-2 text-xs text-sky-400 underline-offset-2 hover:underline sm:hidden" onClick={() => setOpen((o) => !o)}>{open ? 'Angebot einklappen ▲' : 'Angebot konfigurieren ▼'}</button>}
       {!embedded && stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <button className="mt-2 ml-3 text-xs text-sky-400 underline-offset-2 hover:underline" data-testid={`offer-who-${offer.id}`} onClick={() => goStaff(`o:${offer.id}`)}>👥 {t('Wer passt dafür?')}</button>}
       {!done && <div className={`${open || embedded ? 'block' : 'hidden'} sm:block`} data-testid="quote-form">

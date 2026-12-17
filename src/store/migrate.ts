@@ -19,6 +19,8 @@ import { initialUnion } from '../engine/union';
 import { initialCrew } from '../engine/crew';
 import { ensureLiving } from '../engine/livingWorld';
 import { ensureSuppliers } from '../engine/livingSuppliers';
+import { normalizeSpec } from '../engine/specialization';
+import { TPL_BY_ID } from '../data/catalogServices';
 
 /** Ergänzt fehlende Felder (alte Spielstände) mit Standardwerten. */
 const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE']; // v1.29: SPITZE (v1.28) nicht mehr verwerfen
@@ -31,6 +33,11 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   if (typeof d.monthTravelWages !== 'number') d.monthTravelWages = 0;
   if (d.routeMode !== 'MANUAL' && d.routeMode !== 'OPT') d.routeMode = 'AUTO';
   if (typeof d.monthTourSaveMin !== 'number') d.monthTourSaveMin = 0; if (typeof d.monthTourSaveEur !== 'number') d.monthTourSaveEur = 0;
+  { // v1.55: Spezialisierungen/Vorlagen – alte Stände (v1.54) haben keine; ungültige Vorlagen-IDs werden entfernt
+    const sp = normalizeSpec((d as { spec?: unknown }).spec); if (sp) (d as { spec?: unknown }).spec = sp; else delete (d as { spec?: unknown }).spec;
+    for (const o of d.offers ?? []) if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; delete o.upsell; }
+    for (const c of d.contracts ?? []) { const o = c.offer; if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; } delete o.upsell; }
+  }
   if (d.bazaar) { // v1.54: Großmarkt normalisieren
     const b = d.bazaar as unknown as Record<string, unknown>; const num = (k: string) => { if (typeof b[k] !== 'number' || !Number.isFinite(b[k] as number)) b[k] = 0; };
     for (const k of ['tierOf', 'stock', 'spent', 'hygiene', 'maintFree']) if (!b[k] || typeof b[k] !== 'object') b[k] = {};

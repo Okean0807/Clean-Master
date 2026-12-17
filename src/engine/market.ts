@@ -13,6 +13,7 @@ import type { FleetVehicle, MachineItem } from '../types/game';
 import type { GameData, } from '../types/state';
 import { emptyMarket, marketOf, type MarketState } from './marketFx';
 import { iso } from './dynamics';
+import { specDiscount } from './specialization';
 import { seasonOf, coldWave } from './season';
 import { spendArea, areaCheck } from './spend';
 import { book, capexNote } from './ledger';
@@ -75,7 +76,8 @@ export function quoteMarket(s: GameData, supplierId: MSupplierId, articleId: str
   const outage = outageLeft(s.day, supplierId, articleId);
   const se = seasonPct(s, a); const off = offerPct(m, articleId);
   const units = n * pack.qty;
-  const unitEff = a.unitPrice * pack.mult * sup.priceMult * (1 + se.pct) * (1 - off);
+  const spd = specDiscount(s, supplierId, a.tags, a.cat); // v1.55: Profil-Lieferant der Spezialisierung
+  const unitEff = a.unitPrice * pack.mult * sup.priceMult * (1 + se.pct) * (1 - off) * (1 - spd);
   const list = r2(a.unitPrice * pack.mult * units);
   const stf = sup.staffel ? staffelPct(n) : 0;
   const dep = opts.returnCans && sup.deposit && m.canisters >= n && a.cat === 'CHEM' && a.unit === 'l' ? DEPOSIT_PCT : 0;
@@ -87,7 +89,7 @@ export function quoteMarket(s: GameData, supplierId: MSupplierId, articleId: str
   else if (a.cat === 'MACHINE') { const cap = machineSlots(s); const free = Math.max(0, cap - s.machines.length); storage = { need: units, free, cap, unit: 'Stellplätze', fits: units <= free }; }
   else { const cap = gearStorageCap(s); const used = marketUsed(s); const need = r2(slotsOf(a) * units); storage = { need, free: Math.max(0, r2(cap - used)), cap, unit: 'Slots', fits: need <= cap - used + 1e-9 }; }
   const g = a.cat === 'CHEM' ? CHEM_BY_GROUP[a.group] : undefined;
-  const per100 = g ? r2(a.unitPrice * pack.mult * sup.priceMult * (1 + se.pct) * (1 - off) * (1 - stf) * use100Of(g, a.tier)) : null;
+  const per100 = g ? r2(a.unitPrice * pack.mult * sup.priceMult * (1 + se.pct) * (1 - off) * (1 - spd) * (1 - stf) * use100Of(g, a.tier)) : null;
   const canCredit = !!sup.credit && starsOf(repPrivate(s)) >= CREDIT.minStars;
   return { ...empty, ok: true, units, unitEff: r2(unitEff), list, seasonPct: se.pct, seasonNote: se.note, offerPct: off, staffelPct: stf, depositPct: dep, shipFee: ship, total, saved, per100, use100: g ? use100Of(g, a.tier) : null, storage, canCredit, outage };
 }
