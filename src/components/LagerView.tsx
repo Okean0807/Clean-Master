@@ -1,3 +1,4 @@
+import { MaintRow, AssetCard } from './MaintPanel';
 import { tr } from '../i18n';
 import { Sprite, PH_GROUP_SPRITE, machineSprite } from './Sprite';
 import { useEffect, useState } from 'react';
@@ -91,6 +92,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
           </ul>
         </Card>)}
 
+        {show('tech-stock') && <AssetCard />}
         {show('tech-stock') && (
         <Card title={`⚙️ Eigene Geräte (${s.machines.length})`}>
           {s.machines.length === 0 && <Empty icon="🧽">Noch keine Geräte – Aufträge laufen von Hand.</Empty>}
@@ -99,7 +101,8 @@ export default function LagerView({ part }: { part: LagerPart }) {
               <div key={m.id} className="subcard p-2.5 text-sm">
                 <div className="flex items-center justify-between gap-2"><b className="flex items-center gap-1.5"><Sprite name={machineSprite(m.name)} size={34} />{m.name}</b>{m.brokenDown ? <Badge tone="red">defekt</Badge> : <Badge tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'}>{m.condition}%</Badge>}</div>
                 <div className="my-1.5"><Bar tip="Zustand des Geräts. Er sinkt bei jedem Einsatz; unter 30 % drohen Ausfälle und Schäden – dann warten oder ersetzen." label="Zustand" right={`${Math.round(m.condition)} %`} value={m.condition} tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'} /></div>
-                <div className="flex gap-2"><Btn size="sm" tone="ghost" onClick={() => say(s.repairMachine(m.id))}>🔧 Reparieren/Warten</Btn><Btn size="sm" tone="ghost" onClick={() => say(s.sellMachine(m.id))}>Verkaufen</Btn></div>
+                <MaintRow kind="M" item={m} />
+                <div className="mt-1.5 flex gap-2"><Btn size="sm" tone="ghost" onClick={() => say(s.sellMachine(m.id))}>Verkaufen</Btn></div>
                 <MachinePassportView machine={m} />
               </div>
             ))}

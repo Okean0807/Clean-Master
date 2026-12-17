@@ -22,9 +22,10 @@ import { noteChronicle } from './retro';
 import { resolvePeerEvent, PEER_KINDS } from './peers';
 import { spendArea, areaCheck } from './spend';
 import { resolveCareerAsk } from './careerAsk';
+import { resolveCrisis, CRISIS_BOT } from './crises';
 import { resolveIncident, INCIDENT_BOT } from './incidents';
 
-export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE' | 'BOSS' | 'LIFE' | 'INCIDENT' | 'CAREER';
+export type EventKind = 'COMPLAINT' | 'INSPECTION' | 'DIALOGUE' | 'EPISODE' | 'BOSS' | 'LIFE' | 'INCIDENT' | 'CAREER' | 'CRISIS';
 export type EpisodeId = 'CLIENT_WISH' | 'CHEM_DOUBT' | 'TEMPO';
 export type Authority = 'ZOLL_SCHWARZARBEIT' | 'ORDNUNGSAMT' | 'GESUNDHEITSAMT_RKI';
 export type DialogueTrigger = 'EKEL_ANGST' | 'UEBERLASTUNG' | 'TEAM_KONFLIKT' | 'FAMILIE_NOTFALL';
@@ -49,6 +50,7 @@ export interface PendingEvent {
   bossEvent?: 'TRANSFER' | 'AUDIT' | 'TRAINING' | 'NORM' | 'BRANCH' | 'BOARD' | 'POACH' | 'PEER_HELP' | 'PEER_ENVY';
   /** v1.26: Vertragsleben (Erweiterung, Preisverhandlung, Mahnung, Eilauftrag) */ lifeKind?: import('./clientLife').LifeKind; hours?: number; peerId?: string;
   /** v1.39: Zwischenfall (Krankmeldung, Schlüssel, Panne, Stau, Notdienst, Material) */ incident?: import('./incidents').IncidentKind; accKind?: string; accDays?: number; atMin?: number; subjectId?: string; offer?: import('../types/game').JobOffer;
+  /** v1.53: operative Krise */ crisis?: import('./crises').CrisisKind;
   /** v1.52: Karriere-Anfrage (Lohn, Teilzeit, Entlastung) */ careerAsk?: 'RAISE' | 'PROMOTE' | 'RELIEF';
   severity?: 'LEICHT' | 'WIEDERHOLT' | 'KRITISCH';
   /** Behörde: erwartetes Bußgeld bei Verstoß; Beschwerde: Wert der Nachbesserung. */
@@ -287,6 +289,8 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
     if (!clean && ev.authority === 'ZOLL_SCHWARZARBEIT') s.founder.stressLevel = clamp(s.founder.stressLevel + 6, 0, 100);
   } else if (ev.kind === 'INCIDENT') {
     resolveIncident(s, ev, optionId, expired, { cash, rep, sat, morale, parts }, r); // v1.39
+  } else if (ev.kind === 'CRISIS') {
+    resolveCrisis(s, ev, optionId, expired, { cash, rep, sat, morale, parts }); // v1.53
   } else if (ev.kind === 'CAREER') {
     resolveCareerAsk(s, ev, optionId, expired, { cash, parts }); // v1.52
   } else if (ev.kind === 'LIFE') {
@@ -343,6 +347,7 @@ export function expireEvents(s: GameData, r: Rng): void {
 export function autoPolicy(e: PendingEvent): string {
   if (e.kind === 'COMPLAINT') return e.severity === 'LEICHT' ? 'DISCOUNT' : 'REDO';
   if (e.kind === 'EPISODE') return e.options[0].id;
+  if (e.kind === 'CRISIS') return e.crisis ? CRISIS_BOT[e.crisis] : e.options[0].id; // v1.53
   if (e.kind === 'CAREER') return 'HAGGLE'; // v1.52: Bot verhandelt (Einmalprämie statt dauerhafter Kosten)
   if (e.kind === 'INCIDENT') return (e.incident && INCIDENT_BOT[e.incident]) || e.options[0].id; // v1.39/v1.40
   if (e.kind === 'LIFE') return e.lifeKind === 'URGENT' ? 'DECLINE' : e.lifeKind === 'GRUMBLE' ? 'FIX' : e.lifeKind === 'RATE' ? 'COUNTER' : 'ACCEPT';

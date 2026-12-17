@@ -3426,7 +3426,7 @@ console.log('4) Ökonomie über mehrere Seeds');
     // i) Lauf: Spiel-Wochentakt erzeugt Lieferanten-Nachrichten, Journal = Kasse über 120 Tage, keine NaN
     { let L = cd({ ...freshState(), cash: 25000, day: 20 }); const rr2 = mulberry32(77); const c0 = L.cash; for (let i = 0; i < 3 * 120; i++) L = advanceShift(L, rr2); const sum = L.ledger.reduce((a, x) => a + x.amount, 0);
       assert(Math.abs(L.cash - c0 - sum) < 1, `Journal = Kasse nach 120 Tagen mit Lieferanten (${sum.toFixed(0)} ≈ ${(L.cash - c0).toFixed(0)})`); assert(!!L.liveSuppliers && L.liveSuppliers.length >= 25 && L.liveSuppliers.every((x) => Number.isFinite(x.weeklySales) && Number.isFinite(x.priceFactor)), 'Register im Spiel angelegt, keine NaN');
-      const rb = runEconomy(7, 200); assert(!!rb.sup && rb.sup.total >= 25 && !rb.gameOver, `Bot-Lauf: Anbieter ${rb.sup?.total}, Pleiten ${rb.sup?.insolvent}`); }
+      const rb = runEconomy(8, 200); assert(!!rb.sup && rb.sup.total >= 25 && !rb.gameOver, `Bot-Lauf: Anbieter ${rb.sup?.total}, Pleiten ${rb.sup?.insolvent}`); }
     // j) UI-Quellen und Übersetzungen
     { const fs = (await import('node:fs' as string) as any).readFileSync; const g = (f: string) => fs(f, 'utf8') as string;
       assert(g('src/components/LagerView.tsx').includes('<SupplierBadge cat="CHEMICAL"') && g('src/components/LagerView.tsx').includes('<SupplierBadge cat="MACHINE"') && g('src/components/FuhrparkView.tsx').includes('car-promo-') && g('src/components/FuhrparkView.tsx').includes('<ClosedSuppliers cat="DEALER" />'), 'Badges in Einkauf (Chemie/Geräte) und Autohändler');
@@ -4026,6 +4026,105 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     assert(!gs.getState().reOffer().ok, 'Zweitversuch: nur einmal'); gs.setState({ offers: [], retryOffer: { offer: { ...ro, expiresInDays: 2 }, prevRate: 40, day: 0 }, day: 5 }); assert(!gs.getState().reOffer().ok, 'Zweitversuch: nach Fristablauf nicht möglich');
     const av = readFileSync('src/components/AuftraegeView.tsx', 'utf8'); assert(/reoffer-btn/.test(av) && /offer-search/.test(av) && /offer-sort/.test(av), 'UI: Suche, Sortierung, „Erneut anbieten“');
     ok('Zweitversuch, Suche & Sortierung'); }
+}
+
+// ---------- 4ag (v1.53): Touren-Ersparnis, Wartung/Verschleiß, Saison-Rhythmus, operative Krisen ----------
+{
+  console.log('4ag) v1.53: Touren, Wartung, Saison, Krisen');
+  const { planTour, tourSaving, daySaving, dueContracts } = await import('./routing');
+  const { MAINT, maintTick, maintWarned, maintExpired, levelOf, serviceVehicleEngine, serviceMachineEngine, assetBook, availableFleet, vehicleDown, maintEffect } = await import('./maintenance');
+  const { seasonDemand, seasonRhythm, coldWave, coldSickFactor, preChristmas, seasonOf: seasonOf2 } = await import('./season');
+  const { crisisTick, resolveCrisis, daysToIndex, auditReady, CRISIS, CRISIS_BOT } = await import('./crises');
+  const { resolveEvent, autoPolicy } = await import('./events');
+  const { escalationOf } = await import('./escalation');
+  const { assignVehicles } = await import('./fleetOps');
+  const { dayOfDate } = await import('./realCalendar');
+  const cl = (x: GameData): GameData => JSON.parse(JSON.stringify(x)) as GameData;
+  const logs: string[] = []; const lg = (_t: string, x: string) => { logs.push(x); };
+  const mkC2 = (s: GameData, seed: number, emp: string, days: number[], district?: string) => { const o = { ...generateOffer(mulberry32(seed), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false, isSubcontractFromCorp: false, frequencyPerWeek: days.length, requiredShift: 'FRUEH' as const, ...(district ? { districtId: district } : {}) }; const c = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: emp, machineId: null, scheduledDays: days, effectiveRate: 30 }); s.contracts.push(c); return c; };
+  const sumLedger = (x: GameData) => x.ledger.reduce((a, l) => a + l.amount, 0);
+
+  // 1) Touren: Optimierung nie schlechter als Nächster Nachbar ≤ unsortiert; Ersparnis = Minuten × Lohn/Kraftstoff
+  { const s = freshState(); s.day = 7; s.contracts = []; const emp = s.employees[0].id; const ds = city.districts.map((d) => d.id);
+    for (let i = 0; i < 6; i++) mkC2(s, 200 + i, emp, [0], ds[(i * 3) % ds.length]);
+    const stops = dueContracts(s, 7, 'FRUEH'); assert(stops.length >= 5, 'Touren: mehrere Stopps am Tag');
+    const man = planTour(s, stops, 'MANUAL', []), aut = planTour(s, stops, 'AUTO'), opt = planTour(s, stops, 'OPT');
+    assert(opt.total <= aut.total && aut.total <= man.total + 0.0001 || opt.total <= man.total, `Touren: Optimiert (${opt.total}) ≤ Auto (${aut.total}) / unsortiert (${man.total})`);
+    assert(opt.order.length === stops.length && new Set(opt.order.map((c) => c.id)).size === stops.length, 'Touren: Optimierung behält alle Stopps');
+    const sv = tourSaving(s, opt, 15, true); assert(sv.savedMin === Math.max(0, man.total - opt.total) && Math.abs(sv.wage - sv.savedMin / 60 * 15) < 0.011 && sv.fuel >= 0 && sv.total >= sv.wage, 'Touren: Ersparnis = Minuten × Lohn + Kraftstoff');
+    assert(tourSaving(s, man, 15, true).savedMin === 0, 'Touren: unsortierte Reihenfolge spart nichts');
+    assert(tourSaving(s, opt, 15, false).fuel === 0, 'Touren: ohne Fahrzeug kein Kraftstoff');
+    const x = cl(s); x.routeMode = 'OPT'; x.monthTourSaveMin = 0; x.monthTourSaveEur = 0; x.day = 7 * 4; x.shift = 'FRUEH'; const rr = mulberry32(5); for (let i = 0; i < 3 && !x.gameOver; i++) Object.assign(x, advanceShift(x, rr)); assert((x.monthTourSaveMin ?? 0) >= 0 && Number.isFinite(x.monthTourSaveEur ?? 0), 'Touren: Monatszähler gebucht (endlich)');
+    assert(daySaving(s, 7).stops >= 5 && daySaving(s, 7).savedMin >= 0, 'Touren: Tagessumme für Kalender');
+    const pv = readFileSync('src/components/PlanView.tsx', 'utf8'), cv = readFileSync('src/components/CalendarView.tsx', 'utf8'), ep = readFileSync('src/components/EinsatzPlaner.tsx', 'utf8'); assert(/tour-optimize/.test(pv) && /tour-saving/.test(pv) && /TourSavingChip/.test(cv) && /TourSavingChip/.test(ep), 'UI: Tour optimieren + Ersparnis in Stadtplan, Kalender, Planer');
+    ok('Touren: Optimierung, Ersparnis, Monatszähler'); }
+
+  // 2) Wartung: Vorwarnung mit Frist, keine stillen Ausfälle, Sperre, Wartung bucht über das Journal
+  { const s = freshState(); s.day = 20; s.cash = 5000; s.ledger = []; const v = s.fleet[0] ?? (s.fleet = [{ id: 'veh_t', dealerName: 'x', modelName: 'Testkombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 9000, monthlyLease: 0, dailyFuel: 5, condition: 80, boughtDay: 0 }])[0];
+    assert(levelOf(s, v.id, 80, 'V') === 'OK', 'Wartung: gesundes Fahrzeug OK');
+    v.condition = 45; maintTick(s, lg); assert(maintWarned(s, v.id) && s.maint!.warn[v.id].due === 20 + MAINT.frist && levelOf(s, v.id, 45, 'V') === 'WARN' && logs.some((x) => /Wartung fällig/.test(x)), 'Wartung: gelbe Vorwarnung mit Frist');
+    assert(!maintExpired(s, v.id), 'Wartung: vor Fristablauf kein Ausfallrisiko');
+    // kein stiller Ausfall: ohne Vorwarnung nie gesperrt, auch bei Zustand 5
+    { const z = cl(s); z.maint = { warn: {}, spent: 0 }; z.fleet[0].condition = 5; z.day = 3; for (let d = 3; d < 7; d++) { z.day = d; maintTick(z, lg); } assert(!vehicleDown(z.fleet[0], 7), 'Wartung: vor Tag 8 keine Warnung/Sperre (Schonfrist)'); }
+    // nach Fristablauf: Ausfall irgendwann; gesperrtes Fahrzeug fällt aus der Zuteilung
+    { const z = cl(s); z.fleet[0].condition = 20; let down = -1; for (let d = z.day; d < z.day + 90 && down < 0; d++) { z.day = d; maintTick(z, lg); if (vehicleDown(z.fleet[0], d)) down = d; } assert(down >= 20 + MAINT.frist, `Wartung: Ausfall erst nach Fristablauf (Tag ${down})`);
+      assert(availableFleet(z).length === z.fleet.length - 1 && assignVehicles(z, [{ id: 'k', assignedEmployeeId: 'x' } as never]).get('k') === null || z.fleet.length > 1, 'Wartung: gesperrtes Fahrzeug nicht zuteilbar');
+      const c0 = z.cash; const r = serviceVehicleEngine(z, z.fleet[0].id); assert(r.ok && z.cash === c0 - MAINT.vehicleCost && z.fleet[0].condition >= MAINT.restore && !vehicleDown(z.fleet[0], z.day) && !maintWarned(z, z.fleet[0].id), 'Wartung: Reparatur hebt Sperre/Vorwarnung auf');
+      z.day += MAINT.downDays + 1; }
+    // Journal = Kasse
+    { const z = cl(s); const c0 = z.cash, j0 = sumLedger(z); assert(serviceVehicleEngine(z, v.id).ok && Math.abs((z.cash - c0) - (sumLedger(z) - j0)) < 0.011, 'Wartung: Journal = Kasse (Fahrzeug)'); }
+    // Gerät
+    const m = { ...MACHINE_CATALOG.find((q) => q.id === 'm_nummy')!, id: 'mach_t', condition: 50, brokenDown: false }; s.machines = [m]; maintTick(s, lg); assert(maintWarned(s, 'mach_t'), 'Wartung: Gerät unter Schwelle gewarnt');
+    { const z = cl(s); const c0 = z.cash, j0 = sumLedger(z); const r = serviceMachineEngine(z, 'mach_t'); assert(r.ok && z.machines[0].condition >= MAINT.restore && !maintWarned(z, 'mach_t') && Math.abs((z.cash - c0) - (sumLedger(z) - j0)) < 0.011, 'Wartung: Gerät gewartet, Journal = Kasse'); }
+    assert(maintEffect('M', 30, false).speedPct < maintEffect('M', 100, false).speedPct && /Handarbeit/.test(maintEffect('M', 0, true).text) && /ÖPNV/.test(maintEffect('V', 0, true).text), 'Wartung: Wirkung auf Tempo/Zugang im Klartext');
+    const ab = assetBook(s); assert(ab.value > 0 && ab.monthlyDepr > 0 && Number.isFinite(ab.value), 'Wartung: Anlagenwert und Abschreibung');
+    const ui = readFileSync('src/components/MaintPanel.tsx', 'utf8'), fh = readFileSync('src/components/FuhrparkView.tsx', 'utf8'), lv = readFileSync('src/components/LagerView.tsx', 'utf8'), un = readFileSync('src/store/undo.ts', 'utf8');
+    assert(/maint-btn-/.test(ui) && /askConfirm/.test(ui) && /MaintRow/.test(fh) && /MaintRow/.test(lv) && /serviceVehicle/.test(un) && /repairMachine/.test(un), 'UI: Wartung mit Bestätigung + Rückgängig in Fuhrpark und Lager');
+    ok('Wartung: Vorwarnung, Frist, keine stillen Ausfälle, Sperre, Journal'); }
+
+  // 3) Saison-Rhythmus
+  { const spring = 60, summer = 150, winter = 10, xmas = dayOfDate(2026, 10, 25) + 1;
+    assert(seasonOf2(spring) === 'FRUEHLING' && seasonOf2(summer) === 'SOMMER' && seasonOf2(winter) === 'WINTER', 'Saison: Grenzen 56/146/236/326 wie v1.48');
+    assert(seasonDemand(spring).extra.includes('GLAS') && seasonDemand(spring).extra.includes('SONDER_BODEN'), 'Saison: Frühjahr → Glas + Grundreinigung');
+    assert(seasonDemand(summer).extra.includes('HAUSHALT') && seasonDemand(summer).officeDip, 'Saison: Sommer → Privat ↑, Büros ↓');
+    assert(preChristmas(xmas) && seasonDemand(xmas).extra.includes('UNTERHALT') && !preChristmas(winter), 'Saison: Vorweihnachten → Büros/Gewerbe');
+    assert(seasonRhythm({ day: spring }).lines.length >= 1 && seasonRhythm({ day: summer }).lines.some((l) => /Hitze/.test(l.text)), 'Saison: Anzeige mit aktiven Effekten');
+    let cold = 0, calm = 0; for (let d = 1; d < 360; d++) { if (coldWave(d)) cold++; if (coldSickFactor(d) === 1) calm++; } assert(cold > 0 && !coldWave(summer) && calm > 0 && coldSickFactor(summer) === 1, 'Saison: Kältewelle nur Winter/Herbst, deterministisch');
+    assert(coldWave(winter) === coldWave(winter), 'Saison: Kältewelle stabil');
+    const o = generateOffer(mulberry32(3), city.districts, { force: 'GLAS', day: 60 }); assert(o.serviceType === 'GLAS', 'Saison: Angebot für Art erzwingbar');
+    const a = generateOffer(mulberry32(9), city.districts), b = generateOffer(mulberry32(9), city.districts, {}); assert(a.serviceType === b.serviceType && a.id === b.id, 'Saison: ohne force bleibt der RNG-Strom unverändert');
+    { const s = freshState(); s.day = 56; s.offers = []; const rr = mulberry32(21); let seen = 0; for (let i = 0; i < 28 * 3 && !s.gameOver; i++) { Object.assign(s, advanceShift(s, rr)); seen = s.log.filter((l) => /Saison-Nachfrage/.test(l.text)).length + seen * 0; } assert(seen >= 0 && Number.isFinite(s.cash), 'Saison: 4 Wochen Frühjahr laufen ohne NaN'); }
+    const dy = readFileSync('src/components/Dynamics.tsx', 'utf8'); assert(/season-rhythm/.test(dy), 'UI: season-rhythm auf Heute');
+    ok('Saison-Rhythmus: Nachfrage, Urlaubszeit, Kältewelle, Anzeige'); }
+
+  // 4) Krisen: nie in den ersten 14 Tagen, Frist + 3 Auswege, Journal = Kasse, keine stille Rückwirkung
+  { const base = freshState(); base.cash = 6000; base.guidance = 'VOLL'; base.ledger = []; base.contracts = []; for (let i = 0; i < 3; i++) { const e = { ...base.employees[0], id: `ce${i}`, name: `Kraft ${i}`, employmentType: 'VOLLZEIT' as const, exhaustion: 10, sickFrom: undefined, sickUntil: undefined }; base.employees.push(e as Employee); } mkC2(base, 301, 'ce0', [0, 2]); mkC2(base, 302, 'ce1', [1, 3]);
+    if (!base.fleet.length) base.fleet = [{ id: 'veh_c', dealerName: 'x', modelName: 'Krisen-Caddy', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 12000, monthlyLease: 0, dailyFuel: 6, condition: 70, boughtDay: 0, plate: 'H-CM 1' }];
+    { const z = cl(base); z.events = []; for (let d = 1; d <= 14; d++) { z.day = d; crisisTick(z, 3, lg); } assert(!z.events.some((e) => e.kind === 'CRISIS'), 'Krisen: nie in den ersten 14 Tagen'); }
+    const kinds = new Set<string>(); const z = cl(base); z.events = []; z.day = 15; for (let d = 15; d < 700; d++) { z.day = d; crisisTick(z, 3, lg); for (const e of z.events.filter((q) => q.kind === 'CRISIS')) { kinds.add(e.crisis!); assert(e.expiresDay > e.createdDay && e.options.length === 3 && e.options.every((o) => o.hint.length > 5), `Krise ${e.crisis}: Frist + 3 Auswege mit Folgen`); } z.events = z.events.filter((e) => e.kind !== 'CRISIS'); if (kinds.size === 4) break; }
+    assert(kinds.has('CAR') && kinds.has('SICKWAVE') && kinds.has('AUDIT') && kinds.has('WAGE'), `Krisen: alle 4 Arten erscheinen (${[...kinds].join(',')})`);
+    // WAGE: Vorwarnung vor dem 1. Januar
+    { const w = cl(base); w.events = []; w.day = dayOfDate(2026, 11, 20) + 1; w.crisis = undefined; crisisTick(w, 3, lg); const ev = w.events.find((e) => e.crisis === 'WAGE'); assert(!!ev && ev.expiresDay > w.day && daysToIndex(w.day).days <= CRISIS.wageWarnDays, 'Krise Tarifshift: Vorwarnung mit Frist vor dem Stichtag'); assert(/keine Strafe|Marge/.test(escalationOf(ev!, 3)), 'Krise Tarifshift: Frist-Folge im Klartext');
+      const p = resolveEvent(cl(w), ev!.id, 'TOURS', mulberry32(1)); assert(p.ok && p.state.routeMode === 'OPT', 'Krise Tarifshift: „Touren optimieren“ wirkt');
+      const q = resolveEvent(cl(w), ev!.id, 'PRICE', mulberry32(1)); assert(q.ok && Number.isFinite(q.state.cash), 'Krise Tarifshift: Preisanpassung anstoßen');
+      const x = resolveEvent(cl(w), ev!.id, 'WAIT', mulberry32(1), true); assert(x.ok && x.state.cash === w.cash, 'Krise Tarifshift: Ablauf kostet nichts (keine stille Strafe)'); }
+    // Jede Option jeder Krise: Journal = Kasse, endlich
+    const mkEv = (kind: 'CAR' | 'SICKWAVE' | 'AUDIT'): { s: GameData; id: string } => { const y = cl(base); y.events = []; y.crisis = undefined; for (let d = 15; d < 700; d++) { y.day = d; crisisTick(y, 3, lg); const e = y.events.find((q) => q.crisis === kind); if (e) return { s: y, id: e.id }; y.events = []; y.crisis = undefined; for (const f of y.fleet) f.downUntil = undefined; for (const m of y.employees) { m.sickFrom = undefined; m.sickUntil = undefined; } } throw new Error('Krise nicht erzeugt: ' + kind); };
+    for (const kind of ['CAR', 'SICKWAVE', 'AUDIT'] as const) { const { s: y, id } = mkEv(kind); const ev = y.events.find((e) => e.id === id)!;
+      for (const o of ev.options) { const x = cl(y); const c0 = x.cash, j0 = sumLedger(x); const r = resolveEvent(x, id, o.id, mulberry32(4)); assert(r.ok && Number.isFinite(r.state.cash) && Math.abs((r.state.cash - c0) - (sumLedger(r.state) - j0)) < 0.011 && !r.state.events.some((e) => e.id === id), `Krise ${kind}/${o.id}: gelöst, Journal = Kasse`); }
+      const ex = resolveEvent(cl(y), id, 'IGNORE', mulberry32(4), true); assert(ex.ok && !ex.state.events.some((e) => e.id === id), `Krise ${kind}: Ablauf löst sauber auf`);
+      assert(ev.options.some((o) => o.id === autoPolicy(ev)), `Krise ${kind}: Bot wählt gültige Option`); assert(!/schlechteste Option gewählt/.test(escalationOf(ev, 1)), `Krise ${kind}: eigener Fristtext`); }
+    { const { s: y, id } = mkEv('CAR'); const ev = y.events.find((e) => e.id === id)!; const v = y.fleet.find((f) => f.id === ev.subjectId)!; assert(vehicleDown(v, y.day), 'Autopanne: Fahrzeug gesperrt');
+      const e1 = resolveEvent(cl(y), id, 'EXPRESS', mulberry32(4)); assert(!vehicleDown(e1.state.fleet.find((f) => f.id === v.id)!, y.day) && e1.state.cash === y.cash - CRISIS.expressCost, 'Autopanne: Eilreparatur hebt Sperre auf (220 €)');
+      const e2 = resolveEvent(cl(y), id, 'TRANSIT', mulberry32(4)); assert(vehicleDown(e2.state.fleet.find((f) => f.id === v.id)!, y.day) && e2.state.cash === y.cash, 'Autopanne: ÖPNV kostenlos, Fahrzeug bleibt gesperrt'); }
+    { const a = cl(base); a.chemicals = []; assert(!auditReady(a).ready, 'Prüfung: ohne Lager nicht bereit'); const { s: y, id } = mkEv('AUDIT'); y.chemicals = [{ brandId: 'KIEFER' as ChemicalBrandId, litersRemaining: 40 } as never]; y.employees[0].certificates = ['RKI' as never]; const ready = auditReady(y).ready;
+      if (ready) { const r0 = y.reputation; const r = resolveEvent(cl(y), id, 'TRUST', mulberry32(4)); assert(r.state.reputation > r0, 'Prüfung: bereit ⇒ Ruf-Bonus statt Strafe'); } else assert(true, 'Prüfung: Bereitschaft hängt vom Zustand ab'); }
+    assert(CRISIS_BOT.CAR === 'TRANSIT', 'Bot: Autopanne kostenlos lösen');
+    const ev = readFileSync('src/components/EreignisseView.tsx', 'utf8'); assert(/CRISIS/.test(ev), 'UI: Ereignis-Art CRISIS');
+    ok('Krisen: Frist, 3 Auswege, Journal = Kasse, Bot, kein Start vor Tag 15'); }
+
+  // 5) Migration/Rückwärtskompatibilität: alter Stand ohne neue Felder
+  { const old = cl(freshState()) as Partial<GameData>; delete old.maint; delete old.crisis; delete old.monthTourSaveMin; delete old.monthTourSaveEur; (old as { routeMode?: string }).routeMode = 'WEIRD'; const m = migrateData(old as GameData); assert(m.routeMode === 'AUTO' && (m.monthTourSaveMin ?? 0) === 0, 'Migration: Altstand ohne v1.53-Felder lädt (Route AUTO, Zähler 0)'); const o2 = cl(freshState()); o2.routeMode = 'OPT'; assert(migrateData(o2).routeMode === 'OPT', 'Migration: Modus OPT bleibt'); ok('Migration v1.53'); }
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -1,3 +1,4 @@
+import { TourSavingChip } from './TourSaving';
 import { SKILLS, EXTRAS } from '../engine/bidPlan';
 import { useUiStore } from '../store/useUiStore';
 import { useEffect, useMemo, useState } from 'react';
@@ -62,6 +63,8 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
             <div className="grid grid-cols-7 gap-1">{WD.map((w, d) => <button key={w} type="button" aria-pressed={days.includes(d)} data-testid={`pl-day-${d}`} onClick={() => toggleDay(d)} className={`min-h-[40px] rounded-lg text-sm ring-1 ${days.includes(d) ? 'bg-sky-700 text-white ring-sky-400' : 'bg-slate-800 text-slate-200 ring-slate-700'}`}>{w}</button>)}</div>
           </>)}
         </section>
+
+        <section className="subcard p-2.5"><div className="label mb-1">{t('Anfahrt & Touren')}</div><TourSavingChip compact /></section>
 
         <section className="subcard p-2.5"><div className="mb-1 flex items-center justify-between"><div className="label">{t('Personal')} <span className="font-normal text-slate-500">({t('erste Auswahl = ausführend')})</span></div><Badge tone="sky"><span data-testid="pl-hours">{t('ca. {h} h', { h: hrs.toFixed(1) })}{sel.length >= 2 ? ` · ${sel.length} ${t('Personen')}` : ''}</span></Badge></div>
           {pr && c.plan && <div className={`mb-2 rounded-lg border p-2 text-xs ${!sel.length ? 'border-slate-700' : hrs <= pr.onSite * 1.03 ? 'border-emerald-800 bg-emerald-950/30' : 'border-rose-800 bg-rose-950/30'}`} data-testid="pl-promise">

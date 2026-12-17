@@ -95,7 +95,8 @@ export function setCrewVehicleError(s: GameData, crewId: string, vehicleId: stri
  * Fahrzeug je Einsatz: Crew-Fahrzeug, sonst Reihum über freie (nicht gebundene) Fahrzeuge bzw. alle Fahrzeuge.
  * Ohne Crews entspricht das dem früheren Verhalten (Reihum).
  */
-export function assignVehicles(s: Pick<GameData, 'fleet' | 'crews' | 'employees'>, stops: ActiveContract[]): Map<string, FleetVehicle | null> {
+export function assignVehicles(s0: Pick<GameData, 'fleet' | 'crews' | 'employees'> & { day?: number }, stops: ActiveContract[]): Map<string, FleetVehicle | null> {
+  const s = { ...s0, fleet: s0.fleet.filter((v) => (v.downUntil ?? 0) <= (s0.day ?? 0)) }; // v1.53: gesperrte Fahrzeuge fallen aus
   const out = new Map<string, FleetVehicle | null>(); if (!s.fleet.length) { for (const c of stops) out.set(c.id, null); return out; }
   const crews = crewList(s); const bound = new Set(crews.filter((c) => c.vehicleId).map((c) => c.vehicleId));
   const free = s.fleet.filter((v) => !bound.has(v.id)); const pool = free.length ? free : s.fleet; let i = 0;

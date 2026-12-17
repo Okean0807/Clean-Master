@@ -1,4 +1,5 @@
 /** Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu messen. */
+import { maintWarned, serviceVehicleEngine, serviceMachineEngine } from './maintenance';
 import { rescueContract } from './retention';
 import { rateIdx, canAskPrice, requestPriceAdjust, answerPriceCounter } from './livingMarket';
 import { firmCount } from './livingWorld';
@@ -88,6 +89,9 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   for (const e of [...s.events]) Object.assign(s, resolveEvent(s, e.id, autoPolicy(e), r).state);
   // v1.39: Vertretung für heute/morgen (wie ein Spieler im Kalender): beste verfügbare Person ohne Regelverstoß
   for (const n of subNeeds(s, s.day, 2)) { const cand = candidatesFor(s, n.contract.id, n.day, [n.emp.id]).find((c) => !c.err && !c.absent); if (cand) setSubstitute(s, n.contract.id, n.day, cand.emp.id); }
+  // v1.53: Wartung bei Vorwarnung (wie ein vorsichtiger Spieler), sonst drohen Ausfälle
+  for (const v of s.fleet) if (maintWarned(s, v.id) && s.cash > 1500) serviceVehicleEngine(s, v.id);
+  for (const m of s.machines) if (maintWarned(s, m.id) && s.cash > 2500) serviceMachineEngine(s, m.id);
   // v1.45: nach der Indexierung am 1. Januar moderate Preisanpassung (+4 %) bei Bestandskunden, gegen die höhere Mindestlohn-Basis; Gegenvorschläge annehmen
   for (const c of s.contracts) { if (c.churn && c.churn.tries < 2 && s.cash > 1500) rescueContract(s, c.id, 'REDO'); }
   for (const c of s.contracts) { if (c.priceCounter) answerPriceCounter(s, c.id, true); else if (s.macroEconomy?.lastIndexDay !== undefined && s.day - s.macroEconomy.lastIndexDay <= 14 && canAskPrice(s, c).ok) requestPriceAdjust(s, c.id, 4); }
@@ -137,6 +141,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
     if (s.contracts.length >= premiseMax) break;
     if (s.lastReport && s.lastReport.profit < -300 && s.cash < 6000 && s.contracts.length >= 6) break; // v1.28: kein weiteres Wachstum im Verlust bei dünner Kasse
     if (o.isUrgentNotdienst || o.requiresHeightCert || isPublicTender(o)) continue;
+    if (o.seasonal) continue; // v1.53: der Bot nutzt Saison-Anfragen nicht (Balance unberührt)
     if (mustMissing(s, o.serviceType).length) continue; // v1.41: ohne Pflichtausstattung kein Angebot (wie ein vorsichtiger Spieler)
     const days = o.frequencyPerWeek === 0 ? [] : defaultScheduleDays(o.frequencyPerWeek);
     const free = s.employees.filter((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))) && (!o.requiresRki || e.certificates.includes('RKI')));

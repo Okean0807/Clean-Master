@@ -29,7 +29,10 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   if (!d.customers || typeof d.customers !== 'object') d.customers = {};
   if (!d.market || typeof d.market !== 'object') d.market = {};
   if (typeof d.monthTravelWages !== 'number') d.monthTravelWages = 0;
-  if (d.routeMode !== 'MANUAL') d.routeMode = 'AUTO';
+  if (d.routeMode !== 'MANUAL' && d.routeMode !== 'OPT') d.routeMode = 'AUTO';
+  if (typeof d.monthTourSaveMin !== 'number') d.monthTourSaveMin = 0; if (typeof d.monthTourSaveEur !== 'number') d.monthTourSaveEur = 0;
+  if (d.maint && (typeof d.maint !== 'object' || typeof d.maint.warn !== 'object')) d.maint = undefined;
+  for (const v of d.fleet) if (v.downUntil !== undefined && !Number.isFinite(v.downUntil)) v.downUntil = undefined;
   if (!Array.isArray(d.routeOrder)) d.routeOrder = [];
   if (d.packMode !== 'MANUAL') d.packMode = 'AUTO';
   if (!d.loadouts || typeof d.loadouts !== 'object') d.loadouts = {};

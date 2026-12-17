@@ -20,6 +20,8 @@ const WRAP: { name: string; kind: UndoRec['kind']; label: (r: Res) => string }[]
   { name: 'promoteStaff', kind: 'STAFF', label: (r) => r.message || 'Beförderung' },
   { name: 'setStaffRole', kind: 'STAFF', label: (r) => r.message || 'Position geändert' },
   { name: 'bookCourse', kind: 'BUY', label: (r) => r.message || 'Kurs gebucht' },
+  { name: 'serviceVehicle', kind: 'BUY', label: (r) => r.message || 'Wartung' },
+  { name: 'repairMachine', kind: 'BUY', label: (r) => r.message || 'Wartung' },
   { name: 'acquireVehicle', kind: 'BUY', label: (r) => r.message || 'Fahrzeug erworben' },
 ];
 

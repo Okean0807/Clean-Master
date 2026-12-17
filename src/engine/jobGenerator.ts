@@ -5,7 +5,7 @@ import { seasonOf } from './season';
 import { chance, pick, randInt, uid, type Rng } from './rng';
 
 /** `unlocked`: freigeschaltete neue Auftragsarten (v1.41); ohne Angabe nur die 12 klassischen (alter Zufallsstrom, Balancing unverändert). */
-export interface GenOpts { segments?: CustomerSegment[]; unlocked?: NewService[]; day?: number }
+export interface GenOpts { segments?: CustomerSegment[]; unlocked?: NewService[]; day?: number; force?: ServiceType }
 /** v1.47: Einsteiger-Auftrag für Tag 1 – kleine Privatwohnung, regelmäßig, weder Ausschreibung noch Konzern-Sub. */
 export function generateStarterOffer(r: Rng, districts: District[], kind: 'HAUSHALT' | 'WOHNUNGSEND' = 'HAUSHALT'): JobOffer {
   const def = SERVICES[kind]; const district = districts.find((d) => d.incomeClass !== 'BRENNPUNKT') ?? districts[0];
@@ -18,8 +18,8 @@ export function generateStarterOffer(r: Rng, districts: District[], kind: 'HAUSH
 }
 export function generateOffer(r: Rng, districts: District[], opts: GenOpts = {}): JobOffer {
   const types = (Object.keys(SERVICES) as ServiceType[]).filter((t) => !isNewService(t));
-  let serviceType: ServiceType = pick(r, types);
-  if (opts.unlocked?.length && r() < Math.min(0.45, 0.07 * opts.unlocked.length)) {
+  let serviceType: ServiceType = opts.force ?? pick(r, types); // v1.53: Saison-Nachfrage erzwingt die Art (ohne Opt unverändert)
+  if (!opts.force && opts.unlocked?.length && r() < Math.min(0.45, 0.07 * opts.unlocked.length)) {
     // Saisonale Leistungen kommen außerhalb ihrer Saison nur selten (Neuziehung)
     let cand = pick(r, opts.unlocked); const se = opts.day ? SERVICE_SEASONS[cand] : undefined;
     if (se && !se.includes(seasonOf(opts.day!)) && r() < 0.65) cand = pick(r, opts.unlocked.filter((x) => !SERVICE_SEASONS[x]).length ? opts.unlocked.filter((x) => !SERVICE_SEASONS[x]) : opts.unlocked);
@@ -27,7 +27,7 @@ export function generateOffer(r: Rng, districts: District[], opts: GenOpts = {})
   }
   let district = pick(r, districts);
   // Notdienst häufiger in Brennpunkten
-  if (r() < district.notdienstFrequency * 0.08) serviceType = 'NOTDIENST_BIO';
+  if (r() < district.notdienstFrequency * 0.08 && !opts.force) serviceType = 'NOTDIENST_BIO';
   const def = SERVICES[serviceType];
   if (isNewService(serviceType)) return generateNew(r, districts, serviceType, opts);
   const segPool = opts.segments?.filter((s) => def.segments.includes(s));

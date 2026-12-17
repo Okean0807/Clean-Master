@@ -5,6 +5,7 @@
  * der Kasse (Firma zahlt nichts, der Slot braucht trotzdem Ersatz). Kind krank: Kinderkrankengeld, keine Lohnfortzahlung.
  * Alle Zufälle per Hash (`iso`) – Spiel-RNG unberührt.
  */
+import { coldSickFactor } from './season';
 import { plannedId } from './rotationCore';
 import type { Employee } from '../types/game';
 import type { GameData } from '../types/state';
@@ -25,7 +26,7 @@ export interface SickParts { p: number; exh: number; rel: number; season: number
 export function sickChance(s: GameData, e: Employee): SickParts {
   const exh = 1 + Math.max(0, e.exhaustion - 50) / 25;
   const rel = e.stats.zuverlaessigkeit < 60 ? 1 + (60 - e.stats.zuverlaessigkeit) / 100 : 1;
-  const season = ({ HERBST: 1.3, WINTER: 1.7, FRUEHLING: 1, SOMMER: 0.8 } as const)[seasonOf(s.day)];
+  const season = ({ HERBST: 1.3, WINTER: 1.7, FRUEHLING: 1, SOMMER: 0.8 } as const)[seasonOf(s.day)] * coldSickFactor(s.day); // v1.53: Kältewelle
   const climate = s.teamClimate < 45 ? 1.3 : 1; const morale = e.morale < 40 ? 1.2 : 1;
   return { p: Math.min(SICK.sickCap, SICK.sickBase * exh * rel * season * climate * morale), exh, rel, season, climate, morale };
 }

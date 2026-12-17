@@ -7,7 +7,7 @@ import { SERVICES } from '../data/catalog';
 import { MINIJOB_LIMIT } from '../engine/tenderEngine';
 import { CityDiorama } from './CityDiorama';
 import { CityMapL1, DistrictDetail } from './CityMap';
-import { conflicts, districtLayout, tourCompare, weekGrid } from '../engine/routing';
+import { ROUTE, conflicts, districtLayout, tourCompare, tourSaving, weekGrid } from '../engine/routing';
 import type { ActiveContract, ShiftType } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
 import { RoomScene } from './Visuals';
@@ -41,7 +41,9 @@ function MapPanel() {
   // Kartenlayout: Stadtteile weiter auseinander (Kacheln überlappen nicht)
   const layout = useMemo(() => baseLayout.map((l) => l.isHq ? l : ({ ...l, x: Math.max(13, Math.min(87, 50 + (l.x - 50) * 1.3)), y: Math.max(11, Math.min(89, 50 + (l.y - 50) * 1.28)) })), [baseLayout]);
   const cmp = useGameMemo(s, () => tourCompare(s, wd, shift), [wd, shift]);
-  const tour = s.routeMode === 'MANUAL' ? cmp.manual : cmp.auto;
+  const tour = s.routeMode === 'MANUAL' ? cmp.manual : s.routeMode === 'OPT' ? cmp.opt : cmp.auto;
+  const wagePerH = (() => { const ws = tour.order.map((c) => s.employees.find((e) => e.id === c.assignedEmployeeId)).filter((e): e is NonNullable<typeof e> => !!e && e.employmentType !== 'INHABER'); return ws.length ? ws.reduce((a, e) => a + e.hourlyGross, 0) / ws.length : 0; })();
+  const sav = tourSaving(s, tour, wagePerH, s.fleet.length > 0); const potential = tourSaving(s, cmp.opt, wagePerH, s.fleet.length > 0);
   const pos = (id: string) => layout.find((l) => l.id === id) ?? { x: 50, y: 50 };
   const offersIn = (id: string) => s.offers.filter((o) => o.districtId === id).length;
   const byDistrict = (id: string) => s.contracts.filter((c) => c.offer.districtId === id);
@@ -49,12 +51,12 @@ function MapPanel() {
   const selD = sel ? layout.find((l) => l.id === sel) : null;
   const path = [pos(s.hq?.hqDistrictId ?? ''), ...tour.order.map((c) => pos(c.offer.districtId)), pos(s.hq?.hqDistrictId ?? '')];
   const manual = s.routeMode === 'MANUAL';
-  const diff = cmp.manual.total - cmp.auto.total;
-  const fuelOf = (min: number) => (s.fleet.length ? min * 0.09 : 0);
+  const diff = tour.total - sav.baseMin; // < 0: Tour kürzer als unsortiert (grün)
+  const fuelOf = (min: number) => (s.fleet.length ? min * ROUTE.fuelPerMin : 0);
 
   return (
     <div className="space-y-3">
-      <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die gewählte Tour des Tages. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour des gewählten Tages." right={<div className="flex gap-1.5">{(['AUTO', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? '⚙️ Automatisch' : '✋ Manuell'}</button>)}</div>}>
+      <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die gewählte Tour des Tages. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour des gewählten Tages." right={<div className="flex gap-1.5">{(['AUTO', 'OPT', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-3 text-xs font-medium ring-1 ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? tr('⚙️ Automatisch') : m === 'OPT' ? tr('✨ Optimiert') : tr('✋ Manuell')}</button>)}</div>}>
         <div className="mb-2 flex flex-wrap gap-1.5">
           {WD.map((d, i) => <button key={d} aria-pressed={wd === i} onClick={() => setWd(i)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${wd === i ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'} ${i === s.day % 7 ? 'font-bold underline' : ''}`}>{d}</button>)}
           <span className="mx-1 w-px bg-slate-800" />
@@ -70,14 +72,23 @@ function MapPanel() {
         <div className="mt-2 flex flex-wrap gap-1.5 text-[0.6875rem]"><Badge tone="green">● läuft</Badge><Badge tone="amber">● unzufrieden</Badge><Badge tone="red">● Notdienst</Badge><Badge tone="violet">● Partner</Badge><Badge>● ohne Personal</Badge><Badge tone="sky">- - Tour</Badge><Badge tone="amber">▮ offene Anfragen</Badge></div>
       </Card>
 
-      <Card title={`🚐 Tour ${WD[wd]} · ${TOUR_NO[shift]}`} tone={manual ? 'amber' : 'sky'} subtitle={manual ? 'Manuell: du bestimmst die Reihenfolge – gute Ketten in einem Stadtteil sparen Fahrzeit.' : 'Automatisch: nächster Nachbar vom Firmensitz aus.'}>
+      <Card title={`🚐 Tour ${WD[wd]} · ${TOUR_NO[shift]}`} tone={manual ? 'amber' : 'sky'} subtitle={manual ? tr('Manuell: du bestimmst die Reihenfolge – gute Ketten in einem Stadtteil sparen Fahrzeit.') : s.routeMode === 'OPT' ? tr('Optimiert: kürzeste Kette über die Stadtteile (nächster Nachbar + Verbesserung).') : tr('Automatisch: nächster Nachbar vom Firmensitz aus.')}>
         {tour.order.length === 0 ? <Empty icon="🛋">In dieser Tour ist kein Einsatz geplant.</Empty> : (
           <>
             <div className="mb-2 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="subcard p-2"><div className="label">Fahrzeit</div><b className="text-base">{tour.total} min</b></div>
               <div className="subcard p-2"><div className="label">Kraftstoff</div><b className="text-base">{s.fleet.length ? `≈ ${fuelOf(tour.total).toFixed(1)} €` : 'zu Fuß/ÖPNV'}</b></div>
-              <div className="subcard p-2"><div className="label">Auto vs. Manuell</div><b className={`text-base ${diff > 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{diff > 0 ? '+' : ''}{diff} min</b></div>
+              <div className="subcard p-2"><div className="label">Auto vs. Manuell</div><b className={`text-base ${diff > 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{diff > 0 ? '+' : diff < 0 ? '−' : ''}{Math.abs(diff)} min</b></div>
             </div>
+            {tour.order.length >= 2 && (
+              <div data-testid="tour-saving" className={`mb-2 rounded-lg p-2 text-xs ${sav.savedMin > 0 ? 'bg-emerald-500/10 text-emerald-200' : 'bg-slate-800 text-slate-300'}`}>
+                {sav.savedMin > 0
+                  ? <>💰 {tr('Gespart gegenüber unsortierter Reihenfolge:')} <b>{sav.savedMin} min</b> · {tr('Fahrtlohn')} <b>{eur(sav.wage)}</b> · {tr('Kraftstoff')} <b>{eur(sav.fuel)}</b> ({tr('zusammen')} <b>{eur(sav.total)}</b>)</>
+                  : <>{tr('Aktuelle Reihenfolge spart nichts gegenüber der unsortierten Liste.')}{potential.savedMin > 0 && <> {tr('Mit „Tour optimieren“ möglich:')} <b>{potential.savedMin} min · {eur(potential.total)}</b>.</>}</>}
+                {s.routeMode !== 'OPT' && potential.savedMin > sav.savedMin && <div className="mt-1.5"><Btn size="sm" data-testid="tour-optimize" onClick={() => s.setRouteMode('OPT')}>✨ {tr('Tour optimieren')} (−{potential.savedMin - sav.savedMin} min)</Btn></div>}
+                <div className="mt-1 text-[0.6875rem] opacity-80">{tr('Bereits gebucht diesen Monat:')} {s.monthTourSaveMin ?? 0} min · {eur(s.monthTourSaveEur ?? 0)}</div>
+              </div>
+            )}
             <ol className="space-y-1.5">
               {tour.order.map((c, i) => (
                 <li key={c.id} className="subcard flex items-center gap-2 p-2 text-sm">

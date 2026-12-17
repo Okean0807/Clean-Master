@@ -3,6 +3,7 @@
  * Jede Aktion: rein auf `GameData` (mutiert die übergebene Kopie), ehrliche Folgen, Journal `HR` (Journal = Kasse),
  * im Objektleiter-Modus zählt Geld gegen das Bereichsbudget. Kein Spiel-RNG (Hash). Betriebsrat/Minijob werden beachtet.
  */
+import { seasonOf } from './season';
 import type { ActiveContract, CertificateType, Employee, HearingOpinion, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
 import { book, areaNote } from './ledger';
@@ -458,7 +459,8 @@ export function staffOpsTick(s: GameData): void {
       if (spendCheck(s, OPS.commute)) { e.perks.commuteNext = undefined; e.loyalty = clamp(e.loyalty - 2, 0, 100); log('WARNING', `🚌 Fahrtkostenzuschuss für ${e.name} entfällt (Kasse/Budget) – Treue −2.`); }
       else { spend(s, OPS.commute, `Fahrtkostenzuschuss ${e.name}`); e.perks.commuteNext = s.day + OPS.commuteEvery; e.loyalty = clamp(e.loyalty + 1, 0, 100); e.morale = clamp(e.morale + 1, 0, 100); }
     }
-    if (!e.leaveWish && e.exhaustion >= 70 && s.day - (e.lastLeaveDay ?? -99) >= 30 && !absentOf(e, s.day) && hash01(`${e.id}|lw|${s.day}`) < 0.12) { e.leaveWish = { day: s.day }; log('INFO', `🏖 ${e.name} bittet um Urlaub (erschöpft). Mitarbeiter-Seite → Urlaubswunsch.`); }
+    const summerLeave = seasonOf(s.day) === 'SOMMER' && e.exhaustion >= 40 && hash01(`${e.id}|lws|${s.day}`) < 0.06; // v1.53: Ferienzeit = mehr Urlaubswünsche
+    if (!e.leaveWish && (e.exhaustion >= 70 || summerLeave) && s.day - (e.lastLeaveDay ?? -99) >= 30 && !absentOf(e, s.day) && (summerLeave || hash01(`${e.id}|lw|${s.day}`) < 0.12)) { e.leaveWish = { day: s.day }; log('INFO', `🏖 ${e.name} bittet um Urlaub (${summerLeave ? 'Ferienzeit' : 'erschöpft'}). Mitarbeiter-Seite → Urlaubswunsch.`); }
     if (e.leaveWish && s.day - e.leaveWish.day >= OPS.leaveWishWait) { e.leaveWish = undefined; e.lastLeaveDay = s.day; e.morale = clamp(e.morale - 4, 0, 100); e.loyalty = clamp(e.loyalty - 3, 0, 100); log('WARNING', `🏖 ${e.name}: Urlaubswunsch blieb unbeantwortet – Moral −4, Treue −3.`); }
     if (e.hoursCap && e.monthlyHoursWorked > e.hoursCap && e.hoursCapMonth !== month) { e.hoursCapMonth = month; e.grievance = (e.grievance ?? 0) + 1; e.morale = clamp(e.morale - 2, 0, 100); log('WARNING', `⏱ ${e.name} überschreitet das Stundenkontingent (${Math.round(e.monthlyHoursWorked)} von ${e.hoursCap} h).`); }
     if (e.homeOfferId && !s.contracts.some((c) => c.offer.id === e.homeOfferId && c.assignedEmployeeId === e.id)) e.homeOfferId = undefined;

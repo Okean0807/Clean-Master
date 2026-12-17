@@ -1,3 +1,4 @@
+import { MAINT, machineCost, serviceMachineEngine, serviceVehicleEngine as wartungVehicle } from '../engine/maintenance';
 import { hireMismatch } from '../engine/hirePreview';
 import { rescueContract, type RescueId } from '../engine/retention';
 import type { PriceArg } from '../engine/livingMarket';
@@ -158,7 +159,7 @@ interface GameActions {
   installUpgrade: (id: HqUpgradeId) => ActionResult;
   setDraw: (v: number) => void;
   takeBreak: () => ActionResult;
-  setRouteMode: (m: 'AUTO' | 'MANUAL') => void;
+  setRouteMode: (m: 'AUTO' | 'MANUAL' | 'OPT') => void;
   moveStop: (contractId: string, dir: -1 | 1) => void;
   setPackMode: (m: 'AUTO' | 'MANUAL') => void;
   packAuto: () => ActionResult;
@@ -499,14 +500,10 @@ export const useGameStore = create<GameStore>()(
         return ok(n > 1 ? `${n}× ${m.name} für ${price} € gekauft – du sparst ${od.saved} € (Mengenrabatt ${Math.round(od.pct * 100)} %).` : `${m.name} gekauft.`);
       },
       repairMachine: (id) => {
-        const s = get();
-        const m = s.machines.find((x) => x.id === id);
-        if (!m) return fail('Gerät nicht gefunden.');
-        const cost = Math.round(m.price * (m.brokenDown ? 0.18 : 0.08));
-        if (s.cash < cost) return fail(`Reparatur kostet ${cost} € – nicht genug Geld.`);
-        const gb = bossAllows(s as GameData, cost); if (!gb.ok) return fail(gb.message);
-        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, ledger: pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -cost, 'Geräte-Reparatur'), machines: s.machines.map((x) => (x.id === id ? { ...x, brokenDown: false, condition: Math.max(x.condition, 85) } : x)) });
-        return ok(`${m.name} repariert (${cost} €).`);
+        const s = get(); const m = s.machines.find((x) => x.id === id); if (!m) return fail('Gerät nicht gefunden.');
+        const gb = bossAllows(s as GameData, machineCost(m)); if (!gb.ok) return fail(gb.message);
+        const d = cloneData(s as GameData); const res = serviceMachineEngine(d, id); if (!res.ok) return fail(res.message);
+        set(d); return ok(res.message);
       },
       sellMachine: (id) => {
         const s = get();
@@ -625,9 +622,9 @@ export const useGameStore = create<GameStore>()(
       },
       serviceVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
-        const cost = 150; { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
-        set({ cash: s.cash - cost, monthSupplies: s.monthSupplies + cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, `Werkstatt ${v.modelName}`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, condition: Math.max(x.condition, 90) } : x)) });
-        return ok(`${v.modelName}: Inspektion erledigt (Zustand 90 %).`);
+        { const ae = areaCheck(s as GameData, MAINT.vehicleCost); if (ae) return fail(ae); }
+        const d = cloneData(s as GameData); const res = wartungVehicle(d, id); if (!res.ok) return fail(res.message);
+        set(d); return ok(res.message);
       },
 
       upgradeVehicle: (id, up) => {

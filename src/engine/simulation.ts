@@ -1,3 +1,6 @@
+import { seasonDemand } from './season';
+import { maintTick, maintWarned, maintExpired, MAINT } from './maintenance';
+import { crisisTick } from './crises';
 import { restockTick } from './restock';
 import { plannedId } from './rotationCore';
 import { buildChecklist, eventsFactor } from './qualityList';
@@ -18,7 +21,7 @@ import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
 import { unlockedServices, reqPenalty } from './serviceReq';
 import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
-import { ROUTE, legMinutes, planTour, dueContracts, groupTours } from './routing';
+import { ROUTE, legMinutes, planTour, dueContracts, groupTours, tourSaving } from './routing';
 import { optionChemFactor, optionHoursFactor, optionLoyalty } from './serviceOptions';
 import { chemUseFactor, suppliersWeekly } from './suppliers';
 import { loadPlan, wearFactor, fuelFactor } from './fleetOps';
@@ -30,7 +33,7 @@ import { renewalTick } from './renewals';
 import { goalsTick } from './goals';
 import { PROTOCOLS, CLOTH_REBUY, CLOTH_WASH_H, QUICK_INCIDENT, protocolHours, protocolOf, sensitivity } from './protocol';
 import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, effOrder, liveHours, roomTemplates, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
-import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
+import { chance, clamp, hashStr, mulberry32, pick, randInt, uid, type Rng } from './rng';
 import { cloneData } from './clone';
 import { pruneOrphans } from './orphans';
 import { commsDaily, commsWeekly } from './comms';
@@ -428,7 +431,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     const careful = (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1);
     machine.condition = clamp(Math.round((machine.condition - (1.5 + r() * 1.5) * careful * kitWear(s, machine.id, veh?.id)) * 10) / 10, 0, 100);
     const breakChance = machine.condition < 40 ? (40 - machine.condition) / 150 : 0;
-    if (chance(r, breakChance)) { machine.brokenDown = true; visitPenalty += 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
+    if (chance(r, breakChance) && maintWarned(s, machine.id)) { /* v1.53: nur nach Vorwarnung (keine stillen Ausfälle) */ machine.brokenDown = true; visitPenalty += 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
     else if (machine.condition < 25) addLog(s, 'WARNING', `${machine.name}: Zustand nur noch ${machine.condition}% – bald Ausfall.`);
   }
   // ---- Zeitbudget: Pflichträume zuerst, Rest bei Zeitmangel SKIPPED_TIME_OUT ----
@@ -513,13 +516,15 @@ function executeShift(s: GameData, r: Rng) {
   const plan = loadPlan(s, groups.flatMap((g) => g.tour.order), (c) => { const e = s.employees.find((x) => x.id === c.assignedEmployeeId); if (!e) return null; const n = buildNeeds(s, c, e, c.assignedMachineId); return { contractId: c.id, machineId: n.machineId, chemLiters: n.chemLiters, machineKg: 0 }; });
   for (const g of groups) {
     g.tour.order.forEach((c, i) => { ctx.legs.set(c.id, g.tour.legs[i]); ctx.stop.set(c.id, order.length); ctx.veh.set(c.id, g.vehicle); order.push(c); });
+    if (!g.vehicle && s.fleet.length) for (const c of g.tour.order) ctx.extraMin.set(c.id, (ctx.extraMin.get(c.id) ?? 0) + 15); // v1.53: alle Fahrzeuge gesperrt → ÖPNV
     if (!g.vehicle || !s.fleet.length) continue;
     const v = s.fleet.find((x) => x.id === g.vehicle!.id)!; const over = plan.find((p) => p.vehicle.id === v.id)?.overloaded ? 1.25 : 1;
     if (over > 1) addLog(s, 'WARNING', `🚐 ${v.modelName} ist überladen (${plan.find((p) => p.vehicle.id === v.id)!.usedKg}/${vehicleCap(v).kg} kg) – Verschleiß +25 %.`);
+    { const ws = g.tour.order.map((c) => s.employees.find((e) => e.id === c.assignedEmployeeId)).filter((e): e is Employee => !!e && e.employmentType !== 'INHABER'); const sv = tourSaving(s, g.tour, ws.length ? ws.reduce((a, e) => a + e.hourlyGross, 0) / ws.length : 0, true); s.monthTourSaveMin = (s.monthTourSaveMin ?? 0) + sv.savedMin; s.monthTourSaveEur = Math.round(((s.monthTourSaveEur ?? 0) + sv.total) * 100) / 100; } // v1.53: Ersparnis gegenüber unoptimierter Reihenfolge
     s.monthRouteMin = (s.monthRouteMin ?? 0) + g.tour.total; v.mileageKm = (v.mileageKm ?? 0) + Math.round(g.tour.total * 0.6);
     g.tour.order.forEach((c, i) => {
       v.condition = Math.round(clamp(v.condition - (g.tour.legs[i] + (i === g.tour.order.length - 1 ? g.tour.returnMin : 0)) * ROUTE.wearPerMin * wearFactor(v) * over * modeMods(s).wear, 0, 100) * 100) / 100;
-      if (v.condition < ROUTE.breakdownBelow && chance(r, ROUTE.breakdownChance)) { ctx.extraMin.set(c.id, ROUTE.breakdownMinutes); addLog(s, 'DANGER', `🚐 Panne: ${v.modelName} (Zustand ${v.condition.toFixed(0)} %) – ${ROUTE.breakdownMinutes} min verloren. Werkstatt im Büro-Tab.`); }
+      if (v.condition < ROUTE.breakdownBelow && chance(r, ROUTE.breakdownChance) && maintWarned(s, v.id)) { ctx.extraMin.set(c.id, ROUTE.breakdownMinutes); if (maintExpired(s, v.id)) v.downUntil = s.day + MAINT.downDays; addLog(s, 'DANGER', `🚐 Panne: ${v.modelName} (Zustand ${v.condition.toFixed(0)} %) – ${ROUTE.breakdownMinutes} min verloren. Werkstatt im Büro-Tab.`); }
     });
   }
   ctx.parallel = order;
@@ -610,6 +615,8 @@ function nextDay(s: GameData, r: Rng) {
   incidentTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.39: Krankmeldungen + Zwischenfälle (Hash-Zufall)
   fraudTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.17: Betrugsversuche (eigener Zufallsstrom)
   if (s.day % 7 === 0) skillsWeekly(s); // v1.20: Führungserfahrung (ohne Zufall)
+  maintTick(s, (t, x) => addLog(s, t, x)); // v1.53: Wartungs-Vorwarnung mit Frist
+  crisisTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.53: operative Krisen
   careerAskTick(s, (t, x) => addLog(s, t, x)); // v1.52
   careerTick(s, r); // v1.20: Gehaltswünsche
   teamTick(s, (t, x) => addLog(s, t, x)); // v1.32: Eingespieltheit der Teams
@@ -635,6 +642,11 @@ function nextWeek(s: GameData, r: Rng) {
     for (let i = 0; i < m.extraOffersPerCycle; i++) s.offers.push(generateOffer(r, s.setup.districts, { segments: chance(r, m.privatReachBonus / (m.privatReachBonus + m.gewerbeReachBonus)) ? ['PRIVAT'] : ['KLEINGEWERBE', 'HAUSVERWALTUNG', 'MITTELSTAND'], unlocked: unlockedServices(s), day: s.day }));
   }
   s.offers = s.offers.slice(-24);
+  { // v1.53: Saison-Nachfrage (Hash-gesteuert; Büro-Dämpfung im Sommer)
+    const dm = seasonDemand(s.day);
+    if (s.setup && dm.extra.length && iso(`sdem|${s.day}`) < dm.p) { const t = dm.extra[Math.floor(iso(`sdemt|${s.day}`) * dm.extra.length) % dm.extra.length]; const o = generateOffer(mulberry32(hashStr(`sdem|${s.day}`)), s.setup.districts, { force: t, day: s.day });/* eigener Zufallsstrom: Spiel-RNG bleibt unberührt */ s.offers.push({ ...o, seasonal: true }); addLog(s, 'INFO', `📈 Saison-Nachfrage: neue Anfrage „${o.title}“.`); }
+    if (dm.officeDip && iso(`sdip|${s.day}`) < 0.15) { const i = s.offers.findIndex((o) => o.serviceType === 'UNTERHALT' && !o.starter); if (i >= 0) s.offers.splice(i, 1); }
+  }
   // Bewerber
   const fresh = Array.from({ length: randInt(r, 2, 4) }, () => generateApplicant(r, s.day));
   s.applicants = [...s.applicants.filter((a) => s.day - a.createdDay < 21), ...fresh].slice(-14);
@@ -765,7 +777,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   s.lastReport = report;
   addLog(s, profit >= 0 ? 'SUCCESS' : 'DANGER', `Monatsabschluss ${month}: Ergebnis ${profit} €, Kasse ${Math.round(s.cash)} €.`);
   pushHistory(s, report, s.monthRevenue); // v1.8: Entwicklung je Monat
-  s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.areaSpent = 0; s.monthOne = {}; s.monthCapex = 0; s.monthStartCash = s.cash; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
+  s.monthTourSaveMin = 0; s.monthTourSaveEur = 0; s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.areaSpent = 0; s.monthOne = {}; s.monthCapex = 0; s.monthStartCash = s.cash; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
   return report;
 }
 

@@ -6,7 +6,7 @@ import { travelCut } from './teams';
 import { assignVehicles, crewOfEmployee, type FleetCrew } from './fleetOps';
 
 /** v1.5 Routenplanung: Schicht-Tour (Firmensitz → Stopps → zurück), manuell oder automatisch. Rein, ohne Mutation. */
-export type RouteMode = 'AUTO' | 'MANUAL';
+export type RouteMode = 'AUTO' | 'MANUAL' | 'OPT';
 export const ROUTE = {
   /** Kraftstoff-Kosten pro Fahrminute (Rest der Fixkosten bleibt als Grundbetrag). */
   fuelPerMin: 0.14,
@@ -36,11 +36,26 @@ export function legMinutes(s: Pick, from: string | null, to: string): number {
   return Math.max(1, Math.round((s.setup.travelMatrix[a]?.[to] ?? 20) * legFactor(s)));
 }
 
-export interface Tour { order: ActiveContract[]; legs: number[]; returnMin: number; total: number; mode: RouteMode }
+export interface Tour { order: ActiveContract[]; legs: number[]; returnMin: number; total: number; mode: RouteMode; baseTotal?: number }
 
 /** Verträge, die in (Tag, Schicht) tatsächlich selbst gefahren werden (ohne Subunternehmer-Einsätze). */
 export function dueContracts(s: Pick_<GameData, 'contracts'>, day: number, shift: ShiftType): ActiveContract[] {
   return s.contracts.filter((c) => !c.subcontractedToPartner && c.offer.requiredShift === shift && (c.offer.frequencyPerWeek === 0 ? oneOffReady(c, day) : c.scheduledDays.includes(day % 7)));
+}
+
+/** v1.53: Länge einer Reihenfolge (ohne Rückfahrt-Abzüge) in Minuten. */
+const pathLen = (s: Pick, order: ActiveContract[]): number => { let at: string | null = null; let t = 0; for (const c of order) { t += legMinutes(s, at, c.offer.districtId); at = c.offer.districtId; } return t + (order.length ? legMinutes(s, at, s.hq?.hqDistrictId ?? '') : 0); };
+/** v1.53: Nächster Nachbar + 2-opt (Teilstücke umkehren, solange es Minuten spart). */
+function optimised(s: Pick, stops: ActiveContract[]): ActiveContract[] {
+  let best = nearestNeighbour(s, stops); let len = pathLen(s, best); let improved = true;
+  while (improved) {
+    improved = false;
+    for (let i = 0; i < best.length - 1; i++) for (let j = i + 1; j < best.length; j++) {
+      const cand = [...best.slice(0, i), ...best.slice(i, j + 1).reverse(), ...best.slice(j + 1)]; const l = pathLen(s, cand);
+      if (l < len) { best = cand; len = l; improved = true; }
+    }
+  }
+  return best;
 }
 
 /** Nächster-Nachbar-Heuristik vom Firmensitz aus. */
@@ -56,12 +71,13 @@ function nearestNeighbour(s: Pick, stops: ActiveContract[]): ActiveContract[] {
 
 export function planTour(s: Pick, stops: ActiveContract[], mode: RouteMode, manualOrder: string[] = []): Tour {
   const idx = (c: ActiveContract) => { const i = manualOrder.indexOf(c.id); return i < 0 ? 1e6 : i; };
-  const order = mode === 'AUTO' ? nearestNeighbour(s, stops) : [...stops].sort((a, b) => idx(a) - idx(b)); // stabil: Unbekannte behalten Vertragsreihenfolge
+  const lenOf = (list: ActiveContract[]) => { let a: string | null = null; let m = 0; for (const c of list) { m += Math.max(1, Math.round(legMinutes(s, a, c.offer.districtId) * travelCut(s, c.assignedEmployeeId))); a = c.offer.districtId; } if (list.length) m += Math.max(1, Math.round(legMinutes(s, a, s.hq?.hqDistrictId ?? '') * travelCut(s, list[list.length - 1].assignedEmployeeId))); return m; };
+  const order = mode === 'OPT' ? optimised(s, stops) : mode === 'AUTO' ? nearestNeighbour(s, stops) : [...stops].sort((a, b) => idx(a) - idx(b)); // stabil: Unbekannte behalten Vertragsreihenfolge
   let at: string | null = null; const legs: number[] = [];
   const cut = (m: number, c: ActiveContract) => Math.max(1, Math.round(m * travelCut(s, c.assignedEmployeeId))); // v1.33: Organisationstalent als Teamleiter
   for (const c of order) { legs.push(cut(legMinutes(s, at, c.offer.districtId), c)); at = c.offer.districtId; }
   const returnMin = order.length ? cut(legMinutes(s, at, s.hq?.hqDistrictId ?? ''), order[order.length - 1]) : 0;
-  return { order, legs, returnMin, total: legs.reduce((a, b) => a + b, 0) + returnMin, mode };
+  return { order, legs, returnMin, total: legs.reduce((a, b) => a + b, 0) + returnMin, mode, baseTotal: lenOf(stops) };
 }
 
 /** Tour für (Tag, Schicht) mit den Einstellungen des Spielstands. */
@@ -70,7 +86,7 @@ export const tourFor = (s: GameData, day = s.day, shift = s.shift): Tour => plan
 /** Vergleich Auto/Manuell für die Anzeige. */
 export const tourCompare = (s: GameData, day = s.day, shift = s.shift) => {
   const stops = dueContracts(s, day, shift);
-  return { auto: planTour(s, stops, 'AUTO'), manual: planTour(s, stops, 'MANUAL', s.routeOrder ?? []) };
+  return { auto: planTour(s, stops, 'AUTO'), opt: planTour(s, stops, 'OPT'), manual: planTour(s, stops, 'MANUAL', s.routeOrder ?? []) };
 };
 
 /** Layout der Stadtteile für die Karte (0–100): Radius ∝ Fahrzeit vom Firmensitz, Winkel gleichmäßig. */
@@ -113,4 +129,22 @@ export function groupTours(s: GameData, day = s.day, shift = s.shift): TourGroup
   const veh = assignVehicles(s, stops); const by = new Map<string, ActiveContract[]>();
   for (const c of stops) { const k = veh.get(c.id)?.id ?? 'none'; by.set(k, [...(by.get(k) ?? []), c]); }
   return [...by.entries()].map(([key, list]) => ({ key, vehicle: veh.get(list[0].id) ?? null, crew: crewOfEmployee(s, list[0].assignedEmployeeId) ?? null, tour: planTour(s, list, s.routeMode ?? 'AUTO', s.routeOrder ?? []) }));
+}
+
+/** v1.53: Ersparnis einer Tour gegenüber der unoptimierten Vertragsreihenfolge (Fahrminuten, Fahrtlohn, Kraftstoff). Reine Anzeige-/Buchungsgröße. */
+export interface TourSaving { baseMin: number; actualMin: number; savedMin: number; wage: number; fuel: number; total: number; stops: number }
+export function tourSaving(s: Pick, tour: Tour, wagePerH: number, hasCar: boolean): TourSaving {
+  const stops = tour.order; const base = tour.baseTotal ?? planTour(s, stops, 'MANUAL', []).total; const saved = Math.max(0, base - tour.total);
+  const wage = Math.round(saved / 60 * wagePerH * 100) / 100; const fuel = hasCar ? Math.round(saved * ROUTE.fuelPerMin * 100) / 100 : 0;
+  return { baseMin: base, actualMin: tour.total, savedMin: saved, wage, fuel, total: Math.round((wage + fuel) * 100) / 100, stops: stops.length };
+}
+/** Ersparnis aller Touren eines Tages (alle internen Slots). */
+export function daySaving(s: GameData, day = s.day): TourSaving {
+  const slots: ShiftType[] = ['FRUEH', 'TAG', 'SPAET']; const acc: TourSaving = { baseMin: 0, actualMin: 0, savedMin: 0, wage: 0, fuel: 0, total: 0, stops: 0 };
+  for (const sh of slots) for (const g of groupTours(s, day, sh)) {
+    const ws = g.tour.order.map((c) => s.employees.find((e) => e.id === c.assignedEmployeeId)).filter((e): e is NonNullable<typeof e> => !!e && e.employmentType !== 'INHABER');
+    const w = ws.length ? ws.reduce((a, e) => a + e.hourlyGross, 0) / ws.length : 0; const t = tourSaving(s, g.tour, w, !!g.vehicle);
+    for (const k of Object.keys(acc) as (keyof TourSaving)[]) acc[k] = Math.round((acc[k] + t[k]) * 100) / 100;
+  }
+  return acc;
 }

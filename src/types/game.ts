@@ -333,6 +333,8 @@ export interface FleetVehicle {
   mileageKm?: number;
   upgrades?: string[];
   boughtDay?: number;
+  /** v1.53: gesperrt (Ausfall/Werkstatt) bis zu diesem Tag. */
+  downUntil?: number;
 }
 
 export interface DealerOffer {
@@ -365,6 +367,8 @@ export interface JobOffer {
   id: string;
   /** v1.47: garantierter Einsteiger-Auftrag (kleine Wohnung, hohe Zuschlagschance zum Marktpreis) */
   starter?: true;
+  /** v1.53: Saison-Nachfrage (Frühjahrsputz, Ferienzeit, Vorweihnachten). */
+  seasonal?: true;
   title: string;
   clientName: string;
   segment: CustomerSegment;

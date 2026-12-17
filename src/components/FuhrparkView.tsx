@@ -1,3 +1,4 @@
+import { MaintRow, AssetCard } from './MaintPanel';
 import SupplierBadge, { ClosedSuppliers } from './SupplierBadge';
 import { VehicleImg } from './Sprite';
 import { confirmThen } from './ConfirmModal';
@@ -103,12 +104,12 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                       </div>
                     </div>
                     <div className="my-1.5"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Zustand" right={`${Math.round(v.condition)} %`} /></div>
-                    {pl && <div className="my-1.5"><Bar value={Math.min(100, (pl.usedKg / pl.cap.kg) * 100)} tone={pl.overloaded ? 'red' : 'sky'} label="Beladung nächster Tagcht" right={`${pl.usedKg}/${pl.cap.kg} kg · ${pl.usedSlots}/${pl.cap.slots} Slots`} /></div>}
-                    <div className="flex flex-wrap gap-1.5">
+                    {pl && <div className="my-1.5"><Bar value={Math.min(100, (pl.usedKg / pl.cap.kg) * 100)} tone={pl.overloaded ? 'red' : 'sky'} label={tr("Beladung nächster Tag")} right={`${pl.usedKg}/${pl.cap.kg} kg · ${pl.usedSlots}/${pl.cap.slots} Slots`} /></div>}
+                    <MaintRow kind="V" item={v} />
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {(Object.keys(UPGRADES) as UpgradeId[]).map((u) => { const has = (v.upgrades ?? []).includes(u); return <Btn key={u} size="sm" tone="ghost" disabled={has} title={UPGRADES[u].desc} onClick={() => say(s.upgradeVehicle(v.id, u))}>{UPGRADES[u].icon} {UPGRADES[u].label}{has ? ' ✓' : ` · ${eur(UPGRADES[u].cost)}`}</Btn>; })}
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      <Btn size="sm" tone="ghost" onClick={() => say(s.serviceVehicle(v.id))}>🔧 Inspektion · 150 €</Btn>
                       <Btn size="sm" tone="ghost" onClick={() => { confirmThen(v.acquisitionType === 'LEASE' ? { title: 'Leasing vorzeitig beenden?', cost: `Gebühr ${eur(leaseExitFee(v))}`, effects: ['Fahrzeug wird zurückgegeben', 'Crew-Zuordnung und Kits werden gelöst'], danger: true } : { title: `${v.modelName} verkaufen?`, cost: `Erlös ${eur(resaleValue(v, s.day))}`, effects: ['Crew-Zuordnung und Kits werden gelöst'], danger: true }, () => say(s.sellVehicle(v.id))); }}>{v.acquisitionType === 'LEASE' ? `Rückgabe · ${eur(leaseExitFee(v))}` : `Verkaufen · ${eur(resaleValue(v, s.day))}`}</Btn>
                     </div>
                   </div>
