@@ -7,6 +7,8 @@ const LEGACY: Record<string, { tab: PageId; admin?: AdminSub }> = { store: { tab
 export const resolveTab = (t: string): { tab: PageId; admin?: AdminSub } => LEGACY[t] ?? { tab: (t as PageId) };
 
 import { buildNeeds } from './simulation';
+import { openItems, dueOn } from './dispatch';
+import { fmtShort } from './realCalendar';
 import { vehBaseCar, hasVehGear } from './vehGear';
 import { groupTours } from './routing';
 import { assignVehicles } from './fleetOps';
@@ -83,12 +85,20 @@ export function trafficLights(s: GameData): { money: TrafficLight; clients: Traf
   };
 }
 
+/** v1.50: nächster geplanter Einsatz aus dem echten Kalender (heute/morgen/Datum). */
+export function nextVisitOf(s: GameData, horizon = 14): { day: number; label: string; title: string } | null {
+  for (let d = s.day; d < s.day + horizon; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return { day: d, label: d === s.day ? 'heute' : d === s.day + 1 ? `morgen, ${fmtShort(d)}` : fmtShort(d), title: c.offer.clientName }; }
+  return null;
+}
 export interface GuideStep { id: 'order' | 'staff' | 'ready' | 'start'; label: string; done: boolean }
 export interface GuideNext { steps: GuideStep[]; current: GuideStep['id']; title: string; text: string; cta: string; tab?: TabId; sub?: PlanSub; start?: boolean; urgent?: NextAction }
 /** „Was jetzt?“: führt durch den Schichtzyklus Auftrag → Mitarbeiter → Bereitschaft → Start. Dringendes hat Vorrang. */
 export function guideNext(s: GameData): GuideNext {
   const hasC = s.contracts.length > 0;
-  const staffed = hasC && s.contracts.every((c) => c.subcontractedToPartner || !!s.employees.find((e) => e.id === c.assignedEmployeeId));
+  const open = openItems(s); // v1.50: gleiche Quelle wie der Kalender („Offen / Einplanen“)
+  const unassigned = open.filter((o) => o.reasons.includes('Niemand zugewiesen'));
+  const staffed = hasC && unassigned.length === 0;
+  const nextVisit = nextVisitOf(s);
   const rd = readiness(s);
   const ready = hasC && rd.level !== 'KRITISCH';
   const steps: GuideStep[] = [
@@ -105,8 +115,8 @@ export function guideNext(s: GameData): GuideNext {
   }
   const cur = steps.find((x) => !x.done)!.id;
   const base = { steps, current: cur, urgent };
-  if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne „Aufträge“, nimm eine Anfrage in deiner Nähe, weise dich selbst zu und gib ein Angebot ab.', cta: 'Zu den Anfragen', tab: 'offers' };
-  if (cur === 'staff') return { ...base, title: 'Weise einen Mitarbeiter zu', text: 'Ohne Mitarbeiter fällt der Einsatz aus. Stelle jemanden ein – oder übernimm ihn selbst.', cta: 'Zum Personal', tab: 'staff' };
+  if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne Büro → Angebote, nimm eine Anfrage in deiner Nähe und gib ein Angebot ab. Danach planst du Mitarbeiter und Termine im Kalender.', cta: 'Zu den Anfragen', tab: 'offers' };
+  if (cur === 'staff') return { ...base, title: 'Weise einen Mitarbeiter zu', text: `${unassigned[0]?.contract.offer.clientName ?? 'Ein Vertrag'} hat noch niemanden. Plane im Kalender („Offen / Einplanen“) – oder stelle jemanden ein.`, cta: 'Zum Kalender', tab: 'cal' };
   if (cur === 'ready') return { ...base, title: 'Prüfe die Bereitschaft', text: rd.issues[0]?.text ? `${rd.issues[0].text} – kläre das vor dem Start.` : 'Prüfe Rucksack, Chemie und Fahrzeug für die nächste Schicht.', cta: 'Bereitschaft öffnen', tab: 'plan', sub: 'pack' };
-  return { ...base, title: 'Starte die Schicht', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : 'Heute steht in dieser Schicht nichts an – lass die Zeit weiterlaufen.', cta: '▶ Schicht starten', start: true };
+  return { ...base, title: 'Starte die Schicht', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : nextVisit ? (nextVisit.day === s.day ? `Heute steht ein Einsatz an (${nextVisit.title}). Lass den Tag laufen.` : `Heute ist nichts fällig. Nächster Einsatz: ${nextVisit.label} (${nextVisit.title}).`) : 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.', cta: rd.stops ? '▶ Schicht starten' : '▶ Nächster Tag', start: true };
 }

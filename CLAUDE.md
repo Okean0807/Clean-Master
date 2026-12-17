@@ -485,6 +485,15 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Startbezirk:** Standard = Stadtteil mit Preisfaktor nächst 1,0 (`neutralD`); Warnung `district-price-warn` bei < 0,95.
 - Keine Migration (`SAVE_VERSION` 1.37). Test-Sektion 4ac in botTest.ts. Bericht: `docs/reports/v1.49.0-report.md`.
 
+## v1.50 — Sprint 4 (P1 Langzeit): Minijob-Prognose, Qualitäts-Checkliste, Tender-Preisbindung, Kurs-Bestätigung, Was-jetzt-Kalender, Toast-Stapel
+- **Minijob-Prognose (`engine/minijobForecast.ts`, `EinsatzPlaner` `pl-minijob-<id>`):** je gewählter Person: bisher verdient/eingeplant (`plannedMonthlyPay`), dieser Einsatz (`estimateFor` × Lohn), Prognose Monat, Rest bis 603 €; Stufen OK / WARN (≥ 85 %) / OVER mit Klartext-Risiko. **Einstellung (`hirePreview.hireMismatch`):** Wunsch `desiredType` vs. gewählte Art → `NONE/MILD/STRONG`, Warnkarte `hire-mismatch-<id>` und echte Wirkung auf Start-Moral/Treue in `hireApplicant`.
+- **Qualitäts-Checkliste (`engine/qualityList.ts`, `QualityChecklist`, `ShiftResult.checklist`):** 8 Faktoren (Zeit, Chemie/Ausstattung, 4-Farben/Schäden, Erfahrung/Zertifikate, Erschöpfung, Anfahrt/Zugang, Schlüssel/Gepäck, Beschwerden/Ereignisse) mit +/−/OK, Punkten, „Was tun“; berechnet in `runVisit` aus denselben Variablen wie die Qualität, Ereignis-Faktor nach `afterVisit/Episode`. UI: Ergebnis in `ShiftLiveCard` und Kunden-Detail (`quality-checklist-*`, `qf-<id>`, `qf-worst`).
+- **Tender:** Punkte je Runde strikt aus dem aktuellen Preis (`scoreBids`, `lowest/price`); Regressionstest (R1 −15 % → R2 Markt/höher senkt die Punkte).
+- **Kurs (`WeiterbildungView`, `training.courseDayLabel/courseSpanLabel`):** Bestätigungsfenster (Kosten, Zeitraum, Kasse vorher → nachher, wer fehlt, betroffene Einsätze), `bookCourse` im Undo (`store/undo.ts`), eine Datumsquelle (Tag n + Datum) in Auswahl, Meldung, Liste; Versatz wird nach Buchung zurückgesetzt.
+- **„Was jetzt?“:** `guideNext` nutzt `dispatch.openItems`/`dueOn` (Kalender), `nextVisitOf`; „Zuweisen“ nur bei wirklich unbesetzten Verträgen; keine Verweise mehr auf den Tab „Aufträge“ (→ Büro → Angebote / Kalender). Header `topbar-place` = Stadtteil des Firmensitzes + Stadt (stabil).
+- **Mobil:** ein gemeinsamer Hinweis-Stapel `notice-stack` unten (Toast max. 1, ohne Duplikate, PlanHint, Rückgängig); `useUiStore`: Dialog/Detailfenster/Feedback/Recht ersetzen sich gegenseitig, Planer schließt das Detailfenster.
+- Keine Migration (`SAVE_VERSION` 1.37). Test-Sektion 4ad in botTest.ts; DE/RU/EN für neue UI-Texte (dynamische Checklisten-/Abweichungstexte bleiben deutsch).
+
 ## Workflow: Отчёт на каждый релиз/спринт (постоянное правило)
 После каждого спринта или релиза **обязательно** создавать `docs/reports/v<X.Y.Z>-report.md` (версия, дата, ветка/коммит, задачи, проверки `tsc`/`verify`/`test:fuzz` с цифрами, отклонения, проверенные экраны, остаток) и указывать путь к нему в ответе — **до** запроса подтверждения на деплой.
 

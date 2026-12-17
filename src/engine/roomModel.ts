@@ -119,6 +119,8 @@ export interface ShiftResult {
   budgetHours?: number; neededHours?: number; missedMinutes?: number; complaintRisk?: number;
   /** v1.34: Crew-Einsatz – Arbeitsstunden und Lohn je beteiligter Person */
   crew?: { name: string; hours: number; wage: number }[];
+  /** v1.50: Faktoren der Qualität (Vorzeichen + Punkte) */
+  checklist?: import('./qualityList').QualityFactor[];
 }
 
 // ---- v1.4: Zeitbudget je Einsatz ----

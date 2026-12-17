@@ -16,6 +16,7 @@ const WRAP: { name: string; kind: UndoRec['kind']; label: (r: Res) => string }[]
   { name: 'buyMachine', kind: 'BUY', label: (r) => r.message || 'Gerät gekauft' },
   { name: 'buyBundle', kind: 'BUY', label: (r) => r.message || 'Geräte-Paket gekauft' },
   { name: 'buyGear', kind: 'BUY', label: (r) => r.message || 'Inventar gekauft' },
+  { name: 'bookCourse', kind: 'BUY', label: (r) => r.message || 'Kurs gebucht' },
   { name: 'acquireVehicle', kind: 'BUY', label: (r) => r.message || 'Fahrzeug erworben' },
 ];
 

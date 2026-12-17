@@ -6,6 +6,7 @@ import { CLOTH, buildDayPreviews, roomMinutes } from '../engine/shiftVisualizer'
 import { Badge, Btn, Card, Empty, pct, toneText } from './ui';
 import LiveOrderPanel from './LiveOrderPanel';
 import ShiftLiveModal from './ShiftLiveModal';
+import QualityChecklist from './QualityChecklist';
 
 const SPEEDS = [1, 3, 8] as const;
 
@@ -105,6 +106,7 @@ export default function ShiftLiveCard() {
                   <span key={rm.name} className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${rm.skipped ? 'border-dashed border-rose-700 text-rose-300' : rm.damaged || rm.crossContaminated ? 'border-rose-700 text-rose-300' : 'border-slate-800 text-slate-300'}`}>
                     <i className={`inline-block h-2 w-2 rounded ${CLOTH[rm.color].css}`} />{rm.name} {rm.quality} %{fc && <span className="text-slate-500">/ {fc.rooms[i]?.quality} %</span>}{rm.skipped && ' · ⏱ nicht gereinigt'}{rm.damaged && ' · Schaden'}{rm.crossContaminated && ' · Kreuzkontamination'}
                   </span>))}</div>
+                <QualityChecklist list={res.checklist} id={res.contractId} />
               </div>
             );
           })}

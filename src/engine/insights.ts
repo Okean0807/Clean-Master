@@ -1,3 +1,5 @@
+import { dueOn } from './dispatch';
+import { fmtShort } from './realCalendar';
 import { openFraud } from './fraud';
 import { chemCheck } from './stockCheck';
 import { openRecalls } from './gear';
@@ -57,15 +59,15 @@ export function nextActions(s: GameData): NextAction[] {
   const soon = (s.training ?? []).filter((t) => t.startDay === s.day + 1 && trainingConflicts(s, t.empId, t.startDay, t.endDay - t.startDay + 1).length);
   if (soon.length) a.push({ id: 'trainclash', tone: 'amber', icon: '🎓', title: 'Kurs startet morgen – Einsätze betroffen', text: `${s.employees.find((e) => e.id === soon[0].empId)?.name ?? 'Jemand'} ist im Kurs. Neu besetzen oder tauschen.`, tab: 'train', cta: 'Weiterbildung' });
   const noEmp = s.contracts.filter((c) => !c.subcontractedToPartner && !c.assignedEmployeeId);
-  if (noEmp.length) a.push({ id: 'noemp', tone: 'red', icon: '🧑‍🔧', title: `${noEmp.length} Vertrag/Verträge ohne Mitarbeiter`, text: 'Einsätze fallen aus und Kunden werden unzufrieden. Stelle jemanden ein.', tab: 'staff', cta: 'Personal' });
+  if (noEmp.length) a.push({ id: 'noemp', tone: 'red', icon: '🧑‍🔧', title: `${noEmp.length} Vertrag/Verträge ohne Mitarbeiter`, text: 'Einsätze fallen aus und Kunden werden unzufrieden. Plane im Kalender („Offen / Einplanen“) oder stelle jemanden ein.', tab: 'cal', cta: 'Zum Kalender' });
   const r = runway(s);
-  if (r.level === 'KRITISCH') a.push({ id: 'cash', tone: 'red', icon: '💸', title: `Kasse reicht nur ca. ${r.days} Tage`, text: 'Neue Aufträge annehmen, Privatentnahme senken oder Werbung/Kosten prüfen.', tab: 'jobs', cta: 'Aufträge' });
+  if (r.level === 'KRITISCH') a.push({ id: 'cash', tone: 'red', icon: '💸', title: `Kasse reicht nur ca. ${r.days} Tage`, text: 'Neue Aufträge annehmen, Privatentnahme senken oder Werbung/Kosten prüfen.', tab: 'offers', cta: 'Zu den Angeboten' });
   const low = s.contracts.filter((c) => !c.subcontractedToPartner && chemCheck(s, c).level !== 'OK');
   if (low.length) a.push({ id: 'chem', tone: 'amber', icon: '🧴', title: 'Chemie wird knapp', text: `Für ${low.length} Vertrag/Verträge reicht der Vorrat nur noch für 1–2 Einsätze (leer = Qualität −30 %).`, tab: 'buy_chem', cta: 'Lager' });
   if (s.machines.some((m) => m.brokenDown || m.condition < 25)) a.push({ id: 'mach', tone: 'amber', icon: '🔧', title: 'Gerät defekt oder verschlissen', text: 'Reparieren, bevor es Qualität und Zeit kostet.', tab: 'st_tech', cta: 'Geräte' });
-  if (s.contracts.length === 0) a.push({ id: 'first', tone: 'sky', icon: '📋', title: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Nächsten Auftrag annehmen' : s.employees.length > 0 ? 'Hole deinen ersten Auftrag' : 'Starte mit Aufträgen', text: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Dein erster Einsatz ist erledigt – nimm weitere Anfragen an.' : 'Wähle in „Aufträge“ eine Anfrage nahe deines Standorts, weise dich selbst zu und gib ein Angebot ab.', tab: 'offers', cta: 'Zu den Anfragen' });
+  if (s.contracts.length === 0) a.push({ id: 'first', tone: 'sky', icon: '📋', title: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Nächsten Auftrag annehmen' : s.employees.length > 0 ? 'Hole deinen ersten Auftrag' : 'Starte mit Aufträgen', text: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Dein erster Einsatz ist erledigt – nimm weitere Anfragen an.' : 'Wähle in Büro → Angebote eine Anfrage nahe deines Standorts und gib ein Angebot ab.', tab: 'offers', cta: 'Zu den Anfragen' });
   else if (s.offers.length > 0 && s.employees.some((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id)) ) a.push({ id: 'free', tone: 'sky', icon: '🆓', title: 'Freie Kapazität', text: 'Ein Mitarbeiter hat keinen Vertrag – jede ungenutzte Garantiestunde kostet Lohn.', tab: 'offers', cta: 'Anfragen ansehen' });
   if (s.founder.stressLevel > 70) a.push({ id: 'stress', tone: 'amber', icon: '😮‍💨', title: 'Dein Stress ist hoch', text: 'Eine Auszeit senkt den Stress um 15 %; ab 100 % droht der Burnout.', tab: 'dash', cta: 'Zur Übersicht' });
-  if (!a.length) a.push({ id: 'go', tone: 'green', icon: '▶️', title: 'Alles im grünen Bereich', text: 'Lass die Schicht laufen. Beobachte Kasse, Reputation und neue Anfragen.' });
+  if (!a.length) a.push({ id: 'go', tone: 'green', icon: '▶️', title: 'Alles im grünen Bereich', text: (() => { for (let d = s.day; d < s.day + 14; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return `Nächster Einsatz: ${d === s.day ? 'heute' : d === s.day + 1 ? 'morgen' : fmtShort(d)} bei ${c.offer.clientName}. Beobachte Kasse, Reputation und neue Anfragen.`; } return 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.'; })() });
   return a;
 }

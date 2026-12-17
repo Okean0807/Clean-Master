@@ -1,3 +1,4 @@
+import QualityChecklist from './QualityChecklist';
 import { clientOutfit } from '../engine/avatar';
 import { Sprite, buildingSprite } from './Sprite';
 import { SearchBar, SiteChips, FilterChips } from './Dynamics';
@@ -62,6 +63,7 @@ export default function KundenView() {
                 <div className="mt-3 grid grid-cols-2 gap-3"><Bar value={sat} tone={pct(sat, 70, 45) === 'green' ? 'emerald' : pct(sat, 70, 45) === 'amber' ? 'amber' : 'rose'} label="Zufriedenheit" right={`${Math.round(sat)} %`} /><Bar value={loy} tone="sky" label="Treue" right={`${Math.round(loy)} %`} /></div>
                 {rec && <div className="mt-2 flex flex-wrap gap-1"><Badge>{rec.jobsDone} Einsätze</Badge><Badge tone="sky">Ø Qualität {Math.round(rec.avgQuality)} %</Badge><Badge>zuletzt Tag {rec.lastJobDay}</Badge></div>}
               </Card>
+              {results.length > 0 && <Card title="Letzter Einsatz – Qualitätsfaktoren">{results.map((r) => <div key={r.contractId} className="text-sm"><b>{r.employeeName}</b> · Qualität {r.quality} %<QualityChecklist list={r.checklist} id={`k-${r.contractId}`} /></div>)}</Card>}
               {contracts.map((c) => {
                 const e = s.employees.find((x) => x.id === c.assignedEmployeeId); const cr = e ? crewOfEmployee(s, e.id) : null; const veh = assignVehicles(s, [c]).get(c.id) ?? null;
                 const hours = c.estimatedHoursPerVisit * c.scheduledDays.length; const rev = Math.round(c.agreedHourlyRateNet * hours);

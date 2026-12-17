@@ -4,6 +4,7 @@
  * (Raum-Modell, Tempo, Kundenzufriedenheit), öffnen Aufträge (RKI, Höhenarbeit) und stärken Ausschreibungs-Gebote.
  * Alles rein: `bookCourse`/`cancelCourse` arbeiten auf einer Kopie.
  */
+import { fmtShort } from './realCalendar';
 import type { CertificateType, Employee, EmployeeStats, JobOffer } from '../types/game';
 import type { GameData } from '../types/state';
 import { book } from './ledger';
@@ -91,6 +92,10 @@ export function validateCourse(s: GameData, empId: string, courseId: CourseId, s
   return null;
 }
 
+/** v1.50: einzige Quelle für Kurs-Datumsanzeige (Spieltag-Index + 1 = „Tag n“, dazu das echte Datum). */
+export const courseDayLabel = (day: number): string => `Tag ${day + 1} (${fmtShort(day)})`;
+export const courseSpanLabel = (start: number, days: number): string => days > 1 ? `Tag ${start + 1}–${start + days} (${fmtShort(start)} – ${fmtShort(start + days - 1)})` : courseDayLabel(start);
+
 export function bookCourse(data: GameData, empId: string, courseId: CourseId, startDay: number): { state: GameData; ok: boolean; message: string } {
   const err = validateCourse(data, empId, courseId, startDay);
   if (err) return { state: data, ok: false, message: err };
@@ -99,7 +104,7 @@ export function bookCourse(data: GameData, empId: string, courseId: CourseId, st
   s.cash -= c.cost; book(s, 'TRAINING', -c.cost, `Kurs ${c.label}`);
   s.training = [...(s.training ?? []), { id: pureId('trn', `${empId}|${courseId}|${startDay}`, (s.training ?? []).map((x) => x.id)), empId, courseId, startDay, endDay: startDay + c.days - 1, cost: c.cost }];
   const clash = trainingConflicts(s, empId, startDay, c.days).length;
-  return { state: s, ok: true, message: `${c.icon} ${e.name}: „${c.label}“ ab Tag ${startDay + 1} gebucht (${c.cost} €).${clash ? ` ⚠ ${clash} Einsatz/Einsätze fallen in die Kurszeit – neu besetzen!` : ''}` };
+  return { state: s, ok: true, message: `${c.icon} ${e.name}: „${c.label}“ gebucht: ${courseSpanLabel(startDay, c.days)} (${c.cost} €).${clash ? ` ⚠ ${clash} Einsatz/Einsätze fallen in die Kurszeit – neu besetzen!` : ''}` };
 }
 export function cancelCourse(data: GameData, id: string): { state: GameData; ok: boolean; message: string } {
   const t = (data.training ?? []).find((x) => x.id === id);

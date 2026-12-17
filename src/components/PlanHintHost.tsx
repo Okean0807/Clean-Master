@@ -22,7 +22,7 @@ export default function PlanHintHost() {
   useEffect(() => { if (!hint) return; const id = window.setTimeout(() => setHint(null), 14000); return () => window.clearTimeout(id); }, [hint, setHint]);
   if (!hint || screen === 'title' || plannerOpen) return null; // nie über dem Einsatz-Planer (verdeckte Fehlermeldung/Knöpfe)
   return (
-    <div className="pointer-events-auto fixed inset-x-2 bottom-20 z-[65] mx-auto flex max-w-md items-center gap-2 rounded-xl border border-emerald-700 bg-slate-900 p-2.5 text-sm shadow-xl sm:bottom-4" role="status" data-testid="plan-hint">
+    <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2 rounded-xl border border-emerald-700 bg-slate-900 p-2.5 text-sm shadow-xl sm:bottom-4" role="status" data-testid="plan-hint">
       <span aria-hidden>✅</span><span className="min-w-0 flex-1 break-words text-xs leading-snug">{t('Auftrag angenommen')}: <b>{hint.title}</b></span>
       <button type="button" data-testid="plan-hint-go" className="min-h-[36px] shrink-0 rounded-lg bg-accent-600 px-3 text-xs font-semibold text-white" onClick={() => { setTab('cal'); open({ contractId: hint.contractId }); setHint(null); }}>📅 {t('Im Kalender planen')}</button>
       <button type="button" aria-label={t('Schließen')} className="min-h-[36px] shrink-0 px-1 text-slate-400" onClick={() => setHint(null)}>✕</button>

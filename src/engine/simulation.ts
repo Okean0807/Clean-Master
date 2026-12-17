@@ -1,3 +1,4 @@
+import { buildChecklist, eventsFactor } from './qualityList';
 import { EXTRAS } from './bidPlan';
 import { legalMonthly } from './foundation';
 import { oneOffReady } from './planDue';
@@ -449,7 +450,18 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   }
   const skippedNames = roomResults.filter((x) => x.skipped).map((x) => x.name);
   const workedHours = Math.round((hours - plan.missedMinutes / 60) * 10) / 10;
-  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: team ? `${emp.name} +${team.members.length - 1}` : emp.name, crew: team ? team.members.map((m) => ({ name: m.name, hours: Math.round((hours - plan.missedMinutes / 60) * 10) / 10, wage: m.employmentType === 'INHABER' ? 0 : Math.round((Math.round((hours - plan.missedMinutes / 60) * 10) / 10 + travelH + ECON.setupHoursPerVisit) * m.hourlyGross * 100) / 100 })) : undefined, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100) });
+  const sfx0 = siteFx(s, c, emp, s.shift); const sfS = skillFx(sv, emp, o);
+  const avgQ = roomEvals.reduce((a, re, k) => a + (plan.skipped[k] ? 0 : re.share * (roomResults[k].quality)), 0) / Math.max(0.01, roomEvals.reduce((a, re, k) => a + (plan.skipped[k] ? 0 : re.share), 0));
+  const checklist = buildChecklist({ missedMinutes: plan.missedMinutes, skippedShare: plan.skippedShare, hours, budgetHours, avgQ: isFinite(avgQ) ? avgQ : baseQ, skippedQ: TIME.skippedQuality,
+    chemPenalty, ecoPenalty: o.requiresEco && !brand?.ecoCertified ? 22 : 0, rkiPenalty: o.requiresRki && !brand?.disinfectionRki ? 30 : 0, reqPenalty: reqPenalty(s, o.serviceType), chemShort: chemPenalty > 0,
+    crossShare: roomEvals.reduce((a, re, k) => a + (roomResults[k].crossContaminated ? re.share : 0), 0), crossPenalty: CROSS_PENALTY, damagedShare: roomEvals.reduce((a, re, k) => a + (roomResults[k].damaged ? re.share : 0), 0), damagePenalty: DAMAGE_PENALTY,
+    crossRooms: roomResults.filter((x) => x.crossContaminated).length, damagedRooms: roomResults.filter((x) => x.damaged).length, clothsMissing: gear.clothsMissing,
+    skillQ: sfS.q, certQ: (o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR') && hasCert(emp, 'HOEHENARBEIT') ? 4 : 0, traitQ: qMod, mentorQ: 0,
+    exhaustion: emp.exhaustion, fatiguePenalty: emp.exhaustion * 0.15 - 6 > 0 ? emp.exhaustion * 0.15 - 6 : 0,
+    accessBad: sfx0.notes.filter((n) => n.startsWith('🚪')), accessOk: sfx0.ok.includes('ZUGANG'), breakdownMin: ctx.extraMin.get(c.id) ?? 0, noVehicle: !s.fleet.length,
+    keyForgotten: gear.keyMissing, keyMissingNote: gear.keyMissing, toolMissing: gear.toolMissing });
+  const evIdsBefore = new Set(s.events.map((e) => e.id));
+  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: team ? `${emp.name} +${team.members.length - 1}` : emp.name, crew: team ? team.members.map((m) => ({ name: m.name, hours: Math.round((hours - plan.missedMinutes / 60) * 10) / 10, wage: m.employmentType === 'INHABER' ? 0 : Math.round((Math.round((hours - plan.missedMinutes / 60) * 10) / 10 + travelH + ECON.setupHoursPerVisit) * m.hourlyGross * 100) / 100 })) : undefined, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100), checklist });
   if (skippedNames.length) addLog(s, 'WARNING', `⏱ ${o.title}: Zeit reicht nicht (${hours.toFixed(1)} h nötig, ${budgetHours.toFixed(1)} h Budget) – nicht gereinigt: ${skippedNames.join(', ')}.`);
 
   const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : workedHours * (team ? team.members.length : 1); // v1.34: Crew rechnet Personenstunden ab
@@ -481,6 +493,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   visitRep(s, o.segment, quality); districtVisit(s, o.districtId, quality); // v1.45: Stadtteil-Ruf // v1.35: gute/schlechte Arbeit wirkt auf die Reputation der Kundengruppe
   torchApply(s, c, roomResults, (rr, cause) => createComplaint(s, c, quality, rr, (t, x) => addLog(s, t, x), cause), (t, x) => addLog(s, t, x)); // v1.28: Taschenlampen-Kontrolle (deterministisch)
   maybeEpisode(s, r, c, emp.id, (ty, x) => addLog(s, ty, x)); // v1.10: Situation am Einsatzort
+  { const myRes = s.shiftResults.find((x) => x.contractId === c.id && x.checklist); if (myRes) { const notes = s.events.filter((e) => !evIdsBefore.has(e.id) && e.contractId === c.id).map((e) => e.title); if (hygieneIncident) notes.push('Hygiene-Mangel'); myRes.checklist = [...(myRes.checklist ?? []), eventsFactor(notes)]; } }
   for (const m of team ? team.members : [emp]) awardVisitXp(s, m, o, quality, { machine: !!machine, gearOk: !gear.gearMissing.length && !gear.toolMissing && !gear.keyMissing, satisfaction: c.satisfaction }); // v1.20/v1.34: Erfahrung je Person (deterministisch)
 }
 

@@ -14,7 +14,7 @@ export default function Toaster() {
     prev.current = keys;
   }, [goals]);
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[12.5rem] z-[60] flex flex-col items-center gap-2 px-3 sm:top-16" aria-live="polite">
+    <div className="pointer-events-none flex flex-col items-center gap-2" aria-live="polite" data-testid="toast-stack">
       {toasts.map((t) => (
         <button key={t.id} type="button" onClick={() => dismiss(t.id)} className={`pointer-events-auto w-full max-w-md break-words rounded-xl border px-3 py-2 text-left text-xs leading-snug shadow-lg sm:text-sm ${BG[t.tone]}`}>{t.text}</button>
       ))}

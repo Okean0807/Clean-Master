@@ -1,3 +1,4 @@
+import { hireMismatch } from '../engine/hirePreview';
 import { rateIdx, minWageOf, requestPriceAdjust as requestPriceAdjustEngine, answerPriceCounter as answerPriceCounterEngine } from '../engine/livingMarket';
 import { legalOf, taxOfLegal, trustOffsets } from '../engine/foundation';
 import * as dispatchEngine from '../engine/dispatch';
@@ -361,6 +362,7 @@ export const useGameStore = create<GameStore>()(
         let emp = applicantToEmployee(a, type);
         let pool = s.cityWorkers;
         if (a.cityWorkerId) { const h = hireFromCity(s.cityWorkers, a, emp, s.setup?.companyName ?? 'Eigene Firma', s.day); emp = h.emp; pool = h.workers; } else if (a.history) emp = { ...emp, history: a.history };
+        { const mm = hireMismatch(a, emp.employmentType as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT'); if (mm.level !== 'NONE') { emp.morale = Math.max(0, emp.morale + mm.morale); emp.loyalty = Math.max(0, emp.loyalty + mm.loyalty); } } // v1.50: abweichende Beschäftigungsart wirkt auf Start-Moral/Treue
         emp.hourlyGross = Math.max(emp.hourlyGross, minWageOf(s)); // v1.45: Branchenmindestlohn
         if (s.union?.wageBonus) emp.hourlyGross = Math.round((emp.hourlyGross + s.union.wageBonus) * 100) / 100; // v1.7: geltender Haustarif-Zuschlag
         set({ cityWorkers: pool, employees: [...s.employees, emp], applicants: s.applicants.filter((x) => x.id !== id), log: [{ day: s.day, type: 'SUCCESS' as const, text: `${emp.name} eingestellt (${emp.employmentType}).` }, ...s.log].slice(0, 120) });

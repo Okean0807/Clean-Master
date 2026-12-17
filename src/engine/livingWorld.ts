@@ -236,7 +236,7 @@ export function insolvencyAftermath(s: GameData, r: Rng, firm: { id: string; nam
   }
   s.insolvencyLots = [...(s.insolvencyLots ?? []).filter((o) => (o.insolvency?.expiresDay ?? 0) >= s.day), ...cars].slice(-6);
   addNews(s, r, 'INSOLVENCY', '🏚', '{firm} ist insolvent', '{offers} Objekt(e) neu ausgeschrieben („Nachfolge nach Insolvenz“), {freed} Mitarbeiter freigestellt, {cars} Firmenwagen im Autohaus (−20…−30 %).', { firm: firm.name, offers: offersMade, freed, cars: cars.length }, firm.id,
-    [{ label: 'Aufträge', tab: 'offers' }, { label: 'Personal', tab: 'staff' }, { label: 'Autos', tab: 'buy_car' }]);
+    [{ label: 'Angebote', tab: 'offers' }, { label: 'Personal', tab: 'staff' }, { label: 'Autos', tab: 'buy_car' }]);
   void extra;
   return { freed, cars: cars.length };
 }

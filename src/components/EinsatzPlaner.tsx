@@ -9,6 +9,7 @@ import { Badge, Bar, Btn } from './ui';
 import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
 import { useT } from '../i18n';
+import { minijobForecast } from '../engine/minijobForecast';
 import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, absenceOn, candidatesFor, equipmentFor, estimateFor, promisedFor, isOneOff, ONEOFF_HORIZON } from '../engine/dispatch';
 import { fmtShort } from '../engine/realCalendar';
 import type { ShiftType } from '../types/game';
@@ -74,6 +75,12 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
                 <span className={`flex flex-wrap items-center gap-1 text-[0.6875rem] ${on ? '!text-white opacity-90' : 'text-slate-400'}`}><span>{t('Frische')} {fresh} %</span><span>· {t('Eignung')} {Math.round(x.score)}</span>{x.load > 0 && <span>· {x.load}× {t('an diesem Tag')}</span>}<CertBadges certs={x.emp.certificates} /></span></span>
               {x.err ? <Badge tone="red">{x.absent ?? '⚠'}</Badge> : on ? <Badge tone="green">✓</Badge> : null}
             </button></li>); })}</ul>
+          {sel.map((id) => { const e = s.employees.find((x) => x.id === id); const f = e ? minijobForecast(s, e, c, sel.length, one ? undefined : days.length) : null; if (!e || !f) return null; const tone = f.level === 'OVER' ? 'border-rose-600 bg-rose-950/60 text-rose-100' : f.level === 'WARN' ? 'border-amber-600 bg-amber-950/60 text-amber-100' : 'border-emerald-800 bg-emerald-950/40 text-emerald-100';
+            return <div key={id} data-testid={`pl-minijob-${id}`} data-level={f.level} role={f.level === 'OK' ? undefined : 'alert'} className={`mt-2 rounded-lg border p-2 text-xs ${tone}`}>
+              <div className="flex flex-wrap items-center justify-between gap-1"><b>{f.level === 'OVER' ? '⛔' : f.level === 'WARN' ? '⚠' : '✅'} {t('Minijob-Prognose')}: {e.name.split(' ')[0]}</b><span data-testid={`pl-minijob-left-${id}`}>{f.left >= 0 ? `${t('noch')} ${f.left.toFixed(0)} €` : `${t('über Grenze')} ${(-f.left).toFixed(0)} €`}</span></div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded bg-slate-900"><div className={`h-full ${f.level === 'OVER' ? 'bg-rose-500' : f.level === 'WARN' ? 'bg-amber-400' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, Math.round(f.pct * 100))}%` }} /></div>
+              <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5"><span>{t('Schon verdient / eingeplant')}: {Math.max(f.earned, f.others).toFixed(0)} €</span><span>{t('Dieser Einsatz')}: +{f.thisVisit.toFixed(0)} € {f.visits > 1 ? `(${f.visits.toFixed(1)}×/${t('Monat')} = +${f.thisMonth.toFixed(0)} €)` : ''}</span><span>{t('Prognose Monat')}: {f.projected.toFixed(0)} €</span><span>{t('Grenze')}: {f.limit} €</span></div>
+              <p className="mt-1">{t(f.text, { n: f.n })}</p></div>; })}
           {sel.some((id) => { const e = s.employees.find((x) => x.id === id); return e && (one ? absenceOn(s, e, date) : false); }) && <p className="mt-1 text-xs text-rose-300">{t('Mindestens eine Person ist an diesem Tag abwesend.')}</p>}
         </section>
 

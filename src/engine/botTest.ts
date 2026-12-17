@@ -1,3 +1,8 @@
+import { minijobForecast } from './minijobForecast';
+import { hireMismatch } from './hirePreview';
+import { buildChecklist, eventsFactor, worstFactor } from './qualityList';
+import { courseSpanLabel } from './training';
+import { nextVisitOf } from './guide';
 import { initialSuppliers } from './suppliers';
 import { initialTax } from './tax';
 import { initialWorks } from './betriebsrat';
@@ -3605,7 +3610,7 @@ console.log('4) Ökonomie über mehrere Seeds');
   const e2 = advanceShift(advanceShift(advanceShift(e)));
   assert(!e2.offers.some((o) => o.id === so.id) && (e2.offerGone ?? []).some((g) => g.id === so.id && g.reason === 'EXPIRED' && g.note.length > 10), 'abgelaufenes Angebot: Eintrag mit Grund');
   const f = (await import('node:fs' as string) as any);
-  assert(f.readFileSync('src/components/AuftraegeView.tsx', 'utf8').includes('reject-card') && f.readFileSync('src/components/Toaster.tsx', 'utf8').includes('top-['), 'UI: Absage-Karte, Toasts oben');
+  assert(f.readFileSync('src/components/AuftraegeView.tsx', 'utf8').includes('reject-card') && f.readFileSync('src/components/Toaster.tsx', 'utf8').includes('toast-stack'), 'UI: Absage-Karte, Toasts oben');
   ok('v1.47: Stufe-1-Navigation, Einsteiger-Auftrag, Tagesbilanz-Arithmetik, Absage/Entfernt-Hinweise');
 }
 
@@ -3719,6 +3724,111 @@ console.log('4) Ökonomie über mehrere Seeds');
     assert(f.includes('neutralD') && f.includes('Math.abs(a.priceMultiplier - 1)') && f.includes('district-price-warn'), 'Wizard: neutraler Standard-Stadtteil + Warnung bei Preisabschlag');
     for (let sd = 1; sd <= 30; sd++) { const city = generateCity(mulberry32(sd)); const n = [...city.districts].sort((a, b) => Math.abs(a.priceMultiplier - 1) - Math.abs(b.priceMultiplier - 1))[0]; assert(n.priceMultiplier >= 0.95 && n.priceMultiplier <= 1.06, `Seed ${sd}: Standard-Stadtteil ×${n.priceMultiplier} ist neutral`); } }
   ok('v1.49: Notdienst-Preis, Tagesbilanz, Zombie-Verträge, Team, Chemie-Check, Startbezirk');
+}
+
+// ---------- 4ad (v1.50): Tender-Preisbindung je Runde, Minijob-Prognose, Einstellungs-Abweichung ----------
+{
+  const s = freshState();
+  const o = { ...publicOffer(), requiresHeightCert: false, requiresRki: false, requiresEco: false };
+  const emp = freeEmp(s);
+  const market = marketRate(o, city.districts.find((d) => d.id === o.districtId));
+  const base = { pricingPackage: 'BASIS' as const, brandId: (o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER') as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: emp.id, machineId: null, scheduledDays: o.frequencyPerWeek ? defaultScheduleDays(o.frequencyPerWeek) : [], qualityBonus: false, freeDeepClean: false };
+  const run = (r2: number): { me1: number; me2: number } => {
+    const st = startTender(s, o, { ...base, hourlyRateNet: market * 0.85 }, mulberry32(77));
+    if (!('session' in st)) throw new Error(st.error);
+    const me1 = st.session.bids.find((b) => b.competitorId === 'PLAYER')!.totalScore;
+    const a = advanceTender(s, st.session, { hourlyRateNet: market * r2 }, mulberry32(78));
+    return { me1, me2: a.session.bids.find((b) => b.competitorId === 'PLAYER')!.totalScore };
+  };
+  const low = run(0.85), back = run(1.0), high = run(1.15);
+  assert(back.me2 < low.me2, `Tender: Preis zurück auf Markt senkt die Punkte (${back.me2} < ${low.me2})`);
+  assert(high.me2 < back.me2, `Tender: weitere Erhöhung senkt weiter (${high.me2} < ${back.me2})`);
+  ok('Tender-Punkte folgen dem aktuellen Preis je Runde');
+}
+
+const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (p: string, e: string): string => fsm50.readFileSync(p, e);
+{
+  // Minijob-Prognose
+  const s = freshState();
+  const o = { ...generateOffer(mulberry32(21), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false };
+  const mini = { ...applicantToEmployee(generateApplicant(mulberry32(6), 0), 'MINIJOB'), id: 'mj50', monthlyEarningsGross: 0, monthlyBonus: 0, hourlyGross: 14 };
+  s.employees.push(mini);
+  const c = makeContract(s, { ...o, frequencyPerWeek: 2 }, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: mini.id, machineId: null, scheduledDays: [0, 3], effectiveRate: 30 });
+  s.contracts.push(c);
+  const f0 = minijobForecast(s, mini, c, 1, 2)!;
+  assert(f0 && f0.limit === MINIJOB_LIMIT && f0.projected >= f0.thisMonth && f0.n >= 0, 'Minijob-Prognose liefert Zahlen');
+  mini.monthlyEarningsGross = MINIJOB_LIMIT - 20; // fast voll
+  const fo = minijobForecast(s, mini, c, 1, 2)!;
+  assert(fo.level === 'OVER' && fo.left < 0, `Minijob-Prognose OVER (${fo.projected} € > ${MINIJOB_LIMIT})`);
+  mini.monthlyEarningsGross = 0; mini.hourlyGross = 1;
+  const fk = minijobForecast(s, mini, c, 1, 2)!;
+  assert(fk.level === 'OK', 'Minijob-Prognose OK bei kleinem Einsatz');
+  mini.monthlyEarningsGross = MINIJOB_LIMIT * 0.9 - fk.thisMonth;
+  assert(minijobForecast(s, mini, c, 1, 2)!.level === 'WARN', 'Minijob-Prognose WARN ab 85 %');
+  assert(minijobForecast(s, { ...mini, employmentType: 'VOLLZEIT' }, c, 1) === null, 'Nur Minijobber haben eine Prognose');
+  // Einstellung: Wunsch vs. Vertragsart
+  const app = { ...generateApplicant(mulberry32(9), 0), desiredType: 'VOLLZEIT' as const };
+  const mm = hireMismatch(app, 'MINIJOB'); assert(mm.level === 'STRONG' && mm.morale < 0, 'Wunsch Vollzeit → Minijob: starke Abweichung');
+  assert(hireMismatch(app, 'VOLLZEIT').level === 'NONE', 'Passender Wunsch: keine Abweichung');
+  ok('v1.50: Minijob-Prognose (OK/WARN/OVER) + Wunsch/Vertragsart');
+}
+{
+  // Qualitäts-Checkliste
+  const items = buildChecklist({ missedMinutes: 30, skippedShare: 0.2, hours: 3, budgetHours: 2.5, avgQ: 80, skippedQ: 10, chemPenalty: 0, ecoPenalty: 0, rkiPenalty: 0, reqPenalty: 0, chemShort: false, crossShare: 0.3, crossPenalty: 25, damagedShare: 0, damagePenalty: 45, crossRooms: 1, damagedRooms: 0, clothsMissing: ['ROT'], skillQ: 2, certQ: 0, traitQ: 0, mentorQ: 0, exhaustion: 80, fatiguePenalty: 6, accessBad: [], accessOk: true, breakdownMin: 0, noVehicle: false, keyForgotten: true, keyMissingNote: true, toolMissing: false });
+  const by = (id: string) => items.find((x) => x.id === id)!;
+  assert(by('TIME').state === 'MINUS' && by('COLORS').state === 'MINUS' && by('KEYS').state === 'MINUS' && by('FATIGUE').state === 'MINUS', 'Checkliste: Abzüge erkannt');
+  assert(by('SKILL').state === 'PLUS' && by('CHEM').state === 'OK' && by('ACCESS').state === 'OK', 'Checkliste: Plus/OK erkannt');
+  assert(!!by('TIME').fix && worstFactor(items)?.id === 'TIME', 'Checkliste: Hinweis „was beheben“ + größter Abzug');
+  assert(eventsFactor(['Beschwerde']).state === 'MINUS' && eventsFactor([]).state === 'OK', 'Ereignis-Faktor');
+  // Echter Einsatz: Ergebnis trägt Checkliste
+  const s = freshState();
+  const emp = s.employees[1]; const o = { ...generateOffer(mulberry32(31), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false };
+  const c = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: emp.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 });
+  s.contracts.push(c); s.day = 0; s.shift = c.offer.requiredShift ?? 'FRUEH';
+  const out = advanceShift(s, mulberry32(5));
+  const res = out.shiftResults.find((x) => x.contractId === c.id);
+  assert(!!res && (res.checklist?.length ?? 0) >= 8, `Einsatz-Ergebnis enthält Checkliste (${res?.checklist?.length})`);
+  ok('v1.50: Qualitäts-Checkliste (Logik + Einsatz)');
+}
+{
+  // Kurs: einheitliches Datum
+  const s = freshState(); const e = s.employees[1];
+  const label = courseSpanLabel(5, 2); assert(label.startsWith('Tag 6–7'), `Kursdatum einheitlich: ${label}`);
+  const r = bookCourse(s, e.id, 'CHEMIE', 5);
+  assert(r.ok && r.message.includes(courseSpanLabel(5, COURSES.CHEMIE.days)), 'Buchungsmeldung nutzt dieselbe Datumsquelle');
+  assert(r.state.training.some((t) => t.startDay === 5), 'Gebucht am angezeigten Startdatum');
+  // Undo-Hülle kennt bookCourse
+  assert(readFileSync('src/store/undo.ts', 'utf8').includes("'bookCourse'"), 'Kurs-Buchung ist rückgängig machbar');
+  assert(readFileSync('src/components/WeiterbildungView.tsx', 'utf8').includes('confirmThen'), 'Kurs-Buchung mit Bestätigungsfenster');
+  ok('v1.50: Kurs-Datum, Bestätigung, Undo');
+}
+{
+  // „Was jetzt?“ aus dem Kalender
+  const s = freshState(); const emp = s.employees[1]; const o = { ...generateOffer(mulberry32(41), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false, frequencyPerWeek: 2 };
+  const c = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: emp.id, machineId: null, scheduledDays: [1, 4], effectiveRate: 30 });
+  s.contracts = [c]; s.day = 0;
+  const g = guideNext(s);
+  assert(g.current !== 'staff', 'Zugewiesener Vertrag: kein „Mitarbeiter zuweisen“');
+  assert(nextVisitOf(s)?.day === 1, 'Nächster Einsatz kommt aus dem Kalender (morgen)');
+  const act = nextActions(s).find((a) => a.id === 'go');
+  assert(!act || /Nächster Einsatz/.test(act.text ?? ''), '„Alles im grünen Bereich“ nennt den nächsten Einsatz');
+  c.assignedEmployeeId = '';
+  assert(guideNext(s).current === 'staff' || guideNext(s).current === 'order', 'Ohne Person: Zuweisung gefragt');
+  const src = [readFileSync('src/engine/guide.ts', 'utf8'), readFileSync('src/engine/insights.ts', 'utf8')].join('\n');
+  assert(!src.includes('Öffne „Aufträge“') && !src.includes('Wähle in „Aufträge“'), 'Kein Verweis auf nicht existierenden Tab „Aufträge“');
+  assert(readFileSync('src/App.tsx', 'utf8').includes('topbar-place'), 'Header: Stadtteil + Stadt aus dem Firmensitz');
+  ok('v1.50: Was-jetzt-Quelle, Tab-Verweise, Header-Ort');
+}
+{
+  // Toasts/Modale
+  const ui = useUiStore.getState();
+  ui.flash('A'); ui.flash('B'); assert(useUiStore.getState().toasts.length === 1, 'Nur ein Toast gleichzeitig');
+  ui.flash('B'); assert(useUiStore.getState().toasts.length === 1, 'Duplikate werden ignoriert');
+  ui.openOffer('x'); ui.setDialog('settings'); assert(useUiStore.getState().offerDetail === null && useUiStore.getState().dialog === 'settings', 'Neuer Dialog ersetzt das Detailfenster');
+  ui.openOffer('y'); assert(useUiStore.getState().dialog === null, 'Detailfenster ersetzt Dialog');
+  ui.closeOffer();
+  assert(readFileSync('src/App.tsx', 'utf8').includes('notice-stack'), 'Ein gemeinsamer Hinweis-Stapel');
+  ok('v1.50: ein Toast-Stapel, keine gestapelten Dialoge');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -82,6 +82,7 @@ import { SECTIONS, sectionOf, type SectionId } from './engine/nav';
 export default function App() {
   const t = useT();
   const setup = useGameStore((s) => s.setup);
+  const hqId = useGameStore((s) => s.hq?.hqDistrictId ?? '');
   const repState = useGameStore(useShallow((s) => ({ reputation: s.reputation, repPrivOff: s.repPrivOff, repBizOff: s.repBizOff })));
   const pendingEvents = useGameStore((s) => s.events.length);
   const pendingCounters = useGameStore((s) => (s.counters ?? []).length);
@@ -108,9 +109,10 @@ export default function App() {
   const subTabs = SECTIONS.find((x) => x.id === curSection)!.subs.filter(visible);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</>;
+  const dialogs = <><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-[66] flex flex-col items-center gap-2 px-3 sm:bottom-4" data-testid="notice-stack"><Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</div></>;
   if (screen === 'title') return <><TitleScreen />{dialogs}</>;
   if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← {tr('Hauptmenü')}</Btn></div><StartWizard />{dialogs}</>;
+  const hqDistrictName = setup.districts.find((d) => d.id === hqId)?.name ?? '';
   const badge = (id: PageId) => id === 'offers' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
   const secBadge = (id: SectionId, cls = 'ml-1') => {
     const n = id === 'buero' ? pendingEvents + asks + pendingCounters : 0; if (!n) return null;
@@ -123,7 +125,7 @@ export default function App() {
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="min-w-0 basis-full min-[430px]:basis-auto">
             <h1 className="truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1>
-            <div className="truncate text-[0.6875rem] text-slate-400">{setup.cityName} · <span data-testid="topbar-date">{fmtDate(day)}</span> · Tag {day + 1} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
+            <div className="truncate text-[0.6875rem] text-slate-400"><span data-testid="topbar-place" title={tr("Firmensitz: Stadtteil, Stadt")}>{hqDistrictName ? `${hqDistrictName}, ` : ''}{setup.cityName}</span> · <span data-testid="topbar-date">{fmtDate(day)}</span> · Tag {day + 1} · Abschluss in {DAYS_PER_MONTH - (day % DAYS_PER_MONTH)} T</div>
           </div>
           <div className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</div>
           <Tip title={t("Firmenruf / Bewertung (1,0 – 5,0 ★)")} text={`${t("Privatkunden")}: ★ ${starsOf(repPrivate(repState)).toFixed(1)} (${t("Reputation bei Haushalten – bestimmt, wie viele private Anfragen kommen")}). ${t("Gewerbe")}: ${Math.round(repBiz(repState))} % (${t("Vertrauen bei Firmen – wirkt auf Zuschlagschance und Ausschreibungen")}). ${t("Beschwerden, Qualität, Ausfälle und Kontrollen verändern beide Werte.")}`} inline={false}><span className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep"><Sprite name="ruf" size={26} fallback="⭐" />★ {starsOf(repPrivate(repState)).toFixed(1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></span></Tip>

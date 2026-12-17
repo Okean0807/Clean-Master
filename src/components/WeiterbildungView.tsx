@@ -7,10 +7,14 @@ import { Avatar } from './Visuals';
 import { CertBadges } from './Certs';
 import { Badge, Btn, Card, Empty, Impact, PageHeader, eur } from './ui';
 import Hint from './Hint';
+import { confirmThen } from './ConfirmModal';
+import { courseDayLabel, courseSpanLabel } from '../engine/training';
+import { useT } from '../i18n';
 
 function CourseCard({ c, empId }: { c: Course; empId: string }) {
   const s = useGameStore();
   const emp = s.employees.find((e) => e.id === empId);
+  const t = useT();
   const [offset, setOffset] = useState(0);
   const auto = emp ? bestStart(s, emp.id, c.days) : s.day + 1;
   const start = auto + offset;
@@ -26,11 +30,17 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
           <label className="label">Start<Hint title="Startzeit" text="Der Vorschlag wählt den Tag mit den wenigsten Einsatz-Kollisionen. Mit „später“ verschiebst du ihn." /></label>
           <div className="mb-2 flex items-center gap-2">
             <Btn size="sm" tone="ghost" disabled={offset <= 0} onClick={() => setOffset(offset - 1)} aria-label="Früher">◀</Btn>
-            <span className="min-w-[7rem] text-center text-sm font-medium">ab Tag {start + 1}</span>
+            <span className="min-w-[7rem] text-center text-sm font-medium" data-testid="course-start">{t('ab')} {courseDayLabel(start)}</span>
             <Btn size="sm" tone="ghost" disabled={offset >= 6} onClick={() => setOffset(offset + 1)} aria-label="Später">▶</Btn>
           </div>
           {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {clash.length} Einsatz/Einsätze fallen in die Kurszeit: {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. Vorher neu besetzen!</div>}
-          <Btn className="w-full" disabled={!!err} onClick={() => { const r = s.bookCourse(empId, c.id, start); notify(r.message, r.ok); }}>🎓 Buchen · {eur(c.cost)}</Btn>
+          <Btn className="w-full" disabled={!!err} data-testid={`course-book-${c.id}`} onClick={() => {
+            const names = [...new Set(clash.map((x) => x.title))];
+            confirmThen({ title: `🎓 ${c.label} – ${emp?.name ?? ''}`, cost: eur(c.cost), okLabel: t('Kurs buchen'),
+              lines: [`${t('Zeitraum')}: ${courseSpanLabel(start, c.days)}`, `${t('Kasse')}: ${eur(s.cash)} → ${eur(s.cash - c.cost)}`],
+              effects: [`${emp?.name.split(' ')[0] ?? ''} ${t('fällt an den Kurstagen aus')} (${c.days} ${t('Tag(e)')}, ${c.days * TRAIN_HOURS_PER_DAY} ${t('bezahlte Std.')}).`, clash.length ? `⚠ ${t('Betroffene Einsätze')}: ${names.slice(0, 3).join(', ') || clash.length}` : t('Kein Einsatz betroffen.'), t('Rückgängig: bis zur nächsten Aktion / zum Tageswechsel.')] },
+              () => { const r = s.bookCourse(empId, c.id, start); setOffset(0); notify(r.message, r.ok); });
+          }}>🎓 Buchen · {eur(c.cost)}</Btn>
           {err && emp && <div className="mt-1 text-xs text-slate-500">{err}</div>}
         </>
       )}
@@ -69,7 +79,7 @@ export default function WeiterbildungView() {
                 return (
                   <li key={t.id} className="subcard p-2 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-1"><b>{c.icon} {c.label}</b><Badge tone={running ? 'amber' : 'violet'}>{running ? 'läuft' : 'gebucht'}</Badge></div>
-                    <div className="text-xs text-slate-400">{e?.name} · Tag {t.startDay + 1}–{t.endDay + 1}</div>
+                    <div className="text-xs text-slate-400">{e?.name} · {courseSpanLabel(t.startDay, t.endDay - t.startDay + 1)}</div>
                     {!running && <div className="mt-1 flex items-center justify-between gap-2"><Impact text="Storno −50 % Gebühr" /><Btn size="sm" tone="ghost" onClick={() => { const r = s.cancelCourse(t.id); notify(r.message, r.ok); }}>Stornieren</Btn></div>}
                   </li>
                 );
