@@ -23,6 +23,10 @@ const WRAP: { name: string; kind: UndoRec['kind']; label: (r: Res) => string }[]
   { name: 'bookCourse', kind: 'BUY', label: (r) => r.message || 'Kurs gebucht' },
   { name: 'serviceVehicle', kind: 'BUY', label: (r) => r.message || 'Wartung' },
   { name: 'repairMachine', kind: 'BUY', label: (r) => r.message || 'Wartung' },
+  { name: 'marketBuy', kind: 'BUY', label: (r) => r.message || 'Großmarkt-Einkauf' },
+  { name: 'marketBuyUsed', kind: 'BUY', label: (r) => r.message || 'Gebrauchtgerät gekauft' },
+  { name: 'marketRent', kind: 'BUY', label: (r) => r.message || 'Gerät gemietet' },
+  { name: 'marketVehicle', kind: 'BUY', label: (r) => r.message || 'Fahrzeug erworben' },
   { name: 'acquireVehicle', kind: 'BUY', label: (r) => r.message || 'Fahrzeug erworben' },
 ];
 

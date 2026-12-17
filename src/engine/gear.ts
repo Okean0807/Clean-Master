@@ -5,6 +5,7 @@
  *   Ohne Inventar im Lager gilt die alte Basis-Ausstattung (Profil neutral) – Balancing der früheren Versionen bleibt erhalten.
  * - Einkauf: Mengenrabatt, Lager-/Transportprüfung, Vorsteuer (nur Regelbesteuerung), Journal-Kategorie GEAR (Journal = Kasse).
  */
+import { marketQBonus, marketFatigue, type MarketState } from './marketFx';
 import type { ClothColor } from '../types/game';
 import type { GameData } from '../types/state';
 import { mulberry32, clamp } from './rng';
@@ -241,7 +242,8 @@ export function bestIn(g: GearState, cat: GearCat, color?: ClothColor): GearProd
   return g.products.filter((p) => p.cat === cat && !g.banned?.[p.id] && (g.stock[stockKey(p.id, cat === 'CLOTH' ? color : undefined)] ?? 0) >= 1).sort((a, b) => score(b) - score(a))[0];
 }
 export function gearProfile(s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }): GearProfile {
-  const g = s.gear; if (!g || !Object.keys(g.stock).length) return NEUTRAL;
+  const mx = s as { bazaar?: MarketState; chemicals?: { brandId: string; litersRemaining: number }[] }; const mq = marketQBonus(mx); const mf = marketFatigue(mx); // v1.54: Preisstufe der Chemie / Ergo-Stiel
+  const g = s.gear; if (!g || !Object.keys(g.stock).length) return mq || mf !== 1 ? { ...NEUTRAL, qBonus: mq, fatigueMult: mf } : NEUTRAL;
   const lack = s.gearLack;
   const out: GearProfile = { hoursMult: 1, fatigueMult: 1, crossMult: 1, qBonus: 0, glassMult: 1, active: [] };
   const take = (p: GearProduct | undefined, cat?: GearCat) => { if (!p || (cat && lack?.has(cat))) return; out.hoursMult *= p.hoursMult ?? 1; out.fatigueMult *= p.fatigueMult ?? 1; out.qBonus += p.qBonus ?? 0; out.glassMult *= p.glassMult ?? 1; out.active.push({ id: p.id, name: p.name, cat: p.cat }); };
@@ -249,7 +251,7 @@ export function gearProfile(s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet
   // Tücher: Mittel über die 4 Farben (fehlende Farbe = neutral); Qualität (Dichte) wirkt gedeckelt
   let cross = 0; let q = 0;
   for (const c of CLOTH_COLORS) { const p = bestIn(g, 'CLOTH', c); cross += p?.crossMult ?? 1; q += p?.qBonus ?? 0; if (p && !out.active.some((a) => a.id === p.id)) out.active.push({ id: p.id, name: p.name, cat: 'CLOTH' }); }
-  out.crossMult = Math.round(cross / 4 * 1000) / 1000; out.qBonus = Math.round(Math.min(3, out.qBonus + q / 4) * 100) / 100;
+  out.crossMult = Math.round(cross / 4 * 1000) / 1000; out.qBonus = Math.round(Math.min(3, out.qBonus + q / 4) * 100) / 100; if (mq) out.qBonus = Math.round(Math.min(3.5, out.qBonus + mq) * 100) / 100; out.fatigueMult *= mf;
   const bad = out.active.filter((a) => g.flagged?.includes(a.id)).length; if (bad) out.qBonus = Math.round((out.qBonus - 2 * bad) * 100) / 100; // v1.16: mangelhafte Charge weiter genutzt
   out.hoursMult = Math.round(Math.max(0.85, out.hoursMult) * 1000) / 1000; out.fatigueMult = Math.round(Math.max(0.8, out.fatigueMult) * 1000) / 1000; out.glassMult = Math.round(Math.max(0.75, out.glassMult) * 1000) / 1000;
   return out;

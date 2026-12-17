@@ -1,5 +1,5 @@
 import { useGameStore } from '../store/useGameStore';
-import { MAINT, assetBook, levelOf, machineCost, maintEffect, maintOf, vehicleDown } from '../engine/maintenance';
+import { MAINT, assetBook, levelOf, machineCostFor, maintEffect, maintOf, vehicleDown } from '../engine/maintenance';
 import { askConfirm } from './ConfirmModal';
 import { notify } from '../store/notify';
 import { useT } from '../i18n';
@@ -14,7 +14,7 @@ export function MaintRow({ kind, item }: { kind: 'V' | 'M'; item: FleetVehicle |
   const t = useT(); const s = useGameStore(); const g = s as unknown as GameData;
   const down = kind === 'V' ? vehicleDown(item as FleetVehicle, s.day) : !!(item as MachineItem).brokenDown;
   const lv = levelOf(g, item.id, item.condition, kind, down); const w = maintOf(g).warn[item.id];
-  const cost = kind === 'V' ? MAINT.vehicleCost : machineCost(item as MachineItem); const fx = maintEffect(kind, item.condition, down);
+  const cost = kind === 'V' ? MAINT.vehicleCost : machineCostFor(g, item as MachineItem); const fx = maintEffect(kind, item.condition, down);
   const left = w ? Math.max(0, w.due - s.day) : null;
   const go = async () => {
     const name = kind === 'V' ? (item as FleetVehicle).modelName : (item as MachineItem).name;
@@ -39,9 +39,9 @@ export function AssetCard() {
   return (
     <Card title={`📉 ${t('Anlagen & Wartung')}`} tone={warn ? 'amber' : 'slate'} subtitle={t('Fahrzeuge und Geräte verlieren Wert und Zustand – rechtzeitige Wartung ist billiger als ein Ausfall.')}>
       <div data-testid="asset-card" className="grid grid-cols-3 gap-2 text-center text-xs">
-        <div className="subcard p-2"><div className="label">{t('Anlagenwert')}</div><b className="text-base">{eur(b.value)}</b></div>
-        <div className="subcard p-2"><div className="label">{t('Abschreibung/Monat')}</div><b className="text-base">{eur(b.monthlyDepr)}</b></div>
-        <div className="subcard p-2"><div className="label">{t('Wartung bisher')}</div><b className="text-base">{eur(m.spent)}</b></div>
+        <div className="subcard p-2"><div className="label !text-[10px] !tracking-normal leading-tight break-words">{t('Anlagenwert')}</div><b className="text-base">{eur(b.value)}</b></div>
+        <div className="subcard p-2"><div className="label !text-[10px] !tracking-normal leading-tight break-words">{t('Abschreibung pro Monat')}</div><b className="text-base">{eur(b.monthlyDepr)}</b></div>
+        <div className="subcard p-2"><div className="label !text-[10px] !tracking-normal leading-tight break-words">{t('Wartung bisher')}</div><b className="text-base">{eur(m.spent)}</b></div>
       </div>
       <p className="mt-1.5 text-[0.6875rem] text-slate-400">{warn ? `🟡 ${warn} ${t('Position(en) mit Wartungsfrist.')} ` : ''}{t('Abschreibung ist eine Rechengröße (linear: Fahrzeuge 60, Geräte 48 Monate) – bares Geld fließt nur bei Kauf und Wartung.')}</p>
     </Card>

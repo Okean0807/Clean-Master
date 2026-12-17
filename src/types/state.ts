@@ -136,7 +136,7 @@ export interface GameData {
   style?: import('../engine/style').StyleState; // v1.26: Führungsstil
   career?: import('../engine/hardcore').Career; // v1.16: Karriere-Bilanz
   boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
-  /** v1.53: Wartungs-Vorwarnungen (Frist), Tour-Ersparnis des Monats, operative Krisen */ maint?: import('../engine/maintenance').MaintState; monthTourSaveMin?: number; monthTourSaveEur?: number; crisis?: import('../engine/crises').CrisisState;
+  /** v1.53: Wartungs-Vorwarnungen (Frist), Tour-Ersparnis des Monats, operative Krisen */ maint?: import('../engine/maintenance').MaintState; /** v1.54 */ bazaar?: import('../engine/marketFx').MarketState; monthTourSaveMin?: number; monthTourSaveEur?: number; crisis?: import('../engine/crises').CrisisState;
   /** v1.52: Mindestbestände & Auto-Nachkauf */ stockRules?: import('../engine/restock').StockRules;
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
   /** v1.43: Lebendige Welt – Arbeiter-Pool, Firmenzustand je KI-Firma, Marktnachrichten. */

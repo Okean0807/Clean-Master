@@ -17,7 +17,7 @@ import { nextActions, runway, type NextAction } from './insights';
 
 export { stageOf, type Stage } from './stage';
 import { stageOf, type Stage } from './stage';
-export const TAB_STAGE: Record<PageId, Stage> = { dash: 1, cal: 1, events: 1, offers: 1, comms: 2, books: 2, admin: 2, clients: 2, jobs: 2, teams: 2, buy_chem: 2, buy_gear: 2, buy_tech: 2, buy_car: 2, st_chem: 2, st_gear: 2, st_tech: 2, st_fleet: 2, pack: 2, crew: 2, staff: 2, train: 2, plan: 2, menu: 1 };
+export const TAB_STAGE: Record<PageId, Stage> = { dash: 1, cal: 1, events: 1, offers: 1, comms: 2, books: 2, admin: 2, clients: 2, jobs: 2, teams: 2, buy_chem: 2, buy_gear: 2, buy_tech: 2, buy_car: 2, buy_market: 2, st_chem: 2, st_gear: 2, st_tech: 2, st_fleet: 2, pack: 2, crew: 2, staff: 2, train: 2, plan: 2, menu: 1 };
 export const STAGE_TEXT: Record<Stage, string> = { 1: 'Basis: Auftrag annehmen, Schicht starten.', 2: 'Team, Lager und Büro sind freigeschaltet.', 3: 'Alles freigeschaltet: Logistik, Tender, Analyse.' };
 export const tabVisible = (t0: TabId, stage: Stage, hasEvents = false, extra: TabId[] = []) => { const t = resolveTab(t0).tab; return TAB_STAGE[t] <= stage || (t === 'events' && hasEvents) || extra.includes(t); };
 export const planSubsFor = (stage: Stage): PlanSub[] => (stage >= 3 ? ['map', 'week', 'month'] : []);

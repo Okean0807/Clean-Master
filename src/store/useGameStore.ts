@@ -1,3 +1,6 @@
+import { ensureMarket, buyMarket, buyUsed, rentMachine, rentLift, buyMarketVehicle, setHygiene, type BuyOpts } from '../engine/market';
+import type { MSupplierId } from '../data/suppliers';
+import type { Tier } from '../data/catalogChemie';
 import { MAINT, machineCost, serviceMachineEngine, serviceVehicleEngine as wartungVehicle } from '../engine/maintenance';
 import { hireMismatch } from '../engine/hirePreview';
 import { rescueContract, type RescueId } from '../engine/retention';
@@ -171,6 +174,14 @@ interface GameActions {
   removeLoad: (holder: string, index: number) => void;
   clearLoad: (holder: string) => void;
   serviceVehicle: (id: string) => ActionResult;
+  /** v1.54 Großmarkt */
+  marketOpen: () => void;
+  marketBuy: (supplier: MSupplierId, articleId: string, packIdx: number, qty: number, opts?: BuyOpts) => ActionResult;
+  marketBuyUsed: (usedId: string) => ActionResult;
+  marketRent: (typeId: string, tier: Tier, days: number) => ActionResult;
+  marketLift: (optId: string, days: number) => ActionResult;
+  marketVehicle: (vid: string, mode: 'NEW' | 'USED' | 'LEASE') => ActionResult;
+  marketHygiene: (contractId: string, on: boolean) => ActionResult;
   topUpLoad: () => ActionResult;
   upgradeVehicle: (id: string, up: UpgradeId) => ActionResult;
   sellVehicle: (id: string) => ActionResult;
@@ -642,6 +653,13 @@ export const useGameStore = create<GameStore>()(
         set({ loadouts: loads });
         return left ? ok(`${added} Teil(e) ergänzt – ${left} passen nicht mehr hinein (Kapazität).`) : ok(added ? `${added} Teil(e) ergänzt – alles komplett.` : 'Nichts fehlt.');
       },
+      marketOpen: () => { const d = cloneData(get() as GameData); ensureMarket(d); set({ bazaar: d.bazaar }); },
+      marketBuy: (sup, id, pk, qty, opts) => { const d = cloneData(get() as GameData); const r = buyMarket(d, sup, id, pk, qty, opts); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      marketBuyUsed: (id) => { const d = cloneData(get() as GameData); const r = buyUsed(d, id); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      marketRent: (type, tier, days) => { const d = cloneData(get() as GameData); const r = rentMachine(d, type, tier, days); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      marketLift: (opt, days) => { const d = cloneData(get() as GameData); const r = rentLift(d, opt, days); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      marketVehicle: (vid, mode) => { const d = cloneData(get() as GameData); const r = buyMarketVehicle(d, vid, mode); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      marketHygiene: (cid, on) => { const d = cloneData(get() as GameData); const r = setHygiene(d, cid, on); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       serviceVehicle: (id) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
         { const ae = areaCheck(s as GameData, MAINT.vehicleCost); if (ae) return fail(ae); }

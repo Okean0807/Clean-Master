@@ -1,3 +1,4 @@
+import GrossmarktView from './components/GrossmarktView';
 import RunEndDialog from './components/RunEndDialog';
 import ClockChip from './components/ClockChip';
 import ClockDriver from './components/ClockDriver';
@@ -65,6 +66,7 @@ const TABS: { id: PageId; icon: string; label: string }[] = [
   { id: 'buy_gear', icon: '🧽', label: 'Inventar & Leitern' },
   { id: 'buy_tech', icon: '🔌', label: 'Elektrogeräte & Kits' },
   { id: 'buy_car', icon: '🚗', label: 'Autos' },
+  { id: 'buy_market', icon: '🏪', label: 'Großmarkt' },
   { id: 'st_chem', icon: '🧴', label: 'Reinigungsmittel' },
   { id: 'st_gear', icon: '🧽', label: 'Inventar & Leitern' },
   { id: 'st_tech', icon: '🔌', label: 'Elektrogeräte & Kits' },
@@ -150,6 +152,7 @@ export default function App() {
         {tab === 'buy_gear' && <InventarView part="buy" />}
         {tab === 'buy_tech' && <LagerView part="tech-buy" />}
         {tab === 'buy_car' && <FuhrparkView part="buy" />}
+        {tab === 'buy_market' && <GrossmarktView />}
         {tab === 'st_chem' && <LagerView part="chem-stock" />}
         {tab === 'st_gear' && <InventarView part="stock" />}
         {tab === 'st_tech' && <LagerView part="tech-stock" />}

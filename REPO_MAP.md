@@ -39,6 +39,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `FirmaView.tsx` (11 KB) 
 - `FuhrparkView.tsx` (14 KB) 
 - `GoalsCard.tsx` (1 KB) Mini-Ziele für den Einstieg: kleine Aufgaben mit sichtbarer Belohnung. Verschwindet, wenn alles erledigt ist.
+- `GrossmarktView.tsx` (25 KB) 
 - `Hint.tsx` (1 KB) „?“-Knopf mit einzeiligem Klartext. Öffnet eine Karte am unteren Rand (mobil und Desktop gleich, kein Überlauf
 - `InventarView.tsx` (19 KB) 
 - `KundenView.tsx` (10 KB) 
@@ -104,10 +105,15 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 - `appVersion.ts` (0 KB) Angezeigte App-Version (nur Anzeige). Nicht mit SAVE_VERSION (Spielstand-Format) verwechseln.
 - `catalog.ts` (30 KB) 
+- `catalogChemie.ts` (9 KB) 
+- `catalogFleet.ts` (2 KB) v1.54 Großmarkt – 7 Fahrzeugklassen (Kauf neu/gebraucht oder Leasing). Sie werden auf die 3 Kern-Fahrzeugklass
+- `catalogMachines.ts` (6 KB) v1.54 Großmarkt – 16 Maschinentypen (neu & gebraucht) + Tagesmiete. Jede Variante entsteht als echtes `Machine
+- `catalogTools.ts` (8 KB) v1.54 Großmarkt – Reinigungszubehör, Verbrauchsmaterial/PSA und Hygiene-Service-Artikel (Weiterverkauf an Büro
 - `legalConfig.ts` (1 KB) 
 - `names.ts` (2 KB) v1.36.3: Vornamen-Pools MIT explizitem Geschlecht (Quelle für Generatoren und Porträts).
 - `passports.ts` (12 KB) 
 - `services2.ts` (16 KB) 
+- `suppliers.ts` (3 KB) v1.54 Großmarkt – 5 Lieferanten mit eigenen Regeln. (Die Hersteller-Preisindizes liegen weiter in engine/suppl
 
 ## src/engine
 
@@ -120,7 +126,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (606 KB) 
+- `botTest.ts` (624 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -173,6 +179,8 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `loadout.ts` (11 KB) v1.5 Rucksack & Fahrzeug-Beladung (RPG-Slots). Rein: Kapazitäten, Auto-Packen, Prüfung pro Einsatz.
 - `logView.ts` (1 KB) Klemmt die Höhe auf 120–900 px; 0 = unbegrenzt; Müll → Standard.
 - `maintenance.ts` (8 KB) 
+- `market.ts` (25 KB) 
+- `marketFx.ts` (3 KB) 
 - `micro.ts` (4 KB) 
 - `minijobForecast.ts` (2 KB) 
 - `nav.ts` (1 KB) v1.26 (ClMa_030): 7 Ordner-Reiter von links nach rechts – jede Seite genau an einem Ort.
@@ -219,7 +227,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `style.ts` (2 KB) 
 - `subContract.ts` (2 KB) v1.53.1: Subunternehmer-Rahmenvertrag – Partner sind erst nach Unterschrift wählbar.
 - `summary.ts` (6 KB) 
-- `suppliers.ts` (17 KB) 
+- `suppliers.ts` (18 KB) 
 - `tax.ts` (7 KB) 
 - `teamAssign.ts` (3 KB) v1.32: Zuweisung einer ganzen Crew an einen Vertrag. Ausführende/r = bestgeeignetes Mitglied (Teamleiter bevor
 - `teams.ts` (11 KB) 
@@ -236,21 +244,21 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `en.ts` (76 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (84 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (3 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (104 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (116 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (31 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (32 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler.
 - `saves.ts` (6 KB) 
 - `undo.ts` (4 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
-- `useGameStore.ts` (76 KB) 
+- `useGameStore.ts` (78 KB) 
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 
 - `useStaffUi.ts` (1 KB) v1.22: UI-Zustand der Mitarbeiter-Seite (nicht persistiert): gewählte Aufgabe, Filter.

@@ -31,6 +31,13 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   if (typeof d.monthTravelWages !== 'number') d.monthTravelWages = 0;
   if (d.routeMode !== 'MANUAL' && d.routeMode !== 'OPT') d.routeMode = 'AUTO';
   if (typeof d.monthTourSaveMin !== 'number') d.monthTourSaveMin = 0; if (typeof d.monthTourSaveEur !== 'number') d.monthTourSaveEur = 0;
+  if (d.bazaar) { // v1.54: Großmarkt normalisieren
+    const b = d.bazaar as unknown as Record<string, unknown>; const num = (k: string) => { if (typeof b[k] !== 'number' || !Number.isFinite(b[k] as number)) b[k] = 0; };
+    for (const k of ['tierOf', 'stock', 'spent', 'hygiene', 'maintFree']) if (!b[k] || typeof b[k] !== 'object') b[k] = {};
+    for (const k of ['offers', 'used', 'rentals', 'credit', 'log']) if (!Array.isArray(b[k])) b[k] = [];
+    for (const k of ['week', 'rebateDay', 'hygRev', 'hygCount', 'hygWarnDay', 'liftUntil', 'canisters', 'saved']) num(k);
+    const st = b.stock as Record<string, number>; for (const k of Object.keys(st)) if (!Number.isFinite(st[k]) || st[k] <= 0) delete st[k];
+  }
   if (d.maint && (typeof d.maint !== 'object' || typeof d.maint.warn !== 'object')) d.maint = undefined;
   for (const v of d.fleet) if (v.downUntil !== undefined && !Number.isFinite(v.downUntil)) v.downUntil = undefined;
   if (!Array.isArray(d.routeOrder)) d.routeOrder = [];

@@ -89,6 +89,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
         )}
         {part === 'stock' && (
         <div className="space-y-4">
+          <AssetCard />
           <Card title={`🚗 Mein Fuhrpark (${s.fleet.length})`}>
             {!s.fleet.length && <Empty icon="🚶">Noch kein Fahrzeug – Anfahrt per ÖPNV dauert ×1,7 länger.</Empty>}
             <div className="space-y-2">

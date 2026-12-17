@@ -22,6 +22,9 @@ const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 export const vehicleDown = (v: FleetVehicle, day: number): boolean => (v.downUntil ?? 0) > day;
 export const availableFleet = (s: Pick<GameData, 'fleet' | 'day'>): FleetVehicle[] => s.fleet.filter((v) => !vehicleDown(v, s.day));
 export const machineCost = (m: MachineItem): number => Math.round(m.price * (m.brokenDown ? MAINT.machineBrokenPct : MAINT.machinePct));
+/** v1.54: ProfiTech-Geräte – Wartung im ersten Jahr kostenlos. */
+export const freeMaint = (s: Pick<GameData, 'bazaar' | 'day'>, id: string): boolean => (s.bazaar?.maintFree?.[id] ?? -1) >= s.day;
+export const machineCostFor = (s: Pick<GameData, 'bazaar' | 'day'>, m: MachineItem): number => (freeMaint(s, m.id) ? 0 : machineCost(m));
 export const vehicleCost = (): number => MAINT.vehicleCost;
 const warnAt = (kind: 'V' | 'M') => (kind === 'V' ? MAINT.warnVehicle : MAINT.warnMachine);
 
@@ -86,7 +89,7 @@ export function serviceVehicleEngine(s: GameData, id: string): Cost {
 /** Gerät warten/reparieren (Zustand ≥ 90). */
 export function serviceMachineEngine(s: GameData, id: string): Cost {
   const m = s.machines.find((x) => x.id === id); if (!m) return { ok: false, message: 'Gerät nicht gefunden.', cost: 0 };
-  const cost = machineCost(m); if (s.cash < cost) return { ok: false, message: `Nicht genug Geld (${eur(cost)}).`, cost };
+  const cost = machineCostFor(s, m); if (s.cash < cost) return { ok: false, message: `Nicht genug Geld (${eur(cost)}).`, cost };
   s.cash -= cost; s.monthSupplies += cost; if (s.boss) s.areaSpent = (s.areaSpent ?? 0) + cost;
   s.ledger = pushLedger(s.ledger, s.day, s.shift, 'MACHINES', -cost, 'Geräte-Reparatur');
   m.condition = Math.max(m.condition, MAINT.restore); m.brokenDown = false; if (s.maint) { delete s.maint.warn[id]; s.maint.spent += cost; }

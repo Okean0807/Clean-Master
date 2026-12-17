@@ -2,6 +2,7 @@ import { seasonDemand } from './season';
 import { maintTick, maintWarned, maintExpired, MAINT } from './maintenance';
 import { crisisTick } from './crises';
 import { restockTick } from './restock';
+import { marketTick } from './market';
 import { plannedId } from './rotationCore';
 import { buildChecklist, eventsFactor } from './qualityList';
 import { EXTRAS } from './bidPlan';
@@ -381,7 +382,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     else addLog(s, 'INFO', `🧺 ${o.title}: Tücher zwischendurch ausgewaschen (+${Math.round(CLOTH_WASH_H * n * 60)} min).`);
   }
   c.clothPlan = undefined;
-  if (c.plan && c.plan.extra !== 'NONE') { const rent = EXTRAS[c.plan.extra].rent; s.cash -= rent; supplyNote(s, rent); book(s, 'LEASING', -rent, `Miete ${EXTRAS[c.plan.extra].label} (${o.clientName})`); }
+  if (c.plan && c.plan.extra !== 'NONE') { const rent = c.plan.extra === 'HEBEBUEHNE' && (s.bazaar?.liftUntil ?? 0) >= s.day ? 0 : EXTRAS[c.plan.extra].rent; s.cash -= rent; supplyNote(s, rent); book(s, 'LEASING', -rent, `Miete ${EXTRAS[c.plan.extra].label} (${o.clientName})`); }
   if (protocolOf(o) === 'STRIKT') { const cost = PROTOCOLS.STRIKT.extraCost; s.cash -= cost; supplyNote(s, cost); book(s, 'CHEMICALS', -cost, `Tuchwäsche Strikt-Protokoll (${o.clientName})`); }
   if (gear.keyMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Schlüssel vergessen – 45 min verloren, bis er gebracht wird.`);
   if (gear.toolMissing) addLog(s, 'WARNING', `🎒 ${o.title}: Kleinwerkzeug fehlt – Improvisation kostet Zeit und erhöht das Schadensrisiko.`);
@@ -620,6 +621,7 @@ function nextDay(s: GameData, r: Rng) {
   careerAskTick(s, (t, x) => addLog(s, t, x)); // v1.52
   careerTick(s, r); // v1.20: Gehaltswünsche
   teamTick(s, (t, x) => addLog(s, t, x)); // v1.32: Eingespieltheit der Teams
+  marketTick(s, (t, x) => addLog(s, t, x)); // v1.54: Großmarkt (Wochenangebote, Rechnungen, Mietpark, Hygiene-Service) – nur wenn je genutzt
   restockTick(s, (t, x) => addLog(s, t, x)); // v1.52: Auto-Nachkauf (nur bei aktiviertem Schalter)
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)
   gearTick(s, (t, x) => addLog(s, t, x), stageOf(s.day, s.guidance)); // v1.15: Inventar-Markt (wöchentlich) + v1.16 Rückrufe

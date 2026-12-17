@@ -4,6 +4,7 @@
  * Preise schwanken, einzelne Positionen sind zeitweise knapp, Exklusiv-Angebote binden an einen Hersteller.
  * Wöchentlicher Takt (`suppliersWeekly`), Angebote als Nachrichten (B2B). Reine Funktionen auf einer Kopie.
  */
+import { tierUse, type MarketState } from './marketFx';
 import type { ChemicalBrandId, MachineItem } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, MACHINE_CATALOG } from '../data/catalog';
@@ -47,7 +48,7 @@ const MACHINE_BASE_BRAND = (m: MachineItem) => m.brand as string;
 
 export const chemGenOf = (s: Pick<GameData, 'suppliers'>, brandId: string) => suppliersOf(s).chemGen[brandId] ?? 0;
 /** Verbrauchsfaktor durch bessere Rezeptur (Generationen). */
-export const chemUseFactor = (s: Pick<GameData, 'suppliers'> | undefined, brandId: string) => (s ? 1 - GEN_CHEM_SAVING * chemGenOf(s, brandId) : 1);
+export const chemUseFactor = (s: Pick<GameData, 'suppliers'> | undefined, brandId: string) => (s ? (1 - GEN_CHEM_SAVING * chemGenOf(s, brandId)) * tierUse(s as { bazaar?: MarketState }, brandId) : 1); // v1.54: × Preisstufe der Charge
 
 export const allMachines = (s: Pick<GameData, 'suppliers'>): MachineItem[] => [...MACHINE_CATALOG, ...suppliersOf(s).machines];
 export const machineById = (s: Pick<GameData, 'suppliers'>, id: string) => allMachines(s).find((m) => m.id === id);
