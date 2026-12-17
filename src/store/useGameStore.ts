@@ -51,6 +51,7 @@ import { areaCheck, BOSS_LOCK } from '../engine/spend';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
 import { resolveEvent } from '../engine/events';
+import { pruneOrphans } from '../engine/orphans';
 import { acceptChallenge as acceptChallengeEngine, skipChallenge as skipChallengeEngine } from '../engine/challenges';
 import { askPeerAid } from '../engine/peers';
 import { summarize } from '../engine/summary';
@@ -384,6 +385,7 @@ export const useGameStore = create<GameStore>()(
         // Subunternehmer-Auftrag eines Konzerns: Festpreis mit Konzern-Abzug, keine Konkurrenz
         const corpCut = liveCompetitor(s, 'c7')?.subcontractorCutPercent ?? 35;
         const rate = offer.isSubcontractFromCorp ? Math.round(market * (1 - corpCut / 100) * 100) / 100 : Math.round(b.hourlyRateNet * pkg.rateMult * optionPriceFactor(offer.options) * 100) / 100;
+        const refMarket = market * (offer.isUrgentNotdienst ? pkg.rateMult : 1); // v1.49: Vergleichsbasis Notdienst = Express-Marktpreis
         const partner = b.partnerId ? liveCompetitor(s, b.partnerId) : undefined;
         const partnerNet = partner ? 1 - firmSubCut(s, partner.id) / 100 : 1;
         if (partner && rate * partnerNet < market * 0.4) return fail('Nach Partner-Abzug bleibt kaum Marge.');
@@ -392,20 +394,20 @@ export const useGameStore = create<GameStore>()(
         const remaining = s.offers.filter((o) => o.id !== offer.id);
         if (!chance(Math.random, p)) {
           // v1.47: Absage mit Begründung (Preis, Konkurrenz, Ruf, Zahlungsziel) statt nur Logzeile
-          const ratio = rate / market; const rv = rivalRates(s, offer0, 0)[0]; const rep = offer.segment === 'PRIVAT' ? s.repPrivOff ?? 0 : s.repBizOff ?? 0;
+          const ratio = rate / refMarket; const rv = rivalRates(s, offer0, 0)[0]; const rep = offer.segment === 'PRIVAT' ? s.repPrivOff ?? 0 : s.repBizOff ?? 0;
           const reasons: string[] = [];
-          if (ratio > 1.04) reasons.push(`Dein Preis (${rate.toFixed(2)} €/h) liegt ${Math.round((ratio - 1) * 100)} % über dem Markt (${market.toFixed(2)} €/h).`);
+          if (ratio > 1.04) reasons.push(`Dein Preis (${rate.toFixed(2)} €/h) liegt ${Math.round((ratio - 1) * 100)} % über dem Markt (${refMarket.toFixed(2)} €/h).`);
           if (rv && rv.rate < rate) reasons.push(`${rv.name} war mit ${rv.rate.toFixed(2)} €/h günstiger.`);
           if (rep < -5 || s.reputation < 45) reasons.push(`Deine Reputation (${Math.round(s.reputation)}) ist noch niedrig – Kunden zögern bei neuen Anbietern.`);
           if (offer.paymentTermDays >= 30) reasons.push(`Langes Zahlungsziel (${offer.paymentTermDays} Tage) macht das Angebot für dich weniger attraktiv.`);
           if (!reasons.length) reasons.push('Bei dieser Chance war es Pech: Ein anderer Anbieter wirkte überzeugender. Ein Versuch mit etwas niedrigerem Preis lohnt sich.');
           const gone = { id: offer.id, clientName: offer.clientName, title: offer.title, day: s.day, reason: 'LOST' as const, note: reasons[0] };
-          set({ offers: remaining, offerGone: [gone, ...(s.offerGone ?? [])].slice(0, 8), lastReject: { clientName: offer.clientName, title: offer.title, day: s.day, ownRate: rate, market, rival: rv ? { name: rv.name, rate: rv.rate } : undefined, winPct: Math.round(p * 100), reasons, rangeMin: Math.round(market * 0.9 * 100) / 100, rangeMax: Math.round(market * 100) / 100 }, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
+          set({ offers: remaining, offerGone: [gone, ...(s.offerGone ?? [])].slice(0, 8), lastReject: { clientName: offer.clientName, title: offer.title, day: s.day, ownRate: rate, market: refMarket, rival: rv ? { name: rv.name, rate: rv.rate } : undefined, winPct: Math.round(p * 100), reasons, rangeMin: Math.round(refMarket * 0.9 * 100) / 100, rangeMax: Math.round(refMarket * 100) / 100 }, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
           return fail(`Absage von ${offer.clientName}: ${reasons[0]}`);
         }
         const assignment = { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, plan: b.plan && q ? { ...b.plan, promisedHours: q.personHours, onSiteHours: q.onSiteHours } : undefined };
         // v1.4: Kunde kann nachverhandeln (Gegenangebot) – Entscheidung im Aufträge-Tab
-        const counter = maybeCounter(s, offer, assignment, rate, market, Math.random);
+        const counter = maybeCounter(s, offer, assignment, rate, refMarket, Math.random);
         if (counter) {
           set({ offers: remaining, counters: [...(s.counters ?? []), counter], log: [{ day: s.day, type: 'INFO' as const, text: `🤝 ${offer.clientName} macht ein Gegenangebot (${counter.kind === 'PRICE' ? `−${counter.discountPct} % Preis` : counter.kind === 'DEEP_CLEAN' ? 'Gratis-Grundreinigung' : 'Gratis-Qualitätskontrolle'}).` }, ...s.log].slice(0, 120) });
           return ok(`🤝 ${offer.clientName} will nachverhandeln – antworte im Bereich „Gegenangebote“.`);
@@ -503,7 +505,7 @@ export const useGameStore = create<GameStore>()(
         return ok('Übernahme abgeschlossen.');
       },
 
-      cancelContract: (id) => set((s) => ({ contracts: s.contracts.filter((c) => c.id !== id), reputation: clamp(s.reputation - 0.5, 0, 100) })),
+      cancelContract: (id) => set((s) => { const d = { ...s, contracts: s.contracts.filter((c) => c.id !== id), reputation: clamp(s.reputation - 0.5, 0, 100) } as GameData; pruneOrphans(d); return d; }), // v1.49: hängende Ereignisse/Pläne mit entfernen
 
       acceptZusatz: (id) => {
         const s = get();

@@ -55,7 +55,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `NextActionBanner.tsx` (6 KB) 
 - `NumInput.tsx` (1 KB) Zahlenfeld ohne „klebrige Null“: hält den getippten Text (`draft`) selbst, erlaubt leeres Feld, Punkt und Komm
 - `OfferDetailModal.tsx` (8 KB) 
-- `OfferQuoteForm.tsx` (23 KB) 
+- `OfferQuoteForm.tsx` (24 KB) 
 - `Passport.tsx` (6 KB) 
 - `PlanHintHost.tsx` (3 KB) v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalend
 - `PlanView.tsx` (18 KB) 
@@ -74,7 +74,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `Sprite.tsx` (5 KB) v1.36: 3D-Sprites aus public/assets/ (per scripts/sliceSprites.py geschnitten). Fehlt eine Datei, erscheint da
 - `StaffOpsPanels.tsx` (21 KB) v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback.
 - `StartGuard.tsx` (4 KB) Zentrale Startfunktion: prüft vor jedem Tageswechsel auf kritische Risiken (v1.10).
-- `StartWizard.tsx` (22 KB) 
+- `StartWizard.tsx` (23 KB) 
 - `SteuerCard.tsx` (4 KB) Steuerstatus: Kleinunternehmer (§ 19 UStG) oder Regelbesteuerung, Umsatzgrenzen, Wechsel (v1.11).
 - `SupplierBadge.tsx` (2 KB) v1.44: Anbieter-Status (Rabattaktion / Ausverkauf / Neueröffnung / hohe Nachfrage) mit durchgestrichenem Liste
 - `TaskPicker.tsx` (3 KB) 
@@ -110,7 +110,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (540 KB) 
+- `botTest.ts` (552 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -127,7 +127,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `counterOffers.ts` (10 KB) 
 - `crew.ts` (15 KB) 
 - `crewVisit.ts` (4 KB) 
-- `dispatch.ts` (21 KB) 
+- `dispatch.ts` (22 KB) 
 - `dynamics.ts` (8 KB) 
 - `economyBot.ts` (19 KB) Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu me
 - `events.ts` (26 KB) 
@@ -161,6 +161,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `nav.ts` (1 KB) v1.26 (ClMa_030): 7 Ordner-Reiter von links nach rechts – jede Seite genau an einem Ort.
 - `nodeShim.ts` (1 KB) Nur für Node-Tests: einfacher localStorage-Ersatz, damit zustand/persist ohne Browser läuft.
 - `offerFilter.ts` (1 KB) v1.41: Filter der Anfragen im Büro → Angebote (rein). Ein Angebot kann in mehreren Gruppen liegen (z. B. öffen
+- `orphans.ts` (2 KB) 
 - `peers.ts` (7 KB) 
 - `people.ts` (6 KB) 
 - `plain.ts` (1 KB) v1.10: Klare, lebendige Formulierungen statt Kanzleideutsch. Rein.
@@ -190,6 +191,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `staffOps.ts` (53 KB) 
 - `stage.ts` (0 KB) Einsteiger-Stufen (Progressive Disclosure) – eigenständig, damit Engine-Module sie ohne Import-Zyklen nutzen k
 - `startGuard.ts` (8 KB) v1.10: Vor-Schicht-Wächter – warnt vor riskanten Starts (reine Funktion, mutiert nichts).
+- `stockCheck.ts` (2 KB) 
 - `style.ts` (2 KB) 
 - `summary.ts` (6 KB) 
 - `suppliers.ts` (17 KB) 
@@ -209,10 +211,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `en.ts` (61 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (62 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (3 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (83 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (84 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 

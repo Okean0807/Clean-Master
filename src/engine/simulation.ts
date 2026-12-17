@@ -28,6 +28,7 @@ import { PROTOCOLS, CLOTH_REBUY, CLOTH_WASH_H, QUICK_INCIDENT, protocolHours, pr
 import { DAMAGE_PENALTY, CROSS_PENALTY, TIME, effOrder, liveHours, roomTemplates, evaluateRooms, overallQuality, planRoomTimes, timeBudgetHours, type RoomResult } from './roomModel';
 import { chance, clamp, pick, randInt, uid, type Rng } from './rng';
 import { cloneData } from './clone';
+import { pruneOrphans } from './orphans';
 import { commsDaily, commsWeekly } from './comms';
 import { activeSwap, crewTempo, updateBonds } from './crew';
 import { hasCert, trainingOf } from './training';
@@ -541,6 +542,7 @@ function nextDay(s: GameData, r: Rng) {
   if (lapsed.length) { s.counters = s.counters.filter((x) => x.expiresDay > s.day); lapsed.forEach((x) => addLog(s, 'WARNING', `🤝 ${x.clientName} springt ab: Du hast nicht auf sein Gegenangebot geantwortet.`)); }
   s.weather = randomWeather(r, s.day);
   renewalTick(s, r); // v1.9: Vertragsende/Verlängerung
+  pruneOrphans(s); // v1.49: Ereignisse/Zusatz/Abwerbung/Planer-Crews beendeter Verträge entfernen
   staffOpsTick(s); // v1.23: Ziele, Führerschein, Zuschüsse, Urlaubswünsche, Kündigungstermine
   if (!s.boss) taxTick(s, (ty, x) => addLog(s, ty, x)); // v1.11 (Objektleiter: keine eigene Steuerlast): Jahreswechsel, Kleinunternehmer-Grenze
   for (const e of s.employees) {

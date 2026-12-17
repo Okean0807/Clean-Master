@@ -1,4 +1,5 @@
 /** Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann). */
+import { pruneOrphans } from '../engine/orphans';
 import { ensureMacro, ensureDistrictRep, type DistrictRep, type MacroEconomy } from '../engine/livingMarket';
 import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, type VehGearItem } from '../engine/vehGear';
 import { SKILLS, skillsForEmployee, ceilXp, skillPremium } from '../engine/skills';
@@ -115,6 +116,7 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   // v1.18: eigene Raum-Reihenfolge nur als String-Liste behalten
   d.contracts = d.contracts.map((c) => (c.offer?.isUrgentNotdienst && c.pricingPackage !== 'NOTDIENST_EXPRESS' ? { ...c, pricingPackage: 'NOTDIENST_EXPRESS' as const } : c)); // v1.45.2: Notdienst-Verträge (früher BASIS) reparieren
   d.contracts = (d.contracts ?? []).map((c) => (c.roomOrder !== undefined && !(Array.isArray(c.roomOrder) && c.roomOrder.every((n) => typeof n === 'string')) ? { ...c, roomOrder: undefined } : c));
+  pruneOrphans(d); // v1.49: Zombie-Ereignisse/-Pläne beendeter Verträge aus alten Ständen entfernen
   if (!Array.isArray(d.kits)) d.kits = []; d.kits = d.kits.filter((k) => k && Array.isArray(k.machineIds)).map((k) => ({ ...k, vehicleId: k.vehicleId && d.fleet.some((v) => v.id === k.vehicleId) ? k.vehicleId : null, crewId: k.crewId && (d.crews ?? []).some((c) => c.id === k.crewId) ? k.crewId : null }));
   // v1.21: Fahrzeug-Inventar bereinigen (nur vorhandene Fahrzeuge, gültige Arten/Referenzen, Mengen 1–12), Live-Umplanung zurücksetzen, Konzernstufe
   if (d.vehGear && typeof d.vehGear === 'object') {

@@ -19,7 +19,7 @@ import { activeAgreements, agreementActive, doWorksAction, worksActions, WORKS }
 /* Headless-Bot-Test: `npm run test:bot`. Wirft bei Fehlern (Exit-Code ≠ 0). Nicht Teil des App-Bundles. */
 import type { ChemicalBrandId, Employee, JobOffer, PhGroup } from '../types/game';
 import type { GameData } from '../types/state';
-import { CHEMICAL_CATALOG, CHEM_STARTER_LITERS, COMPETITORS, MACHINE_CATALOG, marketRate, recommendedPh } from '../data/catalog';
+import { CHEMICAL_CATALOG, CHEM_STARTER_LITERS, COMPETITORS, MACHINE_CATALOG, marketRate, PRICING_PACKAGES, recommendedPh } from '../data/catalog';
 import { generateCity } from './cityGenerator';
 import { defaultScheduleDays, generateOffer, generateStarterOffer } from './jobGenerator';
 import { QUALS, qualOf } from './qualification';
@@ -3640,6 +3640,85 @@ console.log('4) Ökonomie über mehrere Seeds');
     assert(dash.includes('clientTotal') && dash.includes('Neu ·') && lp.includes("Angestellte + Inhaber"), 'UI: einheitliche Kundenzahl, Team = Angestellte + Inhaber');
     assert(f.readFileSync('src/components/V135.tsx', 'utf8').includes('lang-beta-') && f.readFileSync('src/store/saves.ts', 'utf8').includes('appVersion: APP_VERSION'), 'Beta-Plakette (RU/EN) und APP_VERSION im Spielstand-Meta'); }
   ok('v1.48: Saison, Was-jetzt-Fortschritt, Einstellungs-Vorschau, Rückgängig (Einstellung/Kauf)');
+}
+
+// ---------- 4ac: v1.49 Sprint 3 (P0-Blocker) ----------
+{
+  console.log('\n[4ac] v1.49 Sprint 3: Notdienst-Preis, Tagesbilanz, Zombie-Verträge, Team, Chemie-Check, Startbezirk');
+  const D = await import('./dispatch'); const { orderedKeys: _o } = { orderedKeys: 0 } as { orderedKeys: number }; void _o;
+  const { pruneOrphans } = await import('./orphans'); const { chemCheck } = await import('./stockCheck'); const { quote } = await import('./angebot');
+  const base = freshState(); const ds = base.setup!.districts;
+  const mkO = (i: number, freq: number, urgent = false) => ({ ...generateOffer(mulberry32(1900 + i), ds), districtId: ds[i % ds.length].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: 'FRUEH' as const, frequencyPerWeek: freq, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: urgent, isSubcontractFromCorp: false, requiresRki: false, requiresEco: false, requiresHeightCert: false, hotFrom: undefined, starter: false, publicTender: false } as never);
+  const mk = (): GameData => JSON.parse(JSON.stringify(base)) as GameData;
+  const staff = (x: GameData) => x.employees.filter((e) => e.id !== 'founder');
+  const mkC = (x: GameData, i: number, freq: number, days: number[], emp?: string) => makeContract(x, mkO(i, freq) as never, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp ?? '', machineId: null, scheduledDays: days, effectiveRate: 28 });
+
+  // 1) Notdienst: eingegebener Preis = Endpreis; Chance gehört zu genau diesem Preis; Absage nennt den Express-Markt
+  { const x = mk(); const o = mkO(3, 0, true) as never as JobOffer; const d = ds.find((q) => q.id === o.districtId); const market = marketRate(o, d) * 1; const shown = Math.round(market * 1.6 * 0.8 * 100) / 100; // „−20 %“ im Formular
+    const baseRate = shown / PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult; const q = quote(x as never, o, { empId: staff(x)[0].id, machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate: baseRate, pkg: 'NOTDIENST_EXPRESS', options: [] } as never);
+    assert(Math.abs(q.effRate - shown) < 0.02, `Notdienst: gesendeter Satz ${q.effRate} = eingegebener Preis ${shown}`);
+    const qHi = quote(x as never, o, { empId: staff(x)[0].id, machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate: baseRate * 1.5, pkg: 'NOTDIENST_EXPRESS', options: [] } as never); assert(q.winProb !== null && qHi.winProb !== null && q.winProb! > qHi.winProb!, 'Notdienst: Chance hängt am gesendeten Satz (Rabatt > Aufschlag)'); void quickBidWinProbability;
+    const ratio = q.effRate / (market * 1.6); assert(ratio < 0.85, 'Notdienst: −20 % wirkt als Rabatt gegenüber dem Express-Markt (kein Aufschlag)');
+    const rnd = Math.random; useGameStore.setState({ ...x, offers: [o], contracts: [] });
+    Math.random = () => 0.0; const r1 = useGameStore.getState().submitBid({ offerId: o.id, employeeId: staff(x)[0].id, pricingPackage: 'NOTDIENST_EXPRESS', hourlyRateNet: baseRate, brandId: 'KIEFER', phGroup: 'NEUTRAL', machineId: null, options: [] } as never);
+    Math.random = rnd; const con = useGameStore.getState().contracts[0];
+    assert(r1.ok && !!con && Math.abs(con.agreedHourlyRateNet - shown) < 0.02, 'Notdienst mit Rabatt: Vertrag zum eingegebenen Preis');
+    useGameStore.setState({ ...x, offers: [o], contracts: [], lastReject: undefined }); Math.random = () => 0.999;
+    const r2 = useGameStore.getState().submitBid({ offerId: o.id, employeeId: staff(x)[0].id, pricingPackage: 'NOTDIENST_EXPRESS', hourlyRateNet: baseRate, brandId: 'KIEFER', phGroup: 'NEUTRAL', machineId: null, options: [] } as never); Math.random = rnd;
+    const lr = useGameStore.getState().lastReject; assert(!r2.ok && !!lr && Math.abs(lr.market - market * 1.6) < 0.02 && !r2.message.includes('über dem Markt'), 'Notdienst-Absage: Vergleichsmarkt = Express-Markt, keine falsche „zu teuer“-Begründung');
+    const f = (await import('node:fs' as string) as any).readFileSync('src/components/OfferQuoteForm.tsx', 'utf8'); assert(f.includes('market * xm') && f.includes('val / xm'), 'Formular: Eingabe = Endpreis (Express inklusive)'); }
+
+  // 2) Tagesbilanz: Δ offene Forderungen = gestellt − beglichen; Mehrtages-Vertrag; zwei Tage nicht verklebt
+  { const x = mk(); x.day = 0; x.shift = 'FRUEH'; const c = mkC(x, 4, 3, [0, 1, 2, 3, 4, 5, 6], staff(x)[0].id); c.offer.requiredShift = 'FRUEH' as never; x.contracts = [c]; x.offers = [];
+    let cur = x; let sawBilled = 0;
+    for (let d = 0; d < 6; d++) { const before = cur; let a = before; let g = 0; do { a = advanceShift(a); g++; } while (a.shift !== 'FRUEH' && g < 5);
+      const sm = summarizeRun(before, a, 3); const gr = (i: { amountNet: number; vatAmount: number }) => i.amountNet + i.vatAmount;
+      const openB = before.invoices.reduce((q, i) => q + gr(i), 0), openA = a.invoices.reduce((q, i) => q + gr(i), 0);
+      const ids = new Set(a.invoices.map((i) => i.id)); const settled = before.invoices.filter((i) => !ids.has(i.id)).reduce((q, i) => q + gr(i), 0);
+      assert(Math.abs((openA - openB) - (sm.billed! - settled)) <= 1.5, `Tag ${before.day}: Δ offene Forderungen (${Math.round(openA - openB)}) = gestellt (${sm.billed}) − beglichen (${Math.round(settled)})`);
+      assert(!sm.title.includes('–'), 'Tagesbilanz-Titel zeigt genau einen Tag'); if (sm.billed! > 0) sawBilled++; cur = a; }
+    assert(sawBilled >= 3, 'regelmäßiger Vertrag: an mehreren Tagen „in Rechnung gestellt“ > 0'); }
+  { const mkInv = (id: string, n: number) => ({ id, clientName: 'MVZ', amountNet: n, vatAmount: 0, dueDay: 20, segment: 'MITTELSTAND' as const, cat: 'RECHNUNG' as const });
+    const b = freshState(); b.invoices = [mkInv('inv_1', 100)]; const a = JSON.parse(JSON.stringify(b)) as GameData; a.invoices = [mkInv('inv_1', 100), mkInv('inv_1', 511)]; a.day = b.day + 1;
+    assert(summarizeRun(b, a, 3).billed === 511, 'Rechnung mit gleicher ID wird nicht verschluckt (MVZ 511 €)'); }
+
+  // 3) Zombie-Verträge: Kündigung räumt Ereignisse, Zusatz, Abwerbung, Verlängerung, Plan-Crew und Route auf
+  { const x = mk(); const c = mkC(x, 5, 2, [0, 3], staff(x)[0].id); x.contracts = [c]; D.planContract(x, { contractId: c.id, slot: 'TAG', days: [0, 3], employeeIds: [staff(x)[0].id, staff(x)[1].id] });
+    x.events = [{ id: 'evz1', kind: 'COMPLAINT', title: 'Beschwerde', text: '', createdDay: 0, expiresDay: 30, options: [], contractId: c.id, clientName: c.offer.clientName } as never, { id: 'evz2', kind: 'INCIDENT', title: 'Schlüssel', text: '', createdDay: 0, expiresDay: 30, options: [], contractId: c.id } as never, { id: 'evok', kind: 'DIALOGUE', title: 'x', text: '', createdDay: 0, expiresDay: 30, options: [] } as never];
+    x.zusatz = [{ id: 'z1', contractId: c.id } as never]; x.poaching = [{ id: 'p1', contractId: c.id } as never]; x.renewals = [{ id: 'r1', contractId: c.id, expiresDay: 40 } as never]; x.routeOrder = [c.id];
+    assert((x.crews ?? []).some((k) => k.id === `plan_${c.id}`), 'Test-Setup: Plan-Crew existiert');
+    useGameStore.setState({ ...x }); useGameStore.getState().cancelContract(c.id); const g = useGameStore.getState();
+    assert(!g.contracts.length && !g.events.some((e) => e.contractId === c.id) && g.events.some((e) => e.id === 'evok') && !g.zusatz.length && !g.poaching.length && !g.renewals.length && !(g.crews ?? []).some((k) => k.id === `plan_${c.id}`) && !g.routeOrder.length, 'Kündigung entfernt alle am Vertrag hängenden Einträge');
+    const y = mk(); y.contracts = []; y.events = [{ id: 'evz3', kind: 'EPISODE', title: 'E', text: '', createdDay: 0, expiresDay: 99, options: [], contractId: 'gone' } as never]; const rep = pruneOrphans(y); assert(rep.events === 1 && !y.events.length, 'pruneOrphans entfernt Waisen');
+    const z = mk(); z.contracts = []; z.events = [{ id: 'evz4', kind: 'COMPLAINT', title: 'B', text: '', createdDay: 0, expiresDay: 99, options: [], contractId: 'gone' } as never]; z.day = 5; const z2 = advanceShift(advanceShift(advanceShift(z))); assert(!z2.events.some((e) => e.id === 'evz4'), 'Tageswechsel räumt Waisen-Ereignisse (kein Spuk nach Vertragsende)');
+    const old = migrateData({ ...mk(), contracts: [], events: [{ id: 'evz5', kind: 'COMPLAINT', title: 'B', text: '', createdDay: 0, expiresDay: 99, options: [], contractId: 'gone' }] } as unknown as Partial<GameData>); assert(!old.events.some((e) => e.id === 'evz5'), 'Migration: alter Stand mit Zombie-Ereignis wird bereinigt'); }
+
+  // 4) Team: Tageskarte zeigt Ausführende/n + Helfer, Helfer zählen in der Belegung und erhalten XP
+  { const x = mk(); const [a, b2, c2] = staff(x); const c = mkC(x, 6, 7, [0, 1, 2, 3, 4, 5, 6], a.id); x.contracts = [c]; x.offers = [];
+    const r = D.planContract(x, { contractId: c.id, slot: 'FRUEH', days: [0, 1, 2, 3, 4, 5, 6], employeeIds: [a.id, b2.id, c2.id] }); assert(r.ok && !!c.crewId, 'Team (3 Personen) eingeplant');
+    const card = dayCard(x, 0); const v = card.visits.find((q) => q.contract.id === c.id)!;
+    assert(v.team.length === 3 && v.team[0].role === 'LEAD' && v.team.filter((m) => m.role === 'HELPER').length === 2 && card.staff.length === 3, 'Tageskarte: Ausführende/r + 2 Helfer, alle im Personal-Block');
+    const cand = D.candidatesFor(x, mkC(x, 7, 1, [0], undefined).id, 0).find((q) => q.emp.id === b2.id); void cand; x.contracts.push(Object.assign({}, c, { id: 'other', crewId: undefined, assignedEmployeeId: '' }));
+    const helperLoad = D.candidatesFor(x, 'other', 0).find((q) => q.emp.id === b2.id)!; assert(helperLoad.load === 1 && !!helperLoad.err, 'Helfer zählt in der Belegung (1× an diesem Tag, Slot belegt)');
+    const xp = (e: Employee) => Object.values(e.skills?.xp ?? {}).reduce((q, n) => q + (n as number), 0); const xp0 = xp(b2) + xp(c2);
+    x.contracts = [c]; let t = x; for (let i = 0; i < 3; i++) t = advanceShift(t); const b3 = t.employees.find((e) => e.id === b2.id)!, c3 = t.employees.find((e) => e.id === c2.id)!;
+    assert(!(t.shiftResults ?? []).length || xp(b3) + xp(c3) > xp0, 'Helfer erhalten Erfahrung für den Einsatz'); }
+
+  // 5) Chemie-Check: Kalender, Planer, Bereitschaft und „Was jetzt?“ widersprechen sich nicht
+  { for (const frac of [0.4, 0.9, 1.4, 2.6]) { const x = mk(); const c = mkC(x, 8, 2, [0, 3], staff(x)[0].id); x.contracts = [c]; x.offers = [];
+      const need0 = chemCheck(x, c).need; const st = x.chemicals.find((q) => q.brandId === c.selectedBrand && q.phGroup === c.selectedPh)!; st.litersRemaining = Math.round(need0 * frac * 100) / 100;
+      const cc = chemCheck(x, c); const cal = dayCard(x, 0).risks.some((q) => /Chemie reicht nicht/.test(q.text)), calK = dayCard(x, 0).risks.some((q) => /Chemie nur noch/.test(q.text));
+      const eq = D.equipmentFor(x, c).warnings.some((w) => /nur [\d.]+ l, benötigt|^Kein .*\(.*\) im Lager$/.test(w) && !/RKI|Gerät/.test(w)); const rd = readiness(x).issues; const rdL = rd.some((i) => /Chemie im Lager leer/.test(i.text)), rdK = rd.some((i) => /Chemie wird knapp/.test(i.text));
+      const na = nextActions(x).some((q) => q.id === 'chem');
+      if (process.env.DBG) console.log(frac, cc.level, {cal, calK, eq, rdL, rdK, na, day: x.day, shift: x.shift});
+      assert(cal === (cc.level === 'LEER') && eq === (cc.level === 'LEER') && rdL === (cc.level === 'LEER') && calK === (cc.level === 'KNAPP') && rdK === (cc.level === 'KNAPP') && na === (cc.level !== 'OK'), `Chemie ×${frac} (${cc.level}): Kalender/Planer/Bereitschaft/Was-jetzt einig`); }
+    const x = mk(); const c = mkC(x, 8, 2, [0, 3], staff(x)[0].id); const need = chemCheck(x, c).need; x.chemicals.find((q) => q.brandId === c.selectedBrand && q.phGroup === c.selectedPh)!.litersRemaining = need + 0.01; assert(chemCheck(x, c).level === 'KNAPP', 'Bedarf gedeckt (Fach-/Saison-Faktor eingerechnet) → keine „leer“-Warnung'); }
+
+  // 6) Startbezirk: Standard = neutralster Stadtteil, Preisabschlag sichtbar
+  { const f = (await import('node:fs' as string) as any).readFileSync('src/components/StartWizard.tsx', 'utf8');
+    assert(f.includes('neutralD') && f.includes('Math.abs(a.priceMultiplier - 1)') && f.includes('district-price-warn'), 'Wizard: neutraler Standard-Stadtteil + Warnung bei Preisabschlag');
+    for (let sd = 1; sd <= 30; sd++) { const city = generateCity(mulberry32(sd)); const n = [...city.districts].sort((a, b) => Math.abs(a.priceMultiplier - 1) - Math.abs(b.priceMultiplier - 1))[0]; assert(n.priceMultiplier >= 0.95 && n.priceMultiplier <= 1.06, `Seed ${sd}: Standard-Stadtteil ×${n.priceMultiplier} ist neutral`); } }
+  ok('v1.49: Notdienst-Preis, Tagesbilanz, Zombie-Verträge, Team, Chemie-Check, Startbezirk');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

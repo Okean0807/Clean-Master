@@ -476,6 +476,15 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Balance:** Saisonstart im Winter ändert den Zufallsstrom der Angebote; Bot n=24 fiel zufällig auf 4,2 % (Rauschen ±3 pp; n=48: 10,9 %, n=72: 8,9 %). `BOT_SEEDS` Standard **24 → 48**, Leitplanke 8–13 % unverändert. verify n=48: Marge 10,9 %, Seeds < 1.000 € 15 %, Pleiten 0 %; Fuzz OK.
 - Tests: Sektion 4ab in botTest.ts (Saison, Was-jetzt, Vorschau, Rückgängig Einstellung/Kauf inkl. Journal = Kasse, UI-Quelltext); drei ältere Tests saisonunabhängig gemacht (Verlängerung, Minijob-Zuweisung, Krankheitsdauer, Winter/Sommer-Tage). `SAVE_VERSION` bleibt 1.37 (nur optionales `meta.appVersion`).
 
+## v1.49 — Spielstart-Sprint 3 (P0): Notdienst-Preis, Tagesbilanz, Zombie-Verträge, Team-Sicht, Chemie-Check, Startbezirk
+- **Notdienst-Preis:** Formularfeld = **Endpreis** (inkl. Express ×1,6, `xm` in `OfferQuoteForm`); Basissatz = Eingabe / `rateMult`. `submitBid` vergleicht Absage-Texte/`lastReject`/Gegenangebot mit dem Express-Markt (`refMarket`). Gezeigte Chance gehört zum gesendeten Satz.
+- **Tagesbilanz (`summary.ts`):** `billed = Δ offene Forderungen + beglichene Altrechnungen` (Multiset-Schlüssel `id|netto|fällig`, ID-Kollisionen unschädlich); Titel einzelner Tag ohne „–“.
+- **Zombies (`engine/orphans.ts: pruneOrphans`):** entfernt Ereignisse/Zusatz/Abwerbung/Verlängerungen/`plan_<id>`-Crews/Route-Reste ohne Vertrag; Aufruf in `nextDay`, `cancelContract`, `migrateCore`.
+- **Team-Sicht (`dispatch.teamOn`, `DayVisit.team`):** Tageskarte/Kalender zeigen Ausführende/n (⭐) + Helfer (🤝); Helfer zählen in `candidatesFor` (Belegung). Helfer-XP lief bereits über `crew.members` (Test).
+- **Ein Chemie-Check (`engine/stockCheck.ts: chemCheck`):** OK/KNAPP/LEER aus Marke+pH, Fach-/Saison-Faktor; genutzt von Kalender-Risiken, `readiness`, `nextActions`, `equipmentFor`.
+- **Startbezirk:** Standard = Stadtteil mit Preisfaktor nächst 1,0 (`neutralD`); Warnung `district-price-warn` bei < 0,95.
+- Keine Migration (`SAVE_VERSION` 1.37). Test-Sektion 4ac in botTest.ts. Bericht: `docs/reports/v1.49.0-report.md`.
+
 ## Workflow: Отчёт на каждый релиз/спринт (постоянное правило)
 После каждого спринта или релиза **обязательно** создавать `docs/reports/v<X.Y.Z>-report.md` (версия, дата, ветка/коммит, задачи, проверки `tsc`/`verify`/`test:fuzz` с цифрами, отклонения, проверенные экраны, остаток) и указывать путь к нему в ответе — **до** запроса подтверждения на деплой.
 

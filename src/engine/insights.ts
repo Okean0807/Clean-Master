@@ -1,4 +1,5 @@
 import { openFraud } from './fraud';
+import { chemCheck } from './stockCheck';
 import { openRecalls } from './gear';
 import { stageOf } from './stage';
 /** Spielhilfen für die Oberfläche: Runway und „Nächster Schritt“. Rein, keine Mutation. */
@@ -59,7 +60,7 @@ export function nextActions(s: GameData): NextAction[] {
   if (noEmp.length) a.push({ id: 'noemp', tone: 'red', icon: '🧑‍🔧', title: `${noEmp.length} Vertrag/Verträge ohne Mitarbeiter`, text: 'Einsätze fallen aus und Kunden werden unzufrieden. Stelle jemanden ein.', tab: 'staff', cta: 'Personal' });
   const r = runway(s);
   if (r.level === 'KRITISCH') a.push({ id: 'cash', tone: 'red', icon: '💸', title: `Kasse reicht nur ca. ${r.days} Tage`, text: 'Neue Aufträge annehmen, Privatentnahme senken oder Werbung/Kosten prüfen.', tab: 'jobs', cta: 'Aufträge' });
-  const low = s.contracts.filter((c) => !c.subcontractedToPartner && (s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0) < chemLitersNeeded(s, c.offer, c.selectedBrand) * 2);
+  const low = s.contracts.filter((c) => !c.subcontractedToPartner && chemCheck(s, c).level !== 'OK');
   if (low.length) a.push({ id: 'chem', tone: 'amber', icon: '🧴', title: 'Chemie wird knapp', text: `Für ${low.length} Vertrag/Verträge reicht der Vorrat nur noch für 1–2 Einsätze (leer = Qualität −30 %).`, tab: 'buy_chem', cta: 'Lager' });
   if (s.machines.some((m) => m.brokenDown || m.condition < 25)) a.push({ id: 'mach', tone: 'amber', icon: '🔧', title: 'Gerät defekt oder verschlissen', text: 'Reparieren, bevor es Qualität und Zeit kostet.', tab: 'st_tech', cta: 'Geräte' });
   if (s.contracts.length === 0) a.push({ id: 'first', tone: 'sky', icon: '📋', title: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Nächsten Auftrag annehmen' : s.employees.length > 0 ? 'Hole deinen ersten Auftrag' : 'Starte mit Aufträgen', text: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Dein erster Einsatz ist erledigt – nimm weitere Anfragen an.' : 'Wähle in „Aufträge“ eine Anfrage nahe deines Standorts, weise dich selbst zu und gib ein Angebot ab.', tab: 'offers', cta: 'Zu den Anfragen' });

@@ -37,9 +37,10 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const focus = useUiStore((u) => u.focusOffer); const setFocus = useUiStore((u) => u.setFocusOffer); const rowRef = useRef<HTMLDivElement>(null);
   const district = s.setup!.districts.find((d) => d.id === offer.districtId)!;
   const market = marketRate(offer, district) * rateIdx(s);
+  const xm = offer.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : 1; // v1.49: Notdienst – Eingabe = Endpreis (Express inklusive), Basissatz = Eingabe / xm
   const [open, setOpen] = useState(embedded);
   const [pkg, setPkg] = useState<PricingPackageId>(offer.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS');
-  const [mode, setMode] = useState<NonNullable<BidPlan['pricingMode']>>('HOURLY'); const [val, setVal] = useState(market);
+  const [mode, setMode] = useState<NonNullable<BidPlan['pricingMode']>>('HOURLY'); const [val, setVal] = useState(market * xm);
   const [brand] = useState<ChemicalBrandId>(offer.requiresRki ? 'ECOLAB_MED' : offer.requiresEco ? 'OEKOFROSCH' : 'KIEFER');
   const [ph] = useState<PhGroup>(recommendedPh(offer.surface));
   const [machineId, setMachine] = useState(''); const [partnerId, setPartner] = useState('');
@@ -53,11 +54,11 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const q0 = quote(s as never, offer, qIn(market)); // Bezug bei Marktpreis: Umsatz ist linear im Satz
   const marketFlat = q0.revenueNet; const marketSqm = offer.areaM2 > 0 ? marketFlat / offer.areaM2 : 0;
   const totalNet = mode === 'FLAT' ? val : mode === 'PER_SQM' ? val * offer.areaM2 : 0;
-  const rate = mode === 'HOURLY' || q0.revenueNet <= 0 ? val : Math.round((market * totalNet / q0.revenueNet) * 1000) / 1000;
+  const rate = mode === 'HOURLY' || q0.revenueNet <= 0 ? val / xm : Math.round((market * totalNet / q0.revenueNet) * 1000) / 1000;
   const planOut0: BidPlan = { ...plan, pricingMode: mode, fixedNet: mode === 'HOURLY' ? undefined : Math.round(totalNet * 100) / 100 };
   const q = quote(s as never, offer, qIn(rate));
   const planOut: BidPlan = q.passNet > 0 ? { ...planOut0, passAmt: q.passAmt } : { ...planOut0, pass: undefined };
-  const switchMode = (m: NonNullable<BidPlan['pricingMode']>) => { if (m === mode) return; const cur = q.revenueNet; setMode(m); setVal(m === 'HOURLY' ? Math.round(rate * 100) / 100 : m === 'PER_SQM' ? Math.round((cur / Math.max(1, offer.areaM2)) * 100) / 100 : Math.round(cur)); };
+  const switchMode = (m: NonNullable<BidPlan['pricingMode']>) => { if (m === mode) return; const cur = q.revenueNet; setMode(m); setVal(m === 'HOURLY' ? Math.round(rate * xm * 100) / 100 : m === 'PER_SQM' ? Math.round((cur / Math.max(1, offer.areaM2)) * 100) / 100 : Math.round(cur)); };
   const eff = q.effRate; const travel = travelMinutes(s, offer.districtId);
   const stock = s.chemicals.find((c) => c.brandId === brand && c.phGroup === ph)?.litersRemaining ?? 0;
   const need = chemLitersNeeded(s, offer, brand); const chemShort = !partnerId && stock < need;
@@ -130,7 +131,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="mb-2 flex flex-wrap gap-1" role="radiogroup">
             {(['HOURLY', 'PER_SQM', 'FLAT'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={sub} data-testid={`qf-mode-${m}`} onClick={() => switchMode(m)} className={`rounded-lg px-3 py-1.5 text-xs font-medium ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-800 text-slate-300 ring-slate-600'}`}>{m === 'HOURLY' ? t('Nach Zeit') : m === 'PER_SQM' ? t('Nach m²') : t('Pauschal')}</button>)}
           </div>
-          <Field label={`${mode === 'HOURLY' ? t('Stundensatz netto') + ' (€/' + t('Std.') + ')' : mode === 'PER_SQM' ? t('Preis pro m²') + ' (€/m²)' : t('Festpreis') + ' (€)'} – ${mode === 'HOURLY' ? `${t('Markt')} ${market.toFixed(2)} €/${t('Std.')}` : mode === 'PER_SQM' ? `${t('Markt')} ${marketSqm.toFixed(2)} €/m²` : `${t('Markt')} ${t('ca.')} ${Math.round(marketFlat)} €`}`}><div className="flex items-center gap-2"><NumInput disabled={sub} value={val} onChange={setVal} className="field min-w-0 flex-1" data-testid="qf-rate" aria-label={t('Preis')} /><span className="shrink-0 whitespace-nowrap" data-testid="qf-delta"><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></span></div></Field>
+          <Field label={`${mode === 'HOURLY' ? t('Stundensatz netto') + ' (€/' + t('Std.') + ')' : mode === 'PER_SQM' ? t('Preis pro m²') + ' (€/m²)' : t('Festpreis') + ' (€)'} – ${mode === 'HOURLY' ? `${t('Markt')} ${(market * xm).toFixed(2)} €/${t('Std.')}` : mode === 'PER_SQM' ? `${t('Markt')} ${marketSqm.toFixed(2)} €/m²` : `${t('Markt')} ${t('ca.')} ${Math.round(marketFlat)} €`}`}><div className="flex items-center gap-2"><NumInput disabled={sub} value={val} onChange={setVal} className="field min-w-0 flex-1" data-testid="qf-rate" aria-label={t('Preis')} /><span className="shrink-0 whitespace-nowrap" data-testid="qf-delta"><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></span></div></Field>
           {mode !== 'HOURLY' && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-equiv">≈ {(q.personHours > 0 ? q.revenueNet / q.personHours : 0).toFixed(2)} €/{t('Std.')} · {(offer.areaM2 > 0 ? q.revenueNet / offer.areaM2 : 0).toFixed(2)} €/m²{mode === 'FLAT' || mode === 'PER_SQM' ? ` · ${t('Kunde zahlt genau diese Summe')}` : ''}</div>}
         </div>
         {high && plan.extra === 'NONE' && !partnerId && <div className="mt-1 text-xs text-amber-300">🪜 {t('Arbeiten in der Höhe: Rollgerüst oder Hebebühne senken das Unfallrisiko und erhöhen die Zuschlag-Chance.')}</div>}

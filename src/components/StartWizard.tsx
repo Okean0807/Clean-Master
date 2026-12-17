@@ -59,7 +59,8 @@ export default function StartWizard() { useLang();
   const [transport, setTransport] = useState<NonNullable<FounderSetup['transport']>>('PRIVAT_KOMBI');
   const [mods, setMods] = useState<HqUpgradeId[]>([]);
 
-  const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : city.districts[0].id;
+  const neutralD = [...city.districts].sort((a, b) => Math.abs(a.priceMultiplier - 1) - Math.abs(b.priceMultiplier - 1))[0]; // v1.49: Standard = neutralster Stadtteil (≈ ×1,0), kein versteckter Preisabschlag
+  const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : neutralD.id;
   const cashLeft = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods, legalForm: boss ? undefined : legalForm });
   const trust = trustOffsets({ germanLevel, qualification: qual, legalForm }); const fmtOff = (n: number) => `${n > 0 ? '+' : ''}${n}`;
   const steps = boss ? BOSS_STEPS : STEPS; const last = steps.length - 1; const showAdv = expert || boss; const st = Math.min(step, last);
@@ -158,6 +159,7 @@ export default function StartWizard() { useLang();
             );
           })}
         </div>
+        {(() => { const d = city.districts.find((x) => x.id === districtId); return d && d.priceMultiplier < 0.95 ? <p className="mt-2 rounded-lg border border-amber-700 bg-amber-950/40 p-2 text-xs text-amber-200" data-testid="district-price-warn">⚠ {tr(`Preise ×`)}{d.priceMultiplier}: {tr(`In diesem Stadtteil liegen die Marktpreise unter dem Durchschnitt – deine Einnahmen pro Stunde sind entsprechend niedriger. Für einen leichteren Start wähle einen Stadtteil mit ×1,0.`)}</p> : null; })()}
         <details className="mt-3 hidden text-xs md:block"><summary className="cursor-pointer text-sky-400">{tr(`Wegezeiten-Matrix (Minuten)`)}</summary>
           <div className="mt-2 overflow-x-auto"><table className="w-full">
             <thead><tr className="text-left text-slate-400"><th className="p-1">{tr(`von \\ nach`)}</th>{city.districts.map((d) => <th key={d.id} className="px-1">{d.name.slice(0, 7)}</th>)}</tr></thead>

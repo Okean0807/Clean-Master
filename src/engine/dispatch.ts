@@ -2,6 +2,7 @@
  * v1.38: Einsatzplan & Disposition (Büro → Kalender). Reine Funktionen auf `GameData`; die Daten bleiben beim Vertrag (`scheduledDays`,
  * `plannedDay`, `offer.requiredShift`, `assignedEmployeeId`, `crewId`, `assignedMachineId`, `subs`) – der Kalender ist nur die Bedienoberfläche.
  */
+import { chemCheck } from './stockCheck';
 import { SKILLS, crewCoord } from './bidPlan';
 import type { ActiveContract, Employee, ShiftType } from '../types/game';
 import type { GameData } from '../types/state';
@@ -38,6 +39,13 @@ export const isOneOff = (c: ActiveContract) => c.offer.frequencyPerWeek === 0;
 /** Findet der Einsatz an `day` statt? (Einzelaufträge am geplanten Tag bzw. heute) */
 export const dueOn = (s: GameData, c: ActiveContract, day: number): boolean => !c.subcontractedToPartner && (isOneOff(c) ? day === oneOffDay(c, s.day) : c.scheduledDays.includes(day % 7));
 /** Wer arbeitet an `day` tatsächlich: Tagesvertretung vor Stammkraft. */
+/** v1.49: Gesamtes Einsatzteam (Ausführende/r zuerst, dann Crew-Mitglieder als Helfer). Ohne Crew nur die ausführende Person. */
+export function teamOn(s: GameData, c: ActiveContract, day: number): { emp: Employee; role: 'LEAD' | 'HELPER' }[] {
+  const lead = workerOn(s, c, day); const out: { emp: Employee; role: 'LEAD' | 'HELPER' }[] = lead ? [{ emp: lead, role: 'LEAD' }] : [];
+  const crew = c.crewId ? (s.crews ?? []).find((x) => x.id === c.crewId) : undefined;
+  if (crew && !c.subs?.[day]) for (const id of crew.memberIds) { const e = s.employees.find((x) => x.id === id); if (e && e.id !== lead?.id) out.push({ emp: e, role: 'HELPER' }); }
+  return out;
+}
 export const workerOn = (s: GameData, c: ActiveContract, day: number): Employee | undefined => s.employees.find((e) => e.id === (c.subs?.[day] || c.assignedEmployeeId));
 
 export interface OpenItem { contract: ActiveContract; reasons: string[]; urgent: boolean }
@@ -72,7 +80,7 @@ export interface Cand { emp: Employee; score: number; load: number; err: string 
 export function candidatesFor(s: GameData, contractId: string, day: number, exclude: string[] = []): Cand[] {
   const c = s.contracts.find((x) => x.id === contractId); if (!c) return [];
   return s.employees.filter((e) => !exclude.includes(e.id)).map((emp) => {
-    const a = absenceOn(s, emp, day); const others = s.contracts.filter((x) => x.id !== c.id && dueOn(s, x, day) && workerOn(s, x, day)?.id === emp.id);
+    const a = absenceOn(s, emp, day); const others = s.contracts.filter((x) => x.id !== c.id && dueOn(s, x, day) && teamOn(s, x, day).some((m) => m.emp.id === emp.id));
     const clash = others.find((x) => x.offer.requiredShift === c.offer.requiredShift);
     let err: string | null = a ? `${emp.name}: ${a.label}` : clash ? `${emp.name} ist in diesem Slot schon bei „${clash.offer.title}“ eingeteilt.` : null;
     if (!err && emp.exhaustion >= 95) err = `${emp.name} ist erschöpft.`;
@@ -170,9 +178,8 @@ export function equipmentFor(s: GameData, c: ActiveContract): Equip {
   const warnings: string[] = []; const ph = c.selectedPh; const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const used = new Set(s.contracts.filter((x) => x.id !== c.id && x.assignedMachineId && x.offer.requiredShift === c.offer.requiredShift && x.scheduledDays.some((d) => c.scheduledDays.includes(d))).map((x) => x.assignedMachineId!));
   const machines = s.machines.map((m) => { const suit = m.suitableServices.includes(c.offer.serviceType); const why = m.brokenDown ? 'defekt' : !suit ? 'ungeeignet' : used.has(m.id) ? 'belegt' : undefined; return { id: m.id, name: m.name, ok: !why, why }; });
-  const needs = lead ? buildNeeds(s, c, lead, c.assignedMachineId) : null; const need = needs?.chemLiters ?? 0;
-  const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === ph)?.litersRemaining ?? 0;
-  if (need > 0 && stock < need) warnings.push(stock <= 0 ? `Kein ${brand?.name ?? 'Reinigungsmittel'} (${ph}) im Lager` : `${brand?.name ?? 'Chemie'}: nur ${stock.toFixed(1)} l, benötigt ${need.toFixed(1)} l`);
+  const cc = chemCheck(s, c, lead); const need = cc.need, stock = cc.stock; // v1.49: gleiche Regel wie Kalender/Bereitschaft/Simulation
+  if (cc.level === 'LEER') warnings.push(stock <= 0 ? `Kein ${brand?.name ?? 'Reinigungsmittel'} (${ph}) im Lager` : `${brand?.name ?? 'Chemie'}: nur ${stock.toFixed(1)} l, benötigt ${need.toFixed(1)} l`);
   let rki: Equip['rki']; if (c.offer.requiresRki) { const have = s.chemicals.some((x) => x.litersRemaining > 0 && CHEMICAL_BY_ID[x.brandId]?.disinfectionRki); rki = { have }; if (!have) warnings.push('Kein RKI-Desinfektionsmittel im Lager'); else if (!brand?.disinfectionRki) warnings.push('Gewähltes Mittel ist nicht RKI-gelistet – RKI-Mittel wählen'); }
   if (c.offer.serviceType !== 'HAUSHALT' && !c.assignedMachineId && machines.some((m) => m.ok)) warnings.push('Kein Gerät zugewiesen – Handarbeit dauert länger');
   else if (!c.assignedMachineId && !machines.length) warnings.push('Keine Geräte im Lager');

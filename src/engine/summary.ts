@@ -22,8 +22,12 @@ export function summarize(before: GameData, after: GameData, shifts = 1): ShiftS
   const inc = new Map<string, number>(); const out = new Map<string, number>(); let income = 0, expense = 0;
   for (const e of ents) { const l = LEDGER_CATS[e.cat]?.label ?? e.cat; if (e.amount >= 0) { income += e.amount; inc.set(l, (inc.get(l) ?? 0) + e.amount); } else { expense += -e.amount; out.set(l, (out.get(l) ?? 0) - e.amount); } }
   const paid = ents.filter((e) => e.amount > 0 && e.cat.startsWith('REV_')).reduce((a, e) => a + e.amount, 0);
-  const oldIds = new Set(before.invoices.map((i) => i.id)); const gross = (i: { amountNet: number; vatAmount: number }) => i.amountNet + i.vatAmount;
-  const billed = after.invoices.filter((i) => !oldIds.has(i.id)).reduce((a, i) => a + gross(i), 0); const openSum = after.invoices.reduce((a, i) => a + gross(i), 0);
+  // v1.49: „in Rechnung gestellt“ = Zuwachs der offenen Forderungen + beglichene/gestrichene Alt-Forderungen (gleiche Quelle wie die Forderungsliste → Δ offen = gestellt − bezahlt geht immer auf)
+  const gross = (i: { amountNet: number; vatAmount: number }) => i.amountNet + i.vatAmount; const key = (i: { id: string; amountNet: number; dueDay: number }) => `${i.id}|${i.amountNet}|${i.dueDay}`;
+  const afterKeys = new Map<string, number>(); for (const i of after.invoices) afterKeys.set(key(i), (afterKeys.get(key(i)) ?? 0) + 1);
+  let settledOld = 0; for (const i of before.invoices) { const k = key(i); const n = afterKeys.get(k) ?? 0; if (n > 0) afterKeys.set(k, n - 1); else settledOld += gross(i); }
+  const openSum = after.invoices.reduce((a, i) => a + gross(i), 0); const openBefore = before.invoices.reduce((a, i) => a + gross(i), 0);
+  const billed = Math.max(0, openSum - openBefore + settledOld);
   const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([label, amount]) => ({ label, amount: Math.round(amount) }));
   const xpRows: { name: string; text: string; sum: number }[] = []; const levelUps: string[] = []; const revealed: string[] = [];
   for (const e of after.employees) {
@@ -44,7 +48,7 @@ export function summarize(before: GameData, after: GameData, shifts = 1): ShiftS
   if (after.cash < 0) signals.push(`💸 Kasse im Minus (${eur(after.cash)})`);
   const shiftsLabel = shifts > 1 ? (shifts >= 21 ? 'Wochenbilanz' : shifts >= 3 ? 'Tagesbilanz' : 'Bilanz') : 'Schichtbilanz';
   return {
-    fromDay: before.day, toDay: after.day, shifts, title: `${shiftsLabel} · Tag ${before.day}${after.day !== before.day ? `–${after.day}` : ''}`,
+    fromDay: before.day, toDay: after.day, shifts, title: `${shiftsLabel} · Tag ${before.day}${after.day - before.day > 1 ? `–${after.day - 1}` : ''}`,
     cash: Math.round(income) - Math.round(expense), income: Math.round(income), expense: Math.round(expense), billed: Math.round(billed), paid: Math.round(paid), open: Math.round(openSum), openCount: after.invoices.length, topIn: top(inc), topOut: top(out),
     visits: (after.shiftResults ?? []).map((v) => ({ title: v.title, quality: Math.round(v.quality), employee: v.employeeName, missed: Math.round(v.missedMinutes ?? 0) })).slice(0, 6),
     xp: xpRows.sort((a, b) => b.sum - a.sum).slice(0, 4).map(({ name, text }) => ({ name, text })), levelUps: levelUps.slice(0, 4), revealed: revealed.slice(0, 4), objects, signals: signals.slice(0, 6),

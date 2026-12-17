@@ -1,5 +1,5 @@
 /** v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein, ohne Mutation. */
-import { absenceOn, subNeeds } from './dispatch';
+import { absenceOn, subNeeds, teamOn } from './dispatch';
 import { oneOffDay } from './planDue';
 import type { ActiveContract } from '../types/game';
 import type { GameData } from '../types/state';
@@ -13,7 +13,7 @@ import { limitStatus, taxOf, TAX } from './tax';
 import { SIZE_INFO, sizeOf } from './growth';
 import { stageOf } from './stage';
 import { COMPACT_KG, needsKey, holderKey } from './loadout';
-import { chemLitersNeeded } from './simulation';
+import { chemCheck } from './stockCheck';
 import { COURSES, trainingOf } from './training';
 import { BOND, pairKey } from './crew';
 
@@ -89,7 +89,7 @@ export function calendarEvents(s: GameData, from: number, to: number): CalEvent[
 }
 
 export interface DayRisk { level: 'INFO' | 'WARN' | 'HOCH'; text: string; tab?: TabId }
-export interface DayVisit { contract: ActiveContract; empName: string; shiftLabel: string }
+export interface DayVisit { contract: ActiveContract; empName: string; shiftLabel: string; /** v1.49: gesamtes Team (Ausführende/r + Helfer) */ team: { id: string; name: string; role: 'LEAD' | 'HELPER' }[] }
 export interface DayCard {
   day: number; past: boolean; today: boolean; visits: DayVisit[]; staff: string[];
   income: number; expense: number; billing: number; risks: DayRisk[]; events: CalEvent[];
@@ -104,8 +104,8 @@ export function dayCard(s: GameData, day: number): DayCard {
   }
   const vs = visitsOn(s, day);
   const swapOf = (c: ActiveContract) => (s.crew?.swaps ?? []).find((w) => w.day === day && w.contractId === c.id);
-  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === (swapOf(c)?.subId ?? c.subs?.[day] ?? c.assignedEmployeeId))?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift] }));
-  const staff = [...new Set(visits.map((v) => v.empName))];
+  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === (swapOf(c)?.subId ?? c.subs?.[day] ?? c.assignedEmployeeId))?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift], team: teamOn(s, c, day).map((m) => ({ id: m.emp.id, name: m.emp.name, role: m.role })) }));
+  const staff = [...new Set(visits.flatMap((v) => (v.team.length ? v.team.map((m) => m.name) : [v.empName])))];
   const income = events.filter((e) => e.kind === 'INCOME').reduce((a, e) => a + (e.amount ?? 0), 0);
   const billing = vs.reduce((a, c) => a + c.estimatedHoursPerVisit * c.agreedHourlyRateNet, 0);
   const wages = vs.reduce((a, c) => { const e = s.employees.find((x) => x.id === (c.subs?.[day] ?? c.assignedEmployeeId)); return a + (e && e.employmentType !== 'INHABER' ? (c.estimatedHoursPerVisit + 0.3) * e.hourlyGross : 0); }, 0);
@@ -114,9 +114,9 @@ export function dayCard(s: GameData, day: number): DayCard {
   for (const c of vs) {
     const t = c.offer.title; const emp = s.employees.find((e) => e.id === (c.subs?.[day] ?? c.assignedEmployeeId));
     { const ab = emp ? absenceOn(s, emp, day) : null; if (emp && ab) risks.push({ level: 'HOCH', text: `${t}: ${first(emp.name)} ist ${ab.label.toLowerCase()} – Vertretung nötig`, tab: 'cal' }); else if (c.subs?.[day] && emp) risks.push({ level: 'INFO', text: `${t}: Vertretung ${first(emp.name)} (nur dieser Tag)`, tab: 'cal' }); }
-    const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh)?.litersRemaining ?? 0; const need = chemLitersNeeded(s, c.offer, c.selectedBrand);
-    if (stock < need) risks.push({ level: 'HOCH', text: `${t}: Chemie reicht nicht (${stock.toFixed(0)} von ${need.toFixed(0)} L)`, tab: 'buy_chem' });
-    else if (stock < need * 2) risks.push({ level: 'WARN', text: `${t}: Chemie nur noch für 1–2 Einsätze`, tab: 'buy_chem' });
+    const cc = chemCheck(s, c, emp);
+    if (cc.level === 'LEER') risks.push({ level: 'HOCH', text: `${t}: Chemie reicht nicht (${cc.stock.toFixed(0)} von ${cc.need.toFixed(0)} L ${cc.brandName}/${cc.ph})`, tab: 'buy_chem' });
+    else if (cc.level === 'KNAPP') risks.push({ level: 'WARN', text: `${t}: Chemie nur noch für 1–2 Einsätze`, tab: 'buy_chem' });
     if (!emp) risks.push({ level: 'HOCH', text: `${t}: kein Mitarbeiter zugewiesen`, tab: 'staff' });
     if (needsKey(c) && s.packMode === 'MANUAL' && emp && !(s.loadouts[holderKey('emp', emp.id)] ?? []).some((x) => x.kind === 'KEY' && x.ref === c.id)) risks.push({ level: 'HOCH', text: `${t}: Schlüssel nicht eingepackt`, tab: 'pack' });
     if (emp?.revealedTraits.includes('SCHLUESSEL_SCHUSSEL') && needsKey(c)) risks.push({ level: 'WARN', text: `${t}: ${first(emp.name)} vergisst manchmal den Schlüssel`, tab: 'pack' });

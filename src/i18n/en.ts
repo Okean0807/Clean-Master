@@ -860,4 +860,7 @@ export const EN: Record<string, string> = {
   'Kunden sind zufrieden': 'Customers are satisfied',
   'Rucksack & Fahrzeug passen': 'Backpack & vehicle are fine',
   'Keine Einsätze in der nächsten Schicht': 'No jobs in the next shift',
+  'Ausführende/r: leitet den Einsatz': 'Lead: runs the job',
+  'Helfer/in: arbeitet mit, bekommt Lohn und Erfahrung': 'Helper: works along, earns wages and experience',
+  'In diesem Stadtteil liegen die Marktpreise unter dem Durchschnitt – deine Einnahmen pro Stunde sind entsprechend niedriger. Für einen leichteren Start wähle einen Stadtteil mit ×1,0.': 'Market prices in this district are below average – your income per hour is lower. For an easier start pick a district with ×1.0.',
 };

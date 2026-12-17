@@ -1,4 +1,5 @@
 /** v1.6 Einsteiger-Führung: Stufen (Progressive Disclosure), Bereitschaft, Ampeln, „Was jetzt?“. Rein, ohne Mutation. */
+import { chemCheck } from './stockCheck';
 import type { ActiveContract, Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import type { TabId, PageId, AdminSub, PlanSub } from '../store/useUiStore';
@@ -46,9 +47,7 @@ export function readiness(s: GameData): Readiness {
     if (!g.emp) { issues.push({ text: `${t}: kein Mitarbeiter`, sev: 'KRITISCH' }); continue; }
     if (g.emp.exhaustion >= 95) issues.push({ text: `${g.emp.name} ist erschöpft (${t})`, sev: 'KRITISCH' });
     else if (g.emp.exhaustion >= 80) issues.push({ text: `${g.emp.name} ist sehr müde (${t})`, sev: 'WARN' });
-    const stock = s.chemicals.find((x) => x.brandId === g.contract.selectedBrand && x.phGroup === g.contract.selectedPh)?.litersRemaining ?? 0;
-    if (g.needs && stock < g.needs.chemLiters) issues.push({ text: `${t}: Chemie im Lager leer`, sev: 'KRITISCH' });
-    else if (g.needs && stock < g.needs.chemLiters * 2) issues.push({ text: `${t}: Chemie wird knapp`, sev: 'WARN' });
+    if (g.needs) { const cc = chemCheck(s, g.contract, g.emp); if (cc.level === 'LEER') issues.push({ text: `${t}: Chemie im Lager leer`, sev: 'KRITISCH' }); else if (cc.level === 'KNAPP') issues.push({ text: `${t}: Chemie wird knapp`, sev: 'WARN' }); }
     if (g.contract.assignedMachineId && s.machines.find((m) => m.id === g.contract.assignedMachineId)?.brokenDown) issues.push({ text: `${t}: Gerät defekt`, sev: 'WARN' });
     for (const x of g.check?.issues ?? []) issues.push({ text: `${t}: ${x}`, sev: /Schlüssel|PSA/.test(x) ? 'KRITISCH' : 'WARN' });
   }

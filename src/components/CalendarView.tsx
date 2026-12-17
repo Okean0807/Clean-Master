@@ -5,6 +5,7 @@ import { DAYS_PER_MONTH } from '../engine/simulation';
 import { dateOf, fmtDate, fmtShort, holidayOfDay, holidayOf, monthGrid, monthLabel, realSeason, REAL_SEASON_LABEL, WD_SHORT, MONTH_NAMES, dayOfDate, daysInMonth } from '../engine/realCalendar';
 import { KIND_LABEL, calendarEvents, dayCard, worstRisk, type CalEvent, type CalTone } from '../engine/calendar';
 import { Badge, Btn, Card, Empty, PageHeader, eur } from './ui';
+import { tr } from '../i18n';
 import Hint from './Hint';
 import { RoomScene } from './Visuals';
 import { DispatchTop, WeekSlots, SlotPicker, SubSheet, LeaveDialog } from './DispatchBoard';
@@ -89,7 +90,7 @@ export default function CalendarView() {
         </div>
         {!card.past && card.visits.length > 0 && (
           <div className="mt-2"><div className="label">Objekte &amp; Personal</div>
-            <ul className="space-y-1.5">{card.visits.map((v) => <li key={v.contract.id} role="button" tabIndex={0} data-testid={`visit-${v.contract.id}`} onClick={() => openContract(v.contract.id)} onKeyDown={(e) => e.key === 'Enter' && openContract(v.contract.id)} className="subcard flex cursor-pointer items-center gap-2 p-1.5 text-sm hover:ring-1 hover:ring-sky-400 active:bg-slate-800"><RoomScene type={v.contract.offer.serviceType} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{v.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{v.shiftLabel} · 👷 {v.empName}</div></div></li>)}</ul>
+            <ul className="space-y-1.5">{card.visits.map((v) => <li key={v.contract.id} role="button" tabIndex={0} data-testid={`visit-${v.contract.id}`} onClick={() => openContract(v.contract.id)} onKeyDown={(e) => e.key === 'Enter' && openContract(v.contract.id)} className="subcard flex cursor-pointer items-center gap-2 p-1.5 text-sm hover:ring-1 hover:ring-sky-400 active:bg-slate-800"><RoomScene type={v.contract.offer.serviceType} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{v.contract.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{v.shiftLabel} · 👷 {v.team.length > 1 ? tr('Team') + ` (${v.team.length})` : v.empName}</div>{v.team.length > 1 && <div className="flex flex-wrap gap-1 pt-0.5" data-testid={`visit-team-${v.contract.id}`}>{v.team.map((m) => <Badge key={m.id} tone={m.role === 'LEAD' ? 'sky' : 'slate'} title={m.role === 'LEAD' ? tr('Ausführende/r: leitet den Einsatz') : tr('Helfer/in: arbeitet mit, bekommt Lohn und Erfahrung')}>{m.role === 'LEAD' ? '⭐ ' : '🤝 '}{m.name.split(' ')[0]}</Badge>)}</div>}</div></li>)}</ul>
           </div>
         )}
         {!card.past && card.visits.length === 0 && <div className="mt-2"><Empty icon="🛋">Keine Einsätze an diesem Tag.</Empty></div>}

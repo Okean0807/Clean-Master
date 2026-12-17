@@ -861,4 +861,7 @@ export const RU: Record<string, string> = {
   'Kunden sind zufrieden': 'Клиенты довольны',
   'Rucksack & Fahrzeug passen': 'Рюкзак и машина в порядке',
   'Keine Einsätze in der nächsten Schicht': 'Нет выездов в ближайшую смену',
+  'Ausführende/r: leitet den Einsatz': 'Исполнитель: ведёт выезд',
+  'Helfer/in: arbeitet mit, bekommt Lohn und Erfahrung': 'Помощник: работает вместе, получает зарплату и опыт',
+  'In diesem Stadtteil liegen die Marktpreise unter dem Durchschnitt – deine Einnahmen pro Stunde sind entsprechend niedriger. Für einen leichteren Start wähle einen Stadtteil mit ×1,0.': 'В этом районе рыночные цены ниже средних — доход в час соответственно меньше. Для лёгкого старта выбери район с ×1,0.',
 };
