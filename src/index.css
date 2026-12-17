@@ -79,6 +79,11 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 [data-theme="soft3d"] button[aria-pressed="true"] *,
 [data-theme="soft3d"] button[role="radio"][aria-checked="true"] *,
 [data-theme="soft3d"] button.sel-card.is-on *{color:#fff!important}
+/* v1.53.1: Badges in gewählten (blauen) Karten – dunkle, halbtransparente Plakette mit weißem Text (vorher Weiß auf Hell) */
+[data-theme="soft3d"] button[aria-pressed="true"] span.ring-inset,
+[data-theme="soft3d"] button[role="radio"][aria-checked="true"] span.ring-inset,
+[data-theme="soft3d"] button.sel-card.is-on span.ring-inset,
+[data-theme="soft3d"] label:has(input:checked).sel-label span.ring-inset{background:rgba(8,20,60,.55)!important;color:#fff!important;--tw-ring-color:rgba(255,255,255,.45)!important}
 [data-theme="soft3d"] label:has(input:checked).sel-label{background:linear-gradient(180deg,#2f5fd0,#1e3a8a)!important;color:#fff!important}
 [data-theme="soft3d"] label:has(input:checked).sel-label *{color:#fff!important}
 

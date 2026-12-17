@@ -12,7 +12,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 - `AdminView.tsx` (2 KB) 
 - `AssignPicker.tsx` (10 KB) 
-- `AuftraegeView.tsx` (18 KB) 
+- `AuftraegeView.tsx` (19 KB) 
 - `BuchhaltungView.tsx` (15 KB) 
 - `BueroView.tsx` (4 KB) 
 - `CalendarView.tsx` (15 KB) 
@@ -58,7 +58,8 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `NextActionBanner.tsx` (6 KB) 
 - `NumInput.tsx` (1 KB) Zahlenfeld ohne „klebrige Null“: hält den getippten Text (`draft`) selbst, erlaubt leeres Feld, Punkt und Komm
 - `OfferDetailModal.tsx` (8 KB) 
-- `OfferQuoteForm.tsx` (24 KB) 
+- `OfferQuoteForm.tsx` (26 KB) 
+- `PartnerContracts.tsx` (2 KB) Büro → Verwaltung → Partner: Subunternehmer-Rahmenverträge (v1.53.1).
 - `Passport.tsx` (6 KB) 
 - `PlanHintHost.tsx` (3 KB) v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalend
 - `PlanView.tsx` (20 KB) 
@@ -119,7 +120,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (599 KB) 
+- `botTest.ts` (606 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -183,6 +184,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `plain.ts` (1 KB) v1.10: Klare, lebendige Formulierungen statt Kanzleideutsch. Rein.
 - `planDue.ts` (1 KB) Einzelauftrag darf an `day` ausgeführt werden (geplanter Tag erreicht).
 - `portfolio.ts` (4 KB) v1.51: Diversifikation – Umsatzkonzentration bei regelmäßigen Kunden, Mittelspiel-Ziele „2./3. Stammkunde“ und
+- `priceCanon.ts` (1 KB) v1.53.1: Angebotspreis – eine kanonische Summe (Endpreis netto), drei Darstellungen.
 - `protocol.ts` (3 KB) 
 - `qualification.ts` (3 KB) v1.31: Start-Qualifikation des Gründers – echte Start-Boni und Grenzen (wirken auf Werte, Zertifikate, Erfahru
 - `qualityList.ts` (6 KB) v1.50: Qualitäts-Checkliste nach dem Einsatz – jeder Faktor mit Vorzeichen und Punkten. Rein (nur Eingaben → L
@@ -215,6 +217,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `startGuard.ts` (8 KB) v1.10: Vor-Schicht-Wächter – warnt vor riskanten Starts (reine Funktion, mutiert nichts).
 - `stockCheck.ts` (2 KB) 
 - `style.ts` (2 KB) 
+- `subContract.ts` (2 KB) v1.53.1: Subunternehmer-Rahmenvertrag – Partner sind erst nach Unterschrift wählbar.
 - `summary.ts` (6 KB) 
 - `suppliers.ts` (17 KB) 
 - `tax.ts` (7 KB) 
@@ -233,10 +236,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `en.ts` (74 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (76 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (3 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (102 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (104 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 
@@ -245,9 +248,9 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `migrate.ts` (31 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler.
 - `saves.ts` (6 KB) 
-- `undo.ts` (3 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
+- `undo.ts` (4 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
-- `useGameStore.ts` (73 KB) 
+- `useGameStore.ts` (76 KB) 
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 
 - `useStaffUi.ts` (1 KB) v1.22: UI-Zustand der Mitarbeiter-Seite (nicht persistiert): gewählte Aufgabe, Filter.

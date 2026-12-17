@@ -136,7 +136,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
       )}
       {part === 'offers' && (s.offerGone ?? []).length > 0 && (
         <details className="card p-3 text-xs" data-testid="offer-gone"><summary className="cursor-pointer text-slate-300">📭 {tt('Zuletzt entfernte Anfragen')} ({(s.offerGone ?? []).length})</summary>
-          <ul className="mt-2 space-y-1">{(s.offerGone ?? []).map((g) => <li key={g.id} className="break-words"><b>{g.clientName}</b> · {tt('Tag')} {g.day + 1}: {g.reason === 'EXPIRED' ? tt('Frist abgelaufen') : g.reason === 'LOST' ? tt('Absage') : g.reason === 'WON' ? tt('Zuschlag') : tt('Ausschreibung')} – <span className="text-slate-400">{g.note}</span></li>)}</ul>
+          <ul className="mt-2 space-y-1">{(s.offerGone ?? []).map((g) => <li key={g.id} className="break-words"><b>{g.clientName}</b> · {tt('Tag')} {g.day + 1}: {g.reason === 'EXPIRED' ? tt('Frist abgelaufen') : g.reason === 'LOST' ? tt('Absage') : g.reason === 'WON' ? tt('Zuschlag') : g.reason === 'DECLINED' ? tt('Abgelehnt') : tt('Ausschreibung')} – <span className="text-slate-400">{tt(g.note)}</span>{g.reason === 'DECLINED' && g.offer && g.day === s.day && <button className="ml-2 text-sky-400 underline" data-testid={`restore-${g.id}`} onClick={() => { const r = useGameStore.getState().restoreOffer(g.id); notify(r.message, r.ok); }}>↩ {tt('Rückgängig')}</button>}</li>)}</ul>
         </details>
       )}
       {part === 'offers' && (s.counters ?? []).length > 0 && (

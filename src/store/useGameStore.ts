@@ -57,6 +57,7 @@ import { migrateCore } from './migrate';
 import { areaCheck, BOSS_LOCK } from '../engine/spend';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
+import { cancelSubContract, hasSubContract, signSubContract } from '../engine/subContract';
 import { resolveEvent } from '../engine/events';
 import { pruneOrphans } from '../engine/orphans';
 import { acceptChallenge as acceptChallengeEngine, skipChallenge as skipChallengeEngine } from '../engine/challenges';
@@ -139,6 +140,9 @@ interface GameActions {
   hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>) => ActionResult;
   rejectApplicant: (id: string) => void;
   submitBid: (b: BidInput) => ActionResult;
+  /** v1.53.1: Anfrage ablehnen (landet unter „Zuletzt entfernte Anfragen“, am selben Tag rückgängig) */ declineOffer: (offerId: string) => ActionResult;
+  restoreOffer: (goneId: string) => ActionResult;
+  /** v1.53.1: Subunternehmer-Rahmenvertrag */ signSubContract: (firmId: string) => ActionResult; cancelSubContract: (firmId: string) => ActionResult;
   /** v1.52: abgelehntes Angebot einmalig erneut anbieten (Frist muss noch laufen) */ reOffer: () => ActionResult;
   resolveCounter: (id: string, choice: CounterChoice) => ActionResult;
   startTender: (b: BidInput) => ActionResult;
@@ -380,6 +384,22 @@ export const useGameStore = create<GameStore>()(
         return ok(`${emp.name} eingestellt.`);
       },
       rejectApplicant: (id) => set((s) => ({ applicants: s.applicants.filter((a) => a.id !== id) })),
+      declineOffer: (offerId) => {
+        const s = get(); const o = s.offers.find((x) => x.id === offerId); if (!o) return fail('Anfrage nicht mehr offen.');
+        if (s.tender?.offer?.id === offerId) return fail('Für diese Anfrage läuft gerade eine Ausschreibung.');
+        const gone = { id: o.id, clientName: o.clientName, title: o.title, day: s.day, reason: 'DECLINED' as const, note: 'Von dir abgelehnt', offer: o };
+        set({ offers: s.offers.filter((x) => x.id !== offerId), offerGone: [gone, ...(s.offerGone ?? [])].slice(0, 8), log: [{ day: s.day, type: 'INFO' as const, text: `Anfrage von ${o.clientName} abgelehnt.` }, ...s.log].slice(0, 120) });
+        return ok(`${o.clientName}: Anfrage abgelehnt – bis zum Tagesende rückgängig machbar.`);
+      },
+      restoreOffer: (goneId) => {
+        const s = get(); const g = (s.offerGone ?? []).find((x) => x.id === goneId && x.reason === 'DECLINED'); if (!g?.offer) return fail('Nicht wiederherstellbar.');
+        if (g.day !== s.day) return fail('Rückgängig nur am selben Tag möglich.');
+        if (s.offers.some((x) => x.id === g.id)) return fail('Die Anfrage ist bereits offen.');
+        set({ offers: [g.offer, ...s.offers], offerGone: (s.offerGone ?? []).filter((x) => x.id !== goneId) });
+        return ok(`${g.clientName}: Anfrage wieder offen.`);
+      },
+      signSubContract: (firmId) => { const x = cloneData(get() as unknown as GameData); const r = signSubContract(x, firmId); if (r.ok) set({ subContracts: x.subContracts }); return r; },
+      cancelSubContract: (firmId) => { const x = cloneData(get() as unknown as GameData); const r = cancelSubContract(x, firmId); if (r.ok) set({ subContracts: x.subContracts }); return r; },
       reOffer: () => {
         const s = get(); const ro = s.retryOffer; if (!ro) return fail('Kein abgelehntes Angebot zum erneuten Anbieten.');
         const left = ro.offer.expiresInDays - (s.day - ro.day);
@@ -400,6 +420,7 @@ export const useGameStore = create<GameStore>()(
         const ph = b.phGroup ?? recommendedPh(offer.surface);
         const err = validateAssignment(s, offer, { employeeId: b.employeeId, machineId: b.machineId ?? null, partnerId: b.partnerId, brandId: b.brandId, pricingPackage: b.pricingPackage, scheduledDays: days, unassigned: !!b.plan && !b.employeeId });
         if (err) return fail(err);
+        if (b.partnerId && !hasSubContract(s, b.partnerId)) return fail('Noch kein Subunternehmer-Vertrag mit diesem Partner – bitte zuerst unter Büro → Verwaltung → Partner abschließen.');
 
         const district = s.setup.districts.find((d) => d.id === offer.districtId);
         const market = marketRate(offer, district) * rateIdx(s);
@@ -449,6 +470,7 @@ export const useGameStore = create<GameStore>()(
         if (!offer0) return fail('Angebot abgelaufen.');
         const offer = withOptions(offer0, b.options);
         if (s.tender) return fail('Es läuft bereits eine Ausschreibung.');
+        if (b.partnerId && !hasSubContract(s, b.partnerId)) return fail('Noch kein Subunternehmer-Vertrag mit diesem Partner – bitte zuerst unter Büro → Verwaltung → Partner abschließen.');
         const days = offer.frequencyPerWeek === 0 ? [] : defaultScheduleDays(offer.frequencyPerWeek);
         const res = startTender(s, offer, { pricingPackage: b.pricingPackage, hourlyRateNet: b.hourlyRateNet, brandId: b.brandId, phGroup: b.phGroup ?? recommendedPh(offer.surface), employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, qualityBonus: !!b.qualityBonus, freeDeepClean: !!b.freeDeepClean, partnerId: b.partnerId , plan: b.plan}, Math.random);
         if ('error' in res) return fail(res.error);

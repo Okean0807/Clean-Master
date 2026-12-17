@@ -21,7 +21,7 @@ import { clamp } from './rng';
 
 export const VAT_RATE = 0.19;
 const regular0 = (o: JobOffer): boolean => o.frequencyPerWeek > 0 && !o.isUrgentNotdienst;
-export interface QuoteInput { empId?: string; partnerId?: string; machineId?: string | null; brandId: ChemicalBrandId; ph: PhGroup; rate: number; pkg: PricingPackageId; options: ServiceOptionId[]; plan?: BidPlan }
+export interface QuoteInput { empId?: string; partnerId?: string; machineId?: string | null; brandId: ChemicalBrandId; ph: PhGroup; rate: number; pkg: PricingPackageId; options: ServiceOptionId[]; plan?: BidPlan; /** v1.53.1: kanonischer Endpreis netto (Formular) – überschreibt den aus dem Satz gerechneten Umsatz exakt */ endNet?: number }
 export interface QuoteLine { label: string; value: number; kind: 'REV' | 'COST' | 'TOTAL' }
 export interface RivalRate { name: string; rate: number }
 export interface Quote {
@@ -55,9 +55,11 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const onSite = plan ? Math.round((hours / (plan.persons * crewCoord(plan.persons))) * 100) / 100 : hours;
   const sub = !!offer.isSubcontractFromCorp;
   const baseRate = sub ? market * (1 - (liveCompetitors(s).find((f) => f.id === 'c7')?.subcontractorCutPercent ?? 35) / 100) : i.rate * pk.rateMult;
-  const effRate = Math.round(baseRate * (sub ? 1 : scope) * 100) / 100;
+  const effRate0 = Math.round(baseRate * (sub ? 1 : scope) * 100) / 100;
   const billedHours = pk.fixedPrice ? estimateHours(offer, undefined) : hours;
-  const revenueNet = billedHours * effRate;
+  const exact = i.endNet != null && i.endNet > 0 && !sub && !pk.fixedPrice && billedHours > 0 ? Math.round(i.endNet * 100) / 100 : undefined;
+  const revenueNet = exact ?? billedHours * effRate0;
+  const effRate = exact ? Math.round((exact / billedHours) * 100) / 100 : effRate0;
   const partnerCut = i.partnerId ? revenueNet * (firmSubCut(s, i.partnerId) / 100) : 0;
   const trav = travelMinutes(s, offer.districtId) / 60;
   const wageF = plan ? SKILLS[plan.skill].wage * (1 + ECON.socialRate + ECON.leaveRate) : emp && emp.employmentType !== 'INHABER' ? emp.hourlyGross * (1 + ECON.socialRate + ECON.leaveRate) : 0;

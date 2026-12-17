@@ -5,7 +5,7 @@ import { cloneData } from '../engine/clone';
 
 /** v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielstand geändert wurde
  *  (jede andere Aktion, jeder Tageswechsel, jede Schicht macht den Schnappschuss ungültig). Journal = Kasse bleibt erhalten, da der komplette Stand zurückgesetzt wird. */
-export interface UndoRec { label: string; kind: 'HIRE' | 'BUY' | 'STAFF'; day: number; snap: GameData }
+export interface UndoRec { label: string; kind: 'HIRE' | 'BUY' | 'STAFF' | 'OFFER'; day: number; snap: GameData }
 export const useUndoStore = create<{ rec: UndoRec | null }>(() => ({ rec: null }));
 
 type Res = { ok: boolean; message: string };
@@ -17,6 +17,7 @@ const WRAP: { name: string; kind: UndoRec['kind']; label: (r: Res) => string }[]
   { name: 'buyMachine', kind: 'BUY', label: (r) => r.message || 'Gerät gekauft' },
   { name: 'buyBundle', kind: 'BUY', label: (r) => r.message || 'Geräte-Paket gekauft' },
   { name: 'buyGear', kind: 'BUY', label: (r) => r.message || 'Inventar gekauft' },
+  { name: 'declineOffer', kind: 'OFFER', label: (r) => r.message },
   { name: 'promoteStaff', kind: 'STAFF', label: (r) => r.message || 'Beförderung' },
   { name: 'setStaffRole', kind: 'STAFF', label: (r) => r.message || 'Position geändert' },
   { name: 'bookCourse', kind: 'BUY', label: (r) => r.message || 'Kurs gebucht' },

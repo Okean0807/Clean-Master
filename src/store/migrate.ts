@@ -146,6 +146,11 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   { const fin = (v: unknown, def: number) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
     d.cash = fin(d.cash, 0); d.reputation = Math.min(100, Math.max(0, fin(d.reputation, 40))); d.debt = Math.max(0, fin(d.debt, 0)); d.monthSupplies = Math.max(0, fin(d.monthSupplies, 0));
     // v1.30: Bereichsbudget-Zähler getrennt von der GuV-Position (alte Stände: Objektleiter-Zähler stand in monthSupplies)
+    // v1.53.1: Subunternehmer-Rahmenverträge; bestehende Partner-Aufträge (auch Ausschreibung) gelten als vertraglich gebunden
+    { const ids = new Set<string>(Array.isArray(raw.subContracts) ? raw.subContracts.filter((x: unknown): x is string => typeof x === 'string') : []);
+      for (const c of d.contracts ?? []) if (c.subcontractedToPartner && c.partnerId) ids.add(c.partnerId);
+      d.subContracts = [...ids].slice(0, 20); }
+    d.offerGone = (d.offerGone ?? []).filter((g) => g && typeof g.id === 'string').slice(0, 8);
     d.soldListings = Array.isArray(raw.soldListings) ? raw.soldListings.filter((x: unknown) => typeof x === 'string').slice(-40) : [];
     d.areaSpent = typeof raw.areaSpent === 'number' && Number.isFinite(raw.areaSpent) ? Math.max(0, raw.areaSpent) : d.boss ? d.monthSupplies : 0;
     if (!d.boss) d.areaSpent = 0;

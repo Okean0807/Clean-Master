@@ -3671,7 +3671,7 @@ console.log('4) Ökonomie über mehrere Seeds');
     useGameStore.setState({ ...x, offers: [o], contracts: [], lastReject: undefined }); Math.random = () => 0.999;
     const r2 = useGameStore.getState().submitBid({ offerId: o.id, employeeId: staff(x)[0].id, pricingPackage: 'NOTDIENST_EXPRESS', hourlyRateNet: baseRate, brandId: 'KIEFER', phGroup: 'NEUTRAL', machineId: null, options: [] } as never); Math.random = rnd;
     const lr = useGameStore.getState().lastReject; assert(!r2.ok && !!lr && Math.abs(lr.market - market * 1.6) < 0.02 && !r2.message.includes('über dem Markt'), 'Notdienst-Absage: Vergleichsmarkt = Express-Markt, keine falsche „zu teuer“-Begründung');
-    const f = (await import('node:fs' as string) as any).readFileSync('src/components/OfferQuoteForm.tsx', 'utf8'); assert(f.includes('market * xm') && f.includes('val / xm'), 'Formular: Eingabe = Endpreis (Express inklusive)'); }
+    const f = (await import('node:fs' as string) as any).readFileSync('src/components/OfferQuoteForm.tsx', 'utf8'); assert(f.includes('resolveEndNet') && f.includes('baseRateFor'), 'Formular: Eingabe = Endpreis (Express inklusive)'); }
 
   // 2) Tagesbilanz: Δ offene Forderungen = gestellt − beglichen; Mehrtages-Vertrag; zwei Tage nicht verklebt
   { const x = mk(); x.day = 0; x.shift = 'FRUEH'; const c = mkC(x, 4, 3, [0, 1, 2, 3, 4, 5, 6], staff(x)[0].id); c.offer.requiredShift = 'FRUEH' as never; x.contracts = [c]; x.offers = [];
@@ -4125,6 +4125,76 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
 
   // 5) Migration/Rückwärtskompatibilität: alter Stand ohne neue Felder
   { const old = cl(freshState()) as Partial<GameData>; delete old.maint; delete old.crisis; delete old.monthTourSaveMin; delete old.monthTourSaveEur; (old as { routeMode?: string }).routeMode = 'WEIRD'; const m = migrateData(old as GameData); assert(m.routeMode === 'AUTO' && (m.monthTourSaveMin ?? 0) === 0, 'Migration: Altstand ohne v1.53-Felder lädt (Route AUTO, Zähler 0)'); const o2 = cl(freshState()); o2.routeMode = 'OPT'; assert(migrateData(o2).routeMode === 'OPT', 'Migration: Modus OPT bleibt'); ok('Migration v1.53'); }
+}
+
+
+// ---------- 4ah (v1.53.1) ----------
+{
+  console.log('4ah) v1.53.1: Endpreis-SSOT, Ablehnen, Subunternehmer-Vertrag, Kontrast');
+  const { DEFAULT_PLAN } = await import('./bidPlan');
+  const { displayOf, resolveEndNet, baseRateFor } = await import('./priceCanon');
+  const { hasSubContract, signSubContract, cancelSubContract, subPartners } = await import('./subContract');
+  const { migrateData } = await import('../store/saves');
+  const gs = useGameStore as unknown as { setState: (x: object) => void; getState: () => any };
+  // 1) Preis: Nach Zeit ↔ Nach m² ↔ Pauschal liefern strikt denselben Endpreis netto (normal + Notdienst, auch mit Umfang/Express)
+  { // Endpreis-SSOT: Reiter-Wechsel ändert den Endpreis netto nicht
+    for (const urgent of [false, true]) for (const opts of [[], ['ECO']] as string[][]) {
+      const s = freshState(); const o0 = generateOffer(mulberry32(91), city.districts); const o = { ...o0, isUrgentNotdienst: urgent, requiresRki: false, isSubcontractFromCorp: false, publicTender: undefined, areaM2: 80 } as JobOffer;
+      const district = s.setup!.districts.find((d) => d.id === o.districtId); const market = marketRate(o, district);
+      const pkg = urgent ? 'NOTDIENST_EXPRESS' : 'BASIS';
+      const qi = (rate: number, endNet?: number) => quote(s, o, { empId: undefined, partnerId: undefined, machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate, pkg, options: opts as never, plan: DEFAULT_PLAN, endNet });
+      const q0 = qi(market); const billedH = q0.revenueNet / q0.effRate; const basis = { areaM2: o.areaM2, billedHours: billedH };
+      assert(q0.revenueNet > 0 && billedH > 0, 'SSOT: Basis gültig');
+      let exact: number | null = null; let mode: 'HOURLY' | 'PER_SQM' | 'FLAT' = 'HOURLY'; let val = displayOf('HOURLY', q0.revenueNet, basis);
+      const ref = Math.round(resolveEndNet(mode, val, exact, basis) * 100) / 100;
+      for (const next of ['PER_SQM', 'FLAT', 'HOURLY', 'FLAT', 'PER_SQM', 'HOURLY'] as const) {
+        const endNet: number = Math.round(resolveEndNet(mode, val, exact, basis) * 100) / 100;
+        exact = endNet; mode = next; val = displayOf(next, endNet, basis);
+        const after = Math.round(resolveEndNet(mode, val, exact, basis) * 100) / 100;
+        assert(after === endNet, `SSOT: Wechsel nach ${next} ändert Endpreis (${endNet} → ${after})`);
+        const q = qi(baseRateFor(after, market, q0.revenueNet), after);
+        assert(q.revenueNet === after, `SSOT: Umsatz/Einsatz = Endpreis (${q.revenueNet} vs ${after})`);
+      }
+      const last = Math.round(resolveEndNet(mode, val, exact, basis) * 100) / 100;
+      assert(last === ref, `SSOT: nach 6 Wechseln unverändert (${ref} → ${last}) urgent=${urgent}`);
+      // Marge hängt nur am Endpreis (nicht am Reiter)
+      const m1 = qi(baseRateFor(ref, market, q0.revenueNet), ref).margin; const m2 = qi(baseRateFor(last, market, q0.revenueNet), last).margin;
+      assert(m1 === m2, 'SSOT: Marge identisch');
+      if (urgent) assert(q0.effRate >= market * 1.55, 'SSOT: Notdienst-Endsatz enthält den Express-Zuschlag (×1,6)');
+    }
+  }
+  // 2) Anfrage ablehnen + Rückgängig (am selben Tag)
+  { // Anfrage ablehnen: aus Angeboten entfernt, „Abgelehnt“, Rückgängig nur am selben Tag
+    const st = freshState(); const o = { ...generateOffer(mulberry32(93), city.districts), isUrgentNotdienst: false } as JobOffer; st.offers = [o]; st.offerGone = []; gs.setState({ ...st });
+    const r = gs.getState().declineOffer(o.id); assert(r.ok, 'Ablehnen ok');
+    let g = gs.getState(); assert(!g.offers.some((x: JobOffer) => x.id === o.id), 'Ablehnen: Anfrage entfernt');
+    assert(g.offerGone[0].reason === 'DECLINED' && g.offerGone[0].id === o.id, 'Ablehnen: unter „Zuletzt entfernt“ mit Status Abgelehnt');
+    assert(!g.declineOffer('nope').ok, 'Ablehnen: unbekannte Anfrage');
+    assert(g.restoreOffer(o.id).ok, 'Rückgängig am selben Tag'); g = gs.getState();
+    assert(g.offers.some((x: JobOffer) => x.id === o.id) && !g.offerGone.some((x: { id: string }) => x.id === o.id), 'Rückgängig: wieder offen');
+    gs.getState().declineOffer(o.id); gs.setState({ day: gs.getState().day + 1 });
+    assert(!gs.getState().restoreOffer(o.id).ok, 'Rückgängig nur am selben Tag');
+  }
+  // 3) Subunternehmer erst nach Rahmenvertrag
+  { // Subunternehmer: Auswahl/Gebot erst nach Rahmenvertrag; Migration markiert Altpartner
+    const st = freshState(); st.subContracts = []; const pf = subPartners(st); assert(pf.length > 0 && pf.every((f) => !f.signed), 'Partner vorhanden, kein Vertrag');
+    const pid = pf[0].id; const o = { ...generateOffer(mulberry32(95), city.districts), isUrgentNotdienst: false, isSubcontractFromCorp: false, requiresRki: false, requiresHeightCert: false, publicTender: undefined } as JobOffer; st.offers = [o]; gs.setState({ ...st });
+    const bid = { offerId: o.id, employeeId: '', pricingPackage: 'BASIS', hourlyRateNet: marketRate(o, st.setup!.districts.find((d) => d.id === o.districtId)), brandId: 'KIEFER', phGroup: 'NEUTRAL', machineId: null, partnerId: pid, options: [] };
+    const r1 = gs.getState().submitBid(bid); assert(!r1.ok && /Subunternehmer-Vertrag/.test(r1.message), 'Ohne Vertrag: Gebot mit Partner abgelehnt');
+    assert(gs.getState().signSubContract(pid).ok && hasSubContract(gs.getState(), pid), 'Vertrag unterzeichnet');
+    assert(!gs.getState().signSubContract(pid).ok, 'Doppelt unterzeichnen nicht möglich');
+    const r2 = gs.getState().submitBid(bid); assert(!/Subunternehmer-Vertrag/.test(r2.message), 'Mit Vertrag: Sperre entfällt');
+    const x = JSON.parse(JSON.stringify(freshState())) as GameData; x.subContracts = [];
+    assert(!signSubContract(x, 'unbekannt').ok, 'Unbekannter Betrieb: kein Vertrag'); assert(signSubContract(x, pid).ok && cancelSubContract(x, pid).ok && !hasSubContract(x, pid), 'Kündigung ohne laufende Aufträge');
+    const old = JSON.parse(JSON.stringify(freshState())) as GameData; old.subContracts = undefined; old.contracts = [{ ...old.contracts[0] ?? makeContract(old, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: '', machineId: null, scheduledDays: [0], effectiveStartDay: 0 } as never), subcontractedToPartner: true, partnerId: pid } as never];
+    const mg = migrateData(old); assert(hasSubContract(mg, pid), 'Migration: Altpartner gilt als vertraglich gebunden');
+    assert(!cancelSubContract(mg, pid).ok, 'Kündigung blockiert, solange Aufträge über den Partner laufen');
+  }
+  // 4) Wizard-Kontrast (Quelltext): Badges in gewählten Karten dunkel unterlegt
+  { // Wizard: Badges in gewählten Karten lesbar (CSS-Regel)
+    const css = (await import('node:fs' as string) as any).readFileSync('src/index.css', 'utf8'); assert(/button\.sel-card\.is-on span\.ring-inset/.test(css) && /rgba\(8,20,60/.test(css), 'CSS: Badge-Kontrast in gewählten Karten');
+  }
+  ok('v1.53.1: Endpreis-SSOT, Ablehnen/Rückgängig, Subunternehmer-Vertrag, Migration, CSS');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

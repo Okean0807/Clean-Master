@@ -4,7 +4,10 @@ import { rateIdx } from '../engine/livingMarket';
 import { useEffect, useRef, useState } from 'react';
 import { tr, useT } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
+import { notify } from '../store/notify';
 import { useUiStore } from '../store/useUiStore';
+import { hasSubContract } from '../engine/subContract';
+import { baseRateFor, displayOf, resolveEndNet } from '../engine/priceCanon';
 import { goStaff } from '../store/useStaffUi';
 import { marginPlain } from '../engine/plain';
 import type { BidPlan, ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
@@ -40,7 +43,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const xm = offer.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : 1; // v1.49: Notdienst – Eingabe = Endpreis (Express inklusive), Basissatz = Eingabe / xm
   const [open, setOpen] = useState(embedded);
   const [pkg, setPkg] = useState<PricingPackageId>(offer.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS');
-  const [mode, setMode] = useState<NonNullable<BidPlan['pricingMode']>>('HOURLY'); const [val, setVal] = useState(market * xm);
+  const [mode, setMode] = useState<NonNullable<BidPlan['pricingMode']>>('HOURLY'); const [val, setVal] = useState(market * xm); const [exact, setExact] = useState<number | null>(null);
   const [brand] = useState<ChemicalBrandId>(offer.requiresRki ? 'ECOLAB_MED' : offer.requiresEco ? 'OEKOFROSCH' : 'KIEFER');
   const [ph] = useState<PhGroup>(recommendedPh(offer.surface));
   const [machineId, setMachine] = useState(''); const [partnerId, setPartner] = useState('');
@@ -53,12 +56,16 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const qIn = (r: number) => ({ empId: undefined, partnerId: partnerId || undefined, machineId: machineId || null, brandId: brand, ph, rate: r, pkg, options: opts, plan });
   const q0 = quote(s as never, offer, qIn(market)); // Bezug bei Marktpreis: Umsatz ist linear im Satz
   const marketFlat = q0.revenueNet; const marketSqm = offer.areaM2 > 0 ? marketFlat / offer.areaM2 : 0;
-  const totalNet = mode === 'FLAT' ? val : mode === 'PER_SQM' ? val * offer.areaM2 : 0;
-  const rate = mode === 'HOURLY' || q0.revenueNet <= 0 ? val / xm : Math.round((market * totalNet / q0.revenueNet) * 1000) / 1000;
-  const planOut0: BidPlan = { ...plan, pricingMode: mode, fixedNet: mode === 'HOURLY' ? undefined : Math.round(totalNet * 100) / 100 };
-  const q = quote(s as never, offer, qIn(rate));
+  const billedH = q0.effRate > 0 ? q0.revenueNet / q0.effRate : q0.hours; const basis = { areaM2: offer.areaM2, billedHours: billedH };
+  // v1.53.1: eine kanonische Summe (Endpreis netto) – alle drei Reiter zeigen/bearbeiten denselben Endpreis (inkl. Express-Zuschlag, Umfang)
+  const endNet = Math.round(resolveEndNet(mode, val, exact, basis) * 100) / 100;
+  const rate = baseRateFor(endNet, market, q0.revenueNet);
+  const planOut0: BidPlan = { ...plan, pricingMode: mode, fixedNet: mode === 'HOURLY' ? undefined : endNet };
+  const q = quote(s as never, offer, { ...qIn(rate), endNet });
   const planOut: BidPlan = q.passNet > 0 ? { ...planOut0, passAmt: q.passAmt } : { ...planOut0, pass: undefined };
-  const switchMode = (m: NonNullable<BidPlan['pricingMode']>) => { if (m === mode) return; const cur = q.revenueNet; setMode(m); setVal(m === 'HOURLY' ? Math.round(rate * xm * 100) / 100 : m === 'PER_SQM' ? Math.round((cur / Math.max(1, offer.areaM2)) * 100) / 100 : Math.round(cur)); };
+  const firstPkg = useRef(true);
+  useEffect(() => { if (firstPkg.current) { firstPkg.current = false; return; } setExact(null); setVal(displayOf(mode, q0.revenueNet, basis)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pkg]);
+  const switchMode = (m: NonNullable<BidPlan['pricingMode']>) => { if (m === mode) return; setExact(endNet); setMode(m); setVal(displayOf(m, endNet, basis)); };
   const eff = q.effRate; const travel = travelMinutes(s, offer.districtId);
   const stock = s.chemicals.find((c) => c.brandId === brand && c.phGroup === ph)?.litersRemaining ?? 0;
   const need = chemLitersNeeded(s, offer, brand); const chemShort = !partnerId && stock < need;
@@ -111,8 +118,12 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {stageOf(s.day, s.guidance) >= 2 && <Field label={t('Wer führt aus?')}><select className="field" value={partnerId} onChange={(e) => setPartner(e.target.value)} data-testid="qf-partner">
             <option value="">{t('Eigene Besetzung')}</option>
-            {liveCompetitors(s).filter((f) => f.canActAsSubcontractor && !f.acquiredBy).map((f) => <option key={f.id} value={f.id}>Partner: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
-          </select></Field>}
+            {liveCompetitors(s).filter((f) => f.canActAsSubcontractor && !f.acquiredBy && hasSubContract(s, f.id)).map((f) => <option key={f.id} value={f.id}>Partner: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
+          </select>
+          {liveCompetitors(s).some((f) => f.canActAsSubcontractor && !f.acquiredBy && !hasSubContract(s, f.id)) && <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-700 bg-amber-950/40 p-1.5 text-xs text-amber-200" data-testid="qf-sub-locked">
+            <span>🔒 {t('Noch kein Subunternehmer-Vertrag')}</span>
+            <button type="button" className="underline" data-testid="qf-sub-sign" onClick={() => { useUiStore.getState().closeOffer(); useUiStore.getState().goAdmin('partner'); }}>{t('Vertrag abschließen →')}</button>
+          </div>}</Field>}
           <Field label={t('Geplante Personen')}><select disabled={!!partnerId} className="field" value={plan.persons} onChange={(e) => setPlan({ ...plan, persons: +e.target.value as BidPlan['persons'] })} data-testid="qf-persons">
             {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} {n === 1 ? t('Person') : t('Personen')}</option>)}</select></Field>
           <Field label={t('Personal-Qualifikation')}><select disabled={!!partnerId} className="field" value={plan.skill} onChange={(e) => setPlan({ ...plan, skill: e.target.value as BidPlan['skill'] })} data-testid="qf-skill">
@@ -132,7 +143,8 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="mb-2 flex flex-wrap gap-1" role="radiogroup">
             {(['HOURLY', 'PER_SQM', 'FLAT'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={sub} data-testid={`qf-mode-${m}`} onClick={() => switchMode(m)} className={`rounded-lg px-3 py-1.5 text-xs font-medium ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-800 text-slate-300 ring-slate-600'}`}>{m === 'HOURLY' ? t('Nach Zeit') : m === 'PER_SQM' ? t('Nach m²') : t('Pauschal')}</button>)}
           </div>
-          <Field label={`${mode === 'HOURLY' ? t('Stundensatz netto') + ' (€/' + t('Std.') + ')' : mode === 'PER_SQM' ? t('Preis pro m²') + ' (€/m²)' : t('Festpreis') + ' (€)'} – ${mode === 'HOURLY' ? `${t('Markt')} ${(market * xm).toFixed(2)} €/${t('Std.')}` : mode === 'PER_SQM' ? `${t('Markt')} ${marketSqm.toFixed(2)} €/m²` : `${t('Markt')} ${t('ca.')} ${Math.round(marketFlat)} €`}`}><div className="flex items-center gap-2"><NumInput disabled={sub} value={val} onChange={setVal} className="field min-w-0 flex-1" data-testid="qf-rate" aria-label={t('Preis')} /><span className="shrink-0 whitespace-nowrap" data-testid="qf-delta"><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></span></div></Field>
+          <Field label={`${mode === 'HOURLY' ? t('Endpreis netto') + ' (€/' + t('Std.') + ')' : mode === 'PER_SQM' ? t('Endpreis netto') + ' (€/m²)' : t('Endpreis netto') + ' (€)'} – ${mode === 'HOURLY' ? `${t('Markt')} ${q0.effRate.toFixed(2)} €/${t('Std.')}` : mode === 'PER_SQM' ? `${t('Markt')} ${marketSqm.toFixed(2)} €/m²` : `${t('Markt')} ${t('ca.')} ${Math.round(marketFlat)} €`}`}><div className="flex items-center gap-2"><NumInput disabled={sub} value={val} onChange={(v) => { setExact(null); setVal(v); }} className="field min-w-0 flex-1" data-testid="qf-rate" aria-label={t('Preis')} /><span className="shrink-0 whitespace-nowrap" data-testid="qf-delta"><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></span></div></Field>
+          <div className="mt-1 text-[0.6875rem] text-slate-300" data-testid="qf-endnet">{t('Endpreis netto')}: <b>{q.revenueNet.toFixed(2)} €</b>{pk.rateMult > 1 && <span className="ml-1 text-amber-300" data-testid="qf-express-note">· {t('inkl. Express-Zuschlag')} ×{pk.rateMult}</span>}</div>
           {mode !== 'HOURLY' && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-equiv">≈ {(q.personHours > 0 ? q.revenueNet / q.personHours : 0).toFixed(2)} €/{t('Std.')} · {(offer.areaM2 > 0 ? q.revenueNet / offer.areaM2 : 0).toFixed(2)} €/m²{mode === 'FLAT' || mode === 'PER_SQM' ? ` · ${t('Kunde zahlt genau diese Summe')}` : ''}</div>}
         </div>
         {high && plan.extra === 'NONE' && !partnerId && <div className="mt-1 text-xs text-amber-300">🪜 {t('Arbeiten in der Höhe: Rollgerüst oder Hebebühne senken das Unfallrisiko und erhöhen die Zuschlag-Chance.')}</div>}
@@ -200,6 +212,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
         {msg && <div className="mt-2 rounded-lg border border-amber-800 bg-amber-950/40 p-2 text-xs text-amber-300" data-testid="od-msg">{msg}</div>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Btn data-testid="od-submit" disabled={pub && !!s.tender} onClick={submit}>{pub ? `🏛 ${t('Ausschreibung starten')}` : sub ? t('Sub-Auftrag annehmen') : t('Angebot abgeben')}</Btn>
+          <Btn tone="ghost" data-testid={embedded ? 'od-decline' : `decline-${offer.id}`} onClick={() => { const r = useGameStore.getState().declineOffer(offer.id); notify(r.message, r.ok); if (r.ok && embedded) useUiStore.getState().closeOffer(); }}>🚫 {t('Anfrage ablehnen')}</Btn>
         </div>
       </div>}
     </div>
