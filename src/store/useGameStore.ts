@@ -11,6 +11,9 @@ import { runStaffOp, bookCourseChecked, type StaffOpName, type StaffOpArgs } fro
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, unassignContract as unassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
+import { setRotation as setRotationE, clearRotation as clearRotationE } from '../engine/rotation';
+import { setRule as setRuleE, setAutoRestock as setAutoE, buyChem as buyChemE } from '../engine/restock';
+import { promote as promoteEngine } from '../engine/ladder';
 import { initialGear, buyGear as buyGearEngine, gearOrder, addSupply, updateSupply, cancelSupply, resolveRecall as resolveRecallEngine, type RecallChoice } from '../engine/gear';
 import { applyReorder as applyLiveReorder } from '../engine/liveOrder';
 import { applyMicroAct, type MicroMode } from '../engine/micro';
@@ -135,6 +138,7 @@ interface GameActions {
   hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>) => ActionResult;
   rejectApplicant: (id: string) => void;
   submitBid: (b: BidInput) => ActionResult;
+  /** v1.52: abgelehntes Angebot einmalig erneut anbieten (Frist muss noch laufen) */ reOffer: () => ActionResult;
   resolveCounter: (id: string, choice: CounterChoice) => ActionResult;
   startTender: (b: BidInput) => ActionResult;
   advanceTender: (update: Partial<TenderInput>) => ActionResult;
@@ -183,6 +187,9 @@ interface GameActions {
   buyFraudInsurance: () => ActionResult;
   giveRaise: (id: string, amount?: number) => ActionResult;
   setStaffRole: (id: string, role: StaffRole | null) => ActionResult;
+  /** v1.52: Lager-Schwellen, Auto-Nachkauf, Direktkauf Chemie */ setStockRule: (kind: 'chem' | 'cloth', key: string, min: number) => ActionResult; setAutoRestock: (on: boolean) => ActionResult; buyChemDirect: (brandId: ChemicalBrandId, ph: PhGroup, packs: number) => ActionResult;
+  /** v1.52: Wochentags-Rotation */ setRotation: (contractId: string, weekday: number, empId: string | null) => ActionResult; clearRotation: (contractId: string) => ActionResult;
+  /** v1.52: Karriere-Leiter eine Stufe weiter (mit Undo) */ promoteStaff: (id: string) => ActionResult;
   talkToStaff: (id: string, topic: TalkTopic) => ActionResult;
   staffOp: <K extends StaffOpName>(op: K, ...args: StaffOpArgs<K>) => ActionResult;
   payBonus: (id: string, amount: number) => ActionResult;
@@ -372,6 +379,14 @@ export const useGameStore = create<GameStore>()(
         return ok(`${emp.name} eingestellt.`);
       },
       rejectApplicant: (id) => set((s) => ({ applicants: s.applicants.filter((a) => a.id !== id) })),
+      reOffer: () => {
+        const s = get(); const ro = s.retryOffer; if (!ro) return fail('Kein abgelehntes Angebot zum erneuten Anbieten.');
+        const left = ro.offer.expiresInDays - (s.day - ro.day);
+        if (left < 1) { set({ retryOffer: undefined }); return fail('Die Frist der Anfrage ist abgelaufen.'); }
+        if (s.offers.some((o) => o.id === ro.offer.id)) return fail('Die Anfrage ist bereits offen.');
+        set({ offers: [{ ...ro.offer, expiresInDays: left, retried: true, retryPrev: ro.prevRate }, ...s.offers], retryOffer: undefined, lastReject: undefined });
+        return ok(`${ro.offer.clientName}: Anfrage wieder offen (noch ${left} Tage). Ein zweiter Versuch ist nur einmal möglich – komm dem Kunden preislich entgegen (≥ 3 % unter ${ro.prevRate.toFixed(2).replace('.', ',')} €/h).`);
+      },
       submitBid: (b) => {
         const s = get();
         if (!s.setup || !s.hq) return fail('Kein Spiel aktiv.');
@@ -407,7 +422,7 @@ export const useGameStore = create<GameStore>()(
           if (offer.paymentTermDays >= 30) reasons.push(`Langes Zahlungsziel (${offer.paymentTermDays} Tage) macht das Angebot für dich weniger attraktiv.`);
           if (!reasons.length) reasons.push('Bei dieser Chance war es Pech: Ein anderer Anbieter wirkte überzeugender. Ein Versuch mit etwas niedrigerem Preis lohnt sich.');
           const gone = { id: offer.id, clientName: offer.clientName, title: offer.title, day: s.day, reason: 'LOST' as const, note: reasons[0] };
-          set({ offers: remaining, offerGone: [gone, ...(s.offerGone ?? [])].slice(0, 8), lastReject: { clientName: offer.clientName, title: offer.title, day: s.day, ownRate: rate, market: refMarket, rival: rv ? { name: rv.name, rate: rv.rate } : undefined, winPct: Math.round(p * 100), reasons, rangeMin: Math.round(refMarket * 0.9 * 100) / 100, rangeMax: Math.round(refMarket * 100) / 100 }, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
+          set({ offers: remaining, retryOffer: offer0.retried ? undefined : { offer: offer0, prevRate: rate, day: s.day }, offerGone: [gone, ...(s.offerGone ?? [])].slice(0, 8), lastReject: { clientName: offer.clientName, title: offer.title, day: s.day, ownRate: rate, market: refMarket, rival: rv ? { name: rv.name, rate: rv.rate } : undefined, winPct: Math.round(p * 100), reasons, rangeMin: Math.round(refMarket * 0.9 * 100) / 100, rangeMax: Math.round(refMarket * 100) / 100 }, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
           return fail(`Absage von ${offer.clientName}: ${reasons[0]}`);
         }
         const assignment = { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, plan: b.plan && q ? { ...b.plan, promisedHours: q.personHours, onSiteHours: q.onSiteHours } : undefined };
@@ -645,6 +660,12 @@ export const useGameStore = create<GameStore>()(
       cancelFounderLeave: () => { const d = cloneData(get() as GameData); const res = dispatchEngine.cancelFounderLeave(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       reassignContract: (contractId, empId) => { const d = cloneData(get() as GameData); const res = reassignEngine(d, contractId, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       assignMentor: (id, mentorId) => { const d = cloneData(get() as GameData); const res = assignEngine(d, id, mentorId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      promoteStaff: (id) => { const d = cloneData(get() as GameData); const res = promoteEngine(d, id); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      setRotation: (cid, wd, eid) => { const d = cloneData(get() as GameData); const res = setRotationE(d, cid, wd, eid); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      clearRotation: (cid) => { const d = cloneData(get() as GameData); const res = clearRotationE(d, cid); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      setStockRule: (kind, key, min) => { const d = cloneData(get() as GameData); const res = setRuleE(d, kind, key, min); if (res.ok) set({ stockRules: d.stockRules }); return res.ok ? ok(res.message) : fail(res.message); },
+      setAutoRestock: (on) => { const d = cloneData(get() as GameData); const res = setAutoE(d, on); if (res.ok) set({ stockRules: d.stockRules }); return res.ok ? ok(res.message) : fail(res.message); },
+      buyChemDirect: (brandId, ph, packs) => { const d = cloneData(get() as GameData); const res = buyChemE(d, brandId, ph, packs); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setStaffRole: (id, role) => { const d = cloneData(get() as GameData); const res = changeRoleEngine(d, id, role); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       buyFraudInsurance: () => { const d = cloneData(get() as GameData); const res = buyInsuranceEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       cancelFraudInsurance: () => { const d = cloneData(get() as GameData); const res = cancelInsuranceEngine(d); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },

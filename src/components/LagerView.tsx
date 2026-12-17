@@ -11,6 +11,7 @@ import SupplierBadge, { ClosedSuppliers } from './SupplierBadge';
 import { chemClosed, machineClosed, chemListPrice10L, machineListPrice, allMachines, chemGenOf, chemOrder, machineOrder, BULK_TIERS, MACHINE_TIERS, isShort, machinePrice, suppliersOf, machineSlots, brandLabel } from '../engine/suppliers';
 import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useGameStore } from '../store/useGameStore';
+import StockRulesCard from './StockRulesCard';
 import { KitsCard } from './FuhrparkView';
 import { ChemPassportView, MachinePassportView } from './Passport';
 import { purchaseThen } from './PurchaseConfirm';
@@ -58,6 +59,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
             })}
           </div>
         </Card>)}
+        {show('chem-stock') && <StockRulesCard />}
 
         {show('chem-buy') && (
         <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<select aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</select>} className="min-w-0">

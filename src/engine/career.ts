@@ -15,7 +15,8 @@ export const CAREER = { raiseMin: 0.6, wishCooldown: 45, wishWait: 14, raiseFee:
 export const ROLE_INFO: Record<StaffRole, { icon: string; label: string; premium: number; plain: string; effects: string[] }> = {
   SENIOR: { icon: '🎓', label: 'Senior-Schichtführer/in & Mentor/in', premium: 0.8, plain: 'Leitet neue Kolleginnen und Kollegen an.', effects: ['Neulinge (< 25 Schichten) machen weniger Fehler (Qualität +1,5, Kreuzkontamination −15 %)'] },
   QUALITY: { icon: '🔍', label: 'Qualitäts- & Einkaufsspezialist/in', premium: 0.9, plain: 'Prüft Ergebnisse und Material.', effects: ['Beschwerde-Chance −15 % im ganzen Betrieb'] },
-  FOREMAN: { icon: '🧭', label: 'Brigadier/in · Stellv. Objektleitung', premium: 1.4, plain: 'Koordiniert Schichten und entlastet die Leitung.', effects: ['Gründer ermüdet 10 % langsamer', 'Objektleiter: +1 Wochen-KPI „Stellvertretung“'] },
+  FOREMAN: { icon: '🧭', label: 'Brigadier/in · Stellv. Objektleitung', premium: 1.4, plain: 'Koordiniert Schichten und entlastet die Leitung.', effects: ['Gründer ermüdet 10 % langsamer', 'Objektleiter: +1 Wochen-KPI „Stellvertretung“', 'Führt gemeinsame Einsätze: Team −2 % Zeit, Qualität +0,8; Neulinge lernen 15 % schneller'] },
+  MANAGER: { icon: '🏢', label: 'Objektleiter/in', premium: 2.2, plain: 'Verantwortet die Objekte und entlastet die Verwaltung.', effects: ['Beschwerde-Chance −8 % im Betrieb (−12 % zusätzlich bei eigenen Einsätzen)', 'Lohnabrechnung je Kopf ab dem 4. Mitarbeiter −40 % (weniger Verwaltungsaufwand)', 'Führt wie ein Vorarbeiter'] },
 };
 export const ROLE_LIST = Object.keys(ROLE_INFO) as StaffRole[];
 
@@ -45,22 +46,31 @@ export function giveRaise(s: GameData, id: string, amount?: number): { ok: boole
 }
 
 /** Voraussetzungen je Rolle (leer = erfüllt). Verlangt wird eine erkannte Anlage im Profilbereich und Spezialisierung. */
-export function roleReqs(e: Employee, role: StaffRole): string[] {
+export function roleReqs(e: Employee, role: StaffRole, s0?: Pick<GameData, 'employees'>): string[] {
   const out: string[] = []; const sk = e.skills; const seen = (id: (typeof SKILLS)[number]) => !!sk?.seen.includes(id);
   if (e.employmentType === 'INHABER') return ['Nur für Angestellte.'];
   if (e.employmentType === 'MINIJOB') out.push('Nicht als Minijob (Stunden/Grenze) – erst Teilzeit/Vollzeit.');
-  if (e.shiftsWorked < (role === 'FOREMAN' ? 60 : CAREER.minShifts)) out.push(`Mindestens ${role === 'FOREMAN' ? 60 : CAREER.minShifts} Schichten (${e.shiftsWorked}).`);
+  const needShifts = role === 'MANAGER' ? 120 : role === 'FOREMAN' ? 60 : CAREER.minShifts;
+  if (e.shiftsWorked < needShifts) out.push(`Mindestens ${needShifts} Schichten (${e.shiftsWorked}).`);
   const L = (id: (typeof SKILLS)[number]) => skillLevel(e, id);
   if (role === 'SENIOR' && (L('COMM') < 3 || !seen('COMM'))) out.push(`${SKILL_INFO.COMM.label} Stufe 3 mit erkannter Anlage.`);
   if (role === 'QUALITY' && !(['HYGIENE', 'DEEP', 'LOGISTICS'] as const).some((id) => L(id) >= 3 && seen(id))) out.push('Hygiene, Grundreinigung oder Logistik auf Stufe 3 mit erkannter Anlage.');
   if (role === 'FOREMAN') { if (L('COMM') < 3 || !seen('COMM')) out.push('Kommunikation Stufe 3 mit erkannter Anlage.'); if (L('LOGISTICS') < 2) out.push('Logistik mindestens Stufe 2.'); if (e.loyalty < 55) out.push(`Treue ≥ 55 % (${Math.round(e.loyalty)} %).`); }
+  if (role === 'MANAGER') {
+    if (e.role !== 'FOREMAN') out.push('Erst Vorarbeiter (Stufe davor).');
+    if (e.employmentType !== 'VOLLZEIT') out.push('Nur in Vollzeit.');
+    if (L('COMM') < 3 || !seen('COMM')) out.push('Kommunikation Stufe 3 mit erkannter Anlage.');
+    if (L('LOGISTICS') < 3) out.push('Logistik mindestens Stufe 3.');
+    if (e.loyalty < 60) out.push(`Treue ≥ 60 % (${Math.round(e.loyalty)} %).`);
+    if (s0 && s0.employees.filter((x) => x.role === 'MANAGER' && x.id !== e.id).length >= 2) out.push('Höchstens 2 Objektleiter.');
+  }
   return out;
 }
 /** Position wechseln (null = Rolle abgeben). Lohn passt sich um die Rollenprämie an. */
 export function changeRole(s: GameData, id: string, role: StaffRole | null): { ok: boolean; message: string } {
   const e = s.employees.find((x) => x.id === id); if (!e) return { ok: false, message: 'Mitarbeiter nicht gefunden.' };
   if (role === e.role || (role === null && !e.role)) return { ok: false, message: 'Keine Änderung.' };
-  if (role) { const req = roleReqs(e, role); if (req.length) return { ok: false, message: `Noch nicht möglich: ${req[0]}` }; }
+  if (role) { const req = roleReqs(e, role, s); if (req.length) return { ok: false, message: `Noch nicht möglich: ${req[0]}` }; }
   if (s.cash < CAREER.roleFee) return { ok: false, message: `Kasse reicht nicht (${CAREER.roleFee} € Vertragsänderung).` };
   { const ae = areaCheck(s, CAREER.roleFee); if (ae) return { ok: false, message: ae }; }
   const delta = (role ? ROLE_INFO[role].premium : 0) - (e.role ? ROLE_INFO[e.role].premium : 0);

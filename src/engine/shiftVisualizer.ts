@@ -3,6 +3,7 @@
  * Die Prognose (Qualität ohne Zwischenfall) nutzt dieselbe Formel wie `runVisit`; zusätzlich je Raum das Risiko
  * für Oberflächenschaden/Kreuzkontamination. Ohne Zufallseinfluss und ohne Zwischenfall ist Prognose = Ergebnis.
  */
+import { plannedId } from './rotationCore';
 import { activeSwap } from './crew';
 import { oneOffReady } from './planDue';
 import { gearProfile, gearLackFor, withGearLack, wearGear, wornCats } from './gear';
@@ -39,7 +40,7 @@ export function contractsInCurrentShift(s: GameData): ActiveContract[] {
 /** `commit` (nur auf einem Klon!): wendet die deterministischen Folgen des Einsatzes an (Chemie, Erschöpfung, Inventarverschleiß, Gerätezustand als Erwartungswert, Gepäck) – Grundlage des sequentiellen Tagesprognose. */
 export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false): LiveShiftPreview {
   const o = c.offer;
-  const emp = activeSwap(s, c) ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
+  const emp = activeSwap(s, c) ?? s.employees.find((e) => e.id === plannedId(c, s.day)) ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
   const district = s.setup?.districts.find((d) => d.id === o.districtId)?.name ?? '–';
   const partner = c.subcontractedToPartner || !emp;

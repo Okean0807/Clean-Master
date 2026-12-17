@@ -75,6 +75,7 @@ export interface GameData {
   offers: JobOffer[];
   /** v1.47: zuletzt entfernte Anfragen mit Grund (max. 8) und letzte Absage mit Erklärung */
   offerGone?: { id: string; clientName: string; title: string; day: number; reason: 'EXPIRED' | 'LOST' | 'WON' | 'TENDER'; note: string }[];
+  /** v1.52: abgelehntes Angebot (Momentaufnahme) – einmalig erneut anbietbar, solange die Frist läuft */ retryOffer?: { offer: import('./game').JobOffer; prevRate: number; day: number };
   lastReject?: { clientName: string; title: string; day: number; ownRate: number; market: number; rival?: { name: string; rate: number }; winPct: number; reasons: string[]; rangeMin: number; rangeMax: number };
   contracts: ActiveContract[];
   invoices: PendingInvoice[];
@@ -133,6 +134,7 @@ export interface GameData {
   style?: import('../engine/style').StyleState; // v1.26: Führungsstil
   career?: import('../engine/hardcore').Career; // v1.16: Karriere-Bilanz
   boss?: BossState; // v1.14: Objektleiter-Zustand (Bereichsbudget, Vertrauen)
+  /** v1.52: Mindestbestände & Auto-Nachkauf */ stockRules?: import('../engine/restock').StockRules;
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
   /** v1.43: Lebendige Welt – Arbeiter-Pool, Firmenzustand je KI-Firma, Marktnachrichten. */
   cityWorkers?: CityWorker[]; liveFirms?: Record<string, LiveFirm>; marketNews?: MarketNews[]; insolvencyLots?: import('../types/game').DealerOffer[]; liveStartups?: number;

@@ -80,14 +80,15 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const promised = `${t('ca.')} ${q.personHours.toFixed(1)} ${t('Std.')}${plan.persons > 1 && !partnerId ? ` (${t('bei {n} Pers.', { n: plan.persons })} = ${q.onSiteHours.toFixed(2)} ${t('Std. vor Ort')})` : ''}`;
   return (
     <div ref={rowRef} id={`offer-${offer.id}`} data-testid={embedded ? 'offer-form-modal' : `offer-row-${offer.id}`} className={`${embedded ? '' : 'subcard p-3'} text-sm ${focus === offer.id ? 'ring-2 ring-sky-400' : ''}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <RoomScene type={offer.serviceType} size={64} />
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">{offer.title}<Hint title={t('Anfrage')} text="Der Betrag ist der Umsatz pro Einsatz bei deinem Stundensatz. Davon gehen Lohn, Chemie und Fahrzeit ab." /></div>
+        <div className="min-w-0 flex-1" />
+        <div className="text-right"><div className="text-base font-bold text-emerald-400" data-testid="of-revenue">≈ {eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-400">{t('pro Einsatz')} · {eff.toFixed(2)} €/h</div></div>
+      </div>
+      <div className="mt-1 space-y-0.5 break-words">
+          <div className="font-semibold" data-testid="of-title">{offer.title}<Hint title={t('Anfrage')} text="Der Betrag ist der Umsatz pro Einsatz bei deinem Stundensatz. Davon gehen Lohn, Chemie und Fahrzeit ab." /></div>
           <div className="text-xs text-slate-400">{offer.clientName} · {t(SEG[offer.segment] ?? offer.segment)} · {district.name} ({t(DISTRICT_LABEL[district.incomeClass])})</div>
           <div className="text-xs text-slate-400">{tr(SERVICES[offer.serviceType].label)} · {t(SURFACE_LABEL[offer.surface])}</div>
-        </div>
-        <div className="text-right"><div className="text-base font-bold text-emerald-400" data-testid="of-revenue">≈ {eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-400">{t('pro Einsatz')} · {eff.toFixed(2)} €/h</div></div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
         <ReqIcons offer={offer} ph={ph} />

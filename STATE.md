@@ -1,6 +1,6 @@
 # STATE (Kurzstand für neue Sessions; Details in CLAUDE.md)
-- Version: v1.51.0 (`src/data/appVersion.ts`), Spielstandformat `SAVE_VERSION` 1.37.
-- Zuletzt: Sprint 5 (Kassenprognose 30/60/90, Kundenportfolio/Konzentration, Preisanpassung +10 %/Begründung, Kündigungsgefahr mit Frist/Rettung, Ereignis-Frist/Eskalation, Rabatt-Dämpfung).
+- Version: v1.52.0 (`src/data/appVersion.ts`), Spielstandformat `SAVE_VERSION` 1.37.
+- Zuletzt: Sprint 6 (Karriere-Leiter, Wochentags-Rotation, Lager-Schwellen/Auto-Nachkauf, Personal-Anliegen, Angebote suchen/sortieren/erneut anbieten).
 - Prüfen: `npx tsc --noEmit` → `npm run verify` (Marge 8–13 %, Pleiten 0 %) → `npm run test:fuzz`.
 - Deploy: Branch `ccr-d192f9ef-7daf0k` → fast-forward `main` (Vercel); nur nach ausdrücklichem OK.
 - Offen: Roadmap-Ende `CLAUDE.md`; Audit P2 (`Clean-Master-Audit-2026-12-17.md`) offen; restliche Ansichten nur teils übersetzt.

@@ -1,3 +1,5 @@
+import { restockTick } from './restock';
+import { plannedId } from './rotationCore';
 import { buildChecklist, eventsFactor } from './qualityList';
 import { EXTRAS } from './bidPlan';
 import { legalMonthly } from './foundation';
@@ -50,6 +52,7 @@ import { challengeTick, challengeMods, challengeNote } from './challenges';
 import { crewPlan } from './crewVisit';
 import { skillFx, awardVisitXp, skillsWeekly, complaintFactor } from './skills';
 import { careerTick } from './career';
+import { careerAskTick } from './careerAsk';
 import { teamTick } from './teams';
 import { gearProfile, hoursFactor, wearGear, wornCats, gearTick, supplyTick, needsGear, gearLackFor, withGearLack } from './gear';
 const GEAR_CAT_LABEL: Record<string, string> = { MOP: 'Mopp', BUCKET: 'Eimer', CART: 'Wagen', BROOM: 'Besen', SQUEEGEE: 'Abzieher', LADDER: 'Leiter', PSA: 'PSA' };
@@ -531,7 +534,7 @@ function executeShift(s: GameData, r: Rng) {
     }
     if (c.skipDay === s.day) { addLog(s, 'INFO', `${o.title}: heute abgesagt (Zwischenfall).`); continue; } // v1.39
     const swapped = activeSwap(s, c); // v1.7: genehmigter Schichttausch
-    const emp = swapped ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
+    const emp = swapped ?? s.employees.find((e) => e.id === plannedId(c, s.day)) ?? s.employees.find((e) => e.id === c.assignedEmployeeId); // v1.52: Rotation
     if (swapped) { swapped.morale = clamp(swapped.morale - 0.5, 0, 100); addLog(s, 'INFO', `🔁 ${swapped.name} springt bei ${o.title} ein (Schichttausch).`); }
     if (!emp) { c.satisfaction -= 15; addLog(s, 'WARNING', `${o.title}: kein Mitarbeiter zugewiesen – Einsatz ausgefallen.`); continue; }
     if (emp.employmentType !== 'INHABER' && isStrikeToday(s)) { c.satisfaction -= 10; c.clientLoyalty = clamp(c.clientLoyalty - 6, 0, 100); s.reputation = clamp(s.reputation - 0.3, 0, 100); addLog(s, 'DANGER', `✊ Warnstreik: ${o.title} fällt aus (${emp.name}).`); continue; }
@@ -581,6 +584,7 @@ function nextDay(s: GameData, r: Rng) {
   { const gone = s.offers.filter((o) => o.expiresInDays <= 0); // v1.47: Entfernen erklären (Frist abgelaufen)
     if (gone.length) { s.offerGone = [...gone.map((o) => ({ id: o.id, clientName: o.clientName, title: o.title, day: s.day, reason: 'EXPIRED' as const, note: o.isUrgentNotdienst ? 'Notdienst nicht rechtzeitig angenommen.' : 'Anfragefrist abgelaufen – der Kunde hat sich anderweitig entschieden.' })), ...(s.offerGone ?? [])].slice(0, 8); for (const o of gone.slice(0, 2)) addLog(s, 'INFO', `📭 Anfrage „${o.clientName}“ ist abgelaufen (Frist).`); }
     s.offers = s.offers.filter((o) => o.expiresInDays > 0); }
+  if (s.retryOffer && s.retryOffer.offer.expiresInDays - (s.day - s.retryOffer.day) < 1) s.retryOffer = undefined; // v1.52: Zweitversuch verfällt mit der Frist
   if (s.setup && chance(r, 0.6)) {
     const unl = unlockedServices(s); const o = generateOffer(r, s.setup.districts, { unlocked: unl, day: s.day }); const pf = privFlowFactor(s);
     if (!(o.segment === 'PRIVAT' && pf < 1 && iso(`${s.day}|pf|${o.id}`) > pf)) s.offers.push(o); // v1.35: schwache Privatkunden-Sterne = weniger private Anfragen
@@ -606,8 +610,10 @@ function nextDay(s: GameData, r: Rng) {
   incidentTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.39: Krankmeldungen + Zwischenfälle (Hash-Zufall)
   fraudTick(s, stageOf(s.day, s.guidance), (t, x) => addLog(s, t, x)); // v1.17: Betrugsversuche (eigener Zufallsstrom)
   if (s.day % 7 === 0) skillsWeekly(s); // v1.20: Führungserfahrung (ohne Zufall)
+  careerAskTick(s, (t, x) => addLog(s, t, x)); // v1.52
   careerTick(s, r); // v1.20: Gehaltswünsche
   teamTick(s, (t, x) => addLog(s, t, x)); // v1.32: Eingespieltheit der Teams
+  restockTick(s, (t, x) => addLog(s, t, x)); // v1.52: Auto-Nachkauf (nur bei aktiviertem Schalter)
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)
   gearTick(s, (t, x) => addLog(s, t, x), stageOf(s.day, s.guidance)); // v1.15: Inventar-Markt (wöchentlich) + v1.16 Rückrufe
   modeTick(s, r, (t, x) => addLog(s, t, x)); // v1.14: Szenario-Auswertung / Objektleiter
@@ -675,7 +681,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
     e.monthlyHoursWorked = 0; e.monthlySickHours = 0; e.monthlyEarningsGross = 0; e.monthlyBonus = 0;
   }
   const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
-  const fixedIns = own ? ECON.insuranceFixed : 0; const bookk = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead : 0; // v1.14: Lohnabrechnung je Kopf ab dem 4. Mitarbeiter
+  const fixedIns = own ? ECON.insuranceFixed : 0; const bookk = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead * (s.employees.some((e) => e.role === 'MANAGER') ? 0.6 : 1) : 0; // v1.14: Lohnabrechnung je Kopf ab dem 4. Mitarbeiter
   const insurance = fixedIns + bookk + (own ? legalMonthly(s) : 0) + wages * ECON.bgRate;
   const overhead = own ? Math.round(Math.max(0, s.monthRevenue) * ECON.overheadRate) : 0;
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);

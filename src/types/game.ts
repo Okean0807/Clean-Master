@@ -192,7 +192,7 @@ export interface EmployeeStats {
 /** v1.20: Erfahrungsbereiche, Anlagen (0 gering, 1 solide, 2 hoch) und Rollen. */
 export type SkillId = 'HYGIENE' | 'OFFICE' | 'GLASS' | 'DEEP' | 'LOGISTICS' | 'COMM';
 export type Aptitude = 0 | 1 | 2;
-export type StaffRole = 'SENIOR' | 'QUALITY' | 'FOREMAN';
+export type StaffRole = 'SENIOR' | 'QUALITY' | 'FOREMAN' | 'MANAGER';
 export interface SkillState {
   xp: Record<SkillId, number>;
   /** Anlage je Bereich (bestimmt Lerntempo und Obergrenze) – für die Person selbst verborgen, bis sie sich zeigt. */
@@ -237,6 +237,7 @@ export interface Employee {
   /** v1.20 Position (unabhängig vom Vertragstyp) */ role?: StaffRole;
   /** v1.20 Gehaltswunsch: seit Tag, neuer Lohn */ raiseWish?: { day: number; to: number };
   lastRaiseDay?: number;
+  /** v1.52: letzte Karriere-Anfrage (Tag) – Abklingzeit */ careerAskDay?: number;
   /** v1.20 Vertragshistorie (Lohn-/Positionsänderungen) */ contractLog?: { day: number; text: string }[];
   /** v1.22 Anleitung: diese Person arbeitet unter der Anleitung von … (Mentor/Brigadier). */ mentorId?: string;
   /** v1.23 Personalakte & Maßnahmen */
@@ -393,6 +394,7 @@ export interface JobOffer {
   /** v1.9: Reinigungsprotokoll (Tuch-/Zonenwechsel); undefined = STANDARD. */
   protocol?: 'STRIKT' | 'STANDARD' | 'SCHNELL';
   expiresInDays: number;
+  /** v1.52: nach Absage erneut angeboten (nur einmal); vorheriger Satz/h – ohne Entgegenkommen bleibt der Kunde skeptisch */ retried?: boolean; retryPrev?: number;
 }
 
 export interface ActiveContract {
@@ -411,6 +413,7 @@ export interface ActiveContract {
   /** v1.38: Einzelauftrag: geplanter Tag (undefined = nächster passender Slot). */ plannedDay?: number;
   /** v1.39: Einsatz an diesem Tag abgesagt (Zwischenfall) – wird übersprungen. */ skipDay?: number;
   /** v1.38: Tagesvertretung: Tag → Mitarbeiter-ID (Wochenplan bleibt unberührt). */ subs?: Record<number, string>;
+  /** v1.52: Wochentags-Rotation: Wochentag (0 = Mo … 6 = So) → Mitarbeiter-ID; fehlt ein Tag, arbeitet die Stammkraft. */ rotation?: Record<number, string>;
   subcontractedToPartner: boolean;
   partnerCutPercent: number;
   /** Konkurrent, an den der Auftrag weitergegeben wird (Subunternehmer). */

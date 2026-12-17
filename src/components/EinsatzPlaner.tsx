@@ -5,7 +5,7 @@ import { useGameStore } from '../store/useGameStore';
 import { usePlanUi } from '../store/usePlanUi';
 import { notify } from '../store/notify';
 import Dialog from './Dialog';
-import { Badge, Bar, Btn } from './ui';
+import { Badge, Bar, Btn, eur } from './ui';
 import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
 import { useT } from '../i18n';
@@ -92,7 +92,8 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
                 <option value="">{t('— kein Gerät (Handarbeit) —')}</option>{eq.machines.map((m) => <option key={m.id} value={m.id} disabled={!m.ok && m.id !== eq.machineId}>{m.name}{m.why ? ` (${t(m.why)})` : ''}</option>)}</select></div>
             <div><div className="text-[0.6875rem] text-slate-400">{t('Fahrzeug')}</div><div className="min-h-[40px] rounded-lg bg-slate-800 px-2.5 py-2 text-sm ring-1 ring-slate-700">🚐 {eq.vehicle?.name ?? t('keins')}</div></div>
           </div>
-          <div className="mt-2"><Bar label={`${t('Chemie')}: ${eq.chem.name}`} right={`${eq.chem.stock.toFixed(1)} / ${eq.chem.need.toFixed(1)} l`} value={eq.chem.need > 0 ? Math.min(100, (eq.chem.stock / eq.chem.need) * 100) : 100} tone={eq.chem.stock >= eq.chem.need ? 'emerald' : 'rose'} /></div>
+          <div className="mt-2"><Bar label={`${t('Chemie')}: ${eq.chem.name}`} right={`${eq.chem.stock.toFixed(1)} / ${eq.chem.need.toFixed(1)} l`} value={eq.chem.need > 0 ? Math.min(100, (eq.chem.stock / eq.chem.need) * 100) : 100} tone={eq.chem.stock >= eq.chem.need ? 'emerald' : 'rose'} />
+            {eq.chem.buy && <div className="mt-1 flex flex-wrap items-center gap-2"><Btn size="sm" tone="warn" disabled={!eq.chem.buy.canBuy} data-testid="pl-buy-chem" onClick={() => { const b = eq.chem.buy!; const r = s.buyChemDirect(b.brandId, b.ph, b.packs); notify(r.message, r.ok); }}>🛒 {t('Direkt nachkaufen')} ({eur(eq.chem.buy.cost)})</Btn><span className="text-[0.6875rem] text-slate-400">{eq.chem.buy.packs}×10 L{eq.chem.buy.why ? ` · ${t(eq.chem.buy.why)}` : ''}</span></div>}</div>
           {eq.reqs.length > 0 && <div className="mt-2 rounded-lg bg-slate-800/60 p-2 ring-1 ring-slate-700" data-testid="pl-reqs"><div className="label mb-1">{t('Pflicht & Empfohlen für diese Auftragsart')}</div>
             <ul className="space-y-1">{eq.reqs.map((l, i) => <li key={i} className="flex flex-wrap items-center gap-1.5 text-xs" data-testid={`pl-req-${l.kind}-${l.buyId}`}>
               <Badge tone={l.have ? 'green' : l.kind === 'MUST' ? 'red' : 'amber'}>{l.have ? '✓' : l.kind === 'MUST' ? t('Pflicht') : t('Empfohlen')}</Badge>

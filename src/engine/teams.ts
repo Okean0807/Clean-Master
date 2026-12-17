@@ -25,7 +25,7 @@ const isSkilled = (e: Employee) => e.role === 'SENIOR' || e.role === 'QUALITY' |
 /** Teamleiter: gewählter `leaderId`, sonst ein Vorarbeiter (FOREMAN) in der Crew. */
 export function leaderOf(s: Pick<GameData, 'employees'>, c: FleetCrew): Employee | undefined {
   const ms = members(s, c);
-  return ms.find((e) => e.id === c.leaderId) ?? ms.find((e) => e.role === 'FOREMAN');
+  return ms.find((e) => e.id === c.leaderId) ?? ms.find((e) => e.role === 'FOREMAN' || e.role === 'MANAGER');
 }
 export function rankOf(s: Pick<GameData, 'employees'>, c: FleetCrew, e: Employee): Rank {
   if (leaderOf(s, c)?.id === e.id) return 'LEADER';
@@ -101,6 +101,7 @@ export function teamFx(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, '
   if (h.leader) {
     f.complaint = 0.9; f.torch = 4;
     if (rank !== 'LEADER') { f.q += 0.6; f.cross *= 0.95; }
+    if (h.leader.role === 'FOREMAN' || h.leader.role === 'MANAGER') { f.hours *= 0.98; f.q += 0.8; } // v1.52: Vorarbeiter/Objektleiter führen das Team
     if (h.leader.traits.includes('ORGANISATIONSTALENT')) f.chem *= 0.97; // Wegezeit −15 % separat über `travelCut` (Touren)
   } else if (h.needsLeader) { f.hours *= 1.04; f.q -= 1.5; }
   if (rank === 'HELPER' && emp.shiftsWorked < 25 && (h.leader || h.skilled.length)) { f.q += 1; f.cross *= 0.9; } // Anfängerfehler gedämpft
@@ -115,7 +116,8 @@ export function teamXpMult(s: Pick<GameData, 'employees'> & Partial<Pick<GameDat
 }
 function teamXpMult0(s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crews'>>, emp: Employee): number {
   const c = Array.isArray(s.crews) ? crewOfEmployee({ crews: s.crews }, emp.id) : undefined; if (!c || c.memberIds.length < 2) return 1;
-  const h = hierarchy(s, c); return rankOf(s, c, emp) === 'HELPER' && (h.leader || h.skilled.length) ? 1.2 : 1;
+  const h = hierarchy(s, c); const base = rankOf(s, c, emp) === 'HELPER' && (h.leader || h.skilled.length) ? 1.2 : 1;
+  return base > 1 && (h.leader?.role === 'FOREMAN' || h.leader?.role === 'MANAGER') ? base * 1.15 : base; // v1.52: Vorarbeiter bringt Neulinge schneller voran
 }
 
 /** Zusammenfassung für UI: Kennzahlen der Crew. */

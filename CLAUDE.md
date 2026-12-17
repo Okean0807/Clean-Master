@@ -503,6 +503,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Zuschlag-Chance (`tenderEngine.ts`: `QUICK_BID`, `priceEffect`, `discountNote`):** Rabatte mit sättigender Wirkung (−15 % deutlich weniger als linear), Premium-Stadtteile Qualitätszweifel, Ruf-Gewicht 1,4; Hinweis `qf-discount-note` im Angebot.
 - `SAVE_VERSION` 1.37 (neue Felder optional; `migrateCore` setzt `portfolio`). Test-Sektion 4ae in botTest.ts; Test 4w angepasst (Vertragsalter). verify n=48: Marge 12,3 %, Seeds < 1.000 € 10 %, Pleiten 0 %; Fuzz OK.
 
+## v1.52 — Sprint 6: Karriere-Leiter, Wochentags-Rotation, Lager-Schwellen, Personal-Anliegen, Angebote suchen/sortieren
+- **Karriere-Leiter (`engine/ladder.ts`, `LadderCard`):** Minijob → Teilzeit → Vollzeit → Vorarbeiter (`FOREMAN`) → Objektleiter (`MANAGER`, `career.ts: roleReqs`). `promotePreview`/`promote` mit Kostenvorschau (`monthlyDelta`) per `askConfirm`, Undo (`promoteStaff`). Vollzeit hebt die 603-€-Grenze; Vorarbeiter/Objektleiter als Teamleiter: Zeit −2 %, Qualität +0,8, Neulings-XP ×1,15; Objektleiter: Beschwerderisiko ×0,92 (firmenweit) / ×0,88 (eigene Einsätze), Lohnabrechnung je Kopf ×0,6.
+- **Rotation (`rotation.ts`, `rotationCore.ts: plannedId`, `RotationCard`):** `ActiveContract.rotation` (Wochentag → Mitarbeiter), nur bei ≥ 2 Einsatztagen; Standard bleibt eine Stammkraft. Alle Leser über `plannedId` (Kalender, Simulation, Visualizer, Krankheit). `subRisk` zeigt in der Vertretungsliste Zertifikat/Eignung/Minijob-Warnung. Bezahlt wird die ausführende Person.
+- **Lager-Schwellen (`restock.ts`, `StockRulesCard`):** Mindestbestand je Chemie/Tuchfarbe, Schalter Auto-Nachkauf (`restockTick` täglich, Reserve 300 €, ≤ 3 Packs, Warnung ≤ 1×/Woche, Journal = Kasse). Planer: „Direkt nachkaufen (X €)“ (`buyChemDirect`).
+- **Personal-Anliegen (`careerAsk.ts`, `EventKind CAREER`):** erfahrene/überlastete Kräfte bitten um Gehalt/Teilzeit/Entlastung mit 10 Tagen Frist; Zusagen / Verhandeln (Einmalprämie) / Ablehnen (Moral, Treue, Kündigungsrisiko); Ablauf = Ablehnen; Bot: HAGGLE.
+- **Angebote (`offerFilter.ts`, `AuftraegeView`):** Suche + Sortierung (Marge, m², Auftragsart, Frist); einmalig „🔁 Erneut anbieten“ nach Absage (`retryOffer`, `reOffer`, Chance −0,06, gleicher Preis −0,2).
+- `SAVE_VERSION` 1.37 (neue Felder optional; `migrateCore` bereinigt `stockRules/retryOffer/CAREER`). Test-Sektion 4af.
+
 ## Workflow: Отчёт на каждый релиз/спринт (постоянное правило)
 После каждого спринта или релиза **обязательно** создавать `docs/reports/v<X.Y.Z>-report.md` (версия, дата, ветка/коммит, задачи, проверки `tsc`/`verify`/`test:fuzz` с цифрами, отклонения, проверенные экраны, остаток) и указывать путь к нему в ответе — **до** запроса подтверждения на деплой.
 

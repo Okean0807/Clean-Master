@@ -1,4 +1,5 @@
 /** v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein, ohne Mutation. */
+import { plannedId } from './rotationCore';
 import { absenceOn, subNeeds, teamOn } from './dispatch';
 import { oneOffDay } from './planDue';
 import type { ActiveContract } from '../types/game';
@@ -104,15 +105,15 @@ export function dayCard(s: GameData, day: number): DayCard {
   }
   const vs = visitsOn(s, day);
   const swapOf = (c: ActiveContract) => (s.crew?.swaps ?? []).find((w) => w.day === day && w.contractId === c.id);
-  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === (swapOf(c)?.subId ?? c.subs?.[day] ?? c.assignedEmployeeId))?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift], team: teamOn(s, c, day).map((m) => ({ id: m.emp.id, name: m.emp.name, role: m.role })) }));
+  const visits: DayVisit[] = vs.map((c) => ({ contract: c, empName: s.employees.find((e) => e.id === (swapOf(c)?.subId ?? plannedId(c, day)))?.name ?? '– niemand –', shiftLabel: SHIFT_LABEL[c.offer.requiredShift], team: teamOn(s, c, day).map((m) => ({ id: m.emp.id, name: m.emp.name, role: m.role })) }));
   const staff = [...new Set(visits.flatMap((v) => (v.team.length ? v.team.map((m) => m.name) : [v.empName])))];
   const income = events.filter((e) => e.kind === 'INCOME').reduce((a, e) => a + (e.amount ?? 0), 0);
   const billing = vs.reduce((a, c) => a + c.estimatedHoursPerVisit * c.agreedHourlyRateNet, 0);
-  const wages = vs.reduce((a, c) => { const e = s.employees.find((x) => x.id === (c.subs?.[day] ?? c.assignedEmployeeId)); return a + (e && e.employmentType !== 'INHABER' ? (c.estimatedHoursPerVisit + 0.3) * e.hourlyGross : 0); }, 0);
+  const wages = vs.reduce((a, c) => { const e = s.employees.find((x) => x.id === plannedId(c, day)); return a + (e && e.employmentType !== 'INHABER' ? (c.estimatedHoursPerVisit + 0.3) * e.hourlyGross : 0); }, 0);
   const expense = wages + -events.filter((e) => e.kind === 'MONTH_END').reduce((a, e) => a + (e.amount ?? 0), 0);
   const risks: DayRisk[] = [];
   for (const c of vs) {
-    const t = c.offer.title; const emp = s.employees.find((e) => e.id === (c.subs?.[day] ?? c.assignedEmployeeId));
+    const t = c.offer.title; const emp = s.employees.find((e) => e.id === plannedId(c, day));
     { const ab = emp ? absenceOn(s, emp, day) : null; if (emp && ab) risks.push({ level: 'HOCH', text: `${t}: ${first(emp.name)} ist ${ab.label.toLowerCase()} – Vertretung nötig`, tab: 'cal' }); else if (c.subs?.[day] && emp) risks.push({ level: 'INFO', text: `${t}: Vertretung ${first(emp.name)} (nur dieser Tag)`, tab: 'cal' }); }
     const cc = chemCheck(s, c, emp);
     if (cc.level === 'LEER') risks.push({ level: 'HOCH', text: `${t}: Chemie reicht nicht (${cc.stock.toFixed(0)} von ${cc.need.toFixed(0)} L ${cc.brandName}/${cc.ph})`, tab: 'buy_chem' });

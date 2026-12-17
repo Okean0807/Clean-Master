@@ -3,7 +3,7 @@ import { tr } from '../i18n';
 import { confirmThen } from './ConfirmModal';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUiStore } from '../store/useUiStore';
 import { SearchBar, SiteChips } from './Dynamics';
 import { marginPlain } from '../engine/plain';
@@ -29,7 +29,7 @@ import { KIND_LABEL, counterOptions, type CounterOffer } from '../engine/counter
 import { DISTRICT_LABEL } from '../engine/cityGenerator';
 import { WEEKDAY_NAMES } from '../engine/jobGenerator';
 import OfferQuoteForm from './OfferQuoteForm';
-import { OFFER_FILTERS, offerCounts, offerMatches, type OfferFilter } from '../engine/offerFilter';
+import { OFFER_FILTERS, OFFER_SORTS, offerCounts, offerMatches, offerMarginPct, offerSearch, sortOffers, type OfferFilter, type OfferSort } from '../engine/offerFilter';
 import { FilterChips } from './Dynamics';
 import { useT } from '../i18n';
 import { Badge, Btn, Card, Empty, Field, PackageBadge, PageHeader, StatusBadge, Term, eur, pct, type Tone } from './ui';
@@ -111,7 +111,9 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
   const s = useGameStore();
   const [counterRes, setCounterRes] = useState<{ ok: boolean; message: string } | null>(null);
   const [cq, setCq] = useState(''); const [cf, setCf] = useState<'ALL' | 'RISK' | 'OPEN' | 'VIP'>('ALL');
-  const needle = cq.trim().toLowerCase(); const tt = useT(); const [of, setOf] = useState<OfferFilter>('ALL');
+  const needle = cq.trim().toLowerCase(); const tt = useT(); const [of, setOf] = useState<OfferFilter>('ALL'); const [oq, setOq] = useState(''); const [os, setOs] = useState<OfferSort>('EXPIRY');
+  const margins = useMemo(() => Object.fromEntries(s.offers.map((o) => [o.id, offerMarginPct(s, o)])) as Record<string, number>, [s.offers, s.day, s.employees, s.chemicals, s.machines]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownOffers = useMemo(() => sortOffers(s.offers.filter((o) => offerMatches(of, o) && offerSearch(s, o, oq)), os, margins), [s.offers, of, oq, os, margins]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownContracts = s.contracts.filter((c) => (!needle || `${c.offer.title} ${c.offer.clientName} ${tr(SERVICES[c.offer.serviceType].label)}`.toLowerCase().includes(needle))
     && (cf === 'ALL' || (cf === 'RISK' && (c.satisfaction < 60 || c.clientLoyalty < 40)) || (cf === 'OPEN' && !c.subcontractedToPartner && !s.employees.some((e) => e.id === c.assignedEmployeeId)) || (cf === 'VIP' && c.customerStatus !== 'NEUKUNDE')));
   return (
@@ -127,6 +129,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
       {part === 'offers' && s.lastReject && s.lastReject.day >= s.day - 3 && (
         <div role="status" className="space-y-1 rounded-lg border border-rose-800 bg-rose-950/40 p-3 text-sm text-rose-100" data-testid="reject-card">
           <div className="flex items-start justify-between gap-2"><b className="break-words">❌ {tt('Absage')}: {s.lastReject.clientName} <span className="text-xs font-normal text-rose-300">({s.lastReject.winPct} % {tt('Chance')})</span></b></div>
+          {(() => { const ro = s.retryOffer; if (!ro || ro.offer.clientName !== s.lastReject.clientName) return null; const left = ro.offer.expiresInDays - (s.day - ro.day); if (left < 1) return null; return <div className="flex flex-wrap items-center gap-2 pt-1"><Btn size="sm" tone="warn" data-testid="reoffer-btn" onClick={() => { const r = s.reOffer(); notify(r.message, r.ok); }}>🔁 {tt('Erneut anbieten')}</Btn><span className="text-xs text-rose-200">{tt('Einmalig möglich, Frist noch')} {left} {tt('Tage')} · {tt('Der Kunde ist skeptisch: komm ihm preislich entgegen (≥ 3 % unter')} {ro.prevRate.toFixed(2)} €/h).</span></div>; })()}
           <ul className="list-disc space-y-0.5 pl-5 text-xs">{s.lastReject.reasons.map((r, i) => <li key={i} className="break-words">{r}</li>)}</ul>
           <p className="text-xs text-rose-200">💡 {tt('Empfohlener Bereich')}: <b>{s.lastReject.rangeMin.toFixed(2)}–{s.lastReject.rangeMax.toFixed(2)} €/h</b> ({tt('Markt')} {s.lastReject.market.toFixed(2)} €/h)</p>
         </div>
@@ -185,7 +188,8 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
       </Card>}
       {part === 'offers' && <Card title={`Offene Anfragen (${s.offers.length})`} right={<span className="text-xs text-slate-400"><Term k="Notdienst" /> = Express-Tarif nötig</span>}>
         <div className="mb-2"><FilterChips testid="offer-filter" value={of} onChange={setOf} options={OFFER_FILTERS.map(([k, l]) => [k, `${tt(l)} (${offerCounts(s.offers)[k]})`] as const)} /></div>
-        <div data-tour="offers" className="space-y-2.5">{s.offers.filter((o) => offerMatches(of, o)).map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length > 0 && !s.offers.some((o) => offerMatches(of, o)) && <Empty icon="🔎">{tt('Keine Anfragen in dieser Gruppe.')}</Empty>}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Büro → Verwaltung).</Empty>}</div>
+        {s.offers.length > 1 && <div className="mb-2 space-y-1.5" data-testid="offer-tools"><SearchBar value={oq} onChange={setOq} placeholder={tt('Anfragen suchen (Kunde, Stadtteil, Art)')} testid="offer-search" count={shownOffers.length} total={s.offers.length} /><div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400"><span>{tt('Sortieren')}:</span><FilterChips testid="offer-sort" value={os} onChange={setOs} options={OFFER_SORTS.map(([k, l]) => [k, tt(l)] as const)} /></div></div>}
+        <div data-tour="offers" className="space-y-2.5">{shownOffers.map((o) => <OfferRow key={o.id} offer={o} />)}{s.offers.length > 0 && shownOffers.length === 0 && <Empty icon="🔎">{tt('Keine Anfragen in dieser Gruppe.')}</Empty>}{s.offers.length === 0 && <Empty icon="📣">Keine Anfragen – schalte Werbung im Büro-PC (Büro → Verwaltung).</Empty>}</div>
       </Card>}
     </div>
   );

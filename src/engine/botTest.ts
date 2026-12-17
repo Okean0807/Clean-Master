@@ -3922,4 +3922,110 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Rabatt-Dämpfung');
 }
 
+// ---------- 4af (v1.52): Karriere-Leiter, Rotation, Lager-Schwellen, Karriere-Anfragen, Zweitversuch, Suche/Sortierung ----------
+{
+  const { promote, promotePreview, stepOf } = await import('./ladder');
+  const { setRotation, clearRotation, subRisk, canRotate, rotationPlan } = await import('./rotation');
+  const { plannedId } = await import('./rotationCore');
+  const { setRule, setAutoRestock, restockTick, buyChem, quickChemBuy } = await import('./restock');
+  const { careerAskTick, resolveCareerAsk, CASK } = await import('./careerAsk');
+  const { resolveEvent, autoPolicy } = await import('./events');
+  const { sortOffers, offerSearch, OFFER_SORTS } = await import('./offerFilter');
+  const { equipmentFor } = await import('./dispatch');
+  const { teamXpMult } = await import('./teams');
+  const { ROLE_INFO } = await import('./career'); const { pruneOrphans } = await import('./orphans');
+  const mkE = (id: string, t: 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT', o: Partial<Employee> = {}): Employee => ({ ...applicantToEmployee({ ...generateApplicant(mulberry32(id.length * 31 + id.charCodeAt(0)), 10), id: `app_${id}` }, t), id, traits: [], exhaustion: 20, monthlyEarningsGross: 0, monthlyHoursWorked: 0, monthlyBonus: 0, ...o });
+  const mkC = (s: GameData, seed: number, emp: string, days: number[]) => { const o = { ...generateOffer(mulberry32(seed), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false, isSubcontractFromCorp: false, frequencyPerWeek: days.length, requiredShift: 'FRUEH' as const }; const c = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: emp, machineId: null, scheduledDays: days, effectiveRate: 30 }); s.contracts.push(c); return c; };
+
+  // 1) Karriere-Leiter
+  { const s = freshState(); s.cash = 20000; s.day = 80; s.contracts = []; const e = mkE('l1', 'MINIJOB', { shiftsWorked: 140, loyalty: 80 }); e.hourlyGross = 14.5; s.employees = [s.employees[0], e];
+    assert(stepOf(e) === 'MINIJOB', 'Leiter: Start Minijob');
+    const p1 = promotePreview(s, e)!; assert(p1.to === 'TEILZEIT' && p1.kind === 'EMPLOYMENT' && p1.monthlyDelta > 0, 'Leiter: nächste Stufe Teilzeit mit Mehrkosten');
+    const c0 = s.cash; assert(promote(s, 'l1').ok && e.employmentType === 'TEILZEIT' && s.cash < c0, 'Leiter: Minijob → Teilzeit (Gebühr gebucht)');
+    assert(promote(s, 'l1').ok && e.employmentType === 'VOLLZEIT', 'Leiter: Teilzeit → Vollzeit'); e.monthlyEarningsGross = 900; // Minijob-Deckel entfällt
+    const p3 = promotePreview(s, e)!; assert(p3.to === 'FOREMAN' && !!p3.error, 'Leiter: Vorarbeiter braucht Erfahrung/Anlage (Klartext)');
+    const sk = e.skills!; sk.xp.COMM = LEVEL_XP[3]; sk.seen.push('COMM'); sk.xp.LOGISTICS = LEVEL_XP[3];
+    const w0 = e.hourlyGross; assert(promote(s, 'l1').ok && e.role === 'FOREMAN' && Math.abs(e.hourlyGross - (w0 + ROLE_INFO.FOREMAN.premium)) < 1e-9, 'Leiter: Vorarbeiter erhöht den Lohn');
+    const p4 = promotePreview(s, e)!; assert(p4.to === 'MANAGER' && p4.monthlyDelta > 0, 'Leiter: letzte Stufe Objektleiter mit Kostenvorschau');
+    const w1 = e.hourlyGross; assert(promote(s, 'l1').ok && e.role === 'MANAGER' && Math.abs(e.hourlyGross - (w1 + ROLE_INFO.MANAGER.premium - ROLE_INFO.FOREMAN.premium)) < 1e-9 && stepOf(e) === 'MANAGER', 'Leiter: Objektleiter (Lohn +Differenz)');
+    assert(promotePreview(s, e) === null && !promote(s, 'l1').ok, 'Leiter: oberste Stufe');
+    const without = complaintFactor({ employees: [mkE('x1', 'VOLLZEIT')] }, mkE('x1', 'VOLLZEIT')); const withM = complaintFactor({ employees: [e] }, e); assert(withM < without, 'Objektleiter senkt die Beschwerdechance');
+    // Vorarbeiter als Teamleiter: Neulinge lernen schneller
+    const f = mkE('f1', 'VOLLZEIT', { role: 'FOREMAN', shiftsWorked: 90 }), n = mkE('n1', 'VOLLZEIT', { shiftsWorked: 3 }), pl = mkE('p1', 'VOLLZEIT', { shiftsWorked: 90 });
+    const crew = (lead: Employee) => ({ employees: [lead, n], crews: [{ id: 'c', name: 'c', vehicleId: null, driverId: null, memberIds: [lead.id, n.id], leaderId: lead.id, sync: 50 }] });
+    assert(teamXpMult(crew(f), n) > teamXpMult(crew(pl), n), 'Vorarbeiter: Neulinge lernen schneller');
+    assert(skillFx(crew(f), n, generateOffer(mulberry32(4), city.districts)).hours < skillFx(crew(pl), n, generateOffer(mulberry32(4), city.districts)).hours, 'Vorarbeiter: Team arbeitet schneller');
+    const sm = freshState(); sm.employees = [sm.employees[0], ...['a', 'b', 'c', 'd'].map((i) => mkE(i, 'VOLLZEIT'))]; assert(canRotate !== undefined, 'Rotation: API vorhanden');
+    ok('Karriere-Leiter'); }
+
+  // 2) Rotation + Vertretungs-Risiko
+  { const s = freshState(); s.day = 4; s.contracts = []; const a = mkE('ra', 'VOLLZEIT'), b = mkE('rb', 'VOLLZEIT'), m = mkE('rm', 'MINIJOB'); m.hourlyGross = 14; s.employees = [s.employees[0], a, b, m];
+    const c = mkC(s, 61, 'ra', [0, 2, 4]); const one = mkC(s, 62, 'ra', [1]);
+    assert(canRotate(one) !== null && !setRotation(s, one.id, 1, 'rb').ok, 'Rotation: Einzeltag-Vertrag nicht möglich');
+    assert(canRotate(c) === null && plannedId(c, 4) === 'ra', 'Rotation: Standard = eine Stammkraft');
+    const r1 = setRotation(s, c.id, 4, 'rb'); assert(r1.ok && plannedId(c, 4) === 'rb' && plannedId(c, 0) === 'ra' && plannedId(c, 11) === 'rb', 'Rotation: Freitag andere Person, Wochentage wiederholen sich');
+    assert(rotationPlan(s, c).find((x) => x.weekday === 4)!.rotated, 'Rotation: Plan zeigt Abweichung');
+    const sx = JSON.parse(JSON.stringify(s)) as GameData; sx.day = 4; sx.shift = 'FRUEH'; sx.contracts = sx.contracts.filter((q) => q.id === c.id); const y = advanceShift(sx, mulberry32(9)); const bb = y.employees.find((q) => q.id === 'rb')!; assert(bb.monthlyHoursWorked > 0 || bb.shiftsWorked > (b.shiftsWorked ?? 0), 'Rotation: die Rotations-Person führt den Einsatz aus');
+    assert(setRotation(s, c.id, 4, null).ok && plannedId(c, 4) === 'ra' && !c.rotation, 'Rotation: zurück zur Stammkraft'); setRotation(s, c.id, 0, 'rb'); assert(clearRotation(s, c.id).ok && !c.rotation, 'Rotation beenden');
+    // Minijob: Rotation mit knappem Limit wird abgelehnt
+    m.monthlyBonus = 590; const rm = setRotation(s, c.id, 2, 'rm'); assert(!rm.ok, 'Rotation: Minijob-Grenze (603 €) greift');
+    // Vertretungs-Risiko
+    m.monthlyBonus = 0; m.monthlyEarningsGross = 560; const rk = subRisk(s, c, m, 4); assert(rk.level !== 'OK' && rk.notes.some((x) => /Minijob/.test(x)), 'Vertretung: Minijob-Warnung');
+    const rki = { ...c, offer: { ...c.offer, requiresRki: true } }; assert(subRisk(s, rki as never, b, 4).level === 'BLOCK' && subRisk(s, rki as never, b, 4).notes.some((x) => /RKI/.test(x)), 'Vertretung: fehlendes Zertifikat blockiert');
+    b.exhaustion = 20; assert(subRisk(s, c, b, 4).level !== 'BLOCK' && !subRisk(s, c, b, 4).notes.some((x) => /Minijob|RKI|Höhenschein/.test(x)), 'Vertretung: Vollzeit ohne Pflicht-Zertifikat = kein Block');
+    // Entlassung räumt Rotation auf
+    setRotation(s, c.id, 4, 'rb'); s.employees = s.employees.filter((q) => q.id !== 'rb'); pruneOrphans(s); assert(!c.rotation, 'Rotation: entlassene Person wird entfernt');
+    ok('Rotation & Vertretungs-Risiko'); }
+
+  // 3) Lager-Schwellen & Auto-Nachkauf
+  { const s = freshState(); s.cash = 5000; s.day = 10; const cb = s.chemicals.find((x) => x.phGroup === 'NEUTRAL')!; cb.litersRemaining = 2; const logs: string[] = [];
+    const lg = (_t: string, x: string) => { logs.push(x); };
+    assert(restockTick(s, lg as never) === 0, 'Auto-Nachkauf: aus = nichts');
+    assert(setRule(s, 'chem', 'KIEFER|NEUTRAL', 12).ok && !setRule(s, 'chem', 'KIEFER|NEUTRAL', -5).ok && setAutoRestock(s, true).ok, 'Schwellen setzen');
+    const cash0 = s.cash; const n = restockTick(s, lg as never); const j0 = s.ledger.filter((l) => l.cat === 'CHEMICALS').reduce((a, l) => a + l.amount, 0);
+    const lit = () => s.chemicals.find((x) => x.brandId === 'KIEFER' && x.phGroup === 'NEUTRAL')!;
+    assert(n === 1 && lit().litersRemaining >= 12 && s.cash < cash0, 'Auto-Nachkauf: kauft Standard-Packung(en) bis zur Schwelle');
+    assert(Math.abs((cash0 - s.cash) + j0) < 0.011, 'Auto-Nachkauf: Journal = Kasse'); assert(logs.some((x) => /Auto-Nachkauf/.test(x) && /Schwelle 12/.test(x)), 'Auto-Nachkauf: verständliche Meldung');
+    lit().litersRemaining = 1; s.cash = 100; const l2 = logs.length; assert(restockTick(s, lg as never) === 0 && lit().litersRemaining === 1 && logs.length === l2 + 1, 'Auto-Nachkauf: ohne Kassenreserve kein Kauf, Hinweis');
+    s.day += 2; restockTick(s, lg as never); assert(logs.length === l2 + 1, 'Auto-Nachkauf: Warnung höchstens 1×/Woche');
+    // Direkt nachkaufen aus dem Planer
+    const t = freshState(); t.contracts = []; t.cash = 4000; const ct = mkC(t, 63, t.employees[1].id, [0, 2]); t.chemicals = t.chemicals.filter((x) => !(x.brandId === ct.selectedBrand && x.phGroup === ct.selectedPh)); const eq = equipmentFor(t, ct);
+    assert(!!eq.chem.buy && eq.chem.buy.canBuy && eq.chem.buy.cost > 0, 'Planer: Direkt-nachkaufen-Vorschlag mit Preis');
+    const b = eq.chem.buy!; const cb4 = t.cash; assert(buyChem(t, b.brandId, b.ph, b.packs).ok && t.cash < cb4, 'Planer: Direktkauf bucht'); assert(equipmentFor(t, ct).chem.stock > 0 && (!equipmentFor(t, ct).chem.buy || equipmentFor(t, ct).chem.stock >= equipmentFor(t, ct).chem.need), 'Planer: danach reicht der Bestand');
+    assert(quickChemBuy({ ...t, cash: 1 } as GameData, b.brandId, b.ph, 50, 0).canBuy === false, 'Planer: zu wenig Geld → gesperrt');
+    const ui = readFileSync('src/components/EinsatzPlaner.tsx', 'utf8'), ui2 = readFileSync('src/components/StockRulesCard.tsx', 'utf8'); assert(/pl-buy-chem/.test(ui) && /Direkt nachkaufen/.test(ui) && /auto-restock/.test(ui2), 'UI: Direkt nachkaufen und Auto-Nachkauf vorhanden');
+    // Migration
+    const mg = migrateData({ ...JSON.parse(JSON.stringify(s)), stockRules: { auto: true, chem: { 'KIEFER|NEUTRAL': 9999, 'bad key': 5 }, cloth: { ROT: 3.4, X: 5 } } } as never); assert(mg.stockRules!.chem['KIEFER|NEUTRAL'] === 500 && !('bad key' in mg.stockRules!.chem) && mg.stockRules!.cloth.ROT === 3 && !('X' in mg.stockRules!.cloth), 'Migration: Schwellen bereinigt');
+    ok('Lager-Schwellen, Auto-Nachkauf, Direktkauf'); }
+
+  // 4) Karriere-Anfragen
+  { const s = freshState(); s.day = 60; s.contracts = []; s.events = []; const e = mkE('ka', 'TEILZEIT', { shiftsWorked: 70, exhaustion: 75, morale: 45, loyalty: 60 }); e.hourlyGross = 14.2; s.employees = [s.employees[0], e]; mkC(s, 64, 'ka', [0, 2]);
+    let made = 0; for (let d = 0; d < 80 && !made; d++) { s.day = 60 + d; careerAskTick(s, () => undefined); made = s.events.filter((x) => x.kind === 'CAREER').length; }
+    const ev = s.events.find((x) => x.kind === 'CAREER')!; assert(!!ev && ev.expiresDay - ev.createdDay === CASK.wait && ev.options.length === 3, 'Anfrage: Frist und 3 Optionen'); assert(autoPolicy(ev) === 'HAGGLE', 'Anfrage: Bot verhandelt');
+    careerAskTick(s, () => undefined); assert(s.events.filter((x) => x.kind === 'CAREER').length === 1, 'Anfrage: nie mehr als eine offene');
+    const clone = (x: GameData) => JSON.parse(JSON.stringify(x)) as GameData; const rn = mulberry32(1);
+    const a = resolveEvent(clone(s), ev.id, 'ACCEPT', rn); const ea = a.state.employees.find((q) => q.id === 'ka')!; assert(a.ok && (ev.careerAsk === 'RAISE' ? ea.hourlyGross > e.hourlyGross : ev.careerAsk === 'RELIEF' ? !!ea.hoursCap : ea.employmentType === 'TEILZEIT') && ea.loyalty >= e.loyalty, 'Zusage wirkt (Lohn/Limit/Vertrag) und stärkt Treue');
+    const h = resolveEvent(clone(s), ev.id, 'HAGGLE', rn); assert(h.state.cash === s.cash - CASK.bonus[ev.careerAsk!] , 'Verhandeln: Einmalprämie über Journal');
+    const j = h.state.ledger.reduce((q, l) => q + l.amount, 0) - s.ledger.reduce((q, l) => q + l.amount, 0); assert(Math.abs(j + CASK.bonus[ev.careerAsk!]) < 0.011, 'Verhandeln: Journal = Kasse');
+    const d = resolveEvent(clone(s), ev.id, 'DECLINE', rn); const ed = d.state.employees.find((q) => q.id === 'ka')!; assert(ed.morale < e.morale && ed.loyalty < e.loyalty, 'Ablehnen: Moral und Treue sinken');
+    const x = resolveEvent(clone(s), ev.id, 'IGNORE', rn, true); const ex = x.state.employees.find((q) => q.id === 'ka')!; assert(ex.loyalty < ed.loyalty || ex.morale < ed.morale, 'Frist verstrichen: härtere Folgen als Ablehnen');
+    const old = readFileSync('src/components/EreignisseView.tsx', 'utf8'); assert(/CAREER/.test(old), 'UI: Ereignis-Art CAREER');
+    ok('Karriere-Anfragen'); }
+
+  // 5) Zweitversuch + Suche/Sortierung
+  { const s = freshState(); const base = { ...generateOffer(mulberry32(70), city.districts), isUrgentNotdienst: false, isSubcontractFromCorp: false, expiresInDays: 6, areaM2: 100 };
+    const mk = (id: string, o: Partial<typeof base>) => ({ ...base, ...o, id } as JobOffer);
+    const list = [mk('a', { expiresInDays: 5, areaM2: 300 }), mk('b', { expiresInDays: 2, areaM2: 80 }), mk('c', { expiresInDays: 9, areaM2: 150 })]; const mg = { a: 5, b: 15, c: 10 };
+    assert(sortOffers(list, 'EXPIRY', mg).map((o) => o.id).join() === 'b,a,c' && sortOffers(list, 'MARGIN', mg).map((o) => o.id).join() === 'b,c,a' && sortOffers(list, 'AREA', mg).map((o) => o.id).join() === 'a,c,b' && OFFER_SORTS.length === 4, 'Sortierung: Frist, Marge, Fläche');
+    assert(offerSearch(s, list[0], base.clientName.slice(0, 4)) && !offerSearch(s, list[0], 'zzzzqq') && offerSearch(s, list[0], ''), 'Suche: Kunde/leer/kein Treffer');
+    const o1 = mk('r1', {}); const o2 = { ...o1, retried: true, retryPrev: 40 }; const p0 = quickBidWinProbability(s, o1, 40), pr = quickBidWinProbability(s, o2, 39.5), pc = quickBidWinProbability(s, o2, 36);
+    assert(pr < p0 && pc > pr, 'Zweitversuch: ohne Entgegenkommen kaum Chance, mit ≥ 3 % Nachlass besser'); assert(pc <= quickBidWinProbability(s, { ...o1 }, 36) + 1e-9, 'Zweitversuch: nie besser als der Erstversuch');
+    // Store: Absage → retryOffer → reOffer (einmalig)
+    const gs = useGameStore as unknown as { setState: (x: object) => void; getState: () => any }; const st = freshState(); const ro = mk('ro', {}); st.offers = [ro]; gs.setState({ ...st, retryOffer: { offer: ro, prevRate: 40, day: st.day }, offers: [] });
+    const r1 = gs.getState().reOffer(); const o = gs.getState().offers.find((q: JobOffer) => q.id === 'ro'); assert(r1.ok && o?.retried && o.retryPrev === 40 && !gs.getState().retryOffer, 'Zweitversuch: Angebot wieder offen, markiert');
+    assert(!gs.getState().reOffer().ok, 'Zweitversuch: nur einmal'); gs.setState({ offers: [], retryOffer: { offer: { ...ro, expiresInDays: 2 }, prevRate: 40, day: 0 }, day: 5 }); assert(!gs.getState().reOffer().ok, 'Zweitversuch: nach Fristablauf nicht möglich');
+    const av = readFileSync('src/components/AuftraegeView.tsx', 'utf8'); assert(/reoffer-btn/.test(av) && /offer-search/.test(av) && /offer-sort/.test(av), 'UI: Suche, Sortierung, „Erneut anbieten“');
+    ok('Zweitversuch, Suche & Sortierung'); }
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

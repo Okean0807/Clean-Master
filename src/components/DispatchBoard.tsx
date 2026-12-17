@@ -10,6 +10,7 @@ import { Badge, Btn, Card, Empty } from './ui';
 import { Avatar } from './Visuals';
 import { useT } from '../i18n';
 import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, MAX_FOUNDER_LEAVE, absenceOn, candidatesFor, dueOn, equipmentFor, isOneOff, openItems, subNeeds, workerOn } from '../engine/dispatch';
+import { subRisk } from '../engine/rotation';
 import { fmtShort, holidayOfDay } from '../engine/realCalendar';
 import type { GameData } from '../types/state';
 
@@ -95,7 +96,7 @@ export function SubSheet() {
         <p className="text-[0.6875rem] text-slate-500">{t('Gilt nur für diesen Tag – der Wochenplan des Vertrags bleibt, Inventar und Route bleiben erhalten.')}</p>
         <ul className="space-y-1.5">{cands.map((x) => (
           <li key={x.emp.id} className="subcard flex items-center gap-2 p-1.5 text-sm"><Avatar name={x.emp.name} gender={x.emp.gender} age={x.emp.age} seed={x.emp.id} exhaustion={x.emp.exhaustion} morale={x.emp.morale} size={32} personRole={x.isFounder ? 'OWNER' : undefined} />
-            <div className="min-w-0 flex-1"><div className="truncate font-medium">{x.isFounder ? `${t('Ich')} (${first(x.emp.name)})` : x.emp.name}</div><div className="truncate text-[0.6875rem] text-slate-400">{x.err ? t(x.err.replace(/^[^:]+: /, '')) : `${t('Eignung')} ${Math.round(x.score)} · ${t('Frische')} ${Math.round(100 - x.emp.exhaustion)} % · ${x.load}× ${t('an diesem Tag')}`}</div></div>
+            <div className="min-w-0 flex-1"><div className="truncate font-medium">{x.isFounder ? `${t('Ich')} (${first(x.emp.name)})` : x.emp.name}</div>{!x.err && (() => { const rk = subRisk(s, c, x.emp, sf.day); return rk.notes.length ? <div className={`text-[0.6875rem] ${rk.level === 'BLOCK' ? 'text-rose-300' : 'text-amber-300'}`} data-testid={`sub-risk-${x.emp.id}`}>{rk.level === 'BLOCK' ? '⛔' : '⚠'} {rk.notes.map((n) => t(n)).join(' · ')}</div> : <div className="text-[0.6875rem] text-emerald-300" data-testid={`sub-risk-${x.emp.id}`}>✓ {t('Zertifikat, Eignung und Minijob-Grenze passen')}</div>; })()}<div className="truncate text-[0.6875rem] text-slate-400">{x.err ? t(x.err.replace(/^[^:]+: /, '')) : `${t('Eignung')} ${Math.round(x.score)} · ${t('Frische')} ${Math.round(100 - x.emp.exhaustion)} % · ${x.load}× ${t('an diesem Tag')}`}</div></div>
             <Btn size="sm" disabled={!!x.err} data-testid={`sub-pick-${x.emp.id}`} onClick={() => pick(x.emp.id)}>{t('Einsetzen')}</Btn></li>))}</ul>
         {c.subs?.[sf.day] && <Btn tone="ghost" onClick={() => pick(null)}>{t('Vertretung entfernen')}</Btn>}
       </div>

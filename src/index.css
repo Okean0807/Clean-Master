@@ -86,5 +86,6 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 body.dialog-open [data-testid='notice-stack'] { display: none; }
 
 /* Scroll-Ziele nicht unter dem hohen Sticky-Header verstecken (v1.51) */
-html { scroll-padding-top: 13rem; }
+html { scroll-padding-top: 15rem; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 @media (min-width: 640px) { html { scroll-padding-top: 8rem; } }

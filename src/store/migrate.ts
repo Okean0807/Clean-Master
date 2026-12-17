@@ -118,6 +118,15 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   // v1.18: eigene Raum-Reihenfolge nur als String-Liste behalten
   d.contracts = d.contracts.map((c) => (c.offer?.isUrgentNotdienst && c.pricingPackage !== 'NOTDIENST_EXPRESS' ? { ...c, pricingPackage: 'NOTDIENST_EXPRESS' as const } : c)); // v1.45.2: Notdienst-Verträge (früher BASIS) reparieren
   d.contracts = (d.contracts ?? []).map((c) => (c.roomOrder !== undefined && !(Array.isArray(c.roomOrder) && c.roomOrder.every((n) => typeof n === 'string')) ? { ...c, roomOrder: undefined } : c));
+  { // v1.52: Lager-Schwellen, Rotation, Karriere-Anfragen, Zweitversuch bereinigen (alte Stände ohne diese Felder bleiben unberührt)
+    const sr = d.stockRules as { auto?: unknown; chem?: Record<string, unknown>; cloth?: Record<string, unknown>; lastWarn?: unknown } | undefined;
+    if (sr && typeof sr === 'object') { const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(500, v) : 0); const chem: Record<string, number> = {}; const cloth: Record<string, number> = {};
+      for (const [k, v] of Object.entries(sr.chem ?? {})) if (/^[A-Z0-9_]+\|[A-Z]+$/.test(k) && num(v)) chem[k] = num(v);
+      for (const [k, v] of Object.entries(sr.cloth ?? {})) if (['ROT', 'GELB', 'BLAU', 'GRUEN'].includes(k) && num(v)) cloth[k] = Math.round(num(v));
+      d.stockRules = { auto: sr.auto === true, chem, cloth, lastWarn: typeof sr.lastWarn === 'number' ? sr.lastWarn : undefined }; } else d.stockRules = undefined;
+    if (d.retryOffer && !(d.retryOffer.offer && Number.isFinite(d.retryOffer.prevRate) && Number.isFinite(d.retryOffer.day))) d.retryOffer = undefined;
+    d.events = (d.events ?? []).filter((e) => e.kind !== 'CAREER' || (e.employeeId && d.employees.some((x) => x.id === e.employeeId)));
+  }
   pruneOrphans(d); // v1.49: Zombie-Ereignisse/-Pläne beendeter Verträge aus alten Ständen entfernen
   if (!Array.isArray(d.kits)) d.kits = []; d.kits = d.kits.filter((k) => k && Array.isArray(k.machineIds)).map((k) => ({ ...k, vehicleId: k.vehicleId && d.fleet.some((v) => v.id === k.vehicleId) ? k.vehicleId : null, crewId: k.crewId && (d.crews ?? []).some((c) => c.id === k.crewId) ? k.crewId : null }));
   // v1.21: Fahrzeug-Inventar bereinigen (nur vorhandene Fahrzeuge, gültige Arten/Referenzen, Mengen 1–12), Live-Umplanung zurücksetzen, Konzernstufe

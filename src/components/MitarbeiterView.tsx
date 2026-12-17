@@ -1,3 +1,4 @@
+import LadderCard from './LadderCard';
 import NumInput from './NumInput';
 import { empSprite } from './Sprite';
 /** v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung. */
@@ -70,7 +71,8 @@ function Actions({ emp }: { emp: Employee }) {
       {crew && tab === 'discipline' && <DisciplinePanel emp={emp} run={run} />}
       {crew && tab === 'team' && <TeamPanel emp={emp} run={run} />}
       {crew && tab === 'develop' && <section aria-label="Beförderung" data-testid="promote-box">
-        <b className="text-slate-100">⬆️ Befördern</b>
+        <LadderCard emp={emp} />
+        <b className="mt-2 block text-slate-100">⬆️ Befördern</b>
         <div className="mt-1 grid gap-1.5 sm:grid-cols-3">
           {ROLE_LIST.map((r) => { const req = roleReqs(emp, r); const on = emp.role === r; return (
             <button key={r} disabled={!on && req.length > 0} onClick={() => setMsg(act.setStaffRole(emp.id, on ? null : r).message)} data-testid={`promote-${r}`} className={`rounded-lg p-2 text-left ring-1 disabled:opacity-50 ${on ? 'bg-amber-900/40 ring-amber-500' : 'bg-slate-900 ring-slate-700'}`}>

@@ -138,7 +138,7 @@ export const skillTender = (emp: Employee | undefined, o: JobOffer): number => (
 /** Verhandlung (Gründer): Kommunikation erhöht die Zuschlagschance minimal. */
 export const founderBidBonus = (s: Pick<GameData, 'employees'>): number => { const f = (s.employees ?? []).find((e) => e.id === 'founder'); return f?.skills ? Math.min(0.04, skillLevel(f, 'COMM') * 0.01) : 0; };
 /** Beschwerde-Faktor: Qualitäts-Rolle und Kommunikations-Spezialisten senken die Chance. */
-export const complaintFactor = (s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crews'>>, emp?: Employee): number => (hasRole(s, 'QUALITY') ? 0.85 : 1) * (emp && isSpec(emp, 'COMM') ? 0.9 : 1) * (emp ? teamFx(s, emp).complaint : 1);
+export const complaintFactor = (s: Pick<GameData, 'employees'> & Partial<Pick<GameData, 'crews'>>, emp?: Employee): number => (hasRole(s, 'QUALITY') ? 0.85 : 1) * (hasRole(s, 'MANAGER') ? 0.92 : 1) * (emp?.role === 'MANAGER' ? 0.88 : 1) * (emp && isSpec(emp, 'COMM') ? 0.9 : 1) * (emp ? teamFx(s, emp).complaint : 1);
 
 /** XP für einen abgeschlossenen Einsatz. Keine Zufallsziehung. */
 export function awardVisitXp(s: GameData, emp: Employee, o: JobOffer, quality: number, ctx: { machine: boolean; gearOk: boolean; satisfaction: number }): void {

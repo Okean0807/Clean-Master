@@ -17,6 +17,10 @@ export function pruneOrphans(s: GameData): OrphanReport {
   if (Array.isArray(s.renewals)) { const n = s.renewals.length; s.renewals = s.renewals.filter((r) => !gone(r.contractId)); rep.renewals = n - s.renewals.length; }
   if (Array.isArray(s.crews)) { const n = s.crews.length; s.crews = s.crews.filter((c) => !(c.id.startsWith('plan_') && !ids.has(c.id.slice(5)))); rep.crews = n - s.crews.length; }
   if (Array.isArray(s.routeOrder)) { const n = s.routeOrder.length; s.routeOrder = s.routeOrder.filter((id) => ids.has(id)); rep.route = n - s.routeOrder.length; }
+  { // v1.52: Wochentags-Rotation – entlassene Personen/ungeplante Tage entfernen; bei < 2 Einsatztagen entfällt die Rotation
+    const emps = new Set((s.employees ?? []).map((e) => e.id));
+    for (const c of s.contracts ?? []) { if (!c.rotation) continue; for (const k of Object.keys(c.rotation)) { const wd = Number(k); if (!emps.has(c.rotation[wd]) || !c.scheduledDays.includes(wd) || c.rotation[wd] === c.assignedEmployeeId) delete c.rotation[wd]; } if (!Object.keys(c.rotation).length || c.scheduledDays.length < 2) delete c.rotation; }
+  }
   rep.total = rep.events + rep.zusatz + rep.poaching + rep.renewals + rep.crews + rep.route;
   return rep;
 }

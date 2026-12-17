@@ -12,7 +12,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 - `AdminView.tsx` (2 KB) 
 - `AssignPicker.tsx` (10 KB) 
-- `AuftraegeView.tsx` (17 KB) 
+- `AuftraegeView.tsx` (18 KB) 
 - `BuchhaltungView.tsx` (15 KB) 
 - `BueroView.tsx` (4 KB) 
 - `CalendarView.tsx` (15 KB) 
@@ -28,7 +28,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `DashboardView.tsx` (9 KB) 
 - `DaySummaryModal.tsx` (4 KB) 
 - `Dialog.tsx` (1 KB) Einfacher modaler Dialog (Esc/Klick daneben schließt, scrollbar, mobil als Bottom-Sheet).
-- `DispatchBoard.tsx` (17 KB) 
+- `DispatchBoard.tsx` (18 KB) 
 - `Dynamics.tsx` (14 KB) 
 - `EinsatzPlaner.tsx` (15 KB) 
 - `EreignisseView.tsx` (8 KB) 
@@ -42,6 +42,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `Hint.tsx` (1 KB) „?“-Knopf mit einzeiligem Klartext. Öffnet eine Karte am unteren Rand (mobil und Desktop gleich, kein Überlauf
 - `InventarView.tsx` (19 KB) 
 - `KundenView.tsx` (10 KB) 
+- `LadderCard.tsx` (2 KB) 
 - `LagerPersonalView.tsx` (10 KB) 
 - `LagerView.tsx` (19 KB) 
 - `LegalModal.tsx` (12 KB) v1.41.1 (ClMa_052): Impressum (§ 5 DDG), Datenschutzerklärung (DSGVO), Hinweis & Haftungsausschluss. Rechtstex
@@ -69,6 +70,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ReqList.tsx` (2 KB) v1.41: Pflicht-/Empfohlen-Ausstattung einer Auftragsart gegen den Bestand, mit Sprung in den Einkauf.
 - `RescueCard.tsx` (2 KB) 
 - `RoomOrderPanel.tsx` (4 KB) v1.18: Reihenfolge der Räume im Einsatz – Hygiene (sauber → schmutzig) gegen Pflichträume zuerst bei knapper Z
+- `RotationCard.tsx` (3 KB) 
 - `RunEndDialog.tsx` (4 KB) 
 - `SavesDialog.tsx` (7 KB) 
 - `SettingsDialog.tsx` (5 KB) 
@@ -80,6 +82,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `StartGuard.tsx` (4 KB) Zentrale Startfunktion: prüft vor jedem Tageswechsel auf kritische Risiken (v1.10).
 - `StartWizard.tsx` (23 KB) 
 - `SteuerCard.tsx` (4 KB) Steuerstatus: Kleinunternehmer (§ 19 UStG) oder Regelbesteuerung, Umsatzgrenzen, Wechsel (v1.11).
+- `StockRulesCard.tsx` (4 KB) 
 - `SupplierBadge.tsx` (2 KB) v1.44: Anbieter-Status (Rabattaktion / Ausverkauf / Neueröffnung / hohe Nachfrage) mit durchgestrichenem Liste
 - `TaskPicker.tsx` (3 KB) 
 - `TeamsView.tsx` (11 KB) 
@@ -114,11 +117,12 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (568 KB) 
+- `botTest.ts` (583 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
-- `career.ts` (8 KB) 
+- `career.ts` (9 KB) 
+- `careerAsk.ts` (8 KB) 
 - `cashForecast.ts` (6 KB) v1.51: Kassenprognose 30/60/90 Tage (rein, ohne Mutation). Eingänge: offene Rechnungen nach Fälligkeit + künft
 - `challenges.ts` (11 KB) 
 - `cityGenerator.ts` (2 KB) 
@@ -136,7 +140,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `dynamics.ts` (8 KB) 
 - `economyBot.ts` (19 KB) Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu me
 - `escalation.ts` (1 KB) Was passiert bei Fristablauf? Klartext, damit nichts „still“ bestraft wird (v1.51).
-- `events.ts` (26 KB) 
+- `events.ts` (27 KB) 
 - `explain.ts` (11 KB) 
 - `fleetOps.ts` (10 KB) 
 - `foundation.ts` (4 KB) v1.37: Rechtsform, Sprache und Ausbildung des Gründers → echte Startwerte (Vertrauen Privat/Gewerbe, Kasse, Bu
@@ -154,6 +158,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `insights.ts` (11 KB) Spielhilfen für die Oberfläche: Runway und „Nächster Schritt“. Rein, keine Mutation.
 - `jobGenerator.ts` (6 KB) `unlocked`: freigeschaltete neue Auftragsarten (v1.41); ohne Angabe nur die 12 klassischen (alter Zufallsstrom
 - `kits.ts` (5 KB) 
+- `ladder.ts` (4 KB) 
 - `ledger.ts` (10 KB) 
 - `legal.ts` (8 KB) 
 - `liveOrder.ts` (4 KB) 
@@ -167,7 +172,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `minijobForecast.ts` (2 KB) 
 - `nav.ts` (1 KB) v1.26 (ClMa_030): 7 Ordner-Reiter von links nach rechts – jede Seite genau an einem Ort.
 - `nodeShim.ts` (1 KB) Nur für Node-Tests: einfacher localStorage-Ersatz, damit zustand/persist ohne Browser läuft.
-- `offerFilter.ts` (1 KB) v1.41: Filter der Anfragen im Büro → Angebote (rein). Ein Angebot kann in mehreren Gruppen liegen (z. B. öffen
+- `offerFilter.ts` (4 KB) v1.41: Filter der Anfragen im Büro → Angebote (rein). Ein Angebot kann in mehreren Gruppen liegen (z. B. öffen
 - `orphans.ts` (2 KB) 
 - `peers.ts` (7 KB) 
 - `people.ts` (6 KB) 
@@ -180,12 +185,15 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `realCalendar.ts` (4 KB) 
 - `renewals.ts` (12 KB) 
 - `reputation2.ts` (3 KB) 
+- `restock.ts` (8 KB) 
 - `resume.ts` (6 KB) 
 - `retention.ts` (4 KB) v1.51: Kundenbindung als Prozess – erst Kündigungsgefahr mit Frist und Rettungsoptionen, erst bei Ignorieren d
 - `retro.ts` (6 KB) 
 - `rivalry.ts` (6 KB) 
 - `rng.ts` (2 KB) 
 - `roomModel.ts` (14 KB) 
+- `rotation.ts` (5 KB) 
+- `rotationCore.ts` (1 KB) v1.52: Wochentags-Rotation – Wochentag (0 = Mo) → Mitarbeiter-ID. Ohne Eintrag gilt die Stammkraft. Kein Impor
 - `routing.ts` (7 KB) v1.5 Routenplanung: Schicht-Tour (Firmensitz → Stopps → zurück), manuell oder automatisch. Rein, ohne Mutation
 - `scenarios.ts` (3 KB) 
 - `season.ts` (5 KB) 
@@ -193,7 +201,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `serviceReq.ts` (5 KB) 
 - `shiftVisualizer.ts` (13 KB) 
 - `sickness.ts` (8 KB) 
-- `simulation.ts` (64 KB) 
+- `simulation.ts` (65 KB) 
 - `skills.ts` (17 KB) 
 - `specialist.ts` (1 KB) Fachkraft, die bei einer Firma in Schwierigkeiten frei wurde: etwas bessere Werte, zwei Zusatz-Zertifikate; nu
 - `spend.ts` (1 KB) 
@@ -221,21 +229,21 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `en.ts` (68 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (71 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (3 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (93 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (97 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (29 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (30 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler.
 - `saves.ts` (6 KB) 
 - `undo.ts` (3 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
-- `useGameStore.ts` (71 KB) 
+- `useGameStore.ts` (74 KB) 
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 
 - `useStaffUi.ts` (1 KB) v1.22: UI-Zustand der Mitarbeiter-Seite (nicht persistiert): gewählte Aufgabe, Filter.

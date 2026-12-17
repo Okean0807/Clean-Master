@@ -48,7 +48,7 @@ export function crewPlan(s: GameData, c: ActiveContract, lead: Employee, busy: R
     if (id === lead.id) continue; const e = s.employees.find((x) => x.id === id); if (!e) continue;
     const why = unavailableWhy(s, e, busy); if (why) { excluded.push({ emp: e, why }); continue; } cand.push(e);
   }
-  const leaderId = crew.leaderId ?? s.employees.find((e) => crew.memberIds.includes(e.id) && e.role === 'FOREMAN')?.id;
+  const leaderId = crew.leaderId ?? s.employees.find((e) => crew.memberIds.includes(e.id) && (e.role === 'FOREMAN' || e.role === 'MANAGER'))?.id;
   const calc = (list: Employee[]) => {
     const prod = list.map((e) => (e.id === lead.id ? 1 : Math.min(1.6, Math.max(0.5, hl / Math.max(0.1, hoursOf(e))))));
     const hasLeader = !!leaderId && list.some((e) => e.id === leaderId);

@@ -5,6 +5,7 @@
  * der Kasse (Firma zahlt nichts, der Slot braucht trotzdem Ersatz). Kind krank: Kinderkrankengeld, keine Lohnfortzahlung.
  * Alle Zufälle per Hash (`iso`) – Spiel-RNG unberührt.
  */
+import { plannedId } from './rotationCore';
 import type { Employee } from '../types/game';
 import type { GameData } from '../types/state';
 import { iso } from './dynamics';
@@ -58,7 +59,7 @@ export function sickTick(s: GameData, log: Log): void {
   if (s.day < 2) return;
   const staff = s.employees.filter((e) => e.employmentType !== 'INHABER');
   for (const e of staff) if (e.sickUntil !== undefined && e.sickUntil < s.day) { e.sickFrom = undefined; e.sickUntil = undefined; e.sickKind = undefined; e.sickType = undefined; e.sickCase = undefined; e.sickExt = undefined; e.sickFolge = undefined; }
-  const affectedOf = (e: Employee, from: number, to: number) => s.contracts.filter((c) => { for (let d = from; d <= to; d++) if (dueToday(c, d) && (c.subs?.[d] || c.assignedEmployeeId) === e.id) return true; return false; });
+  const affectedOf = (e: Employee, from: number, to: number) => s.contracts.filter((c) => { for (let d = from; d <= to; d++) if (dueToday(c, d) && plannedId(c, d) === e.id) return true; return false; });
   const who = (list: ReturnType<typeof affectedOf>) => list.map((c) => c.offer.clientName).slice(0, 3).join(', ');
   const push = (e: Employee, id: string, title: string, text: string, at: number, exp: number) => (s.events ??= []).push({ id: pureId('ev', `${id}|${e.id}|${s.day}`, s.events.map((x) => x.id)), kind: 'INCIDENT', incident: id.startsWith('folge') ? 'SICK_EXT' : 'SICK', atMin: at, title, text, createdDay: s.day, expiresDay: exp, employeeId: e.id, options: [{ id: 'OK', label: it('sick.ok'), hint: it('sick.ok.h') }] });
   // Folgebescheinigung am letzten Tag der laufenden eAU
