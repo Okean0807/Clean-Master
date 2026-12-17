@@ -2536,7 +2536,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
     // 1) Tages-Schritt: genau ein Tag, alle Einsätze laufen, Journal = Kasse
     { const x = mk(); const cash0 = x.cash; const l0 = x.ledger.length; useGameStore.setState({ ...x }); useGameStore.getState().advanceDays(1); const y = useGameStore.getState() as unknown as GameData;
       assert(y.day === 1 && y.shift === 'FRUEH', 'advanceDays(1): Tag + 1, wieder Tagesbeginn');
-      assert(y.shiftResults.length >= 1 || y.ledger.length > l0, 'Einsätze des Tages sind gelaufen'); const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0);
+      assert(y.shiftResults.length >= 1 || y.ledger.length > l0, `Einsätze des Tages sind gelaufen (sr ${y.shiftResults.length}, led ${y.ledger.length - l0}, log: ${y.log.slice(0, 4).map((l) => l.text ?? JSON.stringify(l)).join(' / ').slice(0, 300)})`); const sum = y.ledger.slice(0, y.ledger.length - l0).reduce((a, e) => a + e.amount, 0);
       assert(Math.abs((y.cash - cash0) - sum) < 0.02 || y.ledger.length >= 1500, 'Journal = Kassenänderung beim Tages-Schritt'); assert(y.summary && y.summary.toDay > y.summary.fromDay, 'Tagesbilanz vorhanden'); }
     // 2) Alter Stand mitten im Tag (TAG) → ein Klick beendet den Tag, nichts geht verloren
     { const x = mk(); x.shift = 'TAG'; useGameStore.setState({ ...x }); useGameStore.getState().advanceDays(1); const y = useGameStore.getState() as unknown as GameData; assert(y.day === 1 && y.shift === 'FRUEH' && y.contracts.length === 3, 'Stand mitten im Tag: Tag beendet, Verträge erhalten'); }
@@ -3440,7 +3440,7 @@ console.log('4) Ökonomie über mehrere Seeds');
     const ML = await import('./livingMarket'); const RC = await import('./realCalendar');
     const RATES = [30, 40, 50, 60, 70]; const mkS = (day = 30): GameData => { const s = cd({ ...freshState(), day, cash: 60000 }); s.offers = []; s.applicants = []; ML.ensureMacro(s); ML.ensureDistrictRep(s); return s; };
     const nonPriv = (n: number) => Array.from({ length: n }, (_, i) => { const o0 = generateOffer(mulberry32(300 + i), city.districts); const o = { ...o0, segment: 'KLEINGEWERBE' as const, serviceType: 'UNTERHALT' as const, frequencyPerWeek: 2, isUrgentNotdienst: false, isSubcontractFromCorp: undefined, requiresRki: false, requiresEco: false, requiresHeightCert: false }; return o as JobOffer; });
-    const withContracts = (s: GameData, n: number) => { const offs = nonPriv(n); s.contracts = offs.map((o, i) => makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s.employees[1 + (i % 3)].id, machineId: null, scheduledDays: [i % 5, (i + 2) % 5], effectiveRate: 30 })); return s; };
+    const withContracts = (s: GameData, n: number) => { const offs = nonPriv(n); s.contracts = offs.map((o, i) => makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s.employees[1 + (i % 3)].id, machineId: null, scheduledDays: [i % 5, (i + 2) % 5], effectiveRate: 30 })); s.contracts.forEach((c) => { c.weeksActive = 8; }); return s; };
     // a) Neueröffnung → Angebot mit Badge + Nachricht
     { const s = mkS(); let found: JobOffer | undefined; for (let w = 0; w < 60 && !found; w++) { s.day += 7; ML.marketWeekly(s, () => {}); found = s.offers.find((o) => o.opening); }
       assert(!!found && found.segment !== 'PRIVAT' && !found.isUrgentNotdienst, 'Neueröffnung erzeugt Angebot mit Badge (opening)');
@@ -3480,7 +3480,7 @@ console.log('4) Ökonomie über mehrere Seeds');
       const base = mkS(); const o = { ...s.offers[0] ?? nonPriv(1)[0] } as JobOffer; assert(RATES.some((rt) => quickBidWinProbability(s, o, rt) > quickBidWinProbability(base, o, rt)), 'höherer Markt-Index: gleicher Satz wirkt günstiger'); }
     // e) Preisanpassung: drei Ausgänge, Ratenänderung, Sperre 90 Tage, Gegenvorschlag
     { const outcomes = new Set<string>(); let acc: GameData | undefined, cnt: GameData | undefined, rej: GameData | undefined;
-      for (let i = 0; i < 400 && !(acc && cnt && rej); i++) { const s = withContracts(mkS(100 + i), 1); const c = s.contracts[0]; c.clientLoyalty = 55 + (i % 30); c.satisfaction = 70; const r0 = c.agreedHourlyRateNet; const res = ML.requestPriceAdjust(s, c.id, [3, 5, 8][i % 3]);
+      for (let i = 0; i < 400 && !(acc && cnt && rej); i++) { const s = withContracts(mkS(100 + i), 1); const c = s.contracts[0]; c.clientLoyalty = 55 + (i % 30); c.satisfaction = 70; c.weeksActive = 8; const r0 = c.agreedHourlyRateNet; const res = ML.requestPriceAdjust(s, c.id, [3, 5, 8][i % 3]);
         outcomes.add(res.outcome ?? '-'); if (res.outcome === 'ZUGESTIMMT') { acc ??= s; assert(c.agreedHourlyRateNet > r0 && c.lastPriceAsk === s.day, 'Zugestimmt: Satz steigt'); } if (res.outcome === 'GEGENVORSCHLAG') cnt ??= s; if (res.outcome === 'ABGELEHNT') { rej ??= s; assert(c.agreedHourlyRateNet === r0 && c.clientLoyalty < 55 + (i % 30), 'Abgelehnt: Satz gleich, Loyalität sinkt'); } }
       assert(outcomes.has('ZUGESTIMMT') && outcomes.has('GEGENVORSCHLAG') && outcomes.has('ABGELEHNT'), `alle drei Ausgänge möglich (${[...outcomes].join(', ')})`);
       const cc = cnt!.contracts[0]; const half = cc.priceCounter!; assert(half.pct > 0 && cc.agreedHourlyRateNet < half.newRate, 'Gegenvorschlag: halbe Forderung gespeichert');
@@ -3829,6 +3829,97 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ui.closeOffer();
   assert(readFileSync('src/App.tsx', 'utf8').includes('notice-stack'), 'Ein gemeinsamer Hinweis-Stapel');
   ok('v1.50: ein Toast-Stapel, keine gestapelten Dialoge');
+}
+
+
+// ---------- 4ae (v1.51): Kassenprognose, Portfolio, Preisanpassung, Eskalation, Rabatt-Dämpfung ----------
+{
+  const { cashForecast, firstCashProblem, HORIZONS } = await import('./cashForecast');
+  const { concentration, portfolioTick, legacyPortfolio, PORTFOLIO_GOALS } = await import('./portfolio');
+  const { churnTick, rescueContract, CHURN } = await import('./retention');
+  const { canAskPrice, pricePreview, requestPriceAdjust, MARKET } = await import('./livingMarket');
+  const { priceEffect, discountNote } = await import('./tenderEngine');
+  const { escalationOf } = await import('./escalation');
+  const logs: string[] = []; const lg = (_t: string, x: string) => { logs.push(x); };
+  const mk = (s: GameData, seed: number, name: string, rate = 30) => {
+    const o = { ...generateOffer(mulberry32(seed), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false, isSubcontractFromCorp: false, clientName: name, frequencyPerWeek: 2 };
+    const c = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: s.employees[0]?.id ?? null, machineId: null, scheduledDays: [0, 3], effectiveRate: rate });
+    s.contracts.push(c); return c;
+  };
+
+  // Kassenprognose
+  const s0 = freshState(); s0.contracts = []; s0.invoices = [];
+  const f0 = cashForecast(s0);
+  assert(f0.length === HORIZONS.length && f0.every((h) => Number.isFinite(h.balance) && h.outflow >= 0), 'Prognose: 3 Horizonte, endlich');
+  assert(f0[2].outflow >= f0[1].outflow && f0[1].outflow >= f0[0].outflow, 'Prognose: Ausgaben wachsen mit dem Horizont');
+  s0.cash = 100; s0.debt = 0;
+  const f1 = cashForecast(s0); const prob = firstCashProblem(f1);
+  assert(prob && (prob.gap || prob.low) && prob.main && prob.main.amount > 0, 'Prognose: wenig Kasse ohne Einnahmen → Warnung mit Hauptposten');
+  const s1 = freshState(); s1.contracts = []; s1.cash = 100;
+  s1.invoices.push({ id: 'inv51', clientName: 'X', amountNet: 5000, vatAmount: 0, dueDay: s1.day + 5, issuedDay: s1.day } as unknown as GameData['invoices'][number]);
+  assert(cashForecast(s1)[0].inflow >= 5000, 'Prognose: offene Rechnung zählt als Eingang');
+  const sc = freshState(); sc.cash = 50000; sc.contracts = []; const fc = firstCashProblem(cashForecast(sc));
+  assert(!fc || !fc.gap, 'Prognose: viel Kasse → kein Minus');
+  ok('Kassenprognose 30/60/90');
+
+  // Portfolio / Konzentration
+  const sp = freshState(); sp.contracts = []; sp.day = 20;
+  assert(concentration(sp).level === 'NONE', 'Portfolio: ohne Kunden NONE');
+  const a1 = mk(sp, 31, 'Kunde A'); assert(concentration(sp).level === 'SOLO', 'Portfolio: ein Kunde = SOLO');
+  const b1 = mk(sp, 32, 'Kunde B', 12); a1.agreedHourlyRateNet = 60;
+  const c2 = concentration(sp); assert(c2.n === 2 && (c2.level === 'RISK' || c2.level === 'OK'), 'Portfolio: zwei Kunden');
+  b1.agreedHourlyRateNet = a1.agreedHourlyRateNet; b1.estimatedHoursPerVisit = a1.estimatedHoursPerVisit; b1.offer.frequencyPerWeek = a1.offer.frequencyPerWeek;
+  assert(concentration(sp).level === 'OK', 'Portfolio: gleich große Kunden = OK');
+  const cash0 = sp.cash; sp.portfolio = {}; const ledger0 = sp.ledger.length;
+  const paid = portfolioTick(sp, lg as never); assert(paid.length >= 2, 'Portfolio: Meilensteine ausgezahlt');
+  const exp = PORTFOLIO_GOALS.filter((g) => paid.some((p) => p.id === g.id)).reduce((a, g) => a + g.cash, 0);
+  assert(Math.abs(sp.cash - cash0 - exp) < 0.01 && sp.ledger.length > ledger0, 'Portfolio: Kasse = Journal');
+  assert(portfolioTick(sp, lg as never).length === 0, 'Portfolio: nur einmal');
+  const sl = freshState(); sl.day = 40; sl.contracts = []; mk(sl, 33, 'A'); mk(sl, 34, 'B'); assert(Object.keys(legacyPortfolio(sl)).length >= 1, 'Portfolio: alter Stand gilt als erledigt');
+  ok('Portfolio & Meilensteine');
+
+  // Preisanpassung
+  const sa = freshState(); sa.contracts = []; sa.day = 100; const ca = mk(sa, 35, 'Preis GmbH'); ca.weeksActive = 2;
+  assert(!canAskPrice(sa, ca).ok && /30 Tage/.test(canAskPrice(sa, ca).reason ?? ''), 'Preis: Vertrag < 30 Tage gesperrt');
+  ca.weeksActive = 8; ca.lastPriceAsk = undefined; ca.satisfaction = 85; ca.clientLoyalty = 80;
+  assert((MARKET.steps as readonly number[]).includes(10), 'Preis: Stufe 10 % vorhanden');
+  const pq = pricePreview(sa, ca, 5, 'QUALITY'); const pi = pricePreview(sa, ca, 5, 'INFLATION'); const pn = pricePreview(sa, ca, 5, 'SERVICE');
+  assert([pq, pi, pn].every((x) => x && Number.isFinite(x.odds)), 'Preis: Prognose je Argument');
+  assert(new Set([pq?.odds, pi?.odds, pn?.odds]).size >= 2, 'Preis: Argument verändert die Chancen');
+  ca.satisfaction = 30; ca.clientLoyalty = 20; const low = pricePreview(sa, ca, 10, 'QUALITY')!;
+  ca.satisfaction = 90; ca.clientLoyalty = 90; const high = pricePreview(sa, ca, 3, 'QUALITY')!;
+  assert(high.odds > low.odds, 'Preis: zufriedene Kunden & kleiner Schritt → bessere Chance');
+  const before = ca.agreedHourlyRateNet; const rr = requestPriceAdjust(sa, ca.id, 3, 'QUALITY');
+  assert(rr.ok, 'Preis: Anfrage möglich'); assert(!canAskPrice(sa, ca).ok, 'Preis: Abklingzeit nach Anfrage');
+  assert(ca.agreedHourlyRateNet >= before - 1e-9, 'Preis: Satz sinkt nie');
+  ok('Preisanpassung bestehender Kunden');
+
+  // Eskalation / Kundenbindung
+  const se = freshState(); se.contracts = []; se.day = 60; const ce = mk(se, 36, 'Wackel AG'); ce.weeksActive = 6; ce.satisfaction = 30;
+  churnTick(se, lg as never);
+  assert(ce.churn && ce.churn.expiresDay === se.day + CHURN.days && !ce.ending, 'Eskalation: Warnung mit Frist, noch keine Kündigung');
+  assert(logs.some((x) => /Wackel AG/.test(x)), 'Eskalation: Hinweis im Protokoll');
+  se.cash = 5000; const cashB = se.cash; let rs = rescueContract(se, ce.id, 'GESTURE');
+  assert(rs.ok && se.cash < cashB, 'Rettung: Geste kostet Geld');
+  ce.satisfaction = 60; ce.churn = ce.churn ?? { since: se.day, expiresDay: se.day + 5, tries: 1 }; churnTick(se, lg as never);
+  assert(!ce.churn && !ce.ending, 'Rettung: Zufriedenheit ≥ Ziel hebt Warnung auf');
+  const sx = freshState(); sx.contracts = []; sx.day = 60; const cx = mk(sx, 37, 'Egal KG'); cx.weeksActive = 6; cx.satisfaction = 30; churnTick(sx, lg as never);
+  sx.day += CHURN.days + 1; churnTick(sx, lg as never);
+  assert(cx.ending === true && cx.endDay === sx.day + CHURN.endNotice, 'Eskalation: ignoriert → Kündigung mit Frist');
+  const e1 = escalationOf({ kind: 'COMPLAINT' }, 1); const e2 = escalationOf({ kind: 'INSPECTION', violations: ['x'], amount: 100 }, 3);
+  assert(/Morgen/.test(e1) && /Ruf/.test(e1) && /doppeltes Bußgeld/.test(e2), 'Eskalation: Klartext je Ereignis');
+  const evSrc = readFileSync('src/components/EreignisseView.tsx', 'utf8');
+  assert(/Frist: \{n\} Tage/.test(evSrc) && /esc-\$\{e\.id\}/.test(evSrc), 'Eskalation: Frist-Badge und Warnbox in der UI');
+  ok('Eskalation & Kundenbindung');
+
+  // Rabatt-Dämpfung
+  const sd = freshState(); const od = { ...generateOffer(mulberry32(41), city.districts), isUrgentNotdienst: false };
+  const lin = (r: number) => (1 - r) * 2.5;
+  const g15 = priceEffect(0.85, od, sd), g05 = priceEffect(0.95, od, sd);
+  assert(g15 < lin(0.85) && g15 > g05, 'Rabatt: −15 % hilft, aber weniger als linear');
+  assert(priceEffect(1.1, od, sd) < 0, 'Rabatt: Aufschlag senkt Chance');
+  assert(discountNote(0.85) && discountNote(0.92) && !discountNote(1), 'Rabatt: Hinweis nur bei Rabatt');
+  ok('Rabatt-Dämpfung');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -13,9 +13,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `AdminView.tsx` (2 KB) 
 - `AssignPicker.tsx` (10 KB) 
 - `AuftraegeView.tsx` (17 KB) 
-- `BuchhaltungView.tsx` (14 KB) 
+- `BuchhaltungView.tsx` (15 KB) 
 - `BueroView.tsx` (4 KB) 
 - `CalendarView.tsx` (15 KB) 
+- `CashForecastCard.tsx` (3 KB) Kassenprognose 30/60/90 Tage: erwartete Eingänge (offene Rechnungen + Verträge) gegen Ausgaben (v1.51).
 - `Certs.tsx` (1 KB) Zertifikate als Plaketten mit Symbol; `hide` blendet das Basis-Zertifikat aus (Standard).
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
 - `CityDiorama.tsx` (12 KB) 
@@ -59,12 +60,14 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `Passport.tsx` (6 KB) 
 - `PlanHintHost.tsx` (3 KB) v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalend
 - `PlanView.tsx` (18 KB) 
-- `PriceAdjustCard.tsx` (6 KB) 
+- `PortfolioCard.tsx` (2 KB) Umsatzkonzentration + Meilensteine „2. / 3. Stammkunde“ (v1.51).
+- `PriceAdjustCard.tsx` (7 KB) 
 - `ProtocolPanel.tsx` (5 KB) 
 - `PurchaseConfirm.tsx` (3 KB) Beträge mit Cent, wenn nötig – damit Anzeige und Abbuchung exakt übereinstimmen (z. B. Chemie à 38,72 €).
 - `QualityChecklist.tsx` (2 KB) v1.50: Faktoren der Einsatzqualität mit Vorzeichen und „Was tun“.
 - `RenewalCard.tsx` (8 KB) 
 - `ReqList.tsx` (2 KB) v1.41: Pflicht-/Empfohlen-Ausstattung einer Auftragsart gegen den Bestand, mit Sprung in den Einkauf.
+- `RescueCard.tsx` (2 KB) 
 - `RoomOrderPanel.tsx` (4 KB) v1.18: Reihenfolge der Räume im Einsatz – Hygiene (sauber → schmutzig) gegen Pflichträume zuerst bei knapper Z
 - `RunEndDialog.tsx` (4 KB) 
 - `SavesDialog.tsx` (7 KB) 
@@ -111,11 +114,12 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (561 KB) 
+- `botTest.ts` (568 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
 - `career.ts` (8 KB) 
+- `cashForecast.ts` (6 KB) v1.51: Kassenprognose 30/60/90 Tage (rein, ohne Mutation). Eingänge: offene Rechnungen nach Fälligkeit + künft
 - `challenges.ts` (11 KB) 
 - `cityGenerator.ts` (2 KB) 
 - `clientLife.ts` (13 KB) 
@@ -131,6 +135,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `dispatch.ts` (22 KB) 
 - `dynamics.ts` (8 KB) 
 - `economyBot.ts` (19 KB) Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu me
+- `escalation.ts` (1 KB) Was passiert bei Fristablauf? Klartext, damit nichts „still“ bestraft wird (v1.51).
 - `events.ts` (26 KB) 
 - `explain.ts` (11 KB) 
 - `fleetOps.ts` (10 KB) 
@@ -146,13 +151,13 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `incCommon.ts` (2 KB) v1.40: gemeinsame Helfer für Krankmeldungen, Unfälle und Zwischenfälle (ohne Zyklen zwischen den Modulen).
 - `incidents.ts` (19 KB) 
 - `incText.ts` (40 KB) 
-- `insights.ts` (10 KB) Spielhilfen für die Oberfläche: Runway und „Nächster Schritt“. Rein, keine Mutation.
+- `insights.ts` (11 KB) Spielhilfen für die Oberfläche: Runway und „Nächster Schritt“. Rein, keine Mutation.
 - `jobGenerator.ts` (6 KB) `unlocked`: freigeschaltete neue Auftragsarten (v1.41); ohne Angabe nur die 12 klassischen (alter Zufallsstrom
 - `kits.ts` (5 KB) 
 - `ledger.ts` (10 KB) 
 - `legal.ts` (8 KB) 
 - `liveOrder.ts` (4 KB) 
-- `livingMarket.ts` (19 KB) 
+- `livingMarket.ts` (20 KB) 
 - `livingSuppliers.ts` (19 KB) 
 - `livingTypes.ts` (4 KB) v1.43 „Lebendige Welt“ – Datenmodell: Stadt-Arbeiter, Firmenzustand, Marktnachrichten (reine Typen, keine Impo
 - `livingWorld.ts` (35 KB) 
@@ -168,6 +173,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `people.ts` (6 KB) 
 - `plain.ts` (1 KB) v1.10: Klare, lebendige Formulierungen statt Kanzleideutsch. Rein.
 - `planDue.ts` (1 KB) Einzelauftrag darf an `day` ausgeführt werden (geplanter Tag erreicht).
+- `portfolio.ts` (4 KB) v1.51: Diversifikation – Umsatzkonzentration bei regelmäßigen Kunden, Mittelspiel-Ziele „2./3. Stammkunde“ und
 - `protocol.ts` (3 KB) 
 - `qualification.ts` (3 KB) v1.31: Start-Qualifikation des Gründers – echte Start-Boni und Grenzen (wirken auf Werte, Zertifikate, Erfahru
 - `qualityList.ts` (6 KB) v1.50: Qualitäts-Checkliste nach dem Einsatz – jeder Faktor mit Vorzeichen und Punkten. Rein (nur Eingaben → L
@@ -175,6 +181,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `renewals.ts` (12 KB) 
 - `reputation2.ts` (3 KB) 
 - `resume.ts` (6 KB) 
+- `retention.ts` (4 KB) v1.51: Kundenbindung als Prozess – erst Kündigungsgefahr mit Frist und Rettungsoptionen, erst bei Ignorieren d
 - `retro.ts` (6 KB) 
 - `rivalry.ts` (6 KB) 
 - `rng.ts` (2 KB) 
@@ -202,7 +209,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `teamAssign.ts` (3 KB) v1.32: Zuweisung einer ganzen Crew an einen Vertrag. Ausführende/r = bestgeeignetes Mitglied (Teamleiter bevor
 - `teams.ts` (11 KB) 
 - `tenderCounter.ts` (4 KB) 
-- `tenderEngine.ts` (21 KB) 
+- `tenderEngine.ts` (23 KB) 
 - `tenderRenewal.ts` (3 KB) 
 - `torch.ts` (3 KB) 
 - `training.ts` (12 KB) 
@@ -214,10 +221,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `en.ts` (64 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (68 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (3 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (87 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (93 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 

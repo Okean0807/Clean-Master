@@ -4,6 +4,7 @@
  * Alle Zufälle kommen aus einem **eigenen, deterministischen Strom** (Hash aus Tag + Firmenname) – das Spiel-RNG bleibt unberührt.
  * Reine Funktionen auf `GameData` (mutieren die übergebene Kopie wie `worldTick`).
  */
+import { churnTick } from './retention';
 import type { Applicant, CompetitorFirm, DealerOffer, Employee, EmployeeStats } from '../types/game';
 import type { GameData } from '../types/state';
 import { APPLICANT_FIRST } from '../data/names';
@@ -186,7 +187,7 @@ const strong = (w: CityWorker) => avg4(w.stats) >= LIVE.strongAvg || w.qual === 
 export function livingDaily(s: GameData, hooks: LivingHooks, log: Log) {
   if (!s.setup || s.day < 1) return;
   ensureLiving(s); reconcileStaff(s);
-  macroTick(s, log); priceTick(s); // v1.45: 1. Januar (Mindestlohn/Indexierung), verfallene Preis-Gegenvorschläge
+  macroTick(s, log); priceTick(s); churnTick(s, log); // v1.45: 1. Januar (Mindestlohn/Indexierung), verfallene Preis-Gegenvorschläge
   const ws = s.cityWorkers!; const all = activeFirms(s);
   // Starke Bewerber verschwinden nach 2–4 Tagen, wenn eine Firma einstellen kann
   const hiringFirms = all.filter((f) => { const lf = s.liveFirms![f.id]; return lf && lf.cash > f.employees * 1500 && lf.trend !== 'ANGESCHLAGEN' && f.employees < 40; });

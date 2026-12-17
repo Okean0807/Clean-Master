@@ -8,7 +8,7 @@
  */
 import type { ActiveContract, District, DistrictClass, JobOffer, ServiceType } from '../types/game';
 import type { GameData } from '../types/state';
-import { COMPETITORS, SERVICES } from '../data/catalog';
+import { COMPETITORS, SERVICES, marketRate } from '../data/catalog';
 import { MIN_HOURLY_WAGE } from './applicantGenerator';
 import { generateOffer } from './jobGenerator';
 import { dateOf, fmtDate } from './realCalendar';
@@ -21,9 +21,12 @@ type Log = (t: 'INFO' | 'SUCCESS' | 'WARNING' | 'DANGER', x: string) => void;
 export const MARKET = {
   repStart: 50, repWarm: 75, repCold: 35, warmChance: 0.45, warmCooldown: 10, warmBonus: 0.17, coldMalus: 0.15,
   openChance: 0.3, closeChance: 0.07, closePlayerShare: 0.4, handoverBonus: 0.1,
-  wagePct: 4.0, matPct: 2.5, ratePct: 4.0, askCooldown: 90, counterDays: 5, steps: [3, 5, 8] as const,
+  wagePct: 4.0, matPct: 2.5, ratePct: 4.0, askCooldown: 90, counterDays: 5, steps: [3, 5, 8, 10] as const, minAge: 30,
 } as const;
-export type PriceStep = 3 | 5 | 8;
+export type PriceStep = 3 | 5 | 8 | 10;
+/** v1.51: Begründung der Forderung – wirkt auf die Zustimmungschance. */
+export type PriceArg = 'QUALITY' | 'INFLATION' | 'SERVICE';
+export const PRICE_ARGS: PriceArg[] = ['QUALITY', 'INFLATION', 'SERVICE'];
 
 export interface DistrictRep { rep: number; good: number; bad: number; n: number; qSum: number; lastRec?: number }
 export interface MacroHistory { year: number; day: number; wagePct: number; matPct: number; ratePct: number; mindestlohn: number }
@@ -188,30 +191,40 @@ export function canAskPrice(s: GameData, c: ActiveContract): { ok: boolean; reas
   if (c.offer.frequencyPerWeek <= 0) return { ok: false, reason: 'Nur für regelmäßige Verträge.' };
   if (c.ending) return { ok: false, reason: 'Der Vertrag läuft aus.' };
   if (c.priceCounter) return { ok: false, reason: 'Gegenvorschlag wartet auf deine Antwort.' };
+  if (c.weeksActive * 7 < MARKET.minAge) return { ok: false, reason: `Der Vertrag ist noch zu jung – erst in ${MARKET.minAge - c.weeksActive * 7} Tagen möglich (Mindestlaufzeit ${MARKET.minAge} Tage).` };
   const fresh = (s.macroEconomy?.lastIndexDay ?? -999) > (c.lastPriceAsk ?? -999);
   if (!fresh && c.lastPriceAsk !== undefined && s.day - c.lastPriceAsk < MARKET.askCooldown) return { ok: false, reason: `Erst wieder in ${MARKET.askCooldown - (s.day - c.lastPriceAsk)} Tagen (oder nach der Indexierung am 1. Januar).` };
   return { ok: true };
 }
 /** Wahrscheinlichkeit der vollen Zustimmung. */
-export function priceOdds(s: GameData, c: ActiveContract, pct: number): number {
+/** v1.51: Argument + Marktabstand + Firmenruf in die Zustimmungschance. */
+export function argAdj(s: GameData, c: ActiveContract, arg?: PriceArg): number {
+  const d = districtOf(s, c.offer.districtId); const mkt = marketRate(c.offer, d) * rateIdx(s); const gap = mkt > 0 ? c.agreedHourlyRateNet / mkt : 1;
+  let a = (gap < 0.92 ? 0.1 : gap > 1.08 ? -0.12 : 0) + (s.reputation - 50) / 500;
+  if (arg === 'QUALITY') a += c.satisfaction >= 75 ? 0.1 : c.satisfaction < 55 ? -0.12 : 0;
+  else if (arg === 'INFLATION') a += (s.macroEconomy?.lastIndexDay ?? -999) > -999 && s.day - (s.macroEconomy?.lastIndexDay ?? -999) <= 180 ? 0.1 : 0.02;
+  else if (arg === 'SERVICE') a += (c.offer.options ?? []).length > 0 ? 0.07 : -0.04;
+  return a;
+}
+export function priceOdds(s: GameData, c: ActiveContract, pct: number, arg?: PriceArg): number {
   const fresh = (s.macroEconomy?.lastIndexDay ?? -999) > (c.lastPriceAsk ?? -999) && s.day - (s.macroEconomy?.lastIndexDay ?? -999) <= 120;
   const d = districtOf(s, c.offer.districtId);
-  let p = 0.8 - 0.055 * (pct - 3) + (c.clientLoyalty - 60) / 200 + STATUS_ADJ[c.customerStatus] + (d ? CLASS_ADJ[d.incomeClass] : 0) + (c.satisfaction - 70) / 300 + (fresh ? 0.15 : 0) - (c.offer.segment === 'GROSSKONZERN' ? 0.08 : 0);
+  let p = 0.8 - 0.055 * (pct - 3) + (c.clientLoyalty - 60) / 200 + STATUS_ADJ[c.customerStatus] + (d ? CLASS_ADJ[d.incomeClass] : 0) + (c.satisfaction - 70) / 300 + (fresh ? 0.15 : 0) - (c.offer.segment === 'GROSSKONZERN' ? 0.08 : 0) + argAdj(s, c, arg);
   if (pct >= 8 && c.clientLoyalty < 40) p -= 0.15;
   return Math.round(clamp(p, 0.05, 0.95) * 100) / 100;
 }
-export function pricePreview(s: GameData, c: ActiveContract, pct: number) {
+export function pricePreview(s: GameData, c: ActiveContract, pct: number, arg?: PriceArg) {
   const e = s.employees.find((x) => x.id === c.assignedEmployeeId); const hours = c.estimatedHoursPerVisit * Math.max(1, c.scheduledDays.length) * 4.33;
   const newRate = r2(c.agreedHourlyRateNet * (1 + pct / 100)); const cost = (e && e.employmentType !== 'INHABER' ? e.hourlyGross : minWageOf(s)) * 1.21 + 1.5;
-  const odds = priceOdds(s, c, pct); const counter = Math.round((1 - odds) * 0.6 * 100) / 100;
+  const odds = priceOdds(s, c, pct, arg); const counter = Math.round((1 - odds) * 0.6 * 100) / 100;
   return { newRate, extraMonth: Math.round((newRate - c.agreedHourlyRateNet) * hours), revMonth: Math.round(newRate * hours), margin: Math.round((1 - cost / newRate) * 1000) / 10, oldMargin: Math.round((1 - cost / c.agreedHourlyRateNet) * 1000) / 10, odds, counter };
 }
 export interface PriceResult { ok: boolean; message: string; outcome?: PriceAsk['outcome']; newRate?: number }
-export function requestPriceAdjust(s: GameData, contractId: string, pct: number): PriceResult {
+export function requestPriceAdjust(s: GameData, contractId: string, pct: number, arg?: PriceArg): PriceResult {
   const c = s.contracts.find((x) => x.id === contractId); if (!c) return { ok: false, message: 'Vertrag nicht gefunden.' };
   if (!(pct > 0 && pct <= 15)) return { ok: false, message: 'Ungültiger Prozentsatz.' };
   const can = canAskPrice(s, c); if (!can.ok) return { ok: false, message: can.reason ?? 'Preisanpassung nicht möglich.' };
-  const old = c.agreedHourlyRateNet; const odds = priceOdds(s, c, pct); const u = iso(`pa|${c.id}|${s.day}|${pct}`);
+  const old = c.agreedHourlyRateNet; const odds = priceOdds(s, c, pct, arg); const u = iso(`pa|${c.id}|${s.day}|${pct}`);
   c.lastPriceAsk = s.day; const hist = (c.priceHistory ??= []);
   if (u < odds) { c.agreedHourlyRateNet = r2(old * (1 + pct / 100)); c.satisfaction = Math.round(clamp(c.satisfaction - 2, 0, 100)); hist.push({ day: s.day, pct, outcome: 'ZUGESTIMMT', oldRate: old, newRate: c.agreedHourlyRateNet }); return { ok: true, outcome: 'ZUGESTIMMT', newRate: c.agreedHourlyRateNet, message: `${c.offer.clientName} stimmt zu: Satz ${old.toFixed(2)} → ${c.agreedHourlyRateNet.toFixed(2)} €/h (+${pct} %).` }; }
   if (u < odds + (1 - odds) * 0.6) {

@@ -6,6 +6,7 @@ import { SKILLS, skillsForEmployee, ceilXp, skillPremium } from '../engine/skill
 import { ROLE_LIST } from '../engine/career';
 import type { Employee, SkillState } from '../types/game';
 import { legacyGoals } from '../engine/goals';
+import { legacyPortfolio } from '../engine/portfolio';
 import { initialTax, legacyTax } from '../engine/tax';
 import { initialGear, ensureLadders } from '../engine/gear';
 import { initialSuppliers } from '../engine/suppliers';
@@ -59,6 +60,7 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   if (!Array.isArray(d.renewals)) d.renewals = []; // v1.9
   if (!raw.tax || typeof raw.tax !== 'object') d.tax = legacyTax(d); // v1.11: Steuerjahr aus Historie ableiten
   else d.tax = { ...initialTax(), ...raw.tax };
+  if (!raw.portfolio || typeof raw.portfolio !== 'object') d.portfolio = legacyPortfolio(d); // v1.51: bereits erfüllte Meilensteine ohne Nachzahlung
   if (!raw.goals || typeof raw.goals !== 'object') d.goals = legacyGoals(d.day); // (Basis enthält schon {} → auf raw prüfen) // v1.10 (laufende Spiele ohne Nachzahlung)
   for (const v of d.fleet) { if (!Array.isArray(v.upgrades)) v.upgrades = []; if (!v.plate) v.plate = plateOf(v.id); if (typeof v.boughtDay !== 'number') v.boughtDay = d.day; }
   // v1.15: Inventar-Markt, Pakete (Kits)

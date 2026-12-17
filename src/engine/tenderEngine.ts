@@ -95,7 +95,18 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
 }
 
 /** Zuschlagswahrscheinlichkeit beim Schnell-Angebot (kleine Aufträge ohne Ausschreibung). */
-export const QUICK_BID = { base: 0.5, priceSlope: 2.5, min: 0.03, max: 0.9 } as const;
+export const QUICK_BID = { base: 0.5, priceSlope: 2.5, min: 0.03, max: 0.9, repWeight: 1.4, discSat: 0.45, discRef: 0.2 } as const;
+/** v1.51: Preis-Effekt auf die Zuschlag-Chance. Aufpreis wirkt linear wie bisher; Rabatte haben abnehmenden Ertrag (−15 % bringt nicht mehr das 1,5-Fache von −10 %),
+ *  bei Premium-Kunden (Luxus/gehoben, medizinisch) wirkt ein Kampfpreis misstrauisch. */
+export function priceEffect(ratio: number, offer: Pick<JobOffer, 'districtId' | 'segment'>, s: GameData): number {
+  if (ratio >= 1) return -(ratio - 1) * QUICK_BID.priceSlope;
+  const disc = 1 - ratio; const gain = QUICK_BID.priceSlope * disc * (1 - QUICK_BID.discSat * clamp(disc / QUICK_BID.discRef, 0, 1));
+  const cls = s.setup?.districts.find((d) => d.id === offer.districtId)?.incomeClass;
+  const premium = cls === 'LUXUS' || cls === 'GEHOBEN' ? 0.5 : 0; const doubt = premium * Math.max(0, disc - 0.08) * 1.2; // Premiumkunden: >8 % Rabatt = Qualitätszweifel
+  return gain - doubt;
+}
+/** Hinweis bei aggressivem Rabatt (UI). */
+export const discountNote = (ratio: number): string | null => ratio < 0.88 ? 'Starker Rabatt: die Marge schrumpft stark, und viele Kunden zweifeln bei Kampfpreisen an der Qualität – der Zuschlag wird nicht mehr im gleichen Maß wahrscheinlicher.' : ratio < 0.94 ? 'Rabatt über 6 %: spürbarer Druck auf die Marge – Qualität und Ruf überzeugen oft mehr als der Preis.' : null;
 export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRate: number, partner?: CompetitorFirm): number {
   if (offer.isSubcontractFromCorp) return 0.95;
   const starterBonus = offer.starter ? 0.32 : 0; // v1.47: Einsteiger-Auftrag ≈ 80 % zum Marktpreis
@@ -103,7 +114,7 @@ export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRa
   const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
   const repBonus = bidRepBonus(s, offer.segment); // v1.35: Privat- bzw. Gewerbe-Reputation
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
-  const p = QUICK_BID.base - (ratio - 1) * QUICK_BID.priceSlope + repBonus + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s) + foundationBidBonus(s, offer.segment) + starterBonus; // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
+  const p = QUICK_BID.base + priceEffect(ratio, offer, s) + repBonus * QUICK_BID.repWeight + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s) + foundationBidBonus(s, offer.segment) + starterBonus; // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
   const sens = modeMods(s).priceSens * clamp(ratio - 0.95, 0, 0.5) * 4; // v1.14: Haifischbecken – Kunden reagieren auf Aufpreise
   return clamp(p - sens + taxFit(s, offer.segment) + districtPressure(s, offer.districtId) + livingPressure(s) + districtBidAdj(s, offer), QUICK_BID.min, QUICK_BID.max);
 }

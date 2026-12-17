@@ -1,4 +1,6 @@
 import { hireMismatch } from '../engine/hirePreview';
+import { rescueContract, type RescueId } from '../engine/retention';
+import type { PriceArg } from '../engine/livingMarket';
 import { rateIdx, minWageOf, requestPriceAdjust as requestPriceAdjustEngine, answerPriceCounter as answerPriceCounterEngine } from '../engine/livingMarket';
 import { legalOf, taxOfLegal, trustOffsets } from '../engine/foundation';
 import * as dispatchEngine from '../engine/dispatch';
@@ -211,7 +213,8 @@ interface GameActions {
   liveReset: (contractId: string) => ActionResult;
   setClothPlan: (contractId: string, plan: 'WASCHEN' | 'NACHKAUFEN' | null) => ActionResult;
   answerRenewal: (renId: string, action: RenewalAction, counter?: RenewalCounter) => ActionResult;
-  requestPriceAdjust: (contractId: string, pct: number) => ActionResult;
+  requestPriceAdjust: (contractId: string, pct: number, arg?: PriceArg) => ActionResult;
+  rescueClient: (contractId: string, id: RescueId) => ActionResult;
   answerPriceCounter: (contractId: string, accept: boolean) => ActionResult;
   switchTax: (to: 'KLEINUNTERNEHMER' | 'REGELBESTEUERUNG') => ActionResult;
   worksAction: (id: WorksActionId) => ActionResult;
@@ -746,7 +749,8 @@ export const useGameStore = create<GameStore>()(
         const d = cloneData(get() as GameData); const res = answerRenewalEngine(d, renId, action, counter, Math.random);
         set(d); return res.ok ? ok(res.message) : fail(res.message);
       },
-      requestPriceAdjust: (contractId, pct) => { const d = cloneData(get() as GameData); const res = requestPriceAdjustEngine(d, contractId, pct); if (!res.ok) return fail(res.message); set(d); return ok(res.message); },
+      rescueClient: (contractId, id) => { const d = cloneData(get() as GameData); const res = rescueContract(d, contractId, id); if (!res.ok) return fail(res.message); set(d); return ok(res.message); },
+      requestPriceAdjust: (contractId, pct, arg) => { const d = cloneData(get() as GameData); const res = requestPriceAdjustEngine(d, contractId, pct, arg); if (!res.ok) return fail(res.message); set(d); return ok(res.message); },
       answerPriceCounter: (contractId, accept) => { const d = cloneData(get() as GameData); const res = answerPriceCounterEngine(d, contractId, accept); if (!res.ok) return fail(res.message); set(d); return ok(res.message); },
       worksAction: (id) => {
         const d = cloneData(get() as GameData); const res = doWorksAction(d, id); if (!res.ok) return fail(res.message);

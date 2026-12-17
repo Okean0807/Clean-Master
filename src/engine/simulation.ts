@@ -1,6 +1,7 @@
 import { buildChecklist, eventsFactor } from './qualityList';
 import { EXTRAS } from './bidPlan';
 import { legalMonthly } from './foundation';
+import { portfolioTick } from './portfolio';
 import { oneOffReady } from './planDue';
 import type {
   ActiveContract, ChemicalBrand, CustomerStatus, DailyLogEntry, Employee, FleetVehicle, JobOffer, MachineItem, ShiftType, WeatherType,
@@ -771,6 +772,7 @@ export function advanceShift(data: GameData, r: Rng = Math.random): GameData {
   const i = SHIFTS.indexOf(s.shift);
   if (i === SHIFTS.length - 1) { s.shift = 'FRUEH'; nextDay(s, r); } else s.shift = SHIFTS[i + 1];
   goalsTick(s, (ty, x) => addLog(s, ty, x)); // v1.10: Mini-Ziele
+  portfolioTick(s, (ty, x) => addLog(s, ty, x)); // v1.51: Diversifikations-Meilensteine
   if (!s.victory) {
     const g = scenarioGoal(s);
     if (g?.done) { s.victory = `Ziel erreicht: ${g.title}!`; addLog(s, 'SUCCESS', `🏆 ${s.victory} Du kannst weiterspielen.`); }

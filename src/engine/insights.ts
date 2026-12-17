@@ -12,6 +12,8 @@ import { HQ_PREMISES } from '../data/catalog';
 import type { TabId } from '../store/useUiStore';
 import { trainingConflicts } from './training';
 import { limitStatus } from './tax';
+import { cashForecast, firstCashProblem } from './cashForecast';
+import { concentration } from './portfolio';
 
 /** Geschätzte monatliche Fixkosten (aus letztem Monatsabschluss, sonst Schätzung). */
 export function monthlyCosts(s: GameData): number {
@@ -38,8 +40,10 @@ export interface NextAction { id: string; tone: 'red' | 'amber' | 'sky' | 'green
 /** Priorisierte Handlungsempfehlungen (höchste Dringlichkeit zuerst). */
 export function nextActions(s: GameData): NextAction[] {
   const a: NextAction[] = [];
-  const urgent = s.events.filter((e) => e.expiresDay - s.day <= 1);
-  if (s.events.length) a.push({ id: 'events', tone: urgent.length ? 'red' : 'amber', icon: '⚖️', title: `${s.events.length} offene Entscheidung${s.events.length > 1 ? 'en' : ''}`, text: urgent.length ? 'Mindestens eine läuft heute/morgen ab – sonst greift die schlechteste Reaktion.' : 'Beschwerden, Kontrollen oder Gespräche warten auf dich.', tab: 'events', cta: 'Entscheiden' });
+  const urgent = s.events.filter((e) => e.expiresDay - s.day <= 2);
+  if (s.events.length) a.push({ id: 'events', tone: urgent.length ? 'red' : 'amber', icon: '⚖️', title: `${s.events.length} offene Entscheidung${s.events.length > 1 ? 'en' : ''}`, text: urgent.length ? 'Mindestens eine Frist endet in ≤ 2 Tagen – sonst greift die schlechteste Reaktion.' : 'Beschwerden, Kontrollen oder Gespräche warten auf dich.', tab: 'events', cta: 'Entscheiden' });
+  const churn = s.contracts.filter((c) => c.churn); if (churn.length && stageOf(s.day, s.guidance) >= 2) { const c0 = [...churn].sort((x, y) => x.churn!.expiresDay - y.churn!.expiresDay)[0]; a.push({ id: 'churn', tone: 'red', icon: '💔', title: `Kündigungsgefahr: ${c0.offer.clientName}`, text: `Frist: ${Math.max(0, c0.churn!.expiresDay - s.day)} Tage – Nacharbeit, Geste oder Fokus rettet den Kunden.`, tab: 'clients', cta: 'Kunde retten' }); }
+  if (stageOf(s.day, s.guidance) >= 2) { const f = firstCashProblem(cashForecast(s)); if (f) a.push({ id: 'cashgap', tone: f.gap ? 'red' : 'amber', icon: '🔮', title: f.gap ? 'Kassenprognose: Minus droht' : 'Kassenprognose: Kasse wird knapp', text: `Tiefster Stand ${Math.round(f.min)} € an Tag ${f.minDay}${f.main ? ` · größter Posten: ${f.main.label}` : ''}.`, tab: 'books', cta: 'Prognose ansehen' }); const cc = concentration(s); if (cc.level === 'SOLO' || cc.level === 'RISK') a.push({ id: 'conc', tone: 'amber', icon: '🧺', title: cc.level === 'SOLO' ? 'Nur ein Stammkunde' : 'Ein Kunde dominiert den Umsatz', text: cc.text, tab: 'offers', cta: 'Neuen Kunden gewinnen' }); }
   const rcl = openRecalls(s).filter((r) => r.choice !== 'BAN'); if (rcl.length && stageOf(s.day, s.guidance) >= 2) a.push({ id: 'recall', tone: rcl.some((r) => r.expiresDay - s.day <= 2) ? 'red' : 'amber', icon: '📢', title: `${rcl.length} Chargen-Rückruf${rcl.length > 1 ? 'e' : ''} offen`, text: `${rcl[0].batch}: bis Tag ${rcl[0].expiresDay + 1} entscheiden (ersetzen, zurückgeben, sperren …).`, tab: 'gear', cta: 'Zum Inventar' });
   const fr = openFraud(s); if (fr.length && stageOf(s.day, s.guidance) >= 2) a.push({ id: 'fraud', tone: fr.some((c) => c.expiresDay - s.day <= 1) ? 'red' : 'amber', icon: '🕵️', title: `${fr.length} verdächtige Zahlungsforderung${fr.length > 1 ? 'en' : ''}`, text: `${fr[0].title} (${Math.round(fr[0].amount)} €): erst prüfen, dann zahlen. Bis Tag ${fr[0].expiresDay + 1}.`, tab: 'books', cta: 'Prüfen' });
   const rw = s.employees.filter((e) => e.raiseWish); if (rw.length && stageOf(s.day, s.guidance) >= 2) a.push({ id: 'raise', tone: rw.some((e) => s.day - e.raiseWish!.day >= 10) ? 'red' : 'amber', icon: '💶', title: `${rw.length} Gehaltswunsch${rw.length > 1 ? 'wünsche' : ''}`, text: `${rw[0].name} bittet um ${rw[0].raiseWish!.to.toFixed(2)} €/h. Ohne Antwort sinken Treue und Moral.`, tab: 'staff', cta: 'Zum Personal' });

@@ -115,6 +115,8 @@ export interface GameData {
   renewals: Renewal[]; // v1.9: offene Vertragsverlängerungen
   lastEpisodeDay?: number; // v1.11: Abstand zwischen Schicht-Episoden (Balancing)
   tax: TaxState; // v1.11: Jahresumsatz & Kleinunternehmer-Grenze
+  /** v1.51: Meilensteine Diversifikation (Id → Tag) */
+  portfolio?: { two?: number; three?: number; stable?: number };
   goals: Record<string, number>; // v1.10: erreichte Mini-Ziele (Id → Tag)
   guidance: GuidanceId; // v1.7: Spielhilfe-Stufe (aus den Einstellungen gespiegelt) – steuert, was Nachrichten freigeschaltet ist
   shiftResults: ShiftResult[]; // tatsächliche Raum-Ergebnisse der zuletzt ausgeführten Schicht

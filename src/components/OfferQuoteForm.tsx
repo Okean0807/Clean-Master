@@ -10,7 +10,7 @@ import { marginPlain } from '../engine/plain';
 import type { BidPlan, ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
 import { liveCompetitors } from '../engine/competitors';
 import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
-import { DUMPING_FLOOR, isPublicTender, tenderWeights } from '../engine/tenderEngine';
+import { DUMPING_FLOOR, discountNote, isPublicTender, tenderWeights } from '../engine/tenderEngine';
 import { chemLitersNeeded, firmSubCut, travelMinutes } from '../engine/simulation';
 import { ChemPassportView } from './Passport';
 import { ReqIcons, RoomScene } from './Visuals';
@@ -179,6 +179,9 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
             {winP !== null ? <div className={`text-base font-bold ${winP >= 0.6 ? 'text-emerald-400' : winP >= 0.35 ? 'text-amber-400' : 'text-rose-400'}`}>{Math.round(winP * 100)} %</div> : <div className="text-base font-bold">–</div>}
             <div className="text-[0.6875rem] text-slate-500">{winP !== null ? 'abhängig von Preis, Ruf, Vertrieb' : pub ? 'Punkte aus Preis, Qualität, Eco' : 'Festpreis – keine Konkurrenz'}</div></div>
         </div>
+        {winP !== null && !pub && market > 0 && discountNote(eff / market) && (
+          <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200" data-testid="qf-discount-note">⚠ {t(discountNote(eff / market) as string)}</div>
+        )}
         {complex && (
           <div className="mt-2 rounded-lg bg-slate-900/70 p-2.5 text-xs" aria-label="Angebotsrechnung">
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-4">

@@ -1,4 +1,5 @@
 import { useShallow } from 'zustand/react/shallow';
+import { escalationOf } from '../engine/escalation';
 import { useGameStore } from '../store/useGameStore';
 import { notify } from '../store/notify';
 import { AUTHORITY_LABEL, type PendingEvent } from '../engine/events';
@@ -29,7 +30,7 @@ export default function EreignisseView() {
           {events.length === 0 && <Card><Empty icon="✅">Keine offenen Ereignisse. Beschwerden, Behördenkontrollen und Mitarbeitergespräche erscheinen hier.</Empty></Card>}
           {events.map((e) => {
             const left = Math.max(0, e.expiresDay - s.day);
-            const urgent = left <= 1;
+            const urgent = left <= 2; const esc = escalationOf(e, left);
             const k = KIND[e.kind];
             return (
               <Card key={e.id} tone={urgent ? 'red' : k.tone} className="overflow-hidden">
@@ -37,9 +38,10 @@ export default function EreignisseView() {
                   <span className="text-lg" aria-hidden>{k.icon}</span><h2 className="mr-1 text-[0.9375rem] font-semibold">{L(e.title)}</h2>
                   <Badge tone={k.tone}>{e.kind === 'COMPLAINT' ? `${k.label} · ${e.severity?.toLowerCase()}` : e.kind === 'INSPECTION' ? `${AUTHORITY_LABEL[e.authority!]}${e.phase === 'NOTICE' ? ' · Vorwarnung' : e.followUp ? ' · Nachkontrolle' : ''}` : t(k.label)}</Badge>
                   {e.kind === 'INSPECTION' && e.risk && <RiskBadge level={e.risk} />}
-                  <Badge tone={urgent ? 'red' : 'slate'}>{left === 0 ? 'läuft heute ab' : `noch ${left} Tag${left > 1 ? 'e' : ''}`}</Badge>
+                  <Badge tone={urgent ? 'red' : 'slate'}>{left === 0 ? t('Frist: läuft heute ab') : t('Frist: {n} Tage', { n: left })}</Badge>
                 </div>
                 <p className="mb-2 text-sm text-slate-300">{L(e.text)}</p>
+                <div data-testid={`esc-${e.id}`} role={urgent ? 'alert' : undefined} className={`mb-2 rounded-lg p-2 text-xs ${urgent ? 'bg-rose-500/15 text-rose-200' : 'bg-slate-800 text-slate-300'}`}>{urgent ? '⚠ ' : '⏳ '}{t(esc)}</div>
                 {e.kind === 'INSPECTION' && (
                   <div className="mb-3 rounded-lg bg-slate-950 p-2.5 text-xs text-slate-300">
                     {e.violations && e.violations.length > 0 ? <><div className="mb-1 font-medium text-amber-300">Mögliche Beanstandungen · Bußgeld ca. {(e.amount ?? 0).toLocaleString('de-DE')} €</div><ul className="ml-4 list-disc space-y-0.5">{e.violations.map((v) => <li key={v}>{v}</li>)}</ul></> : <span className="text-emerald-300">Dein Betrieb ist aktuell in Ordnung – keine Beanstandung zu erwarten.</span>}

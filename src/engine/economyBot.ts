@@ -1,4 +1,5 @@
 /** Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu messen. */
+import { rescueContract } from './retention';
 import { rateIdx, canAskPrice, requestPriceAdjust, answerPriceCounter } from './livingMarket';
 import { firmCount } from './livingWorld';
 import { supplierSummary } from './livingSuppliers';
@@ -88,6 +89,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   // v1.39: Vertretung für heute/morgen (wie ein Spieler im Kalender): beste verfügbare Person ohne Regelverstoß
   for (const n of subNeeds(s, s.day, 2)) { const cand = candidatesFor(s, n.contract.id, n.day, [n.emp.id]).find((c) => !c.err && !c.absent); if (cand) setSubstitute(s, n.contract.id, n.day, cand.emp.id); }
   // v1.45: nach der Indexierung am 1. Januar moderate Preisanpassung (+4 %) bei Bestandskunden, gegen die höhere Mindestlohn-Basis; Gegenvorschläge annehmen
+  for (const c of s.contracts) { if (c.churn && c.churn.tries < 2 && s.cash > 1500) rescueContract(s, c.id, 'REDO'); }
   for (const c of s.contracts) { if (c.priceCounter) answerPriceCounter(s, c.id, true); else if (s.macroEconomy?.lastIndexDay !== undefined && s.day - s.macroEconomy.lastIndexDay <= 14 && canAskPrice(s, c).ok) requestPriceAdjust(s, c.id, 4); }
   // v1.29: Herausforderungen nach Regel (nur mit Puffer: Kasse, Team); Gegenangebote über die Engine (Kompromiss)
   { const cur = s.challenge?.current;

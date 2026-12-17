@@ -10,6 +10,8 @@ import { assignVehicles } from '../engine/fleetOps';
 import { ContractAssign } from './AssignPicker';
 import RenewalCard from './RenewalCard';
 import PriceAdjustCard from './PriceAdjustCard';
+import RescueCard from './RescueCard';
+import PortfolioCard from './PortfolioCard';
 import ProtocolPanel from './ProtocolPanel';
 import RoomOrderPanel from './RoomOrderPanel';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -43,6 +45,7 @@ export default function KundenView() {
   return (
     <div>
       <PageHeader title="🤝 Kunden" hint="Alle Auftraggeber mit Ansprechpartner, Vertragsdaten und Verlauf.">{names.length} Kunden · {s.contracts.length} aktive Verträge</PageHeader>
+      {s.contracts.length > 0 && <div className="mb-3"><PortfolioCard /></div>}
       {!names.length ? <Empty icon="🤝">Noch keine Kunden – nimm einen Auftrag an.</Empty> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <div className="min-w-0 space-y-2"><SearchBar value={kq} onChange={setKq} placeholder="Kunden suchen" testid="client-search" count={names.length} total={allNames.length} /><FilterChips value={kf} onChange={setKf} testid="client-filter" options={[['ALL', 'Alle'], ['ACTIVE', 'Aktiv'], ['ENDED', 'Beendet'], ['RENEW', 'Verlängerung']] as const} />
@@ -74,6 +77,7 @@ export default function KundenView() {
                     <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div><div className="text-xs text-slate-400">Satz netto</div>{eur(c.agreedHourlyRateNet)}/h</div><div><div className="text-xs text-slate-400">Umsatz/Woche</div>{eur(rev)}</div><div><div className="text-xs text-slate-400">Lohn/Woche</div>{eur(wage)}</div><div><div className="text-xs text-slate-400">Marge (grob)</div><span className={rev - wage < 0 ? 'text-rose-300' : ''}>{rev ? Math.round(((rev - wage) / rev) * 100) : 0} %</span></div></div>
                     <div className="mt-2 flex flex-wrap gap-1"><Badge>👷 {e?.name ?? '—'}</Badge>{cr && <Badge tone="green">👥 {cr.name}</Badge>}{veh && <Badge tone="sky">🚐 {veh.modelName.slice(0, 20)}</Badge>}</div>
                     <ContractAssign contractId={c.id} />
+                    <RescueCard c={c} />
                     <RenewalCard c={c} />
                     <PriceAdjustCard c={c} />
                     {stage >= 3 && !c.subcontractedToPartner && <ProtocolPanel contractId={c.id} />}

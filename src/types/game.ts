@@ -444,6 +444,8 @@ export interface ActiveContract {
   /** v1.45: Preisanpassung – letzte Anfrage (Tag), Gegenvorschlag, Verlauf. */
   lastPriceAsk?: number;
   priceCounter?: { pct: number; newRate: number; day: number; expiresDay: number };
+  /** v1.51: Kündigungsgefahr bei dauerhaft niedriger Zufriedenheit (Frist, Rettungsversuche). */
+  churn?: { since: number; expiresDay: number; tries: number };
   priceHistory?: { day: number; pct: number; outcome: 'ZUGESTIMMT' | 'GEGENVORSCHLAG' | 'ABGELEHNT' | 'ANGENOMMEN' | 'VERFALLEN'; oldRate: number; newRate: number }[];
 }
 

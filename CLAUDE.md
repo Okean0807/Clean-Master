@@ -494,6 +494,15 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Mobil:** ein gemeinsamer Hinweis-Stapel `notice-stack` unten (Toast max. 1, ohne Duplikate, PlanHint, Rückgängig); `useUiStore`: Dialog/Detailfenster/Feedback/Recht ersetzen sich gegenseitig, Planer schließt das Detailfenster.
 - Keine Migration (`SAVE_VERSION` 1.37). Test-Sektion 4ad in botTest.ts; DE/RU/EN für neue UI-Texte (dynamische Checklisten-/Abweichungstexte bleiben deutsch).
 
+## v1.51 — Sprint 5 (Phase 2): Kassenprognose, Kundenportfolio, Preisanpassung, Eskalation, Rabatt-Dämpfung
+- **Kassenprognose (`engine/cashForecast.ts`, `CashForecastCard` in Büro → Finanzen):** 30/60/90 Tage; Eingänge = offene Rechnungen (Fälligkeit) + künftige Einsätze regelmäßiger Verträge (mit Zahlungsziel, USt bei Regelbesteuerung), Ausgaben monatlich (Löhne+SV, Büro, Miete, Fixkosten, Kredit, Entnahme, variable Kosten). Täglicher Lauf, tiefster Stand/Tag, `gap`/`low`, Hauptposten; Warnung `cf-warn`, „Was jetzt?“-Eintrag `cashgap`. Einkommensteuer nicht modelliert.
+- **Portfolio (`engine/portfolio.ts`, `PortfolioCard` in Finanzen + Kunden):** Umsatzanteile je Stammkunde (`concentration`: NONE/SOLO/RISK > 50 %/OK), Meilensteine `two`/`three`/`stable` (Einmalprämie über Journal `BONUS`, Ruf; `portfolioTick` nach `goalsTick`; Altstände ab Tag 8 ohne Nachzahlung via `legacyPortfolio`, `GameData.portfolio`).
+- **Preisanpassung (`livingMarket.ts`, `PriceAdjustCard`):** Schritte +3/+5/+8/+10 %, Vertrag ≥ 30 Tage, Begründung `QUALITY`/`INFLATION`/`SERVICE` (`argAdj`, Marktabstand, Ruf) wirkt auf Chance; Ausgänge/Abklingzeit wie v1.45.
+- **Kundenbindung (`engine/retention.ts`, `RescueCard`):** Zufriedenheit < 38 % bei regelmäßigem Vertrag → `ActiveContract.churn` (Frist 10 Tage), Rettung `REDO`/`GESTURE`/`FOCUS` (max. 2 Versuche, Kosten/Chance sichtbar), ≥ 52 % hebt auf, Fristablauf ⇒ Kündigung mit 7 Tagen. Bot: Nacharbeit bei Kasse > 1.500 €. Store `rescueClient`.
+- **Ereignisse (`engine/escalation.ts`, `EreignisseView`):** Badge „Frist: n Tage“ + Warnbox `esc-<id>` mit Folgen bei Fristablauf (Beschwerde, Kontrolle, sonst schlechteste Option); „dringend“ ab ≤ 2 Tagen (auch „Was jetzt?“).
+- **Zuschlag-Chance (`tenderEngine.ts`: `QUICK_BID`, `priceEffect`, `discountNote`):** Rabatte mit sättigender Wirkung (−15 % deutlich weniger als linear), Premium-Stadtteile Qualitätszweifel, Ruf-Gewicht 1,4; Hinweis `qf-discount-note` im Angebot.
+- `SAVE_VERSION` 1.37 (neue Felder optional; `migrateCore` setzt `portfolio`). Test-Sektion 4ae in botTest.ts; Test 4w angepasst (Vertragsalter). verify n=48: Marge 12,3 %, Seeds < 1.000 € 10 %, Pleiten 0 %; Fuzz OK.
+
 ## Workflow: Отчёт на каждый релиз/спринт (постоянное правило)
 После каждого спринта или релиза **обязательно** создавать `docs/reports/v<X.Y.Z>-report.md` (версия, дата, ветка/коммит, задачи, проверки `tsc`/`verify`/`test:fuzz` с цифрами, отклонения, проверенные экраны, остаток) и указывать путь к нему в ответе — **до** запроса подтверждения на деплой.
 

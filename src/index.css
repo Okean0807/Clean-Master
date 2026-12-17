@@ -81,3 +81,10 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 [data-theme="soft3d"] button.sel-card.is-on *{color:#fff!important}
 [data-theme="soft3d"] label:has(input:checked).sel-label{background:linear-gradient(180deg,#2f5fd0,#1e3a8a)!important;color:#fff!important}
 [data-theme="soft3d"] label:has(input:checked).sel-label *{color:#fff!important}
+
+/* Hinweis-Stapel ausblenden, solange ein Dialog offen ist (v1.51) */
+body.dialog-open [data-testid='notice-stack'] { display: none; }
+
+/* Scroll-Ziele nicht unter dem hohen Sticky-Header verstecken (v1.51) */
+html { scroll-padding-top: 13rem; }
+@media (min-width: 640px) { html { scroll-padding-top: 8rem; } }
