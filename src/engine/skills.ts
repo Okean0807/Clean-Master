@@ -154,7 +154,7 @@ export function profileHit(s: GameData, emp: Employee, id: SkillId): void {
   const early = !sk.seen.includes(id) && sk.xp[id] / ceilXp(sk.apt[id]) >= 0.1; if (early) sk.seen.push(id);
   noteTo(s)('SUCCESS', `🌱 ${emp.name} blüht auf: ${SKILL_INFO[id].label} liegt ${emp.id === 'founder' ? 'dir' : 'der Person'} sichtbar${early ? ' – Anlage erkannt' : ''}.`);
 }
-export const COURSE_SKILL: Record<string, SkillId> = { CHEMIE: 'DEEP', HYGIENE: 'HYGIENE', HOEHE: 'GLASS', MASCHINEN: 'LOGISTICS', KUNDEN: 'COMM', PSA: 'HYGIENE' };
+export const COURSE_SKILL: Record<string, SkillId> = { CHEMIE: 'DEEP', HYGIENE: 'HYGIENE', HOEHE: 'GLASS', MASCHINEN: 'LOGISTICS', KUNDEN: 'COMM', PSA: 'HYGIENE', DESINFEKTOR: 'HYGIENE', REINRAUM: 'HYGIENE', BODEN: 'DEEP', GLAS_PROFI: 'GLASS', IPAF: 'GLASS', GRAFFITI: 'DEEP', FUEHRER_BE: 'LOGISTICS', FARBEN4: 'OFFICE', ERGO: 'LOGISTICS', HACCP: 'HYGIENE' };
 export const COURSE_XP = 60;
 
 /** Wöchentlich: Führungserfahrung des Gründers, Mentoren-Praxis. */

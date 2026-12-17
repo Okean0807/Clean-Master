@@ -8,7 +8,10 @@ import { cloneData } from './clone';
 import { resolveTeam, teamTick } from './crew';
 import { resolveUnion, unionAuto, unionDefault, unionTick } from './union';
 import { b2bTick, resolveB2b, resolvePoach, weeklyPoach, worldTick } from './world';
-import { finishCourses } from './training';
+import { finishCourses, certTick } from './training';
+import { laborDaily } from './laborMarket';
+import { ausbildungDaily } from './ausbildung';
+import { resolvePhantom } from './laborMarket';
 import { resolveWorks, worksAuto, worksDefault, worksTick } from './betriebsrat';
 import { resolveRival, rivalAuto, rivalDefault, rivalWeekly } from './rivalry';
 import { resolveSupplier, suppliersWeekly } from './suppliers';
@@ -23,6 +26,7 @@ function dispatch(s: GameData, m: Message, action: string, r: Rng): { ok: boolea
   if (m.kind === 'SUP_DEAL') return resolveSupplier(s, m, action);
   if (m.channel === 'UNION') return resolveUnion(s, m, action, r);
   if (m.kind === 'EMP_POACH') return resolvePoach(s, m, action, r);
+  if (m.kind === 'PHANTOM') return resolvePhantom(s, m, action);
   if (m.kind === 'SUB_REQ' || m.kind === 'JOINT_BUY' || m.kind === 'MACHINE_RENT') return resolveB2b(s, m, action);
   return resolveTeam(s, m, action, r);
 }
@@ -51,6 +55,7 @@ export function defaultAction(m: Message): string | null {
   if (m.kind.startsWith('BR_')) return worksDefault(m.kind);
   if (m.kind === 'RIVAL_PARTNER') return rivalDefault;
   if (m.kind === 'SUP_DEAL') return 'decline';
+  if (m.kind === 'PHANTOM') return 'later';
   if (m.channel === 'UNION') return unionDefault(m.kind);
   return ({ TRAIN_REQ: 'later', SWAP_REQ: 'deny', PAIR_GOOD: 'ok', PAIR_CONFLICT: 'ignore', EMP_POACH: 'release', SUB_REQ: 'decline', JOINT_BUY: 'skip', MACHINE_RENT: 'decline' } as Partial<Record<Message['kind'], string>>)[m.kind] ?? null;
 }
@@ -59,6 +64,7 @@ export function autoAction(m: Message): string | null {
   if (m.kind.startsWith('BR_')) return worksAuto(m.kind);
   if (m.kind === 'RIVAL_PARTNER') return rivalAuto;
   if (m.kind === 'SUP_DEAL') return 'decline';
+  if (m.kind === 'PHANTOM') return 'pay';
   if (m.channel === 'UNION') return unionAuto(m.kind);
   return ({ TRAIN_REQ: 'later', SWAP_REQ: 'approve', PAIR_GOOD: 'praise', PAIR_CONFLICT: 'talk', EMP_POACH: 'talk', SUB_REQ: 'help', JOINT_BUY: 'join', MACHINE_RENT: 'rent' } as Partial<Record<Message['kind'], string>>)[m.kind] ?? null;
 }
@@ -79,6 +85,7 @@ export function expireMessages(s: GameData, r: Rng, log: Log) {
 export function commsDaily(s: GameData, r: Rng, log: Log) {
   s.comms = s.comms ?? initialComms();
   finishCourses(s, r, log);
+  certTick(s, log); laborDaily(s, log); ausbildungDaily(s, log); // v1.56
   worldTick(s, r, log);
   teamTick(s, r, log);
   unionTick(s, r, log);

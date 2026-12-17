@@ -73,6 +73,8 @@ import { summarize } from '../engine/summary';
 import type { StyleId } from '../engine/style';
 import { markRead, resolveMessage } from '../engine/comms';
 import { bookCourse, cancelCourse, type CourseId } from '../engine/training';
+import { startSearch, bookZeitarbeit, raiseLg, laborOf, onHire, type SearchChannel, type Search } from '../engine/laborMarket';
+import { hireTrainee, eqToAzubi } from '../engine/ausbildung';
 import { requestAid } from '../engine/world';
 import { useSettingsStore } from './useSettingsStore';
 import { QUALS, qualOf } from '../engine/qualification';
@@ -144,7 +146,14 @@ interface GameActions {
   bookCourse: (empId: string, courseId: CourseId, startDay: number) => ActionResult;
   cancelCourse: (id: string) => ActionResult;
   requestAid: () => ActionResult;
-  hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>) => ActionResult;
+  hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>, form?: 'WERKSTUDENT') => ActionResult;
+  /** v1.56 Arbeitsmarkt/Ausbildung */
+  startSearch: (channel: SearchChannel, tier: number, track?: Search['track']) => ActionResult;
+  bookZeitarbeit: (contractId: string) => ActionResult;
+  raiseLg: (empId: string, to?: number) => ActionResult;
+  setDiffPay: (on: boolean) => void;
+  hireTrainee: (applicantId: string) => ActionResult;
+  eqToAzubi: (empId: string) => ActionResult;
   rejectApplicant: (id: string) => void;
   submitBid: (b: BidInput) => ActionResult;
   /** v1.53.1: Anfrage ablehnen (landet unter „Zuletzt entfernte Anfragen“, am selben Tag rückgängig) */ declineOffer: (offerId: string) => ActionResult;
@@ -385,7 +394,7 @@ export const useGameStore = create<GameStore>()(
         return res.ok ? ok(res.message) : fail(res.message);
       },
 
-      hireApplicant: (id, type) => {
+      hireApplicant: (id, type, form) => {
         const s = get();
         const a = s.applicants.find((x) => x.id === id);
         if (!a) return fail('Bewerber nicht mehr verfügbar.');
@@ -394,11 +403,19 @@ export const useGameStore = create<GameStore>()(
         let pool = s.cityWorkers;
         if (a.cityWorkerId) { const h = hireFromCity(s.cityWorkers, a, emp, s.setup?.companyName ?? 'Eigene Firma', s.day); emp = h.emp; pool = h.workers; } else if (a.history) emp = { ...emp, history: a.history };
         { const mm = hireMismatch(a, emp.employmentType as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT'); if (mm.level !== 'NONE') { emp.morale = Math.max(0, emp.morale + mm.morale); emp.loyalty = Math.max(0, emp.loyalty + mm.loyalty); } } // v1.50: abweichende Beschäftigungsart wirkt auf Start-Moral/Treue
+        if (form === 'WERKSTUDENT') emp.form = 'WERKSTUDENT'; // v1.56: Werkstudent (≤ 20 h/Wo.)
+        { const dd = cloneData(s as GameData); onHire(dd, a, emp); } // v1.56: Zuschuss/Prämie/LG aus dem Kanal
         emp.hourlyGross = Math.max(emp.hourlyGross, minWageOf(s)); // v1.45: Branchenmindestlohn
         if (s.union?.wageBonus) emp.hourlyGross = Math.round((emp.hourlyGross + s.union.wageBonus) * 100) / 100; // v1.7: geltender Haustarif-Zuschlag
         set({ cityWorkers: pool, employees: [...s.employees, emp], applicants: s.applicants.filter((x) => x.id !== id), log: [{ day: s.day, type: 'SUCCESS' as const, text: `${emp.name} eingestellt (${emp.employmentType}).` }, ...s.log].slice(0, 120) });
         return ok(`${emp.name} eingestellt.`);
       },
+      startSearch: (channel, tier, track) => { const d = cloneData(get() as GameData); const r = startSearch(d, channel, tier, track); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      bookZeitarbeit: (cid) => { const d = cloneData(get() as GameData); const r = bookZeitarbeit(d, cid); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      raiseLg: (empId, to) => { const d = cloneData(get() as GameData); const r = raiseLg(d, empId, to); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      setDiffPay: (on) => set((s) => ({ labor: { ...laborOf(s as GameData), diffPay: on } })),
+      hireTrainee: (aid) => { const d = cloneData(get() as GameData); const a = d.applicants.find((x) => x.id === aid); if (!a) return fail('Bewerber nicht mehr verfügbar.'); const r = hireTrainee(d, a); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      eqToAzubi: (empId) => { const d = cloneData(get() as GameData); const r = eqToAzubi(d, empId); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
       rejectApplicant: (id) => set((s) => ({ applicants: s.applicants.filter((a) => a.id !== id) })),
       declineOffer: (offerId) => {
         const s = get(); const o = s.offers.find((x) => x.id === offerId); if (!o) return fail('Anfrage nicht mehr offen.');

@@ -2,9 +2,12 @@ import { empSprite } from './Sprite';
 import { useState } from 'react';
 import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
-import { COURSE_LIST, CERT_LABEL, TRAIN_HOURS_PER_DAY, courseAdvice, hasCert, trainingConflicts, validateCourse, bestStart, type Course } from '../engine/training';
+import { COURSE_LIST, CERT_LABEL, TRAIN_HOURS_PER_DAY, courseAdvice, hasCert, trainingConflicts, validateCourse, bestStart, courseLocked, certDaysLeft, REFRESH_WARN, type Course } from '../engine/training';
+import { COURSE_CATS } from '../data/catalogCourses';
+import type { GameData } from '../types/state';
 import { Avatar } from './Visuals';
 import { CertBadges } from './Certs';
+import { EmpBadges } from './EmpBadges';
 import { Badge, Btn, Card, Empty, Impact, PageHeader, eur } from './ui';
 import Hint from './Hint';
 import { confirmThen } from './ConfirmModal';
@@ -20,13 +23,14 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
   const start = auto + offset;
   const err = emp ? validateCourse(s, emp.id, c.id, start) : 'Bitte Mitarbeiter wählen.';
   const clash = emp ? trainingConflicts(s, emp.id, start, c.days) : [];
-  const has = hasCert(emp, c.cert);
+  const left = emp ? certDaysLeft(emp, c.cert, s.day) : Infinity; const has = hasCert(emp, c.cert) && !(c.refresh > 0 && left <= REFRESH_WARN); const lock = courseLocked(s as unknown as GameData, c); const renew = hasCert(emp, c.cert) && !has;
   return (
-    <Card title={<span className="flex flex-wrap items-center gap-1.5">{c.icon} {c.label}<Badge tone="violet">{c.days} Tag{c.days > 1 ? 'e' : ''}</Badge><Badge tone="slate">{eur(c.cost)}</Badge></span>} subtitle={c.teaser} tone={has ? 'green' : undefined}>
-      <ul className="mb-2 space-y-0.5 text-xs text-slate-300">{c.effects.map((e) => <li key={e}>✓ {e}</li>)}</ul>
+    <Card title={<span className="flex flex-wrap items-center gap-1.5">{c.icon} {t(c.label)}<Badge tone="violet">{c.days} Tag{c.days > 1 ? 'e' : ''}</Badge><Badge tone="slate">{eur(c.cost)}</Badge>{c.refresh > 0 && <Badge tone="sky" title={t('Auffrischung nötig: Zertifikat läuft nach dieser Zeit ab.')}>{`⏳ ${c.refresh >= 360 ? `${Math.round(c.refresh / 360)} ${t('Jahr(e)')}` : `${c.refresh} ${t('Tage')}`}`}</Badge>}{lock && <Badge tone="slate">🔒</Badge>}</span>} subtitle={t(c.teaser)} tone={has ? 'green' : undefined}>
+      <ul className="mb-2 space-y-0.5 text-xs text-slate-300">{c.effects.map((e) => <li key={e}>✓ {t(e)}</li>)}</ul>
       <div className="mb-2 text-[0.6875rem] text-slate-500">Dazu bezahlte Kursstunden: {c.days * TRAIN_HOURS_PER_DAY} h · Die Person fällt an den Kurstagen aus.</div>
-      {has ? <Badge tone="green">✓ {emp?.name.split(' ')[0]} hat das Zertifikat</Badge> : (
+      {has ? <Badge tone="green">✓ {emp?.name.split(' ')[0]} hat das Zertifikat{c.refresh > 0 && Number.isFinite(left) ? ` · ${left} ${t('Tage')}` : ''}</Badge> : lock ? <div className="text-xs text-slate-500" data-testid={`course-lock-${c.id}`}>🔒 {t(lock)}</div> : (
         <>
+          {renew && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200" data-testid={`course-renew-${c.id}`}>⏳ {t('Zertifikat läuft in {n} Tagen ab – jetzt auffrischen.', { n: Math.max(0, left) })}</div>}
           <label className="label">Start<Hint title="Startzeit" text="Der Vorschlag wählt den Tag mit den wenigsten Einsatz-Kollisionen. Mit „später“ verschiebst du ihn." /></label>
           <div className="mb-2 flex items-center gap-2">
             <Btn size="sm" tone="ghost" disabled={offset <= 0} onClick={() => setOffset(offset - 1)} aria-label="Früher">◀</Btn>
@@ -40,7 +44,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
               lines: [`${t('Zeitraum')}: ${courseSpanLabel(start, c.days)}`, `${t('Kasse')}: ${eur(s.cash)} → ${eur(s.cash - c.cost)}`],
               effects: [`${emp?.name.split(' ')[0] ?? ''} ${t('fällt an den Kurstagen aus')} (${c.days} ${t('Tag(e)')}, ${c.days * TRAIN_HOURS_PER_DAY} ${t('bezahlte Std.')}).`, clash.length ? `⚠ ${t('Betroffene Einsätze')}: ${names.slice(0, 3).join(', ') || clash.length}` : t('Kein Einsatz betroffen.'), t('Rückgängig: bis zur nächsten Aktion / zum Tageswechsel.')] },
               () => { const r = s.bookCourse(empId, c.id, start); setOffset(0); notify(r.message, r.ok); });
-          }}>🎓 Buchen · {eur(c.cost)}</Btn>
+          }}>{renew ? `🔁 ${t('Auffrischen')}` : '🎓 Buchen'} · {eur(c.cost)}</Btn>
           {err && emp && <div className="mt-1 text-xs text-slate-500">{err}</div>}
         </>
       )}
@@ -52,6 +56,7 @@ export default function WeiterbildungView() {
   const s = useGameStore();
   const [empId, setEmpId] = useState(s.employees[0]?.id ?? '');
   const emp = s.employees.find((e) => e.id === empId) ?? s.employees[0];
+  const tt = useT();
   const advice = emp ? courseAdvice(s, emp) : [];
   const sessions = [...(s.training ?? [])].sort((a, b) => a.startDay - b.startDay);
   return (
@@ -64,10 +69,13 @@ export default function WeiterbildungView() {
               {emp && <Avatar role={empSprite(emp)} gender={emp.gender} name={emp.name} exhaustion={emp.exhaustion} morale={emp.morale} revealed={[]} />}
               <select aria-label="Mitarbeiter wählen" className="field max-w-xs" value={emp?.id ?? ''} onChange={(e) => setEmpId(e.target.value)}>{s.employees.map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === 'founder' ? ' (du)' : ''}</option>)}</select>
             </div>
+            {emp && emp.employmentType !== 'INHABER' && <div className="mb-1"><EmpBadges e={emp} day={s.day} /></div>}
             {emp && <div className="flex flex-wrap gap-1"><CertBadges certs={emp.certificates} />{emp.certificates.filter((c) => c !== 'BASIS').length === 0 && <span className="text-xs text-slate-500">Noch keine Zusatz-Zertifikate.</span>}</div>}
             {advice.length > 0 && <div className="mt-2 rounded-lg bg-sky-950/40 p-2 text-xs text-sky-200">💡 Empfohlen: {advice.slice(0, 2).map((a) => `${CERT_LABEL[COURSE_LIST.find((c) => c.id === a.courseId)!.cert].label} (${a.reason})`).join(' · ')}</div>}
           </Card>
-          <div className="grid gap-3 sm:grid-cols-2">{COURSE_LIST.map((c) => <CourseCard key={c.id} c={c} empId={emp?.id ?? ''} />)}</div>
+          {COURSE_CATS.map((cat) => { const list = COURSE_LIST.filter((c) => c.cat === cat.id); return list.length === 0 ? null : (
+            <section key={cat.id} data-testid={`course-cat-${cat.id}`}><h3 className="mb-2 text-sm font-semibold text-slate-200">{cat.icon} {tt(cat.label)} <span className="text-xs font-normal text-slate-500">({list.length})</span></h3>
+              <div className="grid gap-3 sm:grid-cols-2">{list.map((c) => <CourseCard key={c.id} c={c} empId={emp?.id ?? ''} />)}</div></section>); })}
         </div>
         <div className="space-y-4">
           <Card title={`Gebuchte Kurse (${sessions.length})`}>

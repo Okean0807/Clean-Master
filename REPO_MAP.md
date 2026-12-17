@@ -5,14 +5,16 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src
 
-- `App.tsx` (14 KB) 
+- `App.tsx` (15 KB) 
 - `main.tsx` (1 KB) Nur im Dev-Server: Store für E2E-Skripte erreichbar (kein Eingriff in den Produktions-Build)
 
 ## src/components
 
 - `AdminView.tsx` (2 KB) 
+- `ArbeitsmarktPanel.tsx` (4 KB) 
 - `AssignPicker.tsx` (10 KB) 
 - `AuftraegeView.tsx` (20 KB) 
+- `AusbildungView.tsx` (7 KB) 
 - `BuchhaltungView.tsx` (15 KB) 
 - `BueroView.tsx` (4 KB) 
 - `CalendarView.tsx` (15 KB) 
@@ -31,7 +33,8 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `Dialog.tsx` (1 KB) Einfacher modaler Dialog (Esc/Klick daneben schließt, scrollbar, mobil als Bottom-Sheet).
 - `DispatchBoard.tsx` (18 KB) 
 - `Dynamics.tsx` (15 KB) 
-- `EinsatzPlaner.tsx` (15 KB) 
+- `EinsatzPlaner.tsx` (16 KB) 
+- `EmpBadges.tsx` (2 KB) 
 - `EreignisseView.tsx` (8 KB) 
 - `EventLog.tsx` (6 KB) 
 - `FaceEditor.tsx` (2 KB) Gesichts-Editor (Gründer): Vorschau + Auswahl der Merkmale, „Zufällig“ würfelt neu.
@@ -45,7 +48,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `InventarView.tsx` (19 KB) 
 - `KundenView.tsx` (10 KB) 
 - `LadderCard.tsx` (2 KB) 
-- `LagerPersonalView.tsx` (10 KB) 
+- `LagerPersonalView.tsx` (12 KB) 
 - `LagerView.tsx` (19 KB) 
 - `LegalModal.tsx` (12 KB) v1.41.1 (ClMa_052): Impressum (§ 5 DDG), Datenschutzerklärung (DSGVO), Hinweis & Haftungsausschluss. Rechtstex
 - `LiveOrderPanel.tsx` (5 KB) 
@@ -63,6 +66,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `OfferQuoteForm.tsx` (26 KB) 
 - `PartnerContracts.tsx` (2 KB) Büro → Verwaltung → Partner: Subunternehmer-Rahmenverträge (v1.53.1).
 - `Passport.tsx` (6 KB) 
+- `PayInfo.tsx` (3 KB) 
 - `PlanHintHost.tsx` (3 KB) v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalend
 - `PlanView.tsx` (20 KB) 
 - `PortfolioCard.tsx` (2 KB) Umsatzkonzentration + Meilensteine „2. / 3. Stammkunde“ (v1.51).
@@ -102,13 +106,14 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `V135.tsx` (15 KB) 
 - `VehGearPanel.tsx` (8 KB) 
 - `Visuals.tsx` (16 KB) 
-- `WeiterbildungView.tsx` (7 KB) 
+- `WeiterbildungView.tsx` (9 KB) 
 
 ## src/data
 
 - `appVersion.ts` (0 KB) Angezeigte App-Version (nur Anzeige). Nicht mit SAVE_VERSION (Spielstand-Format) verwechseln.
 - `catalog.ts` (30 KB) 
 - `catalogChemie.ts` (9 KB) 
+- `catalogCourses.ts` (9 KB) 
 - `catalogFleet.ts` (2 KB) v1.54 Großmarkt – 7 Fahrzeugklassen (Kauf neu/gebraucht oder Leasing). Sie werden auf die 3 Kern-Fahrzeugklass
 - `catalogMachines.ts` (6 KB) v1.54 Großmarkt – 16 Maschinentypen (neu & gebraucht) + Tagesmiete. Jede Variante entsteht als echtes `Machine
 - `catalogServices.ts` (17 KB) 
@@ -119,6 +124,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `services2.ts` (16 KB) 
 - `specializations.ts` (4 KB) 
 - `suppliers.ts` (3 KB) v1.54 Großmarkt – 5 Lieferanten mit eigenen Regeln. (Die Hersteller-Preisindizes liegen weiter in engine/suppl
+- `tarifRtv.ts` (4 KB) 
 
 ## src/engine
 
@@ -127,11 +133,12 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `acquire.ts` (5 KB) 
 - `angebot.ts` (11 KB) 
 - `applicantGenerator.ts` (8 KB) 
+- `ausbildung.ts` (9 KB) 
 - `avatar.ts` (5 KB) v1.36.2: deterministischer Porträt-Generator (Soft-3D). Rein, ohne Spiel-RNG.
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (635 KB) 
+- `botTest.ts` (650 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -173,6 +180,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `insights.ts` (11 KB) Spielhilfen für die Oberfläche: Runway und „Nächster Schritt“. Rein, keine Mutation.
 - `jobGenerator.ts` (6 KB) `unlocked`: freigeschaltete neue Auftragsarten (v1.41); ohne Angabe nur die 12 klassischen (alter Zufallsstrom
 - `kits.ts` (5 KB) 
+- `laborMarket.ts` (20 KB) 
 - `ladder.ts` (4 KB) 
 - `ledger.ts` (10 KB) 
 - `legal.ts` (8 KB) 
@@ -220,7 +228,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `serviceReq.ts` (5 KB) 
 - `shiftVisualizer.ts` (13 KB) 
 - `sickness.ts` (8 KB) 
-- `simulation.ts` (68 KB) 
+- `simulation.ts` (69 KB) 
 - `skills.ts` (17 KB) 
 - `specialist.ts` (1 KB) Fachkraft, die bei einer Firma in Schwierigkeiten frei wurde: etwas bessere Werte, zwei Zusatz-Zertifikate; nu
 - `specialization.ts` (6 KB) 
@@ -243,7 +251,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `tenderEngine.ts` (23 KB) 
 - `tenderRenewal.ts` (3 KB) 
 - `torch.ts` (3 KB) 
-- `training.ts` (12 KB) 
+- `training.ts` (14 KB) 
 - `union.ts` (14 KB) 
 - `valuation.ts` (8 KB) 
 - `vehGear.ts` (16 KB) 
@@ -252,21 +260,21 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `en.ts` (96 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (109 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (3 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (131 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (150 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (32 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (35 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler.
 - `saves.ts` (6 KB) 
 - `undo.ts` (4 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
-- `useGameStore.ts` (79 KB) 
+- `useGameStore.ts` (81 KB) 
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 
 - `useStaffUi.ts` (1 KB) v1.22: UI-Zustand der Mitarbeiter-Seite (nicht persistiert): gewählte Aufgabe, Filter.
@@ -274,5 +282,5 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/types
 
-- `game.ts` (25 KB) 
+- `game.ts` (26 KB) 
 - `state.ts` (10 KB) 

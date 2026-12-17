@@ -153,7 +153,10 @@ export interface MachineItem {
 }
 
 export type EmploymentType = 'INHABER' | 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' | 'VORARBEITER';
-export type CertificateType = 'BASIS' | 'RKI' | 'HOEHENARBEIT' | 'GRUNDREINIGUNG' | 'PSA_BIO' | 'CHEMIE' | 'MASCHINEN' | 'KUNDEN';
+export type CertificateType = 'BASIS' | 'RKI' | 'HOEHENARBEIT' | 'GRUNDREINIGUNG' | 'PSA_BIO' | 'CHEMIE' | 'MASCHINEN' | 'KUNDEN'
+  /** v1.56 Kurskatalog */ | 'ERSTE_HILFE' | 'HACCP' | 'LEITER' | 'FARBEN4' | 'ERGONOMIE' | 'DESINFEKTOR' | 'REINRAUM' | 'BODEN' | 'GLAS_PROFI' | 'IPAF' | 'GRAFFITI' | 'FUEHRERSCHEIN_BE' | 'VORARBEITER' | 'OBJEKTLEITER' | 'ADA' | 'MEISTER';
+/** v1.56: Beschäftigungsform über dem Vertragstyp (Werkstudent, Midijob, Azubi, Umschüler, Praktikant, Zeitarbeit). */
+export type EmpForm = 'WERKSTUDENT' | 'AZUBI' | 'UMSCHUELER' | 'PRAKTIKANT' | 'ZEITARBEIT';
 export type LanguageSkill = 'C2_MUTTERSPRACHE' | 'B2_GUT' | 'A2_BASIS' | 'KAUM_DEUTSCH';
 
 export type EmployeeTrait =
@@ -254,10 +257,11 @@ export interface Employee {
   hoursCap?: number; hoursCapMonth?: number; licensePending?: number;
   controls?: number[]; lastFeedback?: number; praisedDay?: number;
   leavesDay?: number; leaveKind?: 'ORDENTLICH' | 'PROBEZEIT' | 'AUFHEBUNG';
+  /** v1.56 Tarif/Markt/Ausbildung */ lg?: number; form?: EmpForm; certExp?: Partial<Record<CertificateType, number>>; azubi?: { start: number; kind: 'AZUBI' | 'UMSCHUELER' | 'EQ'; t1?: boolean; t1Next?: number; eq?: boolean; school: number[]; praxisEnd?: number; pay: number; trainerId?: string }; tempDay?: number; subsidy?: { until: number; pct: number }; referral?: { due: number; amount: number }; noPoach?: boolean; geselle?: boolean; paidCourseDay?: number;
   /** v1.22 Gespräche (Tag) und einmalige Prämien im laufenden Monat */ lastTalk?: number; lastDeepTalk?: number; lastBonusDay?: number; monthlyBonus?: number;
 }
 
-export type RecruitmentChannel = 'KLEINANZEIGEN' | 'ARBEITSAGENTUR' | 'EMPFEHLUNG';
+export type RecruitmentChannel = 'KLEINANZEIGEN' | 'ARBEITSAGENTUR' | 'EMPFEHLUNG' | 'PORTAL' | 'HEADHUNTER';
 
 export interface Applicant {
   id: string;
@@ -288,6 +292,7 @@ export interface Applicant {
   cityWorkerId?: string;
   history?: Array<{ firmName: string; months: number; reasonLeft: string }>;
   qualLabel?: string;
+  /** v1.56 */ track?: 'AZUBI' | 'UMSCHUELER' | 'EQ'; referral?: number; subsidyPct?: number; lg?: number; tierLabel?: string;
 }
 
 // Office Staff (Büropersonal)

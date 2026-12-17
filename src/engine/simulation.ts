@@ -25,6 +25,9 @@ import { tplPenalty, tplHours } from './specializationReady';
 import { specVisit } from './specialization';
 import { weeklyTplOffers, upsellTick } from './specializationOffers';
 import { tierFx } from './marketFx';
+import { visitPay, notePhantom, guaranteedHours } from './laborMarket';
+import { azubiSpeed, azubiPayOf } from './ausbildung';
+import { WERKSTUDENT, MIDIJOB } from '../data/tarifRtv';
 import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
 import { ROUTE, legMinutes, planTour, dueContracts, groupTours, tourSaving } from './routing';
 import { optionChemFactor, optionHoursFactor, optionLoyalty } from './serviceOptions';
@@ -178,6 +181,7 @@ export function visitHours(s: Pick<GameData, 'hq' | 'crew' | 'contracts' | 'day'
   hours = Math.round(hours * skillFx(s, emp, o).hours * 10) / 10; // v1.20: Erfahrung/Spezialisierung
   hours = Math.round(hours * seasonFx(s, o.serviceType).hours * 10) / 10; // v1.26: Saison/Wetter
   hours = Math.round(hours * tplHours(s as Partial<GameData>, o) * tierFx(s as { bazaar?: GameData['bazaar'] }, brand?.id ?? '').hours * 10) / 10; // v1.55: Profil-Technik · Preisstufe der Chemie (TIER_INFO)
+  if (emp.form === 'AZUBI' || emp.form === 'UMSCHUELER' || emp.form === 'PRAKTIKANT') hours = Math.round(hours / azubiSpeed(emp, s.day) * 10) / 10; // v1.56: Azubi-Tempo
   if (o.protocol && o.protocol !== 'STANDARD') hours = protocolHours(hours, o, new Set(roomTemplates(o).map((x) => x.color)).size); // v1.9: Reinigungsprotokoll
   return hours;
 }
@@ -490,6 +494,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     if (m.employmentType !== 'INHABER') s.monthTravelWages = (s.monthTravelWages ?? 0) + travelH * m.hourlyGross;
     m.monthlyHoursWorked += paidHours;
     m.monthlyEarningsGross += wage;
+    if (o.tpl && wage > 0) { const vp = visitPay(s, o, m, workedHours, paidHours, s.day); m.monthlyEarningsGross += vp.euro; if (vp.phantom) notePhantom(s, m.id); } // v1.56: RTV-Zuschläge/Differenzlohn (nur Vorlagen-Aufträge)
     if (m.employmentType === 'MINIJOB' && m.monthlyEarningsGross + (m.monthlyBonus ?? 0) > MINIJOB_LIMIT && m.minijobWarnMonth !== Math.floor(s.day / 30)) { m.minijobWarnMonth = Math.floor(s.day / 30); addLog(s, 'WARNING', `⚠ ${m.name}: Minijob-Grenze (${MINIJOB_LIMIT} €) überschritten – Einsätze umplanen oder auf Teilzeit wechseln (Zoll-Prüfung!).`); }
     m.shiftsWorked += 1;
     m.exhaustion = clamp(m.exhaustion + workedHours * 4 * fatBase * (m.id === emp.id ? fx.fatigue : skillFx(s, m, o).fatigue) - (m.traits.includes('STAHL_MAGEN') ? 1 : 0), 0, 100);
@@ -696,13 +701,17 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   add('Umsatz (eingegangen, netto)', s.monthRevenue);
   let wages = 0, social = 0, idle = 0;
   for (const e of s.employees) {
-    const guaranteed = ECON.guaranteedHours[e.employmentType];
+    if (e.form === 'ZEITARBEIT') continue; // v1.56: Zeitarbeit wird je Einsatz bezahlt
+    const guaranteed = guaranteedHours(e, ECON.guaranteedHours[e.employmentType]);
+    const fixedPay = e.form === 'AZUBI' || e.form === 'UMSCHUELER' || e.form === 'PRAKTIKANT' ? azubiPayOf(e, s.day) : undefined;
     const idleHours = Math.max(0, guaranteed - e.monthlyHoursWorked - (e.monthlySickHours ?? 0)); // v1.40: Krankheitsstunden sind bereits als Entgeltfortzahlung gebucht
     const idleCost = s.boss ? 0 : idleHours * e.hourlyGross; // v1.14: Objektleiter – Garantiestunden trägt die Zentrale
     idle += idleCost;
-    const gross = e.monthlyEarningsGross + idleCost;
+    let gross = fixedPay !== undefined ? fixedPay : e.monthlyEarningsGross + idleCost;
+    if (e.subsidy && s.day <= e.subsidy.until) gross *= 1 - e.subsidy.pct; // v1.56: Eingliederungszuschuss mindert die Lohnkosten
     wages += gross;
-    social += gross * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : ECON.socialRate + ECON.leaveRate);
+    const midi = e.employmentType !== 'MINIJOB' && e.form !== 'WERKSTUDENT' && fixedPay === undefined && gross > MIDIJOB.min && gross <= MIDIJOB.max;
+    social += gross * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : e.form === 'WERKSTUDENT' ? WERKSTUDENT.socialRate : (ECON.socialRate + ECON.leaveRate) * (midi ? MIDIJOB.employerFactor : 1));
     e.monthlyHoursWorked = 0; e.monthlySickHours = 0; e.monthlyEarningsGross = 0; e.monthlyBonus = 0;
   }
   const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale

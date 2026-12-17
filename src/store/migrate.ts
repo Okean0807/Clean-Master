@@ -21,6 +21,8 @@ import { ensureLiving } from '../engine/livingWorld';
 import { ensureSuppliers } from '../engine/livingSuppliers';
 import { normalizeSpec } from '../engine/specialization';
 import { TPL_BY_ID } from '../data/catalogServices';
+import { CHANNELS, type LaborState } from '../engine/laborMarket';
+import { clampLg } from '../data/tarifRtv';
 
 /** Ergänzt fehlende Felder (alte Spielstände) mit Standardwerten. */
 const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE']; // v1.29: SPITZE (v1.28) nicht mehr verwerfen
@@ -37,6 +39,28 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     const sp = normalizeSpec((d as { spec?: unknown }).spec); if (sp) (d as { spec?: unknown }).spec = sp; else delete (d as { spec?: unknown }).spec;
     for (const o of d.offers ?? []) if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; delete o.upsell; }
     for (const c of d.contracts ?? []) { const o = c.offer; if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; } delete o.upsell; }
+  }
+  { // v1.56: Arbeitsmarkt/Ausbildung/RTV – alte Stände (v1.55) haben keine neuen Felder; fehlerhafte Werte werden verworfen
+    const num = (v: unknown, lo: number, hi: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);
+    const lb = (d as { labor?: unknown }).labor as Partial<LaborState> | undefined;
+    if (lb && typeof lb === 'object') {
+      d.labor = { searches: Array.isArray(lb.searches) ? lb.searches.filter((x) => x && CHANNELS[x.channel] && Number.isFinite(x.readyDay)) : [], diffPay: lb.diffPay === true, phantom: lb.phantom && typeof lb.phantom === 'object' ? lb.phantom : {}, seq: num(lb.seq, 0, 1e9) ?? 0, warned: lb.warned && typeof lb.warned === 'object' ? lb.warned : undefined };
+    } else delete d.labor;
+    const FORMS = ['WERKSTUDENT', 'AZUBI', 'UMSCHUELER', 'PRAKTIKANT', 'ZEITARBEIT'];
+    d.employees = d.employees.filter((e) => !(e.form === 'ZEITARBEIT' && e.tempDay === undefined));
+    for (const e of d.employees) {
+      if (e.form && !FORMS.includes(e.form)) delete e.form;
+      const lg = num(e.lg, 1, 9); if (lg === undefined) delete e.lg; else e.lg = clampLg(Math.round(lg));
+      if (e.certExp && typeof e.certExp === 'object') { for (const k of Object.keys(e.certExp)) if (!Number.isFinite((e.certExp as Record<string, number>)[k]) || !e.certificates.includes(k as never)) delete (e.certExp as Record<string, number>)[k]; } else delete e.certExp;
+      if (e.azubi && (typeof e.azubi !== 'object' || !Number.isFinite(e.azubi.start))) delete e.azubi;
+      if (e.azubi) { e.azubi.school = Array.isArray(e.azubi.school) ? e.azubi.school.filter((x) => Number.isInteger(x) && x >= 0 && x < 7) : []; e.azubi.pay = num(e.azubi.pay, 0, 5000) ?? 0; }
+      if ((e.form === 'AZUBI' || e.form === 'UMSCHUELER' || e.form === 'PRAKTIKANT') && !e.azubi) delete e.form;
+      if (e.subsidy && !(Number.isFinite(e.subsidy.until) && Number.isFinite(e.subsidy.pct))) delete e.subsidy;
+      if (e.referral && !(Number.isFinite(e.referral.due) && Number.isFinite(e.referral.amount))) delete e.referral;
+      if (e.tempDay !== undefined && !Number.isFinite(e.tempDay)) delete e.tempDay;
+      if (e.paidCourseDay !== undefined && !Number.isFinite(e.paidCourseDay)) delete e.paidCourseDay;
+    }
+    for (const a of d.applicants) { if (a.lg !== undefined) { const v = num(a.lg, 1, 9); if (v === undefined) delete a.lg; else a.lg = clampLg(Math.round(v)); } if (a.subsidyPct !== undefined && num(a.subsidyPct, 0, 0.6) === undefined) delete a.subsidyPct; }
   }
   if (d.bazaar) { // v1.54: Großmarkt normalisieren
     const b = d.bazaar as unknown as Record<string, unknown>; const num = (k: string) => { if (typeof b[k] !== 'number' || !Number.isFinite(b[k] as number)) b[k] = 0; };

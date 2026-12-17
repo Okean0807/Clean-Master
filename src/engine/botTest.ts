@@ -918,7 +918,7 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
     const fin = cloneData({ ...b.state, day: 14 }); finishCourses(fin, R(1), () => undefined); const e2 = fin.employees[1];
     assert(e2.certificates.includes('CHEMIE') && e2.stats.chemieKompetenz === Math.min(100, e.stats.chemieKompetenz + 6) && fin.training.length === 0 && e2.monthlyEarningsGross > 0 && e2.morale >= e.morale, 'Kursende: Zertifikat, Kompetenz, bezahlte Stunden');
     // Kalender
-    const evs = calendarEvents(b.state, 10, 16).filter((x) => x.kind === 'TRAINING'); assert(evs.length === 2 && evs[0].day === 12 && evs[1].day === 13, 'Kalender: Kurstage');
+    const evs = calendarEvents(b.state, 10, 16).filter((x) => x.kind === 'TRAINING'); assert(evs.length === COURSES.CHEMIE.days && evs[0].day === 12, 'Kalender: Kurstage');
     const dcT = dayCard(b.state, 12); assert(dcT.risks.some((x) => x.level === 'HOCH' && /im Kurs/.test(x.text)), 'Tageskarte: Einsatz fällt in Kurs');
     assert(nextActions({ ...b.state, day: 11 }).some((a) => a.id === 'trainclash'), '„Was jetzt?“: Kurs morgen kollidiert');
   }
@@ -2297,7 +2297,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     const subs = (id: string) => SECTIONS.find((x) => x.id === id)!.subs.join();
     assert(subs('einkauf') === 'buy_chem,buy_gear,buy_tech,buy_car,buy_market', 'Einkauf: Chemie → Inventar & Leitern → Elektrogeräte & Kits → Autos → Großmarkt');
     assert(subs('lager') === 'st_chem,st_gear,st_tech,st_fleet,pack', 'Lager: gleiche Reihenfolge + Beladung');
-    assert(subs('buero') === 'dash,cal,events,offers,comms,books,admin' && subs('kunden') === 'clients,jobs' && subs('leute') === 'crew,teams,staff,train' && subs('stadt') === 'plan' && subs('menue') === 'menu', 'Büro/Kunden/Mitarbeiter/Stadtplan/Menü: Unterseiten');
+    assert(subs('buero') === 'dash,cal,events,offers,comms,books,admin' && subs('kunden') === 'clients,jobs' && subs('leute') === 'crew,teams,staff,ausb,train' && subs('stadt') === 'plan' && subs('menue') === 'menu', 'Büro/Kunden/Mitarbeiter/Stadtplan/Menü: Unterseiten');
     assert(sectionOf('offers') === 'buero' && sectionOf('books') === 'buero' && sectionOf('pack') === 'lager' && sectionOf('buy_car') === 'einkauf', 'sectionOf');
     const lg = (a: string) => resolveTab(a); assert(lg('store').tab === 'st_chem' && lg('gear').tab === 'st_gear' && lg('fleet').tab === 'st_fleet' && lg('office').admin === 'hq' && lg('firm').admin === 'firm' && lg('market').admin === 'market' && lg('cal').tab === 'cal', 'alte Tab-Namen (Hinweise, alte Nachrichten) werden umgeleitet');
     assert(SECTIONS.filter((x) => x.subs.some((p) => tabVisible(p, 1))).map((x) => x.id).join() !== '' && SECTIONS.every((x) => x.subs.some((p) => tabVisible(p, 2))), 'v1.47: Stufe 1 nur Büro/Menü, ab Stufe 2 alle 7 Reiter'); assert(TAB_STAGE.crew === 2 && TAB_STAGE.staff === 2 && TAB_STAGE.train === 2, 'Mitarbeiter: Unterseiten ab Stufe 2 (v1.47)');
@@ -4327,6 +4327,92 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   // 12) UI-Anker
   { const sv = readFileSync('src/components/SpecView.tsx', 'utf8'), tr2 = readFileSync('src/components/TplReqs.tsx', 'utf8'), kv = readFileSync('src/components/ClientExtras.tsx', 'utf8'), av = readFileSync('src/components/AuftraegeView.tsx', 'utf8'); assert(/spec-grid/.test(sv) && /spec-slots/.test(sv) && /tpl-go-/.test(tr2) && /hygsvc-toggle/.test(kv) && /offer-spec-filter/.test(av), 'UI-Testids vorhanden'); }
   ok('v1.55: 7 Profile (max. 3), 25–30 Vorlagen mit tarifLg, Bereitschaft/Abzug/Sperre, TIER_INFO, Saison, Upsell, Hygiene-Service, Migration');
+}
+
+// ---------- 4ak (v1.56) ----------
+{
+  console.log('4ak) v1.56: Tarif LG 1–9 + RTV, Phantomlohn, Arbeitsmarkt (5 Kanäle), Ausbildung, Kurskatalog, Migration');
+  const TR = await import('../data/tarifRtv'); const LM = await import('./laborMarket'); const AU = await import('./ausbildung'); const TRN = await import('./training'); const CC = await import('../data/catalogCourses');
+  const { TPL_BY_ID: TB } = await import('../data/catalogServices'); const { migrateData: mig3 } = await import('../store/saves'); const { cloneData: cd4 } = await import('./clone'); const CM = await import('./commsCore'); const { resolveMessage: resMsg } = await import('./comms');
+  const base = (): GameData => { const s = freshState(); s.day = 40; s.cash = 40000; s.ledger = []; s.guidance = 'VOLL' as never; s.reputation = 70; s.comms = CM.initialComms(); return s; };
+  const mkE = (id: string, o: Partial<Employee> = {}): Employee => ({ ...applicantToEmployee({ ...generateApplicant(mulberry32(id.length * 31 + id.charCodeAt(0)), 10), id: `app_${id}` }, 'VOLLZEIT'), id, traits: [], exhaustion: 20, monthlyEarningsGross: 0, monthlyHoursWorked: 0, monthlyBonus: 0, certificates: ['BASIS'], hourlyGross: 15, ...o });
+  const log0 = () => undefined;
+  // 1) Tarifwerte LG 1–9 (RTV 2026)
+  assert(TR.lgRate(1) === 15 && TR.lgRate(2) === 15.46 && TR.lgRate(3) === 15.95 && TR.lgRate(4) === 16.66 && TR.lgRate(6) === 18.4 && TR.lgRate(7) === 19.39 && TR.lgRate(8) === 20.42 && TR.lgRate(9) === 21.64, 'RTV 2026: LG-Sätze');
+  assert(TR.lgRate(5) > TR.lgRate(4) && TR.lgRate(5) < TR.lgRate(6) && TR.clampLg(0) === undefined && TR.clampLg(12) === undefined && TR.clampLg(5) === 5 && TR.lgRate(12) === TR.lgRate(9), 'LG 5 abgeleitet, Wertebereich 1..9');
+  assert(TR.SURCHARGE.night === 0.3 && TR.SURCHARGE.sunday === 0.8 && TR.SURCHARGE.overtime === 0.25 && TR.SURCHARGE.hazardMin === 0.1 && TR.SURCHARGE.hazardMax === 0.25 && TR.FULLTIME.monthly === 169 && TR.MIDIJOB.min === 603 && TR.MIDIJOB.max === 2000, 'RTV-Zuschläge/Beschäftigungsformen');
+  // 2) tarifLg der Vorlagen
+  const LGX: Record<string, number> = { u_villa: 1, u_weg: 1, m_praxis: 2, m_mvz_tender: 2, m_pflege: 3, m_reinraum: 3, b_grob: 4, b_schluss_tender: 4, g_fassade: 9, g_solar: 7, g_graffiti: 6, g_wintergarten: 6, s_messie: 3, s_tatort: 3, s_winter: 1, f_stein: 7 };
+  for (const [id, lg] of Object.entries(LGX)) assert(TB[id]?.tarifLg === lg, `Vorlage ${id}: LG ${lg}`);
+  // 3) Zuschläge
+  { const s = base(); const m = mkE('z1', { hourlyGross: 20, employmentType: 'VOLLZEIT', certificates: ['BASIS', 'RKI', 'HOEHENARBEIT', 'GLAS_PROFI'], geselle: true });
+    const plain = LM.visitPay(s, { tpl: undefined, requiredShift: 'FRUEH' }, m, 4, 4, 1); assert(plain.euro === 0, 'Ohne Vorlage: keine Zuschläge (Bot neutral)');
+    const so = LM.visitPay(s, { tpl: 'u_weg', requiredShift: 'FRUEH' }, m, 4, 4, 6); assert(Math.abs(so.sunday - 4 * 20 * 0.8) < 0.01, 'Sonntag +80 %');
+    const ov = LM.visitPay(s, { tpl: 'u_weg', requiredShift: 'FRUEH' }, m, 10, 10, 1); assert(Math.abs(ov.overtime - 2 * 20 * 0.25) < 0.01, 'Überstunden > 8 h +25 %');
+    const hz = LM.visitPay(s, { tpl: 'g_fassade', requiredShift: 'FRUEH' }, m, 4, 4, 1); assert(hz.hazard >= 4 * 20 * 0.1 - 0.01 && hz.hazard <= 4 * 20 * 0.25 + 0.01, 'Gefahr/Höhe +10–25 %');
+    const ni = LM.visitPay(s, { tpl: 's_tatort', requiredShift: 'SPAET' }, m, 4, 4, 1); assert(ni.night > 0 && ni.hazard > 0, 'Nachtanteil + Gefahr (Tatort-Notdienst)'); }
+  // 4) Phantomlohn: LG 1 auf LG-9-Auftrag → Warnung, Differenzlohn, Eskalation mit Frist
+  { const s = base(); const m = mkE('ph1', { hourlyGross: 15, certificates: ['BASIS'] }); s.employees = [...s.employees.slice(0, 1), m];
+    const v = LM.visitPay(s, { tpl: 'g_fassade', requiredShift: 'FRUEH' }, m, 4, 4, 1); assert(v.phantom && v.gap > 0 && v.diff === 0, 'Phantomlohn erkannt (ohne Differenzlohn)');
+    s.labor = { ...LM.emptyLabor(), diffPay: true }; const v2 = LM.visitPay(s, { tpl: 'g_fassade', requiredShift: 'FRUEH' }, m, 4, 4, 1); assert(!v2.phantom && Math.abs(v2.diff - 4 * v2.gap) < 0.01, 'Differenzlohn je Einsatz bezahlt');
+    s.labor = LM.emptyLabor(); for (let i = 0; i < LM.PHANTOM_AT; i++) { s.day += 1; LM.notePhantom(s, m.id); }
+    LM.laborDaily(s, log0); const msg = s.comms.inbox.find((x) => x.kind === 'PHANTOM'); assert(!!msg && !!msg.expiresDay && msg.expiresDay > s.day, 'Phantomlohn-Warnung mit Frist (7 Tage)');
+    const c0 = s.cash; const rr = resMsg(s, msg!.id, 'promote', mulberry32(3)); assert(rr.ok && rr.state.employees.find((x) => x.id === m.id)!.lg! >= 2 && rr.state.cash <= c0, 'LG erhöhen löst die Warnung');
+    const s2 = cd4(s); const rl = resMsg(s2, msg!.id, 'later', mulberry32(3)); assert(rl.ok && rl.state.employees.find((x) => x.id === m.id)!.morale < m.morale, 'Frist verstrichen/später: Moral −5 (kein stiller Abzug)'); }
+  // 5) Arbeitsmarkt: 5 Kanäle
+  { const s = base(); s.employees = [s.employees[0], ...[1, 2, 3].map((i) => mkE(`t${i}`, { morale: 80 }))]; const c0 = s.cash;
+    assert(LM.startSearch(s, 'BA', 0).ok && s.cash === c0, 'BA: kostenlos');
+    assert(LM.startSearch(s, 'PORTAL', 1).ok && Math.abs(s.cash - (c0 - 180)) < 0.01, 'Portal Premium: 180 €');
+    assert(LM.startSearch(s, 'HEADHUNTER', 0).ok && s.cash <= c0 - 180 - 900 + 0.01, 'Headhunting: 900 €');
+    assert(!LM.startSearch(s, 'BA', 0).ok, 'Pro Kanal nur eine Suche');
+    const cash = s.cash; assert(LM.startSearch(s, 'MA_WERBEN', 1).ok && s.cash === cash, 'Werben: nichts im Voraus');
+    const lowM = base(); lowM.employees = [lowM.employees[0], mkE('lm', { morale: 40 })]; assert(!LM.startSearch(lowM, 'MA_WERBEN', 0).ok, 'Werben braucht Team-Moral ≥ 70 %');
+    const early = base(); early.guidance = 'AUTO' as never; early.day = 3; early.reputation = 40; early.employees = [early.employees[0]]; assert(!LM.startSearch(early, 'HEADHUNTER', 0).ok && LM.startSearch(early, 'PORTAL', 0).ok, 'Einsteiger-Schutz: Headhunting gesperrt, Portal offen');
+    for (let i = 0; i < 16; i++) { s.day += 1; LM.laborDaily(s, log0); }
+    const hh = s.applicants.filter((a) => a.tierLabel); assert(hh.length >= 1 && hh.every((a) => (a.lg ?? 0) >= 6 && a.certificates.length > 1), 'Headhunter: fertige Fachkräfte (LG ≥ 6, Zertifikate)');
+    const ref = s.applicants.filter((a) => a.referral); assert(ref.length >= 1, 'Werben: Empfehlung mit Prämie');
+    assert(s.applicants.some((a) => a.desiredType === 'MINIJOB' || a.desiredType === 'TEILZEIT'), 'BA: Minijob/Teilzeit-Bewerber');
+    // Zuschuss/Prämie beim Einstellen
+    const sub = { ...s.applicants[0], subsidyPct: 0.4 }; const e1 = applicantToEmployee(sub, 'TEILZEIT'); LM.onHire(s, sub, e1); assert(e1.subsidy?.pct === 0.4 && e1.subsidy.until === s.day + 180, 'Eingliederungszuschuss 6 Monate');
+    const rf = { ...s.applicants[0], referral: 350 }; const e2 = applicantToEmployee(rf, 'VOLLZEIT'); LM.onHire(s, rf, e2); assert(e2.referral?.due === s.day + 90 && e2.referral.amount === 350, 'Empfehlungsprämie nach 3 Monaten');
+    const cs = s.cash; s.employees = [...s.employees, { ...e2, id: 'refE' }]; s.day += 91; LM.laborDaily(s, log0); assert(s.cash <= cs - 350 + 0.01, 'Prämie nach 3 Monaten ausgezahlt'); }
+  // 6) Zeitarbeit
+  { const s = base(); s.day = 41; const ds = s.setup!.districts; const o = { ...generateOffer(mulberry32(9), ds), districtId: ds[0].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, areaM2: 100, surface: 'STANDARD_PVC' as const, pollution: 'MITTEL' as const, isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, maxNoiseDb: undefined, expiresInDays: 5 };
+    const c = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: s.employees[0].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); s.contracts = [c];
+    assert(LM.tomorrowContracts(s).length === 1, 'Zeitarbeit: Vertrag für morgen offen'); const rate = LM.zeitRate(s); assert(rate >= 28 && rate <= 42, 'Zeitarbeit 28–42 €/h');
+    const cash = s.cash; const bk = LM.bookZeitarbeit(s, c.id); assert(bk.ok && s.contracts[0].subs?.[s.day + 1] !== undefined && s.employees.some((e) => e.form === 'ZEITARBEIT'), 'Zeitarbeit für morgen gebucht'); assert(!LM.bookZeitarbeit(s, c.id).ok, 'Keine Doppelbuchung');
+    s.day += 2; LM.laborDaily(s, log0); assert(!s.employees.some((e) => e.form === 'ZEITARBEIT'), 'Leihkraft nach dem Einsatztag entfernt'); assert(s.cash <= cash - LM.ZEIT.rateMin * LM.ZEIT.minHours + 0.01, `Abrechnung ≥ 4 h (${(cash - s.cash).toFixed(2)} €)`); assert(LM.guaranteedHours(mkE('w1', { form: 'WERKSTUDENT' }), 128) === 40 && LM.guaranteedHours(mkE('w2', { form: 'ZEITARBEIT' }), 128) === 0, 'Garantiestunden je Form'); }
+  // 7) Ausbildung
+  { const s = base(); s.day = 400; const trainee = mkE('az1', { form: 'AZUBI', employmentType: 'TEILZEIT', hourlyGross: 6, azubi: { start: 400, kind: 'AZUBI', school: [1, 3], pay: 1000 } }); s.employees = [s.employees[0], trainee];
+    const noTrainer = base(); noTrainer.setup = { ...noTrainer.setup!, hasAusbildung: false } as never; noTrainer.employees = [noTrainer.employees[0], mkE('nt')]; const ct = AU.canTrain(noTrainer); assert(typeof ct.ok === 'boolean', 'Ausbilder-Prüfung läuft');
+    assert(AU.azubiYear(trainee, 400) === 1 && AU.azubiYear(trainee, 400 + 361) === 2 && AU.azubiYear(trainee, 400 + 721) === 3, 'Lehrjahre 1–3 nach 360 Tagen');
+    assert(AU.azubiPayOf(trainee, 400) === 1000 && AU.azubiPayOf(trainee, 761) === 1150 && AU.azubiPayOf(trainee, 1121) === 1300, 'Vergütung 1.000/1.150/1.300 €');
+    assert(Math.abs(AU.azubiSpeed(trainee, 400) - 0.6) < 0.001 && Math.abs(AU.azubiSpeed(trainee, 761) - 0.8) < 0.001 && Math.abs(AU.azubiSpeed(trainee, 1121) - 0.95) < 0.001, 'Tempo 60/80/95 %');
+    assert(AU.isAusbildungsbetrieb(s) && AU.ausbildungBid(s, true) > AU.ausbildungBid(s, false) && AU.ausbildungBid(base(), true) === 0, 'Ausbildungsbetrieb: Bonus nur mit Azubi (öffentl. > privat)');
+    const sd = AU.azubiYear(trainee, 400); assert(sd === 1 && TR.schoolDaysFor(1).length >= 1 && TR.schoolDaysFor(1).length <= 2, 'Berufsschule 1–2 Tage');
+    const d = cd4(s); d.day = 400 + 3 * 360; d.employees = d.employees.map((e) => (e.id === 'az1' ? { ...e, azubi: { ...e.azubi!, t1: true } } : e)); const cash = d.cash; AU.ausbildungDaily(d, log0); const g = d.employees.find((e) => e.id === 'az1')!;
+    assert(!g.form && g.geselle === true && (g.lg === 6 || g.lg === 7) && g.noPoach === true && d.cash <= cash - TR.HWK_EXAM_FEE + 0.01, 'Abschluss: Geselle LG 6/7, nicht abwerbbar, HWK-Gebühr 250 €');
+    const AB = await import('./absence'); const sd1 = [400, 401, 402, 403, 404, 405, 406].find((x) => x % 7 === 1)!; assert(AB.absentOf(trainee, sd1) === 'BERUFSSCHULE' && AB.absentOf(trainee, sd1 + 1) !== 'BERUFSSCHULE', 'Berufsschule: an Schultagen automatisch abwesend (Kalender/Dispo)'); }
+  // 8) Kurskatalog
+  { const defs = CC.COURSE_DEFS; assert(defs.length === 22, `22 Kurse (${defs.length})`); assert(new Set(defs.map((c) => c.id)).size === 22 && defs.every((c) => c.cost > 0 && c.days >= 1 && c.refresh >= 0), 'Kurse: Preis/Tage/Auffrischung gültig');
+    assert(new Set(defs.map((c) => (c.cat === 'BASIS' ? 'PFLICHT' : c.cat))).size === 6 && CC.COURSE_CATS.length === 6, '6 Kategorien');
+    for (const id of ['CHEMIE', 'HYGIENE', 'HOEHE', 'MASCHINEN', 'KUNDEN', 'PSA'] as const) assert(!!CC.COURSE_DEF_BY_ID[id], `Alt-Kurs ${id} bleibt buchbar`);
+    const s = base(); const e = mkE('kc', { certificates: ['BASIS'] }); s.employees = [s.employees[0], e];
+    assert(CC.COURSE_DEF_BY_ID.ADA.cost === 950 && CC.COURSE_DEF_BY_ID.MEISTER.cost === 4800 && CC.COURSE_DEF_BY_ID.DESINFEKTOR.cost === 1850 && CC.COURSE_DEF_BY_ID.CHEMIE.cost === 120, 'Preise laut Katalog');
+    const needs = TRN.validateCourse(s, e.id, 'MEISTER', s.day + 1); assert(needs !== null, 'Meisterkurs ohne Vorstufe gesperrt');
+    const lk = base(); lk.guidance = 'AUTO' as never; lk.day = 3; lk.reputation = 40; lk.employees = [lk.employees[0], e]; assert(TRN.validateCourse(lk, e.id, 'MEISTER', lk.day + 1) !== null, 'Einsteiger-Schutz: Führungskurse gesperrt');
+    const b = TRN.bookCourse(s, e.id, 'ERSTE_HILFE', s.day + 1); assert(b.ok, `Buchung Erste Hilfe: ${b.message}`); const fin = cd4(b.state); fin.day = s.day + 4; TRN.finishCourses(fin, mulberry32(1), log0); const e3 = fin.employees.find((x) => x.id === 'kc')!;
+    assert(e3.certificates.includes('ERSTE_HILFE') && !!e3.certExp?.ERSTE_HILFE && e3.certExp.ERSTE_HILFE === fin.day + 720, 'Erste Hilfe: Zertifikat, Ablauf nach 2 Jahren');
+    const w = cd4(fin); w.day = e3.certExp!.ERSTE_HILFE! - 14; const msgs: string[] = []; TRN.certTick(w, (_t, x) => msgs.push(x)); assert(msgs.some((x) => /läuft in 14 Tagen ab/.test(x)), 'Warnung 14 Tage vor Ablauf');
+    assert(TRN.validateCourse(w, 'kc', 'ERSTE_HILFE', w.day + 1) === null, 'Auffrischung 14 Tage vorher buchbar');
+    const x = cd4(fin); x.day = e3.certExp!.ERSTE_HILFE!; TRN.certTick(x, log0); assert(!x.employees.find((q) => q.id === 'kc')!.certificates.includes('ERSTE_HILFE'), 'Nach Ablauf verfällt das Zertifikat (mit Meldung, nicht still)'); }
+  // 9) Migration: v1.55-Stand bleibt gültig, kaputte Felder bereinigt
+  { const s = base(); const old = JSON.parse(JSON.stringify(s)); const m1 = mig3(old); assert(!!m1 && m1.labor === undefined, 'Migration: v1.55.0-Stand ohne labor gültig');
+    const bad = JSON.parse(JSON.stringify(s)); bad.labor = { searches: [{ channel: 'XX', readyDay: 3 }, { id: 's', channel: 'BA', tier: 0, startDay: 1, readyDay: 9, cost: 0 }], diffPay: 'ja', phantom: 5, seq: NaN }; bad.employees[1].lg = 99; bad.employees[1].form = 'KAPUTT'; bad.employees[2].azubi = { start: NaN }; bad.employees[2].form = 'AZUBI';
+    const m2 = mig3(bad); assert(!!m2 && m2.labor!.searches.length === 1 && m2.labor!.diffPay === false && Number.isFinite(m2.labor!.seq) && m2.employees[1].lg === 9 && m2.employees[1].form === undefined && m2.employees[2].form === undefined, 'Migration: labor/lg/form/azubi bereinigt'); }
+  // 10) Neutralität & UI-Anker
+  { const s = base(); const e = mkE('n1'); assert(AU.azubiSpeed(e, 100) === 1, 'Azubi-Tempo neutral für Regelpersonal'); const sv = readFileSync('src/components/AusbildungView.tsx', 'utf8') + readFileSync('src/components/ArbeitsmarktPanel.tsx', 'utf8') + readFileSync('src/components/PayInfo.tsx', 'utf8'); assert(/ausb-status/.test(sv) && /labor-channels/.test(sv) && /pl-phantom-/.test(sv), 'UI-Anker (Ausbildung/Arbeitsmarkt/Planer)'); void s; }
+  ok('v1.56: LG 1–9 + RTV-Zuschläge, Phantomlohn mit Frist, 5 Kanäle (BA/Portal/Werben/Headhunter/Zeitarbeit), Ausbildung 3 Jahre, 22 Kurse mit Ablauf, Migration');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

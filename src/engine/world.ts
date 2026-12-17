@@ -4,6 +4,7 @@
  * Spieler (Konkurrent · Neutral · Partner), die B2B-Angebote, Abwerbung und Reaktionen steuert.
  * Reine Funktionen auf einer Kopie; Katalog-Konkurrenz bleibt über `liveCompetitors` erreichbar.
  */
+import { lgOf, lgRate } from '../data/tarifRtv';
 import { modeMods, bossAllows } from './hardcore';
 import { changeRole } from './career';
 import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance, MERGER, canBuy, canBeTarget, applyMerger } from './growth';
@@ -188,12 +189,12 @@ function poacher(s: GameData, r: Rng): CompetitorFirm | undefined {
   for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) return pool[i]; }
   return pool[0];
 }
-export const poachRisk = (e: Employee) => e.exhaustion >= 75 || e.morale < 45 || e.loyalty < 35;
+export const poachRisk = (e: Employee, day = 0) => !e.noPoach && (e.exhaustion >= 75 || e.morale < 45 || e.loyalty < 35 || (e.paidCourseDay !== undefined && day - e.paidCourseDay >= 30 && day - e.paidCourseDay <= 75 && e.hourlyGross < lgRate(lgOf(e)))); // v1.56: teurer Kurs + Lohn unter Tarif
 
 /** Wöchentlich: Konkurrenten werben überlastete oder unzufriedene Mitarbeiter ab (höchstens einen pro Woche). */
 export function weeklyPoach(s: GameData, r: Rng) {
   if (!channelOpen(s, 'B2B') || s.day < 14) return;
-  const cands = s.employees.filter((e) => e.employmentType !== 'INHABER' && poachRisk(e) && !s.comms.inbox.some((m) => m.kind === 'EMP_POACH' && m.empId === e.id));
+  const cands = s.employees.filter((e) => e.employmentType !== 'INHABER' && poachRisk(e, s.day) && !s.comms.inbox.some((m) => m.kind === 'EMP_POACH' && m.empId === e.id));
   if (!cands.length || !chance(r, Math.min(0.9, 0.35 * modeMods(s).poach))) return;
   const e = pick(r, cands); const f = poacher(s, r); if (!f) return;
   const why = e.exhaustion >= 75 ? 'Dauerbelastung' : e.morale < 45 ? 'schlechte Stimmung' : 'wenig Bindung';

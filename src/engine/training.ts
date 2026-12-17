@@ -12,33 +12,36 @@ import { cloneData } from './clone';
 import { postMessage } from './commsCore';
 import { MINIJOB_LIMIT, plannedMonthlyPay } from './tenderEngine';
 import { clamp, pureId, uid, type Rng } from './rng';
+import { serviceStageOf } from './serviceReq';
 import { gainXp, revealApt, COURSE_SKILL, COURSE_XP } from './skills';
+import { COURSE_DEF_BY_ID, type CourseDef, type CourseId } from '../data/catalogCourses';
 
-export type CourseId = 'CHEMIE' | 'HYGIENE' | 'HOEHE' | 'MASCHINEN' | 'KUNDEN' | 'PSA';
-export interface Course {
-  id: CourseId; icon: string; label: string; cert: CertificateType; days: number; cost: number; teaser: string;
-  effects: string[]; boosts: Partial<EmployeeStats>;
-}
-export const COURSES: Record<CourseId, Course> = {
-  CHEMIE: { id: 'CHEMIE', icon: '🧪', label: 'Chemie & pH-Wert', cert: 'CHEMIE', days: 2, cost: 240, teaser: 'Richtige Mittel für jede Oberfläche.', effects: ['Schadensrisiko durch falschen pH −40 %', 'Chemie-Kompetenz +6', 'Stärkt Gebote bei Öko-/Starkverschmutzung'], boosts: { chemieKompetenz: 6 } },
-  HYGIENE: { id: 'HYGIENE', icon: '🧼', label: 'Hygiene & Desinfektion (RKI)', cert: 'RKI', days: 3, cost: 380, teaser: 'Praxen, Pflege, Gesundheitsamt.', effects: ['Öffnet RKI-Aufträge (Praxis)', 'Kreuzkontamination −40 %', 'Sorgfalt +3'], boosts: { sorgfalt: 3 } },
-  HOEHE: { id: 'HOEHE', icon: '🪟', label: 'Höhenarbeit & Glas', cert: 'HOEHENARBEIT', days: 3, cost: 420, teaser: 'Fassade, Solar, große Fensterfronten.', effects: ['Öffnet Fassaden-/Solar-Aufträge', 'Glasreinigung: Qualität +4', 'Stärkt Gebote bei Höhenarbeit'], boosts: {} },
-  MASCHINEN: { id: 'MASCHINEN', icon: '🔌', label: 'Maschinen & Lärm', cert: 'MASCHINEN', days: 2, cost: 260, teaser: 'Scheuersauger sicher und leise bedienen.', effects: ['Maschinen-Tempo +5 %', 'Geräte-Verschleiß −30 %', 'Weniger Schaden durch Scheuermaschinen'], boosts: { technikAffinitaet: 6 } },
-  KUNDEN: { id: 'KUNDEN', icon: '🗣', label: 'Kundenservice', cert: 'KUNDEN', days: 1, cost: 160, teaser: 'Gespräch auf Augenhöhe.', effects: ['Kundenzufriedenheit +5 Punkte (Dauerbonus)', 'Beschwerde-Chance −40 %', 'Stärkt Gebote bei Hausverwaltung/Konzern/Ausschreibung'], boosts: { kundenumgang: 6 } },
-  PSA: { id: 'PSA', icon: '🦺', label: 'Notdienst & Schutzausrüstung', cert: 'PSA_BIO', days: 2, cost: 300, teaser: 'Biogefahren sicher beseitigen.', effects: ['Notdienst ohne −10 Qualitätsabzug', 'Öffnet bessere Notdienst-Einsätze'], boosts: {} },
-};
+export type { CourseId } from '../data/catalogCourses';
+export type Course = CourseDef;
+export const COURSES: Record<CourseId, Course> = COURSE_DEF_BY_ID;
 export const COURSE_LIST = Object.values(COURSES);
 export const COURSE_BY_CERT = Object.fromEntries(COURSE_LIST.map((c) => [c.cert, c])) as Partial<Record<CertificateType, Course>>;
 export const CERT_LABEL: Record<CertificateType, { icon: string; label: string }> = {
   BASIS: { icon: '📘', label: 'Basis' }, GRUNDREINIGUNG: { icon: '🧽', label: 'Grundreinigung' },
   RKI: { icon: '🧼', label: 'Hygiene (RKI)' }, HOEHENARBEIT: { icon: '🪟', label: 'Höhenarbeit' }, PSA_BIO: { icon: '🦺', label: 'Notdienst/PSA' },
   CHEMIE: { icon: '🧪', label: 'Chemie & pH' }, MASCHINEN: { icon: '🔌', label: 'Maschinen' }, KUNDEN: { icon: '🗣', label: 'Kundenservice' },
+  ERSTE_HILFE: { icon: '🩹', label: 'Erste Hilfe' }, HACCP: { icon: '🍽', label: 'HACCP/IfSG' }, LEITER: { icon: '🪜', label: 'Leiterprüfung' }, FARBEN4: { icon: '🎨', label: '4-Farben' }, ERGONOMIE: { icon: '🧘', label: 'Ergonomie' },
+  DESINFEKTOR: { icon: '🧫', label: 'Desinfektor' }, REINRAUM: { icon: '🔬', label: 'Reinraum' }, BODEN: { icon: '🧱', label: 'Boden & Teppich' }, GLAS_PROFI: { icon: '🪟', label: 'Glas Profi' }, IPAF: { icon: '🏗', label: 'IPAF' },
+  GRAFFITI: { icon: '🎨', label: 'Graffiti' }, FUEHRERSCHEIN_BE: { icon: '🚐', label: 'Führerschein BE' }, VORARBEITER: { icon: '🧑‍🏭', label: 'Vorarbeiter' }, OBJEKTLEITER: { icon: '🏢', label: 'Objektleiter' }, ADA: { icon: '🧑‍🏫', label: 'AdA-Schein' }, MEISTER: { icon: '🎖', label: 'Meister' },
 };
 export const TRAIN_HOURS_PER_DAY = 6;
 export const TRAIN_HORIZON = 14; // so weit im Voraus buchbar (Tage)
 
 export interface TrainingSession { id: string; empId: string; courseId: CourseId; startDay: number; endDay: number; cost: number }
 
+/** v1.56: Auffrischung 14 Tage vor Ablauf; Restlaufzeit (Infinity = unbefristet). */
+export const REFRESH_WARN = 14;
+export const certDaysLeft = (e: Pick<Employee, 'certExp'>, c: CertificateType, day: number): number => { const x = e.certExp?.[c]; return x === undefined ? Infinity : x - day; };
+/** Einsteiger-/Schrittweise-Schutz: Kurse höherer Stufen erst mit wachsender Firma („Alles sofort“ öffnet alles). */
+export function courseLocked(s: Pick<GameData, 'guidance' | 'day' | 'reputation' | 'employees' | 'crews'>, c: Course): string | null {
+  if (s.guidance === 'VOLL' || c.stage <= serviceStageOf(s)) return null;
+  return `Dieser Kurs wird mit wachsender Firma frei (Stufe ${c.stage}) – oder wähle „Alles sofort“.`;
+}
 export const hasCert = (e: Pick<Employee, 'certificates'> | undefined, c: CertificateType) => !!e && e.certificates.includes(c);
 export const trainingOf = (s: Pick<GameData, 'training'>, empId: string, day: number): TrainingSession | undefined =>
   (s.training ?? []).find((t) => t.empId === empId && day >= t.startDay && day <= t.endDay);
@@ -82,7 +85,9 @@ const overlaps = (s: Pick<GameData, 'training'>, empId: string, start: number, d
 export function validateCourse(s: GameData, empId: string, courseId: CourseId, startDay: number): string | null {
   const e = s.employees.find((x) => x.id === empId); const c = COURSES[courseId];
   if (!e || !c) return 'Mitarbeiter oder Kurs unbekannt.';
-  if (hasCert(e, c.cert)) return `${e.name} hat dieses Zertifikat bereits.`;
+  { const lock = courseLocked(s, c); if (lock) return lock; }
+  if (c.needs && !hasCert(e, c.needs)) return `${e.name} braucht zuerst das Zertifikat „${CERT_LABEL[c.needs].label}“.`;
+  if (hasCert(e, c.cert) && !(c.refresh > 0 && certDaysLeft(e, c.cert, s.day) <= REFRESH_WARN)) return `${e.name} hat dieses Zertifikat bereits.`;
   if ((s.training ?? []).some((t) => t.empId === empId && t.courseId === courseId)) return 'Dieser Kurs ist für die Person schon gebucht.';
   if (startDay < s.day + 1) return 'Kurse starten frühestens morgen.';
   if (startDay > s.day + TRAIN_HORIZON) return `Nur bis ${TRAIN_HORIZON} Tage im Voraus buchbar.`;
@@ -125,6 +130,8 @@ export function finishCourses(s: GameData, r: Rng, log: (t: 'INFO' | 'SUCCESS', 
     const e = s.employees.find((x) => x.id === t.empId); const c = COURSES[t.courseId];
     if (!e) continue;
     if (!e.certificates.includes(c.cert)) e.certificates.push(c.cert);
+    if (c.refresh > 0) e.certExp = { ...(e.certExp ?? {}), [c.cert]: s.day + c.refresh }; // v1.56: Auffrischung
+    if (c.cost >= 380) e.paidCourseDay = s.day; // v1.56: teurer Kurs → Abwerbe-Risiko bei Niedriglohn
     for (const [k, v] of Object.entries(c.boosts) as [keyof EmployeeStats, number][]) e.stats[k] = clamp(e.stats[k] + v, 0, 100);
     e.morale = clamp(e.morale + 6, 0, 100); e.loyalty = clamp(e.loyalty + 3, 0, 100);
     const sid = COURSE_SKILL[t.courseId]; if (sid) { revealApt(e, sid); gainXp(s, e, sid, COURSE_XP, log as never); } // v1.20: Kurs = Erfahrung + Anlage erkannt
@@ -149,3 +156,19 @@ export function courseAdvice(s: Pick<GameData, 'contracts' | 'offers'>, e: Emplo
   if (s.offers.some((o) => o.isUrgentNotdienst)) add('PSA', 'Notdienst-Anfragen sind offen.');
   return out;
 }
+
+/** v1.56: Zertifikats-Ablauf. 14 Tage vorher Hinweis mit Auffrischungs-Möglichkeit, bei Ablauf verfällt das Zertifikat (kein stilles Sperren). */
+export function certTick(s: GameData, log: (t: 'INFO' | 'WARNING', x: string) => void): void {
+  for (const e of s.employees) {
+    if (!e.certExp) continue;
+    for (const [cert, exp] of Object.entries(e.certExp) as [CertificateType, number][]) {
+      const left = exp - s.day; const lab = CERT_LABEL[cert]?.label ?? cert;
+      if (left <= 0) { e.certificates = e.certificates.filter((x) => x !== cert); delete e.certExp[cert]; log('WARNING', `⚠ ${e.name}: Zertifikat „${lab}“ ist abgelaufen – Auffrischungskurs buchen.`); }
+      else if (left === REFRESH_WARN || left === 3) log('INFO', `🔔 ${e.name}: Zertifikat „${lab}“ läuft in ${left} Tagen ab – jetzt auffrischen (Weiterbildung).`);
+    }
+    if (Object.keys(e.certExp).length === 0) delete e.certExp;
+  }
+}
+/** Zertifikate, die bald ablaufen (für Karte/Badge). */
+export const expiringCerts = (e: Pick<Employee, 'certExp'>, day: number, horizon = REFRESH_WARN): { cert: CertificateType; left: number }[] =>
+  Object.entries(e.certExp ?? {}).map(([cert, exp]) => ({ cert: cert as CertificateType, left: (exp as number) - day })).filter((x) => x.left <= horizon).sort((a, b) => a.left - b.left);

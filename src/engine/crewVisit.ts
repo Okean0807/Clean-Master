@@ -24,7 +24,7 @@ export interface CrewPlan {
 }
 
 export function unavailableWhy(s: Pick<GameData, 'day'>, e: Employee, busy: ReadonlySet<string>): string | null {
-  const ab = absentOf(e, s.day); if (ab) return ab === 'URLAUB' ? 'im Urlaub' : 'freigestellt';
+  const ab = absentOf(e, s.day); if (ab) return ab === 'URLAUB' ? 'im Urlaub' : ab === 'BERUFSSCHULE' ? 'in der Berufsschule' : 'freigestellt';
   if (trainingOf(s as GameData, e.id, s.day)) return 'im Kurs';
   if (busy.has(e.id)) return 'bereits eingeteilt';
   if (e.exhaustion >= 95) return 'erschöpft';

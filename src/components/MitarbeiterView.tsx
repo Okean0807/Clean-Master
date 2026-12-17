@@ -1,4 +1,5 @@
 import LadderCard from './LadderCard';
+import { EmpBadges } from './EmpBadges';
 import NumInput from './NumInput';
 import { empSprite } from './Sprite';
 /** v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung. */
@@ -157,7 +158,8 @@ export default function MitarbeiterView() {
               <div className="flex items-start gap-3">
                 <Avatar role={empSprite(e)} gender={e.gender} name={e.name} size={52} age={e.age} exhaustion={e.exhaustion} morale={e.morale} revealed={e.revealedTraits.filter((t) => NEGATIVE_TRAITS.has(t))} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5"><b className="truncate text-slate-100">{e.name}</b>{e.role && <Badge tone="amber">{ROLE_INFO[e.role].icon}</Badge>}<Badge tone="slate">{e.employmentType === 'VORARBEITER' ? 'Vorarbeiter' : e.employmentType === 'MINIJOB' ? 'Minijob' : e.employmentType === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}</Badge>{workingNow(s, e.id) && <Badge tone="sky">im Einsatz</Badge>}{f && <Badge tone={FIT_TONE[f.level]} title="Eignung für die gewählte Aufgabe">{f.level === 'BLOCKIERT' ? '⛔ nicht möglich' : `Eignung ${f.score} %`}</Badge>}{mine && <Badge tone="green">📌 eingeteilt</Badge>}{absenceOf(s, e) && <Badge tone="amber">abwesend</Badge>}{e.leavesDay !== undefined && <Badge tone="red">endet Tag {e.leavesDay + 1}</Badge>}{e.leaveWish && <Badge tone="amber">🏖 Urlaubswunsch</Badge>}{e.discipline?.some((d) => d.kind === 'ABMAHNUNG' && d.valid) && <Badge tone="red">Abmahnung</Badge>}</div>
+                  <div className="flex flex-wrap items-center gap-1.5"><b className="truncate text-slate-100">{e.name}</b>{e.role && <Badge tone="amber">{ROLE_INFO[e.role].icon}</Badge>}{workingNow(s, e.id) && <Badge tone="sky">im Einsatz</Badge>}{f && <Badge tone={FIT_TONE[f.level]} title="Eignung für die gewählte Aufgabe">{f.level === 'BLOCKIERT' ? '⛔ nicht möglich' : `Eignung ${f.score} %`}</Badge>}{mine && <Badge tone="green">📌 eingeteilt</Badge>}{absenceOf(s, e) && <Badge tone="amber">abwesend</Badge>}{e.leavesDay !== undefined && <Badge tone="red">endet Tag {e.leavesDay + 1}</Badge>}{e.leaveWish && <Badge tone="amber">🏖 Urlaubswunsch</Badge>}{e.discipline?.some((d) => d.kind === 'ABMAHNUNG' && d.valid) && <Badge tone="red">Abmahnung</Badge>}</div>
+                  <div className="mt-1"><EmpBadges e={e} day={s.day} /></div>
                   <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-400">
                     <Bar value={100 - e.exhaustion} tone={e.exhaustion >= 70 ? 'rose' : e.exhaustion >= 45 ? 'amber' : 'emerald'} label="Frische" tip="Gegenstück zur Erschöpfung: Je niedriger, desto langsamer und fehleranfälliger arbeitet die Person. Ruhetage und Gespräche erholen." right={`${Math.round(100 - e.exhaustion)} %`} />
                     <Bar value={e.morale} tone={e.morale < 40 ? 'rose' : 'sky'} label="Moral" tip="Stimmung der Person. Niedrige Moral senkt Qualität und Treue und führt zu Kündigungen. Lob, Prämien und faire Einteilung heben sie." right={`${Math.round(e.morale)} %`} />

@@ -32,6 +32,7 @@ import FuhrparkView from './components/FuhrparkView';
 import InventarView from './components/InventarView';
 import KundenView from './components/KundenView';
 import WeiterbildungView from './components/WeiterbildungView';
+import AusbildungView from './components/AusbildungView';
 import { TeamsView } from './components/TeamsView';
 import MitarbeiterView from './components/MitarbeiterView';
 import { stageOf, tabVisible } from './engine/guide';
@@ -73,7 +74,8 @@ const TABS: { id: PageId; icon: string; label: string }[] = [
   { id: 'st_fleet', icon: '🚐', label: 'Fuhrpark' },
   { id: 'pack', icon: '🎒', label: 'Beladung' },
   { id: 'crew', icon: '👥', label: 'Team' },
-  { id: 'staff', icon: '👷', label: 'Bewerbungen' },
+  { id: 'staff', icon: '👷', label: 'Bewerbungen & Markt' },
+  { id: 'ausb', icon: '🎓', label: 'Ausbildung' },
   { id: 'teams', icon: '🧑‍🤝‍🧑', label: 'Teams' },
   { id: 'train', icon: '🎓', label: 'Weiterbildung' },
   { id: 'plan', icon: '🗺', label: 'Stadtplan' },
@@ -161,6 +163,7 @@ export default function App() {
         {tab === 'crew' && <><MitarbeiterView /><div className="mt-3"><BackofficeCard /></div></>}
         {tab === 'staff' && <LagerPersonalView />}
         {tab === 'teams' && <TeamsView />}
+        {tab === 'ausb' && <AusbildungView />}
         {tab === 'train' && <WeiterbildungView />}
         {tab === 'plan' && <GermanyPanel><PlanView /></GermanyPanel>}
         {tab === 'menu' && <MenuView />}

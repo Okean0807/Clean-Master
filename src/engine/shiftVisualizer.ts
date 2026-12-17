@@ -3,6 +3,7 @@
  * Die Prognose (Qualität ohne Zwischenfall) nutzt dieselbe Formel wie `runVisit`; zusätzlich je Raum das Risiko
  * für Oberflächenschaden/Kreuzkontamination. Ohne Zufallseinfluss und ohne Zwischenfall ist Prognose = Ergebnis.
  */
+import { visitPay } from './laborMarket';
 import { plannedId } from './rotationCore';
 import { activeSwap } from './crew';
 import { oneOffReady } from './planDue';
@@ -106,7 +107,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false
     const fatBase = (1 - (1 - gearProfile(sv).fatigueMult) * (1 - inp.gearShare)) * kitF * microFatigue(c) * seasonFx(s, o.serviceType).fatigue;
     for (const m of team ? team.members : [emp]) { // v1.34: jede Person (Erschöpfung, Stunden, Lohn – damit Minijob-Prüfung/Folgeeinsätze stimmen)
       m.exhaustion = Math.min(100, Math.max(0, m.exhaustion + worked * 4 * fatBase * (m.id === emp.id ? inp.fx.fatigue : skillFx(s, m, o).fatigue) - (m.traits.includes('STAHL_MAGEN') ? 1 : 0)));
-      const ph = worked + travel / 60 + ECON.setupHoursPerVisit; m.monthlyHoursWorked += ph; if (m.employmentType !== 'INHABER') m.monthlyEarningsGross += ph * m.hourlyGross; m.shiftsWorked += 1;
+      const ph = worked + travel / 60 + ECON.setupHoursPerVisit; m.monthlyHoursWorked += ph; if (m.employmentType !== 'INHABER') { m.monthlyEarningsGross += ph * m.hourlyGross; if (o.tpl) m.monthlyEarningsGross += visitPay(s, o, m, worked, ph, s.day).euro; } m.shiftsWorked += 1; // v1.56: RTV-Zuschläge wie im Ergebnis
     }
     if (machine) { const m = s.machines.find((x) => x.id === machine.id); if (m) m.condition = Math.max(0, Math.round((m.condition - 2.25 * (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * kitW) * 10) / 10); }
     wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack], tourVeh0?.id, o.serviceType);

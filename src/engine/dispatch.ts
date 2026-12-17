@@ -33,7 +33,7 @@ export const ONEOFF_HORIZON = 21; // Einzelauftrag: höchstens so viele Tage im 
 
 export type AbsKind = Absence | 'KURS';
 export function absenceOn(s: GameData, e: Employee, day: number): { kind: AbsKind; label: string } | null {
-  const a = absentOf(e, day); if (a) return { kind: a, label: a === 'URLAUB' ? 'Urlaub' : a === 'KRANK' ? 'Krank (eAU)' : a === 'ARBEITSUNFALL' ? 'Arbeitsunfall' : 'Freigestellt' };
+  const a = absentOf(e, day); if (a) return { kind: a, label: a === 'URLAUB' ? 'Urlaub' : a === 'KRANK' ? 'Krank (eAU)' : a === 'ARBEITSUNFALL' ? 'Arbeitsunfall' : a === 'BERUFSSCHULE' ? 'Berufsschule' : 'Freigestellt' };
   if (trainingOf(s, e.id, day)) return { kind: 'KURS', label: 'Weiterbildung' };
   return null;
 }
