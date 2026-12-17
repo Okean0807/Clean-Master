@@ -107,10 +107,10 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
       {!embedded && stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <button className="mt-2 ml-3 text-xs text-sky-400 underline-offset-2 hover:underline" data-testid={`offer-who-${offer.id}`} onClick={() => goStaff(`o:${offer.id}`)}>👥 {t('Wer passt dafür?')}</button>}
       {!done && <div className={`${open || embedded ? 'block' : 'hidden'} sm:block`} data-testid="quote-form">
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label={t('Wer führt aus?')}><select className="field" value={partnerId} onChange={(e) => setPartner(e.target.value)} data-testid="qf-partner">
+          {stageOf(s.day, s.guidance) >= 2 && <Field label={t('Wer führt aus?')}><select className="field" value={partnerId} onChange={(e) => setPartner(e.target.value)} data-testid="qf-partner">
             <option value="">{t('Eigene Besetzung')}</option>
             {liveCompetitors(s).filter((f) => f.canActAsSubcontractor && !f.acquiredBy).map((f) => <option key={f.id} value={f.id}>Partner: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
-          </select></Field>
+          </select></Field>}
           <Field label={t('Geplante Personen')}><select disabled={!!partnerId} className="field" value={plan.persons} onChange={(e) => setPlan({ ...plan, persons: +e.target.value as BidPlan['persons'] })} data-testid="qf-persons">
             {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} {n === 1 ? t('Person') : t('Personen')}</option>)}</select></Field>
           <Field label={t('Personal-Qualifikation')}><select disabled={!!partnerId} className="field" value={plan.skill} onChange={(e) => setPlan({ ...plan, skill: e.target.value as BidPlan['skill'] })} data-testid="qf-skill">
@@ -119,8 +119,8 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
             <option value="">{t('Von Hand')}</option>
             {s.machines.map((m) => <option key={m.id} value={m.id}>{tr(m.name)} {m.suitableServices.includes(offer.serviceType) ? '✓' : '✗'} {m.brokenDown ? '(defekt)' : `${m.condition}%`}</option>)}
           </select></Field>
-          <Field label={t('Zusatztechnik / Mietgeräte')}><select disabled={!!partnerId} className="field" value={plan.extra} onChange={(e) => setPlan({ ...plan, extra: e.target.value as BidPlan['extra'] })} data-testid="qf-extra">
-            {(Object.keys(EXTRAS) as BidPlan['extra'][]).map((k) => <option key={k} value={k}>{t(EXTRAS[k].label)}{EXTRAS[k].rent ? ` · ${EXTRAS[k].rent} €/${t('Einsatz')}` : ''}</option>)}</select></Field>
+          {stageOf(s.day, s.guidance) >= 2 && <Field label={t('Zusatztechnik / Mietgeräte')}><select disabled={!!partnerId} className="field" value={plan.extra} onChange={(e) => setPlan({ ...plan, extra: e.target.value as BidPlan['extra'] })} data-testid="qf-extra">
+            {(Object.keys(EXTRAS) as BidPlan['extra'][]).map((k) => <option key={k} value={k}>{t(EXTRAS[k].label)}{EXTRAS[k].rent ? ` · ${EXTRAS[k].rent} €/${t('Einsatz')}` : ''}</option>)}</select></Field>}
           <Field label={t('Preis-Paket')}><select className="field" value={pkg} onChange={(e) => setPkg(e.target.value as PricingPackageId)}>
             {Object.entries(PRICING_PACKAGES).map(([k, v]) => <option key={k} value={k} disabled={!!v.urgentOnly !== offer.isUrgentNotdienst}>{v.label}</option>)}
           </select></Field>

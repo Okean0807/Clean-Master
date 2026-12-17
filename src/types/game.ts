@@ -362,6 +362,8 @@ export interface FounderLifeState {
 
 export interface JobOffer {
   id: string;
+  /** v1.47: garantierter Einsteiger-Auftrag (kleine Wohnung, hohe Zuschlagschance zum Marktpreis) */
+  starter?: true;
   title: string;
   clientName: string;
   segment: CustomerSegment;

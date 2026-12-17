@@ -21,7 +21,7 @@ import type { ChemicalBrandId, Employee, JobOffer, PhGroup } from '../types/game
 import type { GameData } from '../types/state';
 import { CHEMICAL_CATALOG, CHEM_STARTER_LITERS, COMPETITORS, MACHINE_CATALOG, marketRate, recommendedPh } from '../data/catalog';
 import { generateCity } from './cityGenerator';
-import { defaultScheduleDays, generateOffer } from './jobGenerator';
+import { defaultScheduleDays, generateOffer, generateStarterOffer } from './jobGenerator';
 import { QUALS, qualOf } from './qualification';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
 import { teamXpMult as teamXpMultCheck, teamTick as crewSyncTick, teamFx, hierarchy, rankOf, syncOf, teamStats, chemistry as crewChem } from './teams';
@@ -30,6 +30,7 @@ import { CHEMICAL_BY_ID } from '../data/catalog';
 import { advanceShift, chemLitersNeeded, estimateHours } from './simulation';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, DUMPING_FLOOR, isPublicTender, makeContract, startTender } from './tenderEngine';
 import { mulberry32 } from './rng';
+import { tickOf } from './ledger';
 import { ECON } from './simulation';
 import { runEconomy, summarize, median } from './economyBot';
 if (process.env.BOT_NO_SHIELD) (globalThis as { __noShield?: boolean }).__noShield = true; void ECON;
@@ -768,8 +769,8 @@ console.log('3f) v1.6: Kalender, Einsteiger-Führung, Bereitschaft, Ampeln');
   // ---- Stufen (Progressive Disclosure) ----
   assert(stageOf(0, 'AUTO') === 1 && stageOf(1, 'AUTO') === 2 && stageOf(2, 'AUTO') === 2 && stageOf(3, 'AUTO') === 3, 'AUTO: Tag 1 = Stufe 1, Tag 2–3 = 2, ab Tag 4 = 3');
   assert(stageOf(0, 'VOLL') === 3 && stageOf(2, 'EINSTEIGER') === 1 && stageOf(5, 'EINSTEIGER') === 2 && stageOf(7, 'EINSTEIGER') === 3, 'VOLL / EINSTEIGER');
-  assert(tabVisible('jobs', 1) && !tabVisible('buy_car', 1) && tabVisible('store', 1) && tabVisible('buy_car', 2) && tabVisible('market', 2) && tabVisible('events', 1, true), 'Tab-Freischaltung');
-  assert(planSubsFor(1).length === 0 && planSubsFor(3).join() === 'map,week,month' && TAB_STAGE.pack === 1 && TAB_STAGE.staff === 1 && TAB_STAGE.train === 1, 'v1.25: Planung ab Stufe 3, Rucksack-Tab, Personal/Kurse ab Stufe 1');
+  assert(!tabVisible('jobs', 1) && tabVisible('jobs', 2) && tabVisible('offers', 1) && tabVisible('cal', 1) && !tabVisible('buy_car', 1) && tabVisible('store', 2) && tabVisible('buy_car', 2) && tabVisible('market', 2) && tabVisible('events', 1, true), 'Tab-Freischaltung');
+  assert(planSubsFor(1).length === 0 && planSubsFor(3).join() === 'map,week,month' && TAB_STAGE.pack === 2 && TAB_STAGE.staff === 2 && TAB_STAGE.train === 2, 'v1.25: Planung ab Stufe 3, Rucksack-Tab, Personal/Kurse ab Stufe 1');
   assert(useSettingsStore.getState().guidance === 'AUTO', 'Einstellung „Spielhilfe“ hat Standardwert');
 
   // ---- „Was jetzt?“ ----
@@ -853,7 +854,7 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
   assert(postMessage(g3, R(1), ask) !== null && postMessage(g3, R(1), msg({ channel: 'UNION', actions: [{ id: 'a', label: 'a' }] })) !== null, 'Stufe 3: Anfragen und Gewerkschaft erlaubt');
   const gFull = full({ day: 0 }); assert(postMessage(gFull, R(1), ask) !== null, 'Spielhilfe „Alles sofort“ schaltet sofort frei');
   { const gi = full(); for (let i = 0; i < 12; i++) postMessage(gi, R(i), msg()); assert(gi.comms.inbox.length <= MAX_INFO, 'Hinweis-Eingang begrenzt'); for (let i = 0; i < 9; i++) postMessage(gi, R(i), ask); assert(openAsks(gi).length === MAX_OPEN_ASKS, 'offene Anfragen begrenzt'); }
-  assert(tabVisible('comms', 1) === false && tabVisible('comms', 2) && tabVisible('train', 1) && tabVisible('staff', 1), 'Nachrichten nach Stufe; Weiterbildung/Bewerber ab Stufe 1 (v1.25)');
+  assert(tabVisible('comms', 1) === false && tabVisible('comms', 2) && tabVisible('train', 2) && tabVisible('staff', 2), 'Nachrichten nach Stufe; Weiterbildung/Bewerber ab Stufe 1 (v1.25)');
 
   // ---- Team: Chemie, Bindungen, Tempo, Konflikt, Schichttausch ----
   assert(chemistry('a', 'b') === chemistry('b', 'a') && pairKey('b', 'a') === 'a|b', 'Chemie symmetrisch und deterministisch');
@@ -1545,7 +1546,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   }
   { // Stufen-Staffelung
     const s = gs(); const basic = basicProducts(s); assert(basic.length === 8 && basic.every((p) => p.firm === 'f_pro' && !p.innovation), 'Stufe 1: nur Basis-Sortiment (ein Anbieter, keine Innovationen)');
-    assert(TAB_STAGE.st_gear === 1 && tabVisible('gear', 1) && tabVisible('st_gear', 1) && TAB_STAGE.buy_gear === 1, 'Inventar-Seiten ab Stufe 1 (Basis-Ansicht)');
+    assert(TAB_STAGE.st_gear === 2 && tabVisible('gear', 2) && tabVisible('st_gear', 2) && TAB_STAGE.buy_gear === 2, 'Inventar-Seiten ab Stufe 2 (v1.47: Tag 1 nur Büro)');
     ok('Stufen-Staffelung: Basis (Stufe 1) → Marken/Kennwerte (2) → Markt (3)');
   }
   { // Pakete → Fuhrpark
@@ -2021,7 +2022,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
       const mentor = ids.find((q: Employee) => q.role === 'SENIOR')!; const pupil = ids.find((q: Employee) => q.id !== mentor.id)!; assert(gs2.getState().assignMentor(pupil.id, mentor.id).ok && gs2.getState().employees.find((q: Employee) => q.id === pupil.id)!.mentorId === mentor.id, 'Store: assignMentor');
       { const dd = gs2.getState(); const x2 = JSON.parse(JSON.stringify(dd)) as GameData; removeEmployee(x2, mentor.id); gs2.setState({ employees: x2.employees }); } assert(!gs2.getState().employees.find((q: Employee) => q.id === pupil.id)?.mentorId, 'Entlassung löst Anleitung');
       const bad = JSON.parse(JSON.stringify(mk())) as GameData; bad.employees[1].mentorId = 'weg'; bad.employees[0].mentorId = 'x'; bad.employees[2].lastTalk = Number.NaN; bad.employees[1].monthlyBonus = -5; const g = migrateData(bad as never); assert(g.employees.every((q: Employee) => !q.mentorId || g.employees.some((z: Employee) => z.id === q.mentorId)) && g.employees[2].lastTalk === undefined && g.employees[1].monthlyBonus === 0 && g.employees.find((q: Employee) => q.id === 'founder')!.mentorId === undefined, 'Migration: Anleitung/Gespräche/Prämien bereinigt');
-      assert(parseFloat(SAVE_VERSION) >= 1.25, 'SAVE_VERSION 1.22'); assert(TAB_STAGE.crew === 1 && tabVisible('crew', 1), 'Mitarbeiter-Tab ab Stufe 1 (v1.24)'); }
+      assert(parseFloat(SAVE_VERSION) >= 1.25, 'SAVE_VERSION 1.22'); assert(TAB_STAGE.crew === 2 && tabVisible('crew', 2), 'Mitarbeiter-Tab ab Stufe 1 (v1.24)'); }
     ok('v1.22: Objektleiter-Start, Eignung, Gespräche, Prämien, Anleitung, Neuzuteilung, Migration');
   }
 
@@ -2095,7 +2096,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
       assert(st.staffOp('terminate', ids[1].id, 'AUFHEBUNG').ok && gs2.getState().employees.find((q: Employee) => q.id === ids[1].id)!.leavesDay !== undefined, 'Store: Aufhebungsvertrag'); }
     { const bad = JSON.parse(JSON.stringify(mk())) as GameData; const e = who(bad)[0]; e.goal = { skill: 'X' as never, until: Number.NaN, xp0: 0, target: 1, start: 0 }; e.pairWith = { mentorId: 'weg', until: 99 }; e.homeOfferId = 'nix'; e.suspendedUntil = Number.NaN; e.discipline = [{ day: 1, kind: 'ABMAHNUNG', reason: 'a', valid: true }, { day: Number.NaN, kind: 'X' as never, reason: 'b', valid: true }]; e.perks = { commuteNext: Number.NaN, gear: 'ja' as never }; e.leavesDay = 5; e.leaveKind = 'Q' as never; bad.crew = { bonds: {}, noted: [], swaps: [], lastChat: 0, apart: 'x' as never };
       const g = migrateData(bad as never); const ge = g.employees.find((q) => q.id === e.id)!; assert(!ge.goal && !ge.pairWith && !ge.homeOfferId && ge.suspendedUntil === undefined && ge.discipline!.length === 1 && ge.perks!.commuteNext === undefined && ge.perks!.gear === undefined && ge.leaveKind === 'ORDENTLICH' && g.crew.apart === undefined, 'Migration 1.23: Personalakte, Ziele, Abwesenheit, Benefits bereinigt'); assert(parseFloat(SAVE_VERSION) >= 1.25 && g.day === mk().day, 'SAVE_VERSION 1.23, keine Nachzahlung');
-      assert(TAB_STAGE.crew === 1 && tabVisible('crew', 1) && TAB_STAGE.staff === 1, 'v1.24: Mitarbeiter-Tab ab Stufe 1'); const old = mk(); for (const q of old.employees) { q.discipline = undefined; q.perks = undefined; q.goal = undefined; } const a1 = advanceShift(old, mulberry32(9)); assert(a1.employees.length === old.employees.length, 'Ohne neue Felder: Simulation unverändert'); }
+      assert(TAB_STAGE.crew === 2 && tabVisible('crew', 2) && TAB_STAGE.staff === 2, 'v1.24: Mitarbeiter-Tab ab Stufe 1'); const old = mk(); for (const q of old.employees) { q.discipline = undefined; q.perks = undefined; q.goal = undefined; } const a1 = advanceShift(old, mulberry32(9)); assert(a1.employees.length === old.employees.length, 'Ohne neue Felder: Simulation unverändert'); }
     // G) 90-Tage-Lauf mit Maßnahmen: Journal = Kasse
     { const x = mk(); x.employees.forEach((q) => { q.loyalty = 90; }); const c0 = x.cash, l0 = sum(x); const [a, b] = who(x); runStaffOp(x, 'commute', a.id, true); runStaffOp(x, 'workwear', b.id); runStaffOp(x, 'employment', b.id, 'VOLLZEIT'); runStaffOp(x, 'terminate', who(x)[2]?.id ?? b.id, 'AUFHEBUNG'); let cur = x; const r = mulberry32(77); for (let i = 0; i < 90 * 3; i++) cur = advanceShift(cur, r);
       assert(sum(cur) - l0 === Math.round(cur.cash - c0), 'Journal = Kasse nach 90 Tagen mit Personalmaßnahmen'); assert(cur.employees.every((q) => Number.isFinite(q.morale) && Number.isFinite(q.loyalty) && Number.isFinite(q.exhaustion)), 'Keine NaN-Werte'); }
@@ -2105,7 +2106,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   // ===== 3y) v1.24: Mitarbeiter ab Stufe 1, einheitliche Handler =====
   console.log('3y) v1.24: Mitarbeiter-Tab ab Stufe 1, einheitliche Kursbuchung');
   {
-    for (const g of ['AUTO', 'EINSTEIGER', 'VOLL'] as const) assert(tabVisible('crew', stageOf(0, g)), `Mitarbeiter-Tab sichtbar (Spielhilfe ${g}, Tag 1)`);
+    for (const g of ['AUTO', 'EINSTEIGER', 'VOLL'] as const) assert(tabVisible('crew', stageOf(0, g)) === (g === 'VOLL'), `Mitarbeiter-Tab Tag 1 (Spielhilfe ${g}): v1.47 nur bei VOLL`);
     const base = mkMode('OBJEKTLEITER'); const x = JSON.parse(JSON.stringify(base)) as GameData; x.day = 40; x.cash = 5000;
     const e = x.employees.find((q) => q.employmentType !== 'INHABER')!;
     x.areaSpent = bossLimit(x) - 5; gs2.setState({ ...x }); const st = gs2.getState();
@@ -2127,7 +2128,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     let used = 0; for (let i = 0; i < lad[0].durability + 2; i++) used += wearGear(s1, [], false, true); assert(used >= 1 && !(s1.gear!.stock[lad[0].id] > 0), 'Leiter verschleißt nur bei Glas/Fassade-Einsätzen');
     assert((VEH_GEAR_REFS as readonly string[]).includes('LADDER') && !!GEAR_LOAD.LADDER, 'Leiter im Fahrzeug-/Rucksack-Modell');
     { const old = JSON.parse(JSON.stringify(g)) as GameData; old.gear = { ...gi, products: gi.products.filter((p) => p.cat !== 'LADDER') }; const mg = migrateData(old as never); assert(mg.gear!.products.filter((p) => p.cat === 'LADDER').length === gi.firms.filter((f) => f.profile !== 'SPEZIAL').length && parseFloat(SAVE_VERSION) >= 1.25, 'Migration 1.25: Leitern für alte Spielstände ergänzt'); }
-    assert(TAB_STAGE.pack === 1 && TAB_STAGE.plan === 1, 'Beladung und Stadtplan ab Stufe 1');
+    assert(TAB_STAGE.pack === 2 && TAB_STAGE.plan === 2, 'Beladung und Stadtplan ab Stufe 2 (v1.47)');
     ok('v1.25: Leitern, Rucksack-Tab, Planung');
   }
 
@@ -2292,7 +2293,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
     assert(subs('buero') === 'dash,cal,events,offers,comms,books,admin' && subs('kunden') === 'clients,jobs' && subs('leute') === 'crew,teams,staff,train' && subs('stadt') === 'plan' && subs('menue') === 'menu', 'Büro/Kunden/Mitarbeiter/Stadtplan/Menü: Unterseiten');
     assert(sectionOf('offers') === 'buero' && sectionOf('books') === 'buero' && sectionOf('pack') === 'lager' && sectionOf('buy_car') === 'einkauf', 'sectionOf');
     const lg = (a: string) => resolveTab(a); assert(lg('store').tab === 'st_chem' && lg('gear').tab === 'st_gear' && lg('fleet').tab === 'st_fleet' && lg('office').admin === 'hq' && lg('firm').admin === 'firm' && lg('market').admin === 'market' && lg('cal').tab === 'cal', 'alte Tab-Namen (Hinweise, alte Nachrichten) werden umgeleitet');
-    assert(SECTIONS.every((x) => x.subs.some((p) => tabVisible(p, 1))), 'alle 7 Reiter schon auf Stufe 1 sichtbar'); assert(TAB_STAGE.crew === 1 && TAB_STAGE.staff === 1 && TAB_STAGE.train === 1, 'Mitarbeiter: alle Unterseiten ab Stufe 1');
+    assert(SECTIONS.filter((x) => x.subs.some((p) => tabVisible(p, 1))).map((x) => x.id).join() !== '' && SECTIONS.every((x) => x.subs.some((p) => tabVisible(p, 2))), 'v1.47: Stufe 1 nur Büro/Menü, ab Stufe 2 alle 7 Reiter'); assert(TAB_STAGE.crew === 2 && TAB_STAGE.staff === 2 && TAB_STAGE.train === 2, 'Mitarbeiter: Unterseiten ab Stufe 2 (v1.47)');
     ok('ClMa_030: Navigation');
   }
   // ===== 4c) v1.27: Kit-Prognose, Checkliste, Gegenangebot, Bestätigung, Migration =====
@@ -3575,6 +3576,35 @@ console.log('4) Ökonomie über mehrere Seeds');
   const f = (await import('node:fs' as string) as any).readFileSync('src/components/OfferQuoteForm.tsx', 'utf8');
   assert(f.includes('qf-pass-') && f.includes('qf-pass-badge-') && f.includes("t('Nebenkosten weiterberechnen')"), 'Formular: Häkchen + Badge');
   ok('v1.46: Nebenkosten (Selbstkosten) im Netto, Marge, Zuschlag-Abzug klein (Einzel) / groß (regelmäßig), Rechnungszeilen, Altverträge unberührt');
+}
+
+{
+  console.log('\n[4aa] v1.47 Spielstart-Sprint (P0)');
+  // 1) Stufe 1: nur Büro/Angebote/Kalender
+  assert(tabVisible('dash', 1) && tabVisible('offers', 1) && tabVisible('cal', 1), 'Stufe 1: Heute/Angebote/Kalender');
+  for (const t of ['jobs', 'crew', 'staff', 'buy_chem', 'buy_gear', 'st_chem', 'st_gear', 'pack', 'plan', 'teams', 'train'] as const) assert(!tabVisible(t, 1) && tabVisible(t, 2), `Stufe 1 verbirgt ${t}, Stufe 2 zeigt`);
+  assert(stageOf(0, 'AUTO') === 1 && stageOf(0, 'EINSTEIGER') === 1 && stageOf(0, 'VOLL') === 3, 'Tag 1: AUTO/EINSTEIGER Stufe 1, VOLL Stufe 3');
+  // 2) Einsteiger-Aufträge: klein, keine Ausschreibung/Konzern-Sub, ~75–85 % zum Marktpreis
+  const st0 = freshState(); const so = generateStarterOffer(mulberry32(5), st0.setup!.districts);
+  assert(so.starter === true && so.areaM2 <= 70 && !isPublicTender(so) && !so.isSubcontractFromCorp && !so.isUrgentNotdienst && so.segment === 'PRIVAT', 'Einsteiger-Auftrag: klein, privat, keine Ausschreibung');
+  const mk = (o: JobOffer) => quote(st0, o, { empId: 'founder', partnerId: undefined, machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate: marketRate(o, st0.setup!.districts.find((d) => d.id === o.districtId)), pkg: 'BASIS', options: [] as never });
+  const qs = mk(so); const pw = qs.winProb ?? 0;
+  assert(pw >= 0.7 && pw <= 0.9, `Einsteiger: Zuschlag-Chance zum Marktpreis ${Math.round(pw * 100)} % (70–90)`);
+  const norm = { ...so, starter: undefined }; assert((mk(norm).winProb ?? 0) < pw - 0.2, 'normales Angebot deutlich niedriger');
+  // 3) Tagesbilanz: Netto = Einnahmen − Ausgaben; neue Felder
+  const a = freshState(); const b = cloneData(a); b.ledger = [...(b.ledger ?? []), { tick: tickOf(a.day, a.shift) + 1, day: a.day, cat: 'CHEMICALS', amount: -12, label: 'Test' } as never]; b.cash -= 12; b.day = a.day + 1;
+  const sm = summarizeRun(a, b, 3);
+  assert(sm.income - sm.expense === sm.cash && sm.expense >= 12, `Netto = Einnahmen − Ausgaben (${sm.income}/${sm.expense}/${sm.cash})`);
+  assert(sm.billed !== undefined && sm.paid !== undefined && sm.open !== undefined, 'Bilanz: billed/paid/open');
+  b.invoices = [{ id: 'inv_x', clientName: 'X', amountNet: 100, vatAmount: 19, dueDay: b.day + 7, segment: 'PRIVAT' } as never];
+  const sm2 = summarizeRun(a, b, 3); assert(sm2.billed === 119 && sm2.open === 119 && sm2.paid === 0, 'neue Rechnung: in Rechnung gestellt 119, offen 119, bezahlt 0');
+  // 4) Entfernte Angebote werden erklärt
+  const e = freshState(); e.offers = [{ ...so, expiresInDays: 1 }]; e.day = 3;
+  const e2 = advanceShift(advanceShift(advanceShift(e)));
+  assert(!e2.offers.some((o) => o.id === so.id) && (e2.offerGone ?? []).some((g) => g.id === so.id && g.reason === 'EXPIRED' && g.note.length > 10), 'abgelaufenes Angebot: Eintrag mit Grund');
+  const f = (await import('node:fs' as string) as any);
+  assert(f.readFileSync('src/components/AuftraegeView.tsx', 'utf8').includes('reject-card') && f.readFileSync('src/components/Toaster.tsx', 'utf8').includes('top-['), 'UI: Absage-Karte, Toasts oben');
+  ok('v1.47: Stufe-1-Navigation, Einsteiger-Auftrag, Tagesbilanz-Arithmetik, Absage/Entfernt-Hinweise');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

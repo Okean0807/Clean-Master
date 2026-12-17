@@ -6,6 +6,16 @@ import { chance, pick, randInt, uid, type Rng } from './rng';
 
 /** `unlocked`: freigeschaltete neue Auftragsarten (v1.41); ohne Angabe nur die 12 klassischen (alter Zufallsstrom, Balancing unverändert). */
 export interface GenOpts { segments?: CustomerSegment[]; unlocked?: NewService[]; day?: number }
+/** v1.47: Einsteiger-Auftrag für Tag 1 – kleine Privatwohnung, regelmäßig, weder Ausschreibung noch Konzern-Sub. */
+export function generateStarterOffer(r: Rng, districts: District[], kind: 'HAUSHALT' | 'WOHNUNGSEND' = 'HAUSHALT'): JobOffer {
+  const def = SERVICES[kind]; const district = districts.find((d) => d.incomeClass !== 'BRENNPUNKT') ?? districts[0];
+  const clientName = pick(r, CLIENT_NAMES.PRIVAT); const areaM2 = Math.round(randInt(r, 45, 70) / 5) * 5;
+  return {
+    id: uid('job', r), starter: true, title: `${def.label} – ${clientName}`, clientName, segment: 'PRIVAT', serviceType: kind, districtId: district.id, areaM2,
+    surface: pick(r, def.surfaces), pollution: 'LEICHT', requiredShift: 'TAG', frequencyPerWeek: def.oneTime ? 0 : 1,
+    isUrgentNotdienst: false, requiresEco: false, requiresRki: false, requiresHeightCert: false, paymentTermDays: 7, expiresInDays: 14,
+  };
+}
 export function generateOffer(r: Rng, districts: District[], opts: GenOpts = {}): JobOffer {
   const types = (Object.keys(SERVICES) as ServiceType[]).filter((t) => !isNewService(t));
   let serviceType: ServiceType = pick(r, types);

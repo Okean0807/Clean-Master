@@ -36,7 +36,7 @@ import { doWorksAction, type WorksActionId } from '../engine/betriebsrat';
 import { sellFirm as sellFirmEngine } from '../engine/valuation';
 import { answerTenderCounter, type TenderCounterChoice } from '../engine/tenderCounter';
 import { optionLoyalty, optionPriceFactor, withOptions } from '../engine/serviceOptions';
-import { quote as quoteOffer } from '../engine/angebot';
+import { quote as quoteOffer, rivalRates } from '../engine/angebot';
 import { normalizeFace, type FaceSpec } from '../engine/people';
 import { initialWorks } from '../engine/betriebsrat';
 import { create } from 'zustand';
@@ -69,7 +69,7 @@ import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTe
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
 import { hireFromCity } from '../engine/livingWorld';
 import { startingCash } from '../engine/scenarios';
-import { generateOffer, defaultScheduleDays } from '../engine/jobGenerator';
+import { generateOffer, generateStarterOffer, defaultScheduleDays } from '../engine/jobGenerator';
 import { unlockedServices } from '../engine/serviceReq';
 import { chance, clamp, pureId } from '../engine/rng';
 import { initialWorld } from '../engine/worldTypes';
@@ -255,7 +255,7 @@ export const useGameStore = create<GameStore>()(
           chemicals: (['SAUER', 'NEUTRAL', 'ALKALISCH'] as PhGroup[]).map((ph) => ({ brandId: 'KIEFER' as ChemicalBrandId, phGroup: ph, litersRemaining: CHEM_STARTER_LITERS })),
           fleet, invoices, founderFace: setup.face ? normalizeFace(setup.face, setup.founderName, 34) : null,
           applicants: Array.from({ length: 5 }, () => generateApplicant(Math.random, 0)),
-          offers: Array.from({ length: 6 }, () => generateOffer(Math.random, setup.districts, { unlocked: unlockedServices({ day: 1, reputation: 50, employees: [], crews: [] } as never), day: 1 })),
+          offers: [generateStarterOffer(Math.random, setup.districts, 'HAUSHALT'), ...Array.from({ length: 4 }, () => generateOffer(Math.random, setup.districts, { unlocked: unlockedServices({ day: 1, reputation: 50, employees: [], crews: [] } as never), day: 1 })).map((o) => (isPublicTender(o) || o.isSubcontractFromCorp || o.areaM2 > 150 ? generateStarterOffer(Math.random, setup.districts, 'HAUSHALT') : o))],
           log: [{ day: 0, type: 'INFO', text: `${setup.companyName} startet in ${setup.cityName}. Viel Erfolg, ${setup.founderName}!` }],
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
@@ -390,8 +390,17 @@ export const useGameStore = create<GameStore>()(
         const p = q.winProb ?? quickBidWinProbability(s, offer, rate, partner);
         const remaining = s.offers.filter((o) => o.id !== offer.id);
         if (!chance(Math.random, p)) {
-          set({ offers: remaining, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
-          return fail(`Absage: ${offer.clientName} hat ein günstigeres/besseres Angebot erhalten.`);
+          // v1.47: Absage mit Begründung (Preis, Konkurrenz, Ruf, Zahlungsziel) statt nur Logzeile
+          const ratio = rate / market; const rv = rivalRates(s, offer0, 0)[0]; const rep = offer.segment === 'PRIVAT' ? s.repPrivOff ?? 0 : s.repBizOff ?? 0;
+          const reasons: string[] = [];
+          if (ratio > 1.04) reasons.push(`Dein Preis (${rate.toFixed(2)} €/h) liegt ${Math.round((ratio - 1) * 100)} % über dem Markt (${market.toFixed(2)} €/h).`);
+          if (rv && rv.rate < rate) reasons.push(`${rv.name} war mit ${rv.rate.toFixed(2)} €/h günstiger.`);
+          if (rep < -5 || s.reputation < 45) reasons.push(`Deine Reputation (${Math.round(s.reputation)}) ist noch niedrig – Kunden zögern bei neuen Anbietern.`);
+          if (offer.paymentTermDays >= 30) reasons.push(`Langes Zahlungsziel (${offer.paymentTermDays} Tage) macht das Angebot für dich weniger attraktiv.`);
+          if (!reasons.length) reasons.push('Bei dieser Chance war es Pech: Ein anderer Anbieter wirkte überzeugender. Ein Versuch mit etwas niedrigerem Preis lohnt sich.');
+          const gone = { id: offer.id, clientName: offer.clientName, title: offer.title, day: s.day, reason: 'LOST' as const, note: reasons[0] };
+          set({ offers: remaining, offerGone: [gone, ...(s.offerGone ?? [])].slice(0, 8), lastReject: { clientName: offer.clientName, title: offer.title, day: s.day, ownRate: rate, market, rival: rv ? { name: rv.name, rate: rv.rate } : undefined, winPct: Math.round(p * 100), reasons, rangeMin: Math.round(market * 0.9 * 100) / 100, rangeMax: Math.round(market * 100) / 100 }, log: [{ day: s.day, type: 'WARNING' as const, text: `${offer.clientName} wählt die Konkurrenz (Angebot ${rate.toFixed(2)} €/h, Markt ${market.toFixed(2)} €/h).` }, ...s.log].slice(0, 120) });
+          return fail(`Absage von ${offer.clientName}: ${reasons[0]}`);
         }
         const assignment = { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, plan: b.plan && q ? { ...b.plan, promisedHours: q.personHours, onSiteHours: q.onSiteHours } : undefined };
         // v1.4: Kunde kann nachverhandeln (Gegenangebot) – Entscheidung im Aufträge-Tab

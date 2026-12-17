@@ -459,6 +459,14 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Rechnung (`simulation.bookInvoice`):** `BidPlan.passAmt` (beim Angebot festgelegt) wird ohne Beanstandungsabzug auf `PendingInvoice.amountNet` addiert; `PendingInvoice.extras` (Anfahrt / Fahrtlohn · Fahrtkosten / Kraftstoff · Chemie & Material) in der Buchhaltung (`inv-extras-<id>`). Alte Stände/Bot: Felder optional, nichts ändert sich (Marge n=24 8,5 %, Pleiten 0 %).
 - DE/RU/EN. Test-Sektion 4z in botTest.ts; `npm run verify` + `test:fuzz` grün; Playwright 390×844 ohne Overflow.
 
+## v1.47 — Spielstart-Sprint (Audit P0): Tag-1-Progression, Einsteiger-Auftrag, Tagesbilanz, Absage-Hinweise
+- **Tag 1 hart begrenzt (`engine/guide.ts: TAB_STAGE`):** Stufe 1 (AUTO Tag 1 / EINSTEIGER Tage 1–3) zeigt nur **Büro** (Heute, Kalender, Ereignisse, Angebote) und Menü; Kunden/Verträge, Einkauf, Lager, Mitarbeiter, Stadtplan, Rucksack ab Stufe 2. `VOLL` und Altstände unverändert (Stufe wird aus Tag/Einstellung berechnet, nichts wird neu gesperrt). `OfferQuoteForm`: Subunternehmer/Zusatztechnik erst ab Stufe 2. Tutorial überspringt den Rucksack-Schritt an Tag 1.
+- **Einsteiger-Auftrag (`jobGenerator.generateStarterOffer`, `JobOffer.starter`):** Start-Angebote = 1 garantierter Haushaltsreinigungs-Auftrag (45–70 m², privat, 1×/Woche, 7 Tage Ziel) + 4 weitere ohne öffentliche Ausschreibung/Konzern-Sub/> 150 m². `quickBidWinProbability` +0,32 für `starter` → Zuschlag zum Marktpreis ≈ 80 %.
+- **Tagesbilanz (`summary.ts`):** Netto = Einnahmen − Ausgaben (aus dem Journal, nicht mehr Kassendifferenz); neu `billed` (heute in Rechnung gestellt, brutto), `paid` (Zahlungseingänge), `open`/`openCount` (offene Forderungen). Anzeige in `DaySummaryModal` (`day-cash-math`, `day-billing`) und `SummaryCard`.
+- **Angebotsliste erklärt (`GameData.offerGone`, `lastReject`):** abgelaufene Anfragen → Eintrag + Log „Frist abgelaufen“; Absage → Karte `reject-card` mit Gründen (Preis vs. Markt, günstigerer Rivale, Reputation, Zahlungsziel), Chance, empfohlener Bereich (Markt × 0,9–1,0); Block „Zuletzt entfernte Anfragen“ (`offer-gone`).
+- **Toasts:** oben unter dem Header (`top-[12.5rem]`), umbrechend, volle Breite ≤ max-w-md; `PlanHintHost` bleibt unten und klickbar.
+- Keine Migration (neue Felder optional, `SAVE_VERSION` unverändert). Test-Sektion 4aa; ältere Stufe-Asserts angepasst. Verify n=24: Marge 8,5 %, Pleiten 0 %; Fuzz OK.
+
 ## Roadmap (offen)
 1. Fahrzeug-Inventar: Verbrauch/Verschleiß je Fahrzeug statt Lager-Pool (v1.30: Engpass bei parallelen Crews gelöst, Pool bleibt).
 2. Live-Eingriff mitten im Raum (Teilfortschritt) und Eingriff in laufende Simulation statt Vorschau.

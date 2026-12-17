@@ -124,6 +124,18 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
           <span>{counterRes.ok ? '✅' : '❌'} {counterRes.message}</span><button className="text-xs text-slate-400 underline" onClick={() => setCounterRes(null)}>schließen</button>
         </div>
       )}
+      {part === 'offers' && s.lastReject && s.lastReject.day >= s.day - 3 && (
+        <div role="status" className="space-y-1 rounded-lg border border-rose-800 bg-rose-950/40 p-3 text-sm text-rose-100" data-testid="reject-card">
+          <div className="flex items-start justify-between gap-2"><b className="break-words">❌ {tt('Absage')}: {s.lastReject.clientName} <span className="text-xs font-normal text-rose-300">({s.lastReject.winPct} % {tt('Chance')})</span></b></div>
+          <ul className="list-disc space-y-0.5 pl-5 text-xs">{s.lastReject.reasons.map((r, i) => <li key={i} className="break-words">{r}</li>)}</ul>
+          <p className="text-xs text-rose-200">💡 {tt('Empfohlener Bereich')}: <b>{s.lastReject.rangeMin.toFixed(2)}–{s.lastReject.rangeMax.toFixed(2)} €/h</b> ({tt('Markt')} {s.lastReject.market.toFixed(2)} €/h)</p>
+        </div>
+      )}
+      {part === 'offers' && (s.offerGone ?? []).length > 0 && (
+        <details className="card p-3 text-xs" data-testid="offer-gone"><summary className="cursor-pointer text-slate-300">📭 {tt('Zuletzt entfernte Anfragen')} ({(s.offerGone ?? []).length})</summary>
+          <ul className="mt-2 space-y-1">{(s.offerGone ?? []).map((g) => <li key={g.id} className="break-words"><b>{g.clientName}</b> · {tt('Tag')} {g.day + 1}: {g.reason === 'EXPIRED' ? tt('Frist abgelaufen') : g.reason === 'LOST' ? tt('Absage') : g.reason === 'WON' ? tt('Zuschlag') : tt('Ausschreibung')} – <span className="text-slate-400">{g.note}</span></li>)}</ul>
+        </details>
+      )}
       {part === 'offers' && (s.counters ?? []).length > 0 && (
         <Card tone="violet" title={`🤝 Gegenangebote (${s.counters.length})`} subtitle="Der Kunde verhandelt nach. Ohne Antwort springt er nach 3 Tagen ab.">
           <div className="space-y-2.5">{s.counters.map((co) => <CounterCard key={co.id} co={co} onResult={setCounterRes} />)}</div>

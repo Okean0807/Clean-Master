@@ -3,6 +3,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useUiStore, type TabId } from '../store/useUiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { Btn } from './ui';
+import { stageOf } from '../engine/stage';
 
 export interface TutorialStep { id: string; tab: TabId; sub?: 'pack'; target: string; title: string; text: string }
 /** Kurzer Rundgang (6 Schritte) über der echten Oberfläche: Ziel wird hervorgehoben, nichts wird blockiert. */
@@ -23,6 +24,8 @@ export default function TutorialOverlay() {
   const [rect, setRect] = useState<Rect | null>(null);
   const active = hasGame && (mode === 'RUN' || (mode === 'AUTO' && day < 2)) && step < TUTORIAL_STEPS.length && !dialog && !guard;
   const st = TUTORIAL_STEPS[Math.min(step, TUTORIAL_STEPS.length - 1)];
+  const stage1 = useGameStore((s) => stageOf(s.day, s.guidance)) < 2; // v1.47: Rucksack ist an Tag 1 noch gesperrt → Schritt überspringen
+  useEffect(() => { if (active && stage1 && st.id === 'pack') set({ tutorialStep: step + 1 }); }, [active, stage1, st.id, step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (active) { if (st.sub) goPlan(st.sub); else setTab(st.tab); } }, [active, step]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {

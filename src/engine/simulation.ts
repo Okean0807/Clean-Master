@@ -561,7 +561,10 @@ function nextDay(s: GameData, r: Rng) {
     s.invoices = s.invoices.filter((i) => i.dueDay > s.day);
   }
   // Angebote altern, neue kommen
-  s.offers = s.offers.map((o) => ({ ...o, expiresInDays: o.expiresInDays - 1 })).filter((o) => o.expiresInDays > 0);
+  s.offers = s.offers.map((o) => ({ ...o, expiresInDays: o.expiresInDays - 1 }));
+  { const gone = s.offers.filter((o) => o.expiresInDays <= 0); // v1.47: Entfernen erklären (Frist abgelaufen)
+    if (gone.length) { s.offerGone = [...gone.map((o) => ({ id: o.id, clientName: o.clientName, title: o.title, day: s.day, reason: 'EXPIRED' as const, note: o.isUrgentNotdienst ? 'Notdienst nicht rechtzeitig angenommen.' : 'Anfragefrist abgelaufen – der Kunde hat sich anderweitig entschieden.' })), ...(s.offerGone ?? [])].slice(0, 8); for (const o of gone.slice(0, 2)) addLog(s, 'INFO', `📭 Anfrage „${o.clientName}“ ist abgelaufen (Frist).`); }
+    s.offers = s.offers.filter((o) => o.expiresInDays > 0); }
   if (s.setup && chance(r, 0.6)) {
     const unl = unlockedServices(s); const o = generateOffer(r, s.setup.districts, { unlocked: unl, day: s.day }); const pf = privFlowFactor(s);
     if (!(o.segment === 'PRIVAT' && pf < 1 && iso(`${s.day}|pf|${o.id}`) > pf)) s.offers.push(o); // v1.35: schwache Privatkunden-Sterne = weniger private Anfragen
