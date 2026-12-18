@@ -1,12 +1,13 @@
 /** v1.54 Großmarkt – Reinigungszubehör, Verbrauchsmaterial/PSA und Hygiene-Service-Artikel (Weiterverkauf an Büro/Praxis/Gastro). */
 import type { MarketArticle, MarketTag, PackOpt, Tier } from './catalogChemie';
-import { PACKS_ONE } from './catalogChemie';
+import { PACKS_ONE, TIER_INFO } from './catalogChemie';
 
 type Row = { id: string; name: string; unit: string; prices: [number | null, number | null, number | null, number | null]; tags?: MarketTag[]; note?: string; packs?: PackOpt[]; eco?: boolean };
 const T4: Tier[] = ['BUDGET', 'STANDARD', 'PROFI', 'OEKO'];
 const expand = (cat: MarketArticle['cat'], group: string, rows: Row[]): MarketArticle[] => rows.flatMap((r) => T4.flatMap((t, i) => {
   const p = r.prices[i]; if (p == null) return [];
-  return [{ id: `${cat.toLowerCase()}_${r.id}_${t}`, cat, group, name: r.name, tier: t, unitPrice: p, unit: r.unit, packs: r.packs ?? PACKS_ONE, tags: r.tags ?? [], eco: r.eco ?? t === 'OEKO', note: r.note } as MarketArticle];
+  const multi = r.prices.filter((x) => x != null).length > 1; // v1.62.3: gleicher Name in mehreren Preisstufen → Stufe im Namen (eindeutig)
+  return [{ id: `${cat.toLowerCase()}_${r.id}_${t}`, cat, group, name: multi ? `${r.name} · ${TIER_INFO[t].label}` : r.name, tier: t, unitPrice: p, unit: r.unit, packs: r.packs ?? PACKS_ONE, tags: r.tags ?? [], eco: r.eco ?? t === 'OEKO', note: r.note } as MarketArticle];
 }));
 export const TOOL_GROUPS: Record<string, string> = { cloth: 'Tücher', mop: 'Mopps', pole: 'Halter & Stiele', bucket: 'Eimer & Vorfeucht', cart: 'Reinigungswagen', glass: 'Glas-Sets & Stangen', scraper: 'Schaber', pad: 'Maschinen-Pads', ladder: 'Leitern & Gerüste', acc: 'Zubehör' };
 export const PSA_GROUPS: Record<string, string> = { bag: 'Müllbeutel', glove: 'Handschuhe', mask: 'Atemschutz', suit: 'Schutzanzüge', shoe: 'Sicherheitsschuhe', head: 'Kopf-/Augenschutz' };

@@ -28,7 +28,7 @@ export function SummaryCard() {
       {(m.topIn.length > 0 || m.topOut.length > 0) && <p className="mt-2 text-[0.6875rem] text-slate-400">{m.topIn[0] && <>↑ {m.topIn[0].label} {eur(m.topIn[0].amount)}</>}{m.topIn[0] && m.topOut[0] ? ' · ' : ''}{m.topOut[0] && <>↓ {m.topOut[0].label} {eur(m.topOut[0].amount)}</>}</p>}
       {m.visits.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">{m.visits.slice(0, 4).map((v, i) => <li key={i} className="rounded-full bg-slate-800 px-2 py-0.5 ring-1 ring-slate-700"><span className="break-words">{v.title}</span> · <b className={v.quality >= 70 ? 'text-emerald-300' : v.quality >= 45 ? 'text-amber-300' : 'text-rose-300'}>{v.quality} %</b>{v.missed ? <span className="text-amber-300"> · {v.missed} min fehlen</span> : null}</li>)}</ul>}
       {(m.xp.length > 0 || m.levelUps.length > 0 || m.revealed.length > 0) && <div className="mt-2 text-xs"><b>🧠 Erfahrung:</b> {m.xp.map((x) => `${x.name} ${x.text}`).join(' · ')}{m.levelUps.length > 0 && <span className="text-emerald-300"> · ⭐ {m.levelUps.join(' · ')}</span>}{m.revealed.length > 0 && <span className="text-sky-300"> · 🎯 {m.revealed.join(' · ')}</span>}</div>}
-      {m.objects.length > 0 && <p className="mt-1 text-xs text-slate-300"><b>Objekte:</b> {m.objects.map((o) => `${o.title} ${o.from}→${o.to} %`).join(' · ')}</p>}
+      {m.objects.length > 0 && <p className="mt-1 text-xs text-slate-300"><b>Objekte:</b> {m.objects.map((o) => `${o.title} ${o.from}→${o.to} %${o.why ? ` (${o.why.split(' · ').map((w) => tr(w)).join(' · ')})` : ''}`).join(' · ')}</p>}
       {m.signals.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{m.signals.map((x, i) => <Badge key={i} tone="amber">{x}</Badge>)}</div>}
     </Card>
   );

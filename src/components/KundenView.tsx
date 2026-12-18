@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import ClientExtras from './ClientExtras';
 import QualityChecklist from './QualityChecklist';
 import { clientOutfit } from '../engine/avatar';
@@ -63,10 +64,10 @@ export default function KundenView() {
               <Card title={cur} right={rec ? <StatusBadge status={rec.status} /> : undefined}>
                 <div className="flex items-start gap-3">
                   <Avatar name={contact.name} gender={contact.gender} title={cur} seed={`client:${cur}`} age={contact.age} neutral satisfaction={contracts.length ? sat : undefined} outfit={clientOutfit(contracts[0]?.offer.serviceType, seg)} size={72} />
-                  <div className="min-w-0"><div className="font-medium">{contact.name}</div><div className="text-sm text-slate-400">{contact.role} · {contact.age} J.</div><div className="mt-1 text-sm italic text-slate-300">{quoteOf(contact.name, sat >= 70 ? 'FIT' : sat >= 45 ? 'TIRED' : 'STRESSED')}</div><div className="text-xs text-slate-500">{contact.quirk}</div></div>
+                  <div className="min-w-0"><div className="font-medium">{contact.name}</div><div className="text-sm text-slate-400">{contact.role} · {contact.age} J.</div><div className="mt-1 text-sm italic text-slate-300">{tr(quoteOf(contact.name, sat >= 70 ? 'FIT' : sat >= 45 ? 'TIRED' : 'STRESSED'))}</div><div className="text-xs text-slate-500">{tr(contact.quirk)}</div></div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3"><Bar value={sat} tone={pct(sat, 70, 45) === 'green' ? 'emerald' : pct(sat, 70, 45) === 'amber' ? 'amber' : 'rose'} label="Zufriedenheit" tip="So entsteht die Zufriedenheit: 70 % bisheriger Wert + 30 % Qualität des letzten Einsatzes (+1,5 Service-Bonus). Abzüge: übersprungene Räume/Verspätung (Pünktlichkeit), Beschwerden, zu hoher Preis. Deshalb springt der Wert nach einem guten Einsatz nur schrittweise – z. B. Qualität 79 hebt 66 % auf ca. 70 %." right={`${Math.round(sat)} %`} /><Bar value={loy} tone="sky" label="Treue" right={`${Math.round(loy)} %`} /></div>
-                {rec && <div className="mt-2 flex flex-wrap gap-1"><Badge>{rec.jobsDone} Einsätze</Badge><Badge tone="sky">Ø Qualität {Math.round(rec.avgQuality)} %</Badge><Badge>zuletzt Tag {rec.lastJobDay + 1}</Badge></div>}
+                {rec && <div className="mt-2 flex flex-wrap gap-1"><Badge>{rec.jobsDone} Einsätze</Badge><Badge tone="sky">Ø Qualität {Math.round(rec.avgQuality)} %</Badge><Badge>{tr(`zuletzt Tag ${rec.lastJobDay + 1}`)}</Badge></div>}
               </Card>
               {results.length > 0 && <Card title="Letzter Einsatz – Qualitätsfaktoren">{results.map((r) => <div key={r.contractId} className="text-sm"><b>{r.employeeName}</b> · Qualität {r.quality} %<QualityChecklist list={r.checklist} id={`k-${r.contractId}`} /></div>)}</Card>}
               {contracts.map((c) => {
@@ -74,7 +75,7 @@ export default function KundenView() {
                 const hours = c.estimatedHoursPerVisit * c.scheduledDays.length; const rev = Math.round(c.agreedHourlyRateNet * hours);
                 const wage = e ? Math.round((e.hourlyGross ?? 0) * 1.21 * hours) : 0;
                 return (
-                  <Card key={c.id} title={c.offer.title} subtitle={`${c.offer.areaM2} m² · ${c.offer.frequencyPerWeek}×/Woche · ${c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'}`}>
+                  <Card key={c.id} title={c.offer.title} subtitle={`${c.offer.areaM2} m² · ${c.offer.frequencyPerWeek}×/Woche · ${c.scheduledDays.length ? c.scheduledDays.map((d) => tr(WEEKDAY_NAMES[d])).join(' ') : 'einmalig'}`}>
                     <div className="flex items-start gap-3"><Sprite name={buildingSprite(c.offer.serviceType, c.id, c.offer.clientName)} size={76} fallback="🏢" /><div className="space-y-1"><SiteChips offer={c.offer} torch={c.torch} /><ReqIcons offer={c.offer} ph={c.selectedPh} />{(c.offer.options ?? []).length > 0 && <div className="flex flex-wrap gap-1">{(c.offer.options ?? []).map((o) => <Badge key={o} tone="violet">{SERVICE_OPTIONS[o as keyof typeof SERVICE_OPTIONS]?.label ?? o}</Badge>)}</div>}</div></div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><div><div className="text-xs text-slate-400">Satz netto</div>{eur(c.agreedHourlyRateNet)}/h</div><div><div className="text-xs text-slate-400">Umsatz/Woche</div>{eur(rev)}</div><div><div className="text-xs text-slate-400">Lohn/Woche</div>{eur(wage)}</div><div><div className="text-xs text-slate-400">Marge (grob)</div><span className={rev - wage < 0 ? 'text-rose-300' : ''}>{rev ? Math.round(((rev - wage) / rev) * 100) : 0} %</span></div></div>
                     <div className="mt-2 flex flex-wrap gap-1"><Badge>👷 {e?.name ?? '—'}</Badge>{cr && <Badge tone="green">👥 {cr.name}</Badge>}{veh && <Badge tone="sky">🚐 {veh.modelName.slice(0, 20)}</Badge>}</div>

@@ -653,3 +653,17 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Sprache:** RU/EN Büro-Unterseiten (Wetter/Saison-Tooltips, Runway, offene Rechnungen, PSA, Express-Tooltip, Kalender-Fristen) ergänzt; Detektor `a162.cjs` (deutsche Wortliste) → 0 Treffer außer Eigennamen.
 - **Tests:** botTest `4au`.
 - **Nachbesserung:** Paketnamen RU/EN, Großmarkt-Rechnung mit Basispreis + Rabattzeile (cent-genau), lokalisierter Kurstitel im Bestätigungsdialog, `nf()` für Zahlen in Anzeigetexten, Vorzeichen im Paket-Hinweis.
+
+## v1.62.3 – Polish-Patch (P2/P3 aus Audit v1.62.2)
+- **Verschachtelte Buttons:** Protokoll-Karten (Kundenkarte) nutzten `Badge` mit Tap-to-Explain innerhalb eines `<button>` → `Badge plain`. Probe `p3d.cjs` (Kundenkarte aufgeklappt, alle Buttons): 0 `button button`/`[role=button]`-Treffer.
+- **„Alles sofort“ (P2):** `GameData.guidance` wird jetzt ständig aus `useSettingsStore` gespiegelt (`syncGuidance` am Ende von `useGameStore.ts`) – vorher nur beim Zeitvorlauf, daher blieben Headhunting/Zeitarbeit an Tag 1 gesperrt, obwohl „Alles sofort“ gewählt war. Test `4av`.
+- **Ein „nächster Einsatz“ (P2):** `dispatch.getNextScheduledJob(s, from, horizon)` ist die einzige Quelle für „Was jetzt?“ (`guide.nextVisitOf`), Insights, die Bereit-Ampel („Heute nichts mehr – nächster Einsatz: …“) und eine neue Zeile „Nächster Einsatz“ im Kalender.
+- **Helfer-XP (P2):** `skills.mainSkillOf`; Tagesbilanz nennt bei Leitung und Helfern die Profil-Kategorie des Auftrags (nicht Nebenerträge wie Logistik/Kommunikation).
+- **Kurs in der Tagesbilanz (P3):** Gebühr wird weiter bei Buchung bezahlt (Kasse ehrlich), Buchungstext nennt „(Start Tag n)“; `TrainingSession.paidDay` (optional, kein Formatwechsel); Bilanz des Starttags zeigt „🎓 Kurs … lief heute: Gebühr … schon am Tag m bezahlt“.
+- **Rechnungsfälligkeit (P3):** Anzeige „fällig Tag {dueDay + 1}“ (1-basiert), `dueDay = Erstelltag + invoiceTermDays` ohne Verschiebung.
+- **Eindeutige Artikelnamen (P3):** Großmarkt-Werkzeuge/PSA/Hygiene mit mehreren Preisstufen tragen die Stufe im Namen („Wischmopp 40 cm · Profi“); Chemie-/Kleinteile-Kataloge waren bereits eindeutig.
+- **Kurs-Startauswahl (P3):** Auswahl zeigt „morgen (frühester Start)“ / „übermorgen“ / „in n Tagen“ + „heute ist Tag n“; Fehlertext „frühestens morgen (Tag n)“.
+- **Minijob (P3):** Einstell-Dialog trennt Garantie (keine) von Obergrenze (Lohn + Pauschalabgaben, nur für geleistete Einsätze); Karte nennt „keine Garantiestunden“. Tagesbilanz nennt den Grund der Zufriedenheitsänderung („Qualität n % · … min nicht geschafft · Räume übersprungen“).
+- **Sprache:** Zeugnis/Wechselgrund einzeln übersetzt (vorher verschachteltes Muster), Angebots-Erklärzeilen und Zuschlag-Bausteine, i18n b38–b39.
+- **Wizard Schritt „Module“:** Ohne Experten-Modus erklärt die Karte, dass Module später im Stadtplan nachrüstbar sind (bereits vorhanden, geprüft).
+- **Tests:** botTest `4av` (Alles sofort, Helfer-XP, Kurs in Bilanz, Namen eindeutig, dueDay, nächster Einsatz).

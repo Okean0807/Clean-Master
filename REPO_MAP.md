@@ -48,7 +48,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `FirmaView.tsx` (11 KB) 
 - `FuhrparkView.tsx` (14 KB) 
 - `GoalsCard.tsx` (1 KB) Mini-Ziele für den Einstieg: kleine Aufgaben mit sichtbarer Belohnung. Verschwindet, wenn alles erledigt ist.
-- `GrossmarktView.tsx` (28 KB) 
+- `GrossmarktView.tsx` (29 KB) 
 - `Hint.tsx` (1 KB) „?“-Knopf mit einzeiligem Klartext. Öffnet eine Karte am unteren Rand (mobil und Desktop gleich, kein Überlauf
 - `InventarView.tsx` (19 KB) 
 - `KundenView.tsx` (11 KB) 
@@ -159,7 +159,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (741 KB) 
+- `botTest.ts` (748 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -185,7 +185,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `crewVisit.ts` (4 KB) 
 - `crises.ts` (12 KB) 
 - `debt.ts` (2 KB) 
-- `dispatch.ts` (22 KB) 
+- `dispatch.ts` (23 KB) 
 - `dynamics.ts` (8 KB) 
 - `economyBot.ts` (23 KB) Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu me
 - `escalation.ts` (2 KB) Was passiert bei Fristablauf? Klartext, damit nichts „still“ bestraft wird (v1.51).
@@ -276,7 +276,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `stockCheck.ts` (2 KB) 
 - `style.ts` (2 KB) 
 - `subContract.ts` (2 KB) v1.53.1: Subunternehmer-Rahmenvertrag – Partner sind erst nach Unterschrift wählbar.
-- `summary.ts` (7 KB) 
+- `summary.ts` (9 KB) 
 - `suppliers.ts` (18 KB) 
 - `suppliesAdvisor.ts` (6 KB) 
 - `suppliesCompat.ts` (11 KB) 
@@ -298,10 +298,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (276 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (280 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (6 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (380 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (386 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store

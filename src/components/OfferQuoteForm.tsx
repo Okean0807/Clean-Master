@@ -167,7 +167,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
             <div className="mb-1 text-xs font-semibold text-slate-300">🧾 {t('Leistungsumfang')} <span className="font-normal text-slate-500">– mehr Leistung = höherer Preis, mehr Zeit & Chemie, bessere Kundenbindung</span></div>
             <div className="grid gap-1 sm:grid-cols-2">
               {OPTION_IDS.map((id) => { const d = SERVICE_OPTIONS[id]; return (
-                <label key={id} className="flex items-start gap-1.5 text-xs text-slate-300" title={d.desc}><input type="checkbox" className="mt-0.5" checked={opts.includes(id)} onChange={(e) => setOpts(e.target.checked ? [...opts, id] : opts.filter((x) => x !== id))} /><span>{d.icon} {d.label} <span className="text-slate-500">{d.pricePct ? `+${Math.round(d.pricePct * 100)} % Preis` : ''}</span></span></label>); })}
+                <label key={id} className="flex items-start gap-1.5 text-xs text-slate-300" title={tr(d.desc)}><input type="checkbox" className="mt-0.5" checked={opts.includes(id)} onChange={(e) => setOpts(e.target.checked ? [...opts, id] : opts.filter((x) => x !== id))} /><span>{d.icon} {d.label} <span className="text-slate-500">{d.pricePct ? `+${Math.round(d.pricePct * 100)} % Preis` : ''}</span></span></label>); })}
             </div>
           </div>
         )}
@@ -203,13 +203,13 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200" data-testid="qf-discount-note">⚠ {t(discountNote(eff / market) as string)}</div>
         )}
         {complex && (
-          <div className="mt-2 rounded-lg bg-slate-900/70 p-2.5 text-xs" aria-label="Angebotsrechnung">
+          <div className="mt-2 rounded-lg bg-slate-900/70 p-2.5 text-xs" aria-label={tr(`Angebotsrechnung`)}>
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-4">
               <div><span className="text-slate-400">Netto</span> <b>{eur(q.netTotal)}</b></div><div><span className="text-slate-400">USt</span> {eur(q.vat)}</div><div><span className="text-slate-400">Brutto</span> <b>{eur(q.gross)}</b></div>
               <div className="col-span-2 text-xs text-slate-300" data-testid="margin-plain">{marginPlain(q.marginPct).text}</div>
             </div>
             <ul className="mt-1.5 space-y-0.5">{q.lines.map((l, i) => <li key={i} className={`flex justify-between gap-2 ${l.kind === 'TOTAL' ? 'border-t border-slate-700 pt-0.5 font-semibold' : l.kind === 'COST' ? 'text-slate-400' : ''}`}><span>{l.label}</span><span>{eur(l.value)}</span></li>)}</ul>
-            {q.winParts.length > 0 && <div className="mt-1.5 text-slate-500">({q.winParts.map((w) => `${w.label} ${w.value > 0 ? '+' : ''}${w.value}`).join(' · ')})</div>}
+            {q.winParts.length > 0 && <div className="mt-1.5 text-slate-500">({q.winParts.map((w) => `${tr(w.label)} ${w.value > 0 ? '+' : ''}${w.value}`).join(' · ')})</div>}
             {q.rivals.length > 0 && <div className="mt-1 text-slate-400">Konkurrenz (€/h): {q.rivals.map((r) => `${r.name} ${nf(r.rate, 2)}`).join(' · ')}</div>}
           </div>
         )}

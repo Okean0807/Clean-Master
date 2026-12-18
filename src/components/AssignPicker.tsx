@@ -27,7 +27,7 @@ export function ContractAssign({ contractId }: { contractId: string }) {
           : <span className="font-medium text-amber-300" data-testid={`assign-none-${c.id}`}>⚠ Niemand zugewiesen – der Einsatz fällt aus!</span>}
         {emp && !partner && <Btn size="sm" tone="ghost" data-testid={`unassign-${c.id}`} onClick={() => run(act().unassignContract(c.id))}>Entfernen</Btn>}
       </div>
-      {!partner && <Btn size="lg" tone={emp ? 'ghost' : 'primary'} className="mt-2 w-full" data-testid={`assign-open-${c.id}`} onClick={() => setOpen((o) => !o)}>👥 {open ? 'Auswahl schließen' : emp ? 'Anderen Mitarbeiter zuweisen' : 'Mitarbeiter zuweisen'}</Btn>}
+      {!partner && <Btn size="lg" tone={emp ? 'ghost' : 'primary'} className="mt-2 w-full" data-testid={`assign-open-${c.id}`} onClick={() => setOpen((o) => !o)}>👥 {tr(open ? 'Auswahl schließen' : emp ? 'Anderen Mitarbeiter zuweisen' : 'Mitarbeiter zuweisen')}</Btn>}
       {open && (
         <ul className="mt-2 space-y-1.5" aria-label="Mitarbeiter-Auswahl">
           {crewList(s).length > 0 && (

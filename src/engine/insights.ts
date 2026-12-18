@@ -1,4 +1,4 @@
-import { dueOn } from './dispatch';
+import { getNextScheduledJob } from './dispatch';
 import { fmtShort } from './realCalendar';
 import { openFraud } from './fraud';
 import { chemCheck } from './stockCheck';
@@ -72,6 +72,6 @@ export function nextActions(s: GameData): NextAction[] {
   if (s.contracts.length === 0) a.push({ id: 'first', tone: 'sky', icon: '📋', title: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Nächsten Auftrag annehmen' : s.employees.length > 0 ? 'Hole deinen ersten Auftrag' : 'Starte mit Aufträgen', text: Object.values(s.customers).some((c) => c.jobsDone > 0) ? 'Dein erster Einsatz ist erledigt – nimm weitere Anfragen an.' : 'Wähle in Büro → Angebote eine Anfrage nahe deines Standorts und gib ein Angebot ab.', tab: 'offers', cta: 'Zu den Anfragen' });
   else if (s.offers.length > 0 && s.employees.some((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id)) ) a.push({ id: 'free', tone: 'sky', icon: '🆓', title: 'Freie Kapazität', text: 'Ein Mitarbeiter hat keinen Vertrag – jede ungenutzte Garantiestunde kostet Lohn.', tab: 'offers', cta: 'Anfragen ansehen' });
   if (s.founder.stressLevel > 70) a.push({ id: 'stress', tone: 'amber', icon: '😮‍💨', title: 'Dein Stress ist hoch', text: 'Eine Auszeit senkt den Stress um 15 %; ab 100 % droht der Burnout.', tab: 'dash', cta: 'Zur Übersicht' });
-  if (!a.length) a.push({ id: 'go', tone: 'green', icon: '▶️', title: 'Alles im grünen Bereich', text: (() => { for (let d = s.day; d < s.day + 14; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return `Nächster Einsatz: ${d === s.day ? 'heute' : d === s.day + 1 ? 'morgen' : fmtShort(d)} bei ${c.offer.clientName}. Beobachte Kasse, Reputation und neue Anfragen.`; } return 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.'; })() });
+  if (!a.length) a.push({ id: 'go', tone: 'green', icon: '▶️', title: 'Alles im grünen Bereich', text: (() => { const n = getNextScheduledJob(s); if (n) { const d = n.day; return `Nächster Einsatz: ${d === s.day ? 'heute' : d === s.day + 1 ? 'morgen' : fmtShort(d)} bei ${n.contract.offer.clientName}. Beobachte Kasse, Reputation und neue Anfragen.`; } return 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.'; })() });
   return a;
 }

@@ -98,6 +98,8 @@ export const revealApt = (e: Employee, id: SkillId) => { const sk = ensureSkills
 
 /** Gewichtete Bereiche eines Auftrags (Hauptbereich 1, Nebenbereiche 0,5). */
 const MAIN: Record<ServiceType, SkillId> = { HAUSHALT: 'OFFICE', TREPPENHAUS: 'OFFICE', UNTERHALT: 'OFFICE', GLAS: 'GLASS', PRAXIS_RKI: 'HYGIENE', BAUEND: 'DEEP', WOHNUNGSEND: 'DEEP', NOTDIENST_BIO: 'HYGIENE', SONDER_BODEN: 'DEEP', TEPPICH_POLSTER: 'DEEP', FASSADE_SOLAR: 'GLASS', WINTERDIENST: 'LOGISTICS', TIEFGARAGE: 'LOGISTICS', ROLLLADEN: 'GLASS', FERIENWOHNUNG: 'OFFICE', MESSIE: 'DEEP', SUPERMARKT: 'OFFICE', FITNESS: 'HYGIENE', AUTOHAUS: 'DEEP', KITA_SCHULE: 'HYGIENE', PFLEGEHEIM: 'HYGIENE', BEHOERDE: 'OFFICE', GRAFFITI: 'DEEP', BRAND_WASSER: 'DEEP', SERVERRAUM: 'HYGIENE', REINRAUM: 'HYGIENE', EVENT_MESSE: 'LOGISTICS', OEPNV: 'HYGIENE', DACHRINNE: 'GLASS' };
+/** v1.62.3: Profil-Kategorie (Hauptfertigkeit) eines Auftrags – auch für die Anzeige der Helfer-Erfahrung. */
+export const mainSkillOf = (o: Pick<JobOffer, 'serviceType'>): SkillId => MAIN[o.serviceType];
 export function jobSkills(o: JobOffer): [SkillId, number][] {
   const w = new Map<SkillId, number>([[MAIN[o.serviceType], 1]]); const add = (id: SkillId, v: number) => w.set(id, Math.max(w.get(id) ?? 0, v));
   if (o.requiresRki) add('HYGIENE', 0.5); if (o.requiresHeightCert) add('GLASS', 0.5); if (o.pollution === 'STARK' || o.requiresEco) add('DEEP', 0.5); if (o.maxNoiseDb) add('LOGISTICS', 0.5);

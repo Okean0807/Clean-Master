@@ -40,6 +40,11 @@ export function absenceOn(s: GameData, e: Employee, day: number): { kind: AbsKin
 }
 export const isOneOff = (c: ActiveContract) => c.offer.frequencyPerWeek === 0;
 /** Findet der Einsatz an `day` statt? (Einzelaufträge am geplanten Tag bzw. heute) */
+/** v1.62.3: EINE Quelle für „nächster Einsatz“ (Was jetzt?, Tour, Kalender, Bereitschaft). `from` = erster Suchtag (Index), nur besetzte Verträge. */
+export function getNextScheduledJob(s: GameData, from: number = s.day, horizon = 14): { day: number; contract: ActiveContract } | null {
+  for (let d = from; d < from + horizon; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return { day: d, contract: c }; }
+  return null;
+}
 export const dueOn = (s: GameData, c: ActiveContract, day: number): boolean => !c.subcontractedToPartner && (isOneOff(c) ? day === oneOffDay(c, s.day) : c.scheduledDays.includes(day % 7));
 /** Wer arbeitet an `day` tatsächlich: Tagesvertretung vor Stammkraft. */
 /** v1.49: Gesamtes Einsatzteam (Ausführende/r zuerst, dann Crew-Mitglieder als Helfer). Ohne Crew nur die ausführende Person. */

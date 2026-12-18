@@ -4980,4 +4980,49 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Eröffnung, Rechnung = Prognose, Großmarkt-Rechnung, Zahlungsziel, Zuschlag-Chance, Minijob (4au) bestanden');
 }
 
+// ---------- 4av ----------
+{
+  console.log('4av) v1.62.3: Alles sofort öffnet Kanäle, Helfer-XP, Kurs in Tagesbilanz, eindeutige Namen, Rechnungsfrist, nächster Einsatz');
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
+  stt().resetGame(); stt().startGame(wz as never);
+  const g0 = stt() as unknown as GameData;
+  const LM = await import('./laborMarket'); const SK = await import('./skills'); const SU = await import('./summary'); const TR = await import('./training'); const DP = await import('./dispatch'); const GD = await import('./guide');
+  // 1) „Alles sofort“: Einstellung spiegelt sich sofort in GameData.guidance → Headhunting + Zeitarbeit ab Tag 1 offen
+  { assert(g0.day === 0, 'Tag 1'); assert(LM.channelLocked({ ...g0, guidance: 'AUTO' }, 3) !== null, 'ohne „Alles sofort“: Headhunting gesperrt');
+    useSettingsStore.setState({ guidance: 'VOLL' }); assert(stt().guidance === 'VOLL', 'Einstellung „Alles sofort“ wird sofort in den Spielstand gespiegelt');
+    const gv = stt() as unknown as GameData; assert(LM.channelLocked(gv, 3) === null && LM.channelLocked(gv, LM.ZEIT.stage) === null, 'Alles sofort: Headhunting + Zeitarbeit nicht gesperrt (Tag 1)');
+    useSettingsStore.setState({ guidance: 'AUTO' }); assert(stt().guidance === 'AUTO', 'Zurück auf Auto wird gespiegelt'); }
+  // 2) Helfer-XP: Anzeige nennt die Profil-Kategorie des Auftrags, nicht Nebenerträge
+  { const emp = g0.employees[0]; const helper = JSON.parse(JSON.stringify(emp)) as typeof emp; helper.id = 'h_av'; helper.name = 'Helfa Test';
+    const o = { ...g0.offers[0], serviceType: 'GLAS' as const }; const c = makeContract(g0, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: defaultScheduleDays(2), effectiveRate: 28 });
+    assert(SK.mainSkillOf(c.offer) === 'GLASS', 'Hauptfertigkeit Glas-Auftrag = GLASS');
+    const before = { ...g0, employees: [...g0.employees, helper] } as GameData; const after = JSON.parse(JSON.stringify(before)) as GameData; const h2 = after.employees.find((e) => e.id === 'h_av')!;
+    after.contracts = [c]; before.contracts = [c]; h2.skills!.xp.LOGISTICS = (h2.skills!.xp.LOGISTICS ?? 0) + 3; h2.skills!.xp.GLASS = (h2.skills!.xp.GLASS ?? 0) + 2;
+    after.shiftResults = [{ contractId: c.id, clientName: c.offer.clientName, title: c.offer.title, employeeName: emp.name, quality: 80, rooms: [], crew: [{ name: emp.name, hours: 2, wage: 30 }, { name: 'Helfa Test', hours: 2, wage: 25 }] }];
+    const sm = SU.summarize(before, after, 3); const row = sm.xp.find((x) => x.name === 'Helfa Test'); assert(!!row && row.helper === true, 'Helfer-Zeile vorhanden + als Helfer markiert');
+    assert(row!.text.includes(SK.SKILL_INFO.GLASS.label), `Helfer-XP in Profil-Kategorie des Auftrags (${row!.text})`); }
+  // 3) Kurs am Tag 2: Gebühr taucht in der Bilanz auf (Zahlung gebucht + Kurs-Signal am Starttag)
+  { let s = JSON.parse(JSON.stringify(g0)) as GameData; const emp = s.employees.find((e) => e.id !== 'founder') ?? s.employees[0]; s.cash += 5000; const b = TR.bookCourse(s, emp.id, 'CHEMIE', s.day + 1); assert(b.ok, `Kurs buchbar (${b.message})`); const booked = b.state;
+    const pay = booked.ledger.find((e) => e.cat === 'TRAINING' && e.amount < 0); assert(!!pay && /Start Tag 2/.test(pay.label ?? ''), 'Kurs-Buchung nennt den Starttag');
+    assert(booked.training.some((t) => t.paidDay === 0 && t.startDay === 1), 'Kurs merkt Zahlungstag 1 und Start Tag 2');
+    const day2 = { ...booked, day: 1 } as GameData; const after = { ...booked, day: 2 } as GameData; const sm = SU.summarize(day2, after, 3); assert(sm.signals.some((x) => /Kurs/.test(x) && /Tag 1 bezahlt/.test(x)), `Tagesbilanz Tag 2 zeigt den Kurs mit Zahlungstag (${sm.signals.join(' | ')})`);
+    const same = TR.bookCourse({ ...s, day: 1 } as GameData, emp.id, 'CHEMIE', 2); assert(same.ok, 'Kurs am Tag 2 gebucht'); const sm2 = SU.summarize({ ...s, day: 1 } as GameData, { ...same.state, day: 2 } as GameData, 3); assert(sm2.expense >= TR.COURSES.CHEMIE.cost, 'Am Tag 2 gebuchte Kursgebühr steht in den Ausgaben der Tagesbilanz'); }
+  // 4) Kataloge: keine doppelten Produktnamen
+  { const { CHEM_PRODUCTS } = await import('../data/chemCatalog'); const { SUP_ITEMS } = await import('../data/suppliesCatalog'); const MK = await import('./market');
+    const dups = (names: string[]) => names.filter((n, i) => names.indexOf(n) !== i);
+    assert(dups(CHEM_PRODUCTS.map((p) => p.name)).length === 0, 'Chemie-Katalog: Namen eindeutig'); assert(dups(SUP_ITEMS.map((p) => (p as unknown as { name: string }).name)).length === 0, 'Kleinteile: Namen eindeutig');
+    const dm = dups(Object.values(MK.ARTICLE_BY_ID).map((a) => a.name)); assert(dm.length === 0, `Großmarkt: Namen eindeutig (${dm.slice(0, 3).join(', ')})`); }
+  // 5) Rechnungsfrist ohne Tagesverschiebung: Fälligkeit = Erstelltag + Frist (Index), Anzeige = Index + 1
+  { const PT = await import('./payTerms'); const SIM = await import('./simulation'); let s = JSON.parse(JSON.stringify(g0)) as GameData; const emp = s.employees[0]; const offer = { ...s.offers[0], segment: 'MITTELSTAND' as const, frequencyPerWeek: 7, requiredShift: 'FRUEH' as const };
+    const c = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: defaultScheduleDays(7), effectiveRate: 28 }); s = { ...s, contracts: [c], offers: [] } as GameData;
+    const rr = mulberry32(77); let n = 0;
+    for (let i = 0; i < 30 && n === 0; i++) { const prev = s; s = advanceShift(s, rr); for (const inv of s.invoices.filter((x) => !prev.invoices.some((y) => y.id === x.id))) { if (inv.clientName !== c.offer.clientName || inv.cat !== 'RECHNUNG') continue; n++; const term = PT.invoiceTermDays('MITTELSTAND', 'BASIS', SIM.officeBonus(prev, 'BUCHHALTUNG')); assert(inv.dueDay === prev.day + term, `Rechnung: dueDay ${inv.dueDay} = Tag ${prev.day} + ${term}`); } }
+    assert(n > 0, 'Rechnung entstanden'); }
+  // 6) Ein Helper für „nächster Einsatz“: Was-jetzt, Kalender-Quelle und Bereitschaft nennen denselben Tag
+  { const emp = g0.employees[0]; const offer = { ...g0.offers[0], frequencyPerWeek: 7 }; const c = makeContract(g0, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: defaultScheduleDays(7), effectiveRate: 28 }); const s = { ...g0, contracts: [c] } as GameData;
+    const nx = DP.getNextScheduledJob(s); const nv = GD.nextVisitOf(s); assert(!!nx && !!nv && nx.day === nv.day, 'Was-jetzt = getNextScheduledJob'); const cal = (await import('./calendar')).visitsOn(s, nx!.day); assert(cal.some((x) => x.id === nx!.contract.id), 'Kalender zeigt den Einsatz am selben Tag'); }
+  ok('Alles sofort, Helfer-XP, Kurs-Bilanz, eindeutige Namen, Rechnungsfrist, nächster Einsatz (4av) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

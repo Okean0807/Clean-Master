@@ -4,6 +4,7 @@ import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { DAYS_PER_MONTH } from '../engine/simulation';
 import { dateOf, fmtDate, fmtShort, holidayOfDay, holidayOf, monthGrid, monthLabel, realSeason, REAL_SEASON_LABEL, WD_SHORT, MONTH_NAMES, dayOfDate, daysInMonth } from '../engine/realCalendar';
+import { nextVisitOf } from '../engine/guide';
 import { KIND_LABEL, calendarEvents, dayCard, worstRisk, type CalEvent, type CalTone } from '../engine/calendar';
 import { Badge, Btn, Card, Empty, PageHeader, eur } from './ui';
 import { tr } from '../i18n';
@@ -53,6 +54,7 @@ export default function CalendarView() {
   return (
     <div className="space-y-3">
       <PageHeader title="Kalender">Einsatzplan & Disposition: Aufträge einplanen, Personal, Inventar, Urlaub und Vertretung – alles hier. Tippe einen Tag für die Tageskarte.</PageHeader>
+      {(() => { const nv = nextVisitOf(s, 14, s.day); return nv ? <div className="rounded-lg bg-slate-800/60 p-2 text-sm text-slate-200" data-testid="cal-next-visit">📍 {tr('Nächster Einsatz')}: <b>{tr(nv.label)}</b> · {nv.title}</div> : null; })()}
       <DispatchTop />
       <OpenOffersPanel />
       <Card title={<>📆 {mode === 'week' ? 'Woche' : mode === 'month' ? monthLabel(ym.y, ym.m) : `Jahr ${ym.y}`}<Hint title="Kalender" text="Echter Kalender (Start Januar 2026): echte Monatslängen, Wochentage und Feiertage. Farbige Symbole zeigen, was an dem Tag passiert. Ein roter oder gelber Rahmen heißt: dort droht ein Problem." /></>}

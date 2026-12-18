@@ -7,7 +7,7 @@ const LEGACY: Record<string, { tab: PageId; admin?: AdminSub }> = { store: { tab
 export const resolveTab = (t: string): { tab: PageId; admin?: AdminSub } => LEGACY[t] ?? { tab: (t as PageId) };
 
 import { buildNeeds } from './simulation';
-import { openItems, dueOn } from './dispatch';
+import { openItems, getNextScheduledJob } from './dispatch';
 import { fmtShort } from './realCalendar';
 import { vehBaseCar, hasVehGear } from './vehGear';
 import { groupTours } from './routing';
@@ -82,13 +82,14 @@ export function trafficLights(s: GameData): { money: TrafficLight; clients: Traf
   return {
     money: { tone: toneOf(rw.level), value: `${rw.days} Tage`, detail: rw.level === 'OK' ? 'Kasse reicht komfortabel' : rw.level === 'WARN' ? 'Kasse wird knapp' : 'Kasse reicht kaum noch', tab: 'books' },
     clients: { tone: ct, value: worst ? `${Math.round(worst.satisfaction)} %` : '–', detail: !worst ? 'Noch keine Kunden' : ct === 'green' ? 'Kunden sind zufrieden' : `Schwächster: ${worst.offer.clientName}`, tab: 'jobs', contractId: worst?.id },
-    ready: { tone: toneOf(rd.level), value: rd.stops ? (rd.level === 'OK' ? 'bereit' : `${rd.issues.length} Hinweis(e)`) : 'frei', detail: rd.stops ? (rd.issues[0]?.text ?? 'Rucksack & Fahrzeug passen') : 'Keine Einsätze in der nächsten Schicht', tab: 'plan', sub: 'pack' },
+    ready: { tone: toneOf(rd.level), value: rd.stops ? (rd.level === 'OK' ? 'bereit' : `${rd.issues.length} Hinweis(e)`) : 'frei', detail: rd.stops ? (rd.issues[0]?.text ?? 'Rucksack & Fahrzeug passen') : (() => { const n = nextVisitOf(s, 14, s.day + 1); return n ? `Heute nichts mehr – nächster Einsatz: ${n.label} bei ${n.title}` : 'Keine Einsätze in der nächsten Schicht'; })(), tab: 'plan', sub: 'pack' },
   };
 }
 
 /** v1.50: nächster geplanter Einsatz aus dem echten Kalender (heute/morgen/Datum). */
 export function nextVisitOf(s: GameData, horizon = 14, from = s.day): { day: number; label: string; title: string } | null {
-  for (let d = from; d < from + horizon; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return { day: d, label: d === s.day ? 'heute' : d === s.day + 1 ? `morgen, ${fmtShort(d)}` : fmtShort(d), title: c.offer.clientName }; }
+  const n = getNextScheduledJob(s, from, horizon); if (!n) return null; const d = n.day;
+  return { day: d, label: d === s.day ? 'heute' : d === s.day + 1 ? `morgen, ${fmtShort(d)}` : fmtShort(d), title: n.contract.offer.clientName };
   return null;
 }
 export interface GuideStep { id: 'order' | 'staff' | 'ready' | 'start'; label: string; done: boolean }

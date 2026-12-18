@@ -967,3 +967,7 @@ export function useGameMemo<T>(s: object, fn: () => T, extra: readonly unknown[]
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(fn, [prev.current.v]);
 }
+
+/** v1.62.3: „Alles sofort“ (Einstellung) gilt sofort überall – `GameData.guidance` spiegelt die Einstellung ständig (nicht erst nach dem nächsten Zeitvorlauf). */
+const syncGuidance = () => { const g = useSettingsStore.getState().guidance; if (useGameStore.getState().guidance !== g) useGameStore.setState({ guidance: g } as never); };
+useSettingsStore.subscribe(syncGuidance); useGameStore.subscribe(syncGuidance); syncGuidance();

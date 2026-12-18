@@ -23,7 +23,7 @@ export default function DaySummaryModal() {
         {m.xp.length > 0 && <p className="text-xs"><b>{tr(`🧠 Erfahrung:`)}</b> {m.xp.map((x) => `${x.name} ${x.text}${x.helper ? ' · ' + tr('Helfer im Einsatz') : ''}`).join(' · ')}</p>}
         {m.levelUps.length > 0 && <p className="text-xs text-emerald-300">⬆ {m.levelUps.join(' · ')}</p>}
         {m.revealed.length > 0 && <p className="text-xs text-sky-300">{tr(`🔎 Entdeckt:`)} {m.revealed.join(' · ')}</p>}
-        {m.objects.length > 0 && <p className="text-xs text-slate-300"><b>{tr(`Objekte:`)}</b> {m.objects.map((o) => `${o.title} ${o.from}→${o.to} %`).join(' · ')}</p>}
+        {m.objects.length > 0 && <p className="text-xs text-slate-300"><b>{tr(`Objekte:`)}</b> {m.objects.map((o) => `${o.title} ${o.from}→${o.to} %${o.why ? ` (${o.why.split(' · ').map((w) => tr(w)).join(' · ')})` : ''}`).join(' · ')}</p>}
         {m.signals.length > 0 && <div className="flex flex-wrap gap-1.5">{m.signals.map((x, i) => <Badge key={i} tone="amber">{x}</Badge>)}</div>}
         <Btn data-testid="day-summary-close" onClick={close}>{tr(`Weiter`)}</Btn>
       </div>

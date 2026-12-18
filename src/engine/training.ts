@@ -32,7 +32,7 @@ export const CERT_LABEL: Record<CertificateType, { icon: string; label: string }
 export const TRAIN_HOURS_PER_DAY = 6;
 export const TRAIN_HORIZON = 14; // so weit im Voraus buchbar (Tage)
 
-export interface TrainingSession { id: string; empId: string; courseId: CourseId; startDay: number; endDay: number; cost: number }
+export interface TrainingSession { id: string; empId: string; courseId: CourseId; startDay: number; endDay: number; cost: number; /** v1.62.3: Tag der Zahlung (Buchung) – für die Tagesbilanz am Starttag */ paidDay?: number }
 
 /** v1.56: Auffrischung 14 Tage vor Ablauf; Restlaufzeit (Infinity = unbefristet). */
 export const REFRESH_WARN = 14;
@@ -92,7 +92,7 @@ export function validateCourse(s: GameData, empId: string, courseId: CourseId, s
   if (c.needs && !hasCert(e, c.needs)) return `${e.name} braucht zuerst das Zertifikat „${CERT_LABEL[c.needs].label}“.`;
   if (hasCert(e, c.cert) && !(c.refresh > 0 && certDaysLeft(e, c.cert, s.day) <= REFRESH_WARN)) return `${e.name} hat dieses Zertifikat bereits.`;
   if ((s.training ?? []).some((t) => t.empId === empId && t.courseId === courseId)) return 'Dieser Kurs ist für die Person schon gebucht.';
-  if (startDay < s.day + 1) return 'Kurse starten frühestens morgen.';
+  if (startDay < s.day + 1) return `Kurse starten frühestens morgen (Tag ${s.day + 2}).`;
   if (startDay > s.day + TRAIN_HORIZON) return `Nur bis ${TRAIN_HORIZON} Tage im Voraus buchbar.`;
   if (overlaps(s, empId, startDay, c.days)) return 'Zu diesem Zeitraum läuft schon ein Kurs.';
   if (s.cash < c.cost) return 'Nicht genug Geld für die Kursgebühr.';
@@ -109,8 +109,8 @@ export function bookCourse(data: GameData, empId: string, courseId: CourseId, st
   if (err) return { state: data, ok: false, message: err };
   const s = cloneData(data);
   const e = s.employees.find((x) => x.id === empId)!; const c = COURSES[courseId];
-  s.cash -= c.cost; book(s, 'TRAINING', -c.cost, `Kurs ${c.label}`);
-  s.training = [...(s.training ?? []), { id: pureId('trn', `${empId}|${courseId}|${startDay}`, (s.training ?? []).map((x) => x.id)), empId, courseId, startDay, endDay: startDay + c.days - 1, cost: c.cost }];
+  s.cash -= c.cost; book(s, 'TRAINING', -c.cost, `Kurs ${c.label} (Start Tag ${startDay + 1})`);
+  s.training = [...(s.training ?? []), { id: pureId('trn', `${empId}|${courseId}|${startDay}`, (s.training ?? []).map((x) => x.id)), empId, courseId, startDay, endDay: startDay + c.days - 1, cost: c.cost, paidDay: s.day }];
   const clash = trainingConflicts(s, empId, startDay, c.days).length;
   return { state: s, ok: true, message: `${c.icon} ${e.name}: „${c.label}“ gebucht: ${courseSpanLabel(startDay, c.days)} (${c.cost} €).${clash ? ` ⚠ ${clash} Einsatz/Einsätze fallen in die Kurszeit – neu besetzen!` : ''}` };
 }

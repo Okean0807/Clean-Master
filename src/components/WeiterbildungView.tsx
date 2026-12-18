@@ -35,7 +35,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
           <label className="label">Start<Hint title="Startzeit" text="Der Vorschlag wählt den Tag mit den wenigsten Einsatz-Kollisionen. Mit „später“ verschiebst du ihn." /></label>
           <div className="mb-2 flex items-center gap-2">
             <Btn size="sm" tone="ghost" disabled={offset <= 0} onClick={() => setOffset(offset - 1)} aria-label="Früher">◀</Btn>
-            <span className="min-w-[7rem] text-center text-sm font-medium" data-testid="course-start">{t('ab')} {courseDayLabel(start)}</span>
+            <span className="min-w-[7rem] text-center text-sm font-medium" data-testid="course-start">{t('ab')} {courseDayLabel(start)}<span className="block text-xs font-normal text-slate-400" data-testid="course-start-rel">{start === s.day + 1 ? t('morgen (frühester Start)') : start === s.day + 2 ? t('übermorgen') : t('in {n} Tagen', { n: start - s.day })} · {t('heute ist Tag {n}', { n: s.day + 1 })}</span></span>
             <Btn size="sm" tone="ghost" disabled={offset >= 6} onClick={() => setOffset(offset + 1)} aria-label="Später">▶</Btn>
           </div>
           {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {t('{n} Einsatz/Einsätze fallen in die Kurszeit:').replace('{n}', String(clash.length))} {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. {t('Vorher neu besetzen!')}</div>}
