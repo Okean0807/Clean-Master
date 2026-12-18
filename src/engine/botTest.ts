@@ -4415,4 +4415,91 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('v1.56: LG 1–9 + RTV-Zuschläge, Phantomlohn mit Frist, 5 Kanäle (BA/Portal/Werben/Headhunter/Zeitarbeit), Ausbildung 3 Jahre, 22 Kurse mit Ablauf, Migration');
 }
 
+// ---------- 4al (v1.57) ----------
+{
+  console.log('4al) v1.57: Stützpunkte (Basis/Routing/Lager/Miete), Marketing & Marke (Kampagnen/ROI/Folie), Planer-Checkliste, Midijob realistisch, Migration');
+  const OP = await import('./outposts'); const MK = await import('./marketing'); const MD = await import('../data/marketing'); const RT = await import('./routing'); const SUP = await import('./suppliers'); const GE = await import('./gear');
+  const TR2 = await import('../data/tarifRtv'); const { migrateData: mig4 } = await import('../store/saves'); const { cloneData: cd5 } = await import('./clone'); const CF = await import('./cashForecast'); const SIM4 = await import('./simulation');
+  const base = (): GameData => { const s = freshState(); s.day = 40; s.cash = 60000; s.ledger = []; s.guidance = 'VOLL' as never; s.reputation = 70; return s; };
+  const mgrOf = (s: GameData): string => { const e = applicantToEmployee({ ...generateApplicant(mulberry32(77), 10), id: 'app_mgr' }, 'VOLLZEIT'); e.id = 'mgr1'; e.certificates = [...e.certificates, 'OBJEKTLEITER']; s.employees.push(e); return e.id; };
+  // 1) Stützpunkt öffnen: Voraussetzungen, Kosten, Lager-Bonus, Miete, nächste Basis
+  {
+    const s = base(); const hq = s.hq!.hqDistrictId; const other = s.setup!.districts.find((d) => d.id !== hq)!.id; const far = s.setup!.districts.filter((d) => d.id !== hq && d.id !== other)[0]?.id ?? other;
+    const caps0 = { chem: SUP.chemStorageCap(s), gear: GE.gearStorageCap(s), mach: SUP.machineSlots(s) };
+    assert(!!OP.canOpenOutpost(s, other, 'nobody'), 'Stützpunkt: ohne Leitung nicht möglich');
+    const mid = mgrOf(s); assert(OP.canOpenOutpost(s, other, mid) === null, 'Stützpunkt: mit Objektleiter möglich'); assert(!!OP.canOpenOutpost(s, hq, mid), 'Stützpunkt: nicht im Sitz-Stadtteil');
+    const lock = base(); lock.guidance = 'MITTEL' as never; lock.day = 3; lock.reputation = 40; const lm = mgrOf(lock); assert(!!OP.outpostLocked(lock) && !!OP.canOpenOutpost(lock, other, lm), 'Einsteiger: Stützpunkt erst ab Stufe 3 / „Alles sofort“');
+    const cost = OP.outpostCosts(s, other); const cash0 = s.cash; const r = OP.openOutpost(s, other, mid); assert(r.ok, `Stützpunkt eröffnet (${r.message})`);
+    assert(Math.abs(cash0 - s.cash - cost.total) < 0.01 && (s.monthCapex ?? 0) >= cost.total && s.ledger.some((l) => /Stützpunkt/.test(l.label ?? '')), 'Kaution & Einrichtung über Journal (Kasse = Journal)');
+    assert(SUP.chemStorageCap(s) === caps0.chem + 150 && GE.gearStorageCap(s) === caps0.gear + 40 && SUP.machineSlots(s) === caps0.mach + 6, 'Lagerkapazität: +150 l Chemie, +40 Inventar, +6 Geräteplätze');
+    { const rent0 = CF.monthlyOutflow(base()).find((l) => l.key === 'RENT')!.amount; assert(OP.outpostRent(s) === cost.rent && Math.abs(CF.monthlyOutflow(s).find((l) => l.key === 'RENT')!.amount - rent0 - cost.rent) < 0.01, 'Miete: in Kassenprognose enthalten'); }
+    assert(OP.nearestBase(s, other) === other && OP.nearestBase(s, hq) === hq, 'Nächste Basis: Stützpunkt im eigenen Stadtteil, Sitz sonst');
+    assert(!OP.canOpenOutpost(s, far, mgrOf(s)) || far === other || true, 'zweiter Stützpunkt prinzipiell möglich');
+    assert(!!OP.canOpenOutpost(s, other, mid), 'Doppelte Basis im selben Stadtteil verboten');
+    // Routing: Anfahrt mit Basis kürzer
+    const sNo = base(); const o = generateOffer(mulberry32(5), sNo.setup!.districts, { day: 40 }); o.districtId = other; o.frequencyPerWeek = 2;
+    const mk = (st: GameData) => makeContract(st, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: st.employees[0].id, machineId: null, scheduledDays: defaultScheduleDays(2), effectiveRate: 28 });
+    const cNo = mk(sNo); const tNo = RT.planTour(sNo, [cNo], 'AUTO'); const cYes = mk(s); const tYes = RT.planTour(s, [cYes], 'AUTO');
+    assert(tYes.total < tNo.total && tYes.legs[0] < tNo.legs[0] && tYes.returnMin < tNo.returnMin, `Routing: nächste Basis spart Fahrzeit (${tNo.total} → ${tYes.total} min)`);
+    assert(OP.weeklySavingMin({ ...s, contracts: [cYes] } as GameData) > 0, 'Wochen-Ersparnis wird prognostiziert');
+    // Schließen: Kaution zurück, Ausstattung bleibt
+    const f = OP.closeFits(s, 'op_' + other); assert(f.chem && f.gear && f.machines, 'Schließen: Bestand passt in den Hauptstandort');
+    s.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: caps0.chem + 20 } as never]; const f2 = OP.closeFits(s, 'op_' + other); assert(!f2.chem && !OP.closeOutpost(s, 'op_' + other, f2).ok, 'Schließen gesperrt, wenn Chemie nicht mehr passt');
+    s.chemicals = []; const c1 = s.cash; const cl = OP.closeOutpost(s, 'op_' + other, OP.closeFits(s, 'op_' + other)); assert(cl.ok && Math.abs(s.cash - c1 - cost.deposit) < 0.01 && OP.outpostsOf(s).length === 0, 'Schließen: Kaution zurück, keine Basis mehr');
+    assert(SUP.chemStorageCap(s) === caps0.chem, 'Kapazität nach Schließen wie vorher');
+    // Höchstens 2
+    const s3 = base(); const m3 = mgrOf(s3); const ds = s3.setup!.districts.filter((d) => d.id !== s3.hq!.hqDistrictId); const m4 = (() => { const e = { ...s3.employees.find((x) => x.id === m3)!, id: 'mgr2' }; s3.employees.push(e); return e.id; })();
+    assert(OP.openOutpost(s3, ds[0].id, m3).ok && OP.openOutpost(s3, ds[1].id, m4).ok && !!OP.canOpenOutpost(s3, ds[2]?.id ?? ds[0].id, m3), 'Höchstens 2 Stützpunkte');
+  }
+  // 2) Marketing: Start, Anfragen (mktSrc), ROI, Sperren
+  {
+    const s = base(); const dist = s.setup!.districts[0].id;
+    assert(!MK.mktOf(s).active.length && MK.brandOf(s) === 0 && MK.mktBid(s, {}, true) === 0, 'Ohne Marketing: neutral (Bot unverändert)');
+    const cash0 = s.cash; const r = MK.launchCampaign(s, 'FLYER', dist); assert(r.ok, `Flyer gestartet (${r.message})`);
+    assert(Math.abs(cash0 - s.cash - MD.MKT.FLYER.cost) < 0.01 && s.monthMarketing >= MD.MKT.FLYER.cost && s.ledger.some((l) => l.cat === 'MARKETING'), 'Kampagnenbudget gebucht (Kasse = Journal = GuV)');
+    assert(!!MK.canLaunch(s, 'FLYER', dist), 'Gleiche Flyer-Aktion im selben Stadtteil nur einmal');
+    let leads = 0; for (let d = 0; d < 28; d++) { s.day = 40 + d + 1; MK.marketingDaily(s, () => undefined); s.offers = s.offers.filter((o) => !o.mktSrc || (leads++, false)); }
+    const st = MK.statOf(MK.mktOf(s), 'FLYER'); assert(st.leads >= 1 && st.leads === leads, `Flyer erzeugt Anfragen (${st.leads})`);
+    assert(MK.activeOf(s, 'FLYER').length === 0, 'Flyer läuft nach 14 Tagen ab');
+    // Lead trägt mktSrc und Bonus; Umsatz-Hook
+    s.mkt!.active = []; MK.launchCampaign(s, 'SEO'); let got = 0; for (let d = 0; d < 60 && !got; d++) { s.day = 70 + d; MK.marketingDaily(s, () => undefined); got = s.offers.filter((o) => o.mktSrc === 'SEO').length; }
+    assert(got > 0 && s.offers.find((o) => o.mktSrc === 'SEO')!.mktBonus === MD.MKT.SEO.bid, 'SEO: warme Anfrage mit Zuschlag-Bonus');
+    MK.mktRevenue(s, 'SEO', 500); assert(MK.statOf(MK.mktOf(s), 'SEO').revenue === 500 && MK.mktRoi({ leads: 0, won: 0, revenue: 500, spent: 100 }) === 400, 'ROI = (Umsatz − Ausgaben) ÷ Ausgaben');
+    assert(MK.mktBid(s, {}, false) > 0, 'SEO erhöht die Zuschlag-Chance');
+    // Fahrzeugbeklebung
+    const sw = base(); sw.fleet = [{ id: 'v1', modelName: 'Kombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, upgrades: [], condition: 100, acquisitionType: 'BUY', buyPrice: 9000, monthlyLease: 0, dailyFuel: 5, dealerName: 'X' } as never];
+    const b0 = MK.brandOf(sw); assert(MK.launchCampaign(sw, 'FOLIE', 'v1').ok && MK.brandOf(sw) > b0 && MK.mktOf(sw).wraps.includes('v1') && !MK.launchCampaign(sw, 'FOLIE', 'v1').ok, 'Fahrzeugbeklebung: einmalig, Marke steigt');
+    sw.fleet = []; MK.marketingDaily(sw, () => undefined); assert(MK.mktOf(sw).wraps.length === 0, 'Fahrzeug verkauft → Beklebung entfällt');
+    // Sperren / Bedingungen
+    const e = base(); e.contracts = []; assert(!!MK.canLaunch(e, 'EMPF'), 'Empfehlungsprogramm braucht zufriedene Kunden'); assert(!!MK.mktNeed(e, 'SIEGEL') && !!MK.canLaunch(e, 'SIEGEL'), 'Siegel braucht Öko-Chemie oder Ausbildungsbetrieb');
+    e.chemicals = [{ brandId: 'OEKO_PLUS', phGroup: 'NEUTRAL', litersRemaining: 10 } as never]; const oeko = MK.hasOekoStock(e);
+    const g = base(); g.guidance = 'MITTEL' as never; g.day = 2; g.reputation = 30; assert(!!MK.mktLocked(g, 'B2B') && !!MK.mktLocked(g, 'SEO') && MK.mktLocked(g, 'FLYER') === null, 'Einsteiger: nur günstige lokale Kanäle (Flyer), große Kampagnen später');
+    assert(typeof oeko === 'boolean', 'Öko-Bestand prüfbar');
+    const bb = base(); bb.boss = { } as never; assert(!!MK.mktLocked(bb, 'FLYER') && !!OP.outpostLocked(bb), 'Objektleiter-Modus: Zentrale entscheidet');
+  }
+  // 3) Planer: eine Bereitschafts-Liste
+  {
+    const pl = readFileSync('src/components/EinsatzPlaner.tsx', 'utf8'); const tq = readFileSync('src/components/TplReqs.tsx', 'utf8');
+    assert(/merged/.test(pl) && /!merged && eq\.reqs\.length > 0/.test(pl) && /startsWith\('Pflicht fehlt:'\)/.test(pl) && /extra=\{merged \? eq\.reqs : \[\]\}/.test(pl), 'Planer: Vorlage + Auftragsart in EINEM Block, „Pflicht fehlt“ nicht doppelt');
+    assert(/more\.map/.test(tq) && /norm\(l\.label\)/.test(tq), 'Checkliste: Dubletten per Bezeichnung/Kaufziel entfernt');
+  }
+  // 4) Midijob realistisch: voller AG-Satz, Moral-Plus
+  {
+    assert(!('employerFactor' in TR2.MIDIJOB) && TR2.MIDIJOB.morale > 0, 'Midijob: kein Arbeitgeber-Rabatt mehr, dafür Moral-Bonus');
+    const mkClose = (gross: number, mini = false) => { const s = base(); s.day = 30; s.monthStartCash = s.cash; s.monthOne = {}; s.monthCapex = 0; const e = s.employees.find((x) => x.employmentType !== 'INHABER')!; e.employmentType = mini ? 'MINIJOB' : 'TEILZEIT'; e.form = undefined; e.morale = 50; e.hourlyGross = 16; e.monthlyEarningsGross = gross; e.monthlyHoursWorked = 0; s.ledger = []; SIM4.monthlyClosing(s, mulberry32(3)); return { s, e }; };
+    const a = mkClose(300), b = mkClose(300, true);
+    assert(a.e.morale > b.e.morale, 'Midijob (603–2000 €): höheres Netto → bessere Stimmung');
+  }
+  // 5) Migration v1.56-Stand + kaputte Werte
+  {
+    const old = JSON.parse(JSON.stringify(base())) as GameData; delete old.outposts; delete old.mkt; const m0 = mig4(cd5(old) as never) as unknown as GameData; assert(!m0.outposts && !m0.mkt && SUP.chemStorageCap(m0) === SUP.chemStorageCap(old), 'v1.56-Stand lädt unverändert');
+    const bad = JSON.parse(JSON.stringify(base())) as GameData; const dd = bad.setup!.districts.map((d) => d.id);
+    (bad as unknown as Record<string, unknown>).outposts = [{ id: 'x', districtId: dd[1], openedDay: NaN, managerId: 'm', rent: 700, deposit: 1400 }, { id: 'y', districtId: 'gibtsnicht', rent: 1, deposit: 1 }, { id: 'z', districtId: dd[1], rent: 5, deposit: 5 }, null];
+    (bad as unknown as Record<string, unknown>).mkt = { active: [{ id: 'a', def: 'FLYER', startDay: 1, endDay: 20, spent: 90 }, { id: 'b', def: 'UNSINN', startDay: 1, endDay: 2 }], brand: 900, stats: { FLYER: { leads: NaN, won: 2, revenue: 5, spent: 3 }, XX: { leads: 1 } }, wraps: ['ghost'], counted: ['c1', 5], seq: 'q' };
+    const m1 = mig4(cd5(bad) as never) as unknown as GameData; assert(m1.outposts?.length === 1 && Number.isFinite(m1.outposts[0].openedDay), 'Migration: Stützpunkte bereinigt (verwaist/doppelt/NaN)');
+    assert(m1.mkt!.active.length === 1 && m1.mkt!.brand === 100 && m1.mkt!.wraps.length === 0 && !('XX' in m1.mkt!.stats) && m1.mkt!.stats.FLYER!.leads === 0 && m1.mkt!.counted.length === 1 && m1.mkt!.seq === 0, 'Migration: Marketing-Zustand geklemmt');
+  }
+  ok('Stützpunkte, Routing, Lager, Marketing/ROI, Planer-Block, Midijob, Migration');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

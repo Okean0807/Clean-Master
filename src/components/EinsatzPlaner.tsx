@@ -1,5 +1,6 @@
 import { TourSavingChip } from './TourSaving';
 import TplReqs from './TplReqs';
+import { tplLines, tplOf } from '../engine/specializationReady';
 import PayInfo from './PayInfo';
 import { SKILLS, EXTRAS } from '../engine/bidPlan';
 import { useUiStore } from '../store/useUiStore';
@@ -43,6 +44,8 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
   const lead = s.employees.find((e) => e.id === sel[0]);
   const hrs = estimateFor(s, c, lead, Math.max(1, sel.length));
   const eq = equipmentFor(s, c);
+  const merged = (() => { const tp = tplOf(c.offer); return !!tp && tplLines(s, tp).length > 0; })(); // v1.57: eine Bereitschafts-Liste (Vorlage + Auftragsart)
+  const warns = eq.warnings.filter((w) => !w.startsWith('Pflicht fehlt:') && !(merged && /^Kein RKI-Desinfektionsmittel/.test(w))); const tpm = tplOf(c.offer); const mustMissing = eq.reqs.some((l) => l.kind === 'MUST' && !l.have) || (!!tpm && tplLines(s, tpm).some((l) => l.kind === 'MUST' && !l.have));
   const pr = promisedFor(s, c); const actPH = hrs * Math.max(1, sel.length);
   const dateOptions = Array.from({ length: (urgent ? 2 : ONEOFF_HORIZON + 1) }, (_, i) => s.day + i);
   const save = () => { const r = s.planContract({ contractId: cid, slot, days: one ? undefined : days, plannedDay: one ? date : undefined, employeeIds: sel }); if (r.ok) { setPlanErr(null); notify(r.message, true); onClose(); } else setPlanErr(r.message); };
@@ -99,15 +102,15 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
           </div>
           <div className="mt-2"><Bar label={`${t('Chemie')}: ${eq.chem.name}`} right={`${eq.chem.stock.toFixed(1)} / ${eq.chem.need.toFixed(1)} l`} value={eq.chem.need > 0 ? Math.min(100, (eq.chem.stock / eq.chem.need) * 100) : 100} tone={eq.chem.stock >= eq.chem.need ? 'emerald' : 'rose'} />
             {eq.chem.buy && <div className="mt-1 flex flex-wrap items-center gap-2"><Btn size="sm" tone="warn" disabled={!eq.chem.buy.canBuy} data-testid="pl-buy-chem" onClick={() => { const b = eq.chem.buy!; const r = s.buyChemDirect(b.brandId, b.ph, b.packs); notify(r.message, r.ok); }}>🛒 {t('Direkt nachkaufen')} ({eur(eq.chem.buy.cost)})</Btn><span className="text-[0.6875rem] text-slate-400">{eq.chem.buy.packs}×10 L{eq.chem.buy.why ? ` · ${t(eq.chem.buy.why)}` : ''}</span></div>}</div>
-          <TplReqs offer={c.offer} />
+          <TplReqs offer={c.offer} extra={merged ? eq.reqs : []} onBuyExtra={(l) => { onClose(); useUiStore.getState().goBuy(l.buy, l.buyId); }} />
           <PayInfo offer={c.offer} sel={sel} hours={hrs} day={refDay} slot={slot} />
-          {eq.reqs.length > 0 && <div className="mt-2 rounded-lg bg-slate-800/60 p-2 ring-1 ring-slate-700" data-testid="pl-reqs"><div className="label mb-1">{t('Pflicht & Empfohlen für diese Auftragsart')}</div>
+          {!merged && eq.reqs.length > 0 && <div className="mt-2 rounded-lg bg-slate-800/60 p-2 ring-1 ring-slate-700" data-testid="pl-reqs"><div className="label mb-1">{t('Pflicht & Empfohlen für diese Auftragsart')}</div>
             <ul className="space-y-1">{eq.reqs.map((l, i) => <li key={i} className="flex flex-wrap items-center gap-1.5 text-xs" data-testid={`pl-req-${l.kind}-${l.buyId}`}>
               <Badge tone={l.have ? 'green' : l.kind === 'MUST' ? 'red' : 'amber'}>{l.have ? '✓' : l.kind === 'MUST' ? t('Pflicht') : t('Empfohlen')}</Badge>
               <span className="min-w-[9rem] flex-1 break-words">{l.icon} {t(l.name)}</span>
               {!l.have && <Btn size="sm" tone="ghost" data-testid={`pl-buy-${l.buyId}`} onClick={() => { onClose(); useUiStore.getState().goBuy(l.buy, l.buyId); }}>🛒 {t('Besorgen')}</Btn>}
             </li>)}</ul></div>}
-          {eq.warnings.length > 0 ? <ul className="mt-2 space-y-1" data-testid="pl-warn">{eq.warnings.map((w, i) => <li key={i} className="rounded-lg border border-amber-800 bg-amber-950/40 p-1.5 text-xs text-amber-200">⚠ {t(w)}</li>)}</ul> : <p className="mt-2 text-xs text-emerald-300" data-testid="pl-ready">✅ {t('Ausstattung vollständig.')}</p>}
+          {warns.length > 0 ? <ul className="mt-2 space-y-1" data-testid="pl-warn">{warns.map((w, i) => <li key={i} className="rounded-lg border border-amber-800 bg-amber-950/40 p-1.5 text-xs text-amber-200">⚠ {t(w)}</li>)}</ul> : mustMissing ? null : <p className="mt-2 text-xs text-emerald-300" data-testid="pl-ready">✅ {t('Ausstattung vollständig.')}</p>}
         </section>
 
         <div className="sticky bottom-0 -mx-1 bg-slate-900 px-1 py-1.5">

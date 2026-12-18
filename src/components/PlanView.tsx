@@ -8,6 +8,7 @@ import { MINIJOB_LIMIT } from '../engine/tenderEngine';
 import { CityDiorama } from './CityDiorama';
 import { CityMapL1, DistrictDetail } from './CityMap';
 import { ROUTE, conflicts, districtLayout, tourCompare, tourSaving, weekGrid } from '../engine/routing';
+import { nearestBase, outpostsOf, weeklySavingMin } from '../engine/outposts';
 import type { ActiveContract, ShiftType } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
 import { RoomScene } from './Visuals';
@@ -37,7 +38,7 @@ function MapPanel() {
   const [shift, setShift] = useState<ShiftType>(s.shift);
   const [sel, setSel] = useState<string | null>(null);
   const [view, setView] = useState<'map' | 'dio'>('map');
-  const baseLayout = useMemo(() => districtLayout(s), [s.setup, s.hq]);
+  const baseLayout = useMemo(() => districtLayout(s), [s.setup, s.hq, s.outposts]);
   // Kartenlayout: Stadtteile weiter auseinander (Kacheln überlappen nicht)
   const layout = useMemo(() => baseLayout.map((l) => l.isHq ? l : ({ ...l, x: Math.max(13, Math.min(87, 50 + (l.x - 50) * 1.3)), y: Math.max(11, Math.min(89, 50 + (l.y - 50) * 1.28)) })), [baseLayout]);
   const cmp = useGameMemo(s, () => tourCompare(s, wd, shift), [wd, shift]);
@@ -49,7 +50,7 @@ function MapPanel() {
   const byDistrict = (id: string) => s.contracts.filter((c) => c.offer.districtId === id);
   const emp = (id: string) => s.employees.find((e) => e.id === id);
   const selD = sel ? layout.find((l) => l.id === sel) : null;
-  const path = [pos(s.hq?.hqDistrictId ?? ''), ...tour.order.map((c) => pos(c.offer.districtId)), pos(s.hq?.hqDistrictId ?? '')];
+  const path = [pos(nearestBase(s, tour.order[0]?.offer.districtId ?? '')), ...tour.order.map((c) => pos(c.offer.districtId)), pos(tour.order.length ? nearestBase(s, tour.order[tour.order.length - 1].offer.districtId) : (s.hq?.hqDistrictId ?? ''))];
   const manual = s.routeMode === 'MANUAL';
   const diff = tour.total - sav.baseMin; // < 0: Tour kürzer als unsortiert (grün)
   const fuelOf = (min: number) => (s.fleet.length ? min * ROUTE.fuelPerMin : 0);

@@ -19,6 +19,7 @@ import { useT, tr } from '../i18n';
 import { langLabel } from '../i18n/langLabel';
 import { ApplicantSkills, SkillPanel } from './SkillPanel';
 import { goStaff, useStaffUi } from '../store/useStaffUi';
+import TarifUebersicht from './TarifUebersicht';
 import ArbeitsmarktPanel from './ArbeitsmarktPanel';
 import { EmpBadges } from './EmpBadges';
 import { lgRate, lgOf } from '../data/tarifRtv';
@@ -35,6 +36,7 @@ export default function LagerPersonalView() {
   return (
     <div>
       <PageHeader title="👷 Bewerbungen & Markt" hint="Mitarbeiter einstellen und Verträgen zuweisen. Jeder kostet Lohn, auch wenn er gerade nichts zu tun hat.">Eingestellte Kräfte kosten Garantiestunden, auch ohne Auslastung. Weise sie Verträgen zu (Kunden → Verträge oder Büro → Kalender) und achte auf Erschöpfung und Moral.</PageHeader>
+      <TarifUebersicht />
       <div className="mb-4"><ArbeitsmarktPanel /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Bewerbungen (${apps.length})`} subtitle="Nur Lebenslauf, kein Gespräch – versteckte Eigenschaften zeigen sich erst im Betrieb.">

@@ -2,6 +2,7 @@ import type { ActiveContract, FleetVehicle, ShiftType } from '../types/game';
 import { oneOffDay, oneOffReady } from './planDue';
 import type { GameData } from '../types/state';
 import { clamp } from './rng';
+import { nearestBase } from './outposts';
 import { travelCut } from './teams';
 import { assignVehicles, crewOfEmployee, type FleetCrew } from './fleetOps';
 
@@ -32,7 +33,7 @@ export function legFactor(s: Pick): number {
 /** Fahrzeit zwischen zwei Stadtteilen (null = Firmensitz) in Minuten. */
 export function legMinutes(s: Pick, from: string | null, to: string): number {
   if (!s.setup || !s.hq) return 20;
-  const a = from ?? s.hq.hqDistrictId;
+  const a = from ?? nearestBase(s, to); // v1.57: nächste Basis (Sitz oder Stützpunkt)
   return Math.max(1, Math.round((s.setup.travelMatrix[a]?.[to] ?? 20) * legFactor(s)));
 }
 
@@ -44,7 +45,7 @@ export function dueContracts(s: Pick_<GameData, 'contracts'>, day: number, shift
 }
 
 /** v1.53: Länge einer Reihenfolge (ohne Rückfahrt-Abzüge) in Minuten. */
-const pathLen = (s: Pick, order: ActiveContract[]): number => { let at: string | null = null; let t = 0; for (const c of order) { t += legMinutes(s, at, c.offer.districtId); at = c.offer.districtId; } return t + (order.length ? legMinutes(s, at, s.hq?.hqDistrictId ?? '') : 0); };
+const pathLen = (s: Pick, order: ActiveContract[]): number => { let at: string | null = null; let t = 0; for (const c of order) { t += legMinutes(s, at, c.offer.districtId); at = c.offer.districtId; } return t + (order.length ? (at === null ? 0 : legMinutes(s, at, nearestBase(s, at))) : 0); };
 /** v1.53: Nächster Nachbar + 2-opt (Teilstücke umkehren, solange es Minuten spart). */
 function optimised(s: Pick, stops: ActiveContract[]): ActiveContract[] {
   let best = nearestNeighbour(s, stops); let len = pathLen(s, best); let improved = true;
@@ -76,7 +77,7 @@ export function planTour(s: Pick, stops: ActiveContract[], mode: RouteMode, manu
   let at: string | null = null; const legs: number[] = [];
   const cut = (m: number, c: ActiveContract) => Math.max(1, Math.round(m * travelCut(s, c.assignedEmployeeId))); // v1.33: Organisationstalent als Teamleiter
   for (const c of order) { legs.push(cut(legMinutes(s, at, c.offer.districtId), c)); at = c.offer.districtId; }
-  const returnMin = order.length ? cut(legMinutes(s, at, s.hq?.hqDistrictId ?? ''), order[order.length - 1]) : 0;
+  const returnMin = order.length ? cut((at === null ? 0 : legMinutes(s, at, nearestBase(s, at))), order[order.length - 1]) : 0;
   return { order, legs, returnMin, total: legs.reduce((a, b) => a + b, 0) + returnMin, mode, baseTotal: lenOf(stops) };
 }
 
@@ -90,15 +91,16 @@ export const tourCompare = (s: GameData, day = s.day, shift = s.shift) => {
 };
 
 /** Layout der Stadtteile für die Karte (0–100): Radius ∝ Fahrzeit vom Firmensitz, Winkel gleichmäßig. */
-export function districtLayout(s: Pick_<GameData, 'setup' | 'hq'>): { id: string; name: string; x: number; y: number; isHq: boolean }[] {
+export function districtLayout(s: Pick_<GameData, 'setup' | 'hq' | 'outposts'>): { id: string; name: string; x: number; y: number; isHq: boolean; isBranch?: boolean }[] {
   if (!s.setup || !s.hq) return [];
+  const br = new Set((s.outposts ?? []).map((o) => o.districtId));
   const hq = s.hq.hqDistrictId; const others = s.setup.districts.filter((d) => d.id !== hq);
   const times = others.map((d) => s.setup!.travelMatrix[hq]?.[d.id] ?? 20); const max = Math.max(1, ...times), min = Math.min(...times, max);
-  const out = [{ id: hq, name: s.setup.districts.find((d) => d.id === hq)?.name ?? 'Sitz', x: 50, y: 50, isHq: true }];
+  const out: { id: string; name: string; x: number; y: number; isHq: boolean; isBranch?: boolean }[] = [{ id: hq, name: s.setup.districts.find((d) => d.id === hq)?.name ?? 'Sitz', x: 50, y: 50, isHq: true }];
   others.forEach((d, i) => {
     const t = s.setup!.travelMatrix[hq]?.[d.id] ?? 20; const rad = 20 + (max === min ? 0.5 : (t - min) / (max - min)) * 22;
     const ang = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2;
-    out.push({ id: d.id, name: d.name, x: Math.round((50 + Math.cos(ang) * rad * 1.05) * 10) / 10, y: Math.round((50 + Math.sin(ang) * rad * 0.9) * 10) / 10, isHq: false });
+    out.push({ id: d.id, name: d.name, x: Math.round((50 + Math.cos(ang) * rad * 1.05) * 10) / 10, y: Math.round((50 + Math.sin(ang) * rad * 0.9) * 10) / 10, isHq: false, isBranch: br.has(d.id) });
   });
   return out;
 }

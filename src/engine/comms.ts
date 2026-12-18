@@ -2,6 +2,8 @@
  * v1.7 Kommunikation: Auflösung von Nachrichten (Team, Firmen, Gewerkschaft), Fristen und tägliche/wöchentliche Takte.
  * Unbeantwortete Anfragen laufen ab und lösen die Standard-Reaktion aus (meist die schlechteste Option).
  */
+import { marketingDaily } from './marketing';
+import { outpostWeekly } from './outposts';
 import type { GameData } from '../types/state';
 import { addCommsHistory, initialComms, pruneInfos, isAsk, type Message } from './commsCore';
 import { cloneData } from './clone';
@@ -85,7 +87,7 @@ export function expireMessages(s: GameData, r: Rng, log: Log) {
 export function commsDaily(s: GameData, r: Rng, log: Log) {
   s.comms = s.comms ?? initialComms();
   finishCourses(s, r, log);
-  certTick(s, log); laborDaily(s, log); ausbildungDaily(s, log); // v1.56
+  certTick(s, log); laborDaily(s, log); ausbildungDaily(s, log); marketingDaily(s, log); if (s.day % 7 === 0) outpostWeekly(s); // v1.56/v1.57
   worldTick(s, r, log);
   teamTick(s, r, log);
   unionTick(s, r, log);

@@ -22,6 +22,9 @@ import { ensureSuppliers } from '../engine/livingSuppliers';
 import { normalizeSpec } from '../engine/specialization';
 import { TPL_BY_ID } from '../data/catalogServices';
 import { CHANNELS, type LaborState } from '../engine/laborMarket';
+import { OUTPOST, type Outpost } from '../engine/outposts';
+import type { MktState, MktStat } from '../engine/marketing';
+import { MKT, type MktId } from '../data/marketing';
 import { clampLg } from '../data/tarifRtv';
 
 /** Ergänzt fehlende Felder (alte Spielstände) mit Standardwerten. */
@@ -39,6 +42,27 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     const sp = normalizeSpec((d as { spec?: unknown }).spec); if (sp) (d as { spec?: unknown }).spec = sp; else delete (d as { spec?: unknown }).spec;
     for (const o of d.offers ?? []) if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; delete o.upsell; }
     for (const c of d.contracts ?? []) { const o = c.offer; if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; } delete o.upsell; }
+  }
+  { // v1.57: Stützpunkte & Marketing – alte Stände (v1.56) haben keine Felder; Werte klemmen, Verwaistes verwerfen
+    const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const raw = (d as { outposts?: unknown }).outposts;
+    if (Array.isArray(raw)) {
+      const ids = new Set(d.setup?.districts.map((x) => x.id) ?? []); const seen = new Set<string>();
+      const list = raw.filter((o): o is Outpost => !!o && typeof o === 'object' && typeof (o as Outpost).districtId === 'string' && ids.has((o as Outpost).districtId) && ok((o as Outpost).rent) && !seen.has((o as Outpost).districtId) && !!seen.add((o as Outpost).districtId)).slice(0, OUTPOST.max)
+        .map((o) => ({ ...o, id: o.id || `op_${o.districtId}`, openedDay: ok(o.openedDay) ? o.openedDay : 0, rent: Math.max(0, o.rent), deposit: ok(o.deposit) ? Math.max(0, o.deposit) : 0, managerId: typeof o.managerId === 'string' ? o.managerId : '' }));
+      if (list.length) d.outposts = list; else delete d.outposts;
+    } else delete d.outposts;
+    for (const o of d.offers ?? []) if (o.mktSrc && o.mktSrc !== 'OUTPOST' && !(o.mktSrc in MKT)) { delete o.mktSrc; delete o.mktBonus; }
+    const mk = (d as { mkt?: unknown }).mkt as Partial<MktState> | undefined;
+    if (mk && typeof mk === 'object') {
+      const fleetIds = new Set((d.fleet ?? []).map((v) => v.id)); const stats: MktState['stats'] = {};
+      for (const [k, v] of Object.entries(mk.stats ?? {})) if (k in MKT && v && typeof v === 'object') { const x = v as Partial<MktStat>; stats[k as MktId] = { leads: ok(x.leads) ? Math.max(0, x.leads) : 0, won: ok(x.won) ? Math.max(0, x.won) : 0, revenue: ok(x.revenue) ? x.revenue : 0, spent: ok(x.spent) ? Math.max(0, x.spent) : 0 }; }
+      d.mkt = {
+        active: Array.isArray(mk.active) ? mk.active.filter((c) => c && MKT[c.def] && ok(c.startDay) && ok(c.endDay)).slice(0, 12).map((c) => ({ ...c, spent: ok(c.spent) ? c.spent : 0 })) : [],
+        brand: ok(mk.brand) ? Math.min(100, Math.max(0, mk.brand)) : 0, stats, wraps: Array.isArray(mk.wraps) ? mk.wraps.filter((x) => fleetIds.has(x)) : [],
+        counted: Array.isArray(mk.counted) ? mk.counted.filter((x) => typeof x === 'string').slice(-200) : [], siegel: mk.siegel === true ? true : undefined, seq: ok(mk.seq) ? mk.seq : 0,
+      };
+    } else delete d.mkt;
   }
   { // v1.56: Arbeitsmarkt/Ausbildung/RTV – alte Stände (v1.55) haben keine neuen Felder; fehlerhafte Werte werden verworfen
     const num = (v: unknown, lo: number, hi: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);

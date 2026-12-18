@@ -110,7 +110,7 @@ function weeklyReputation(s: GameData, r: Rng) {
     else if (e.n > 0 && e.qSum / e.n >= 85) delta = 1 + (e.n >= 4 ? 1 : 0) + (e.n >= 8 ? 1 : 0);
     e.rep = Math.round(clamp(e.rep + delta, 0, 100) * 10) / 10; e.good = 0; e.bad = 0; e.n = 0; e.qSum = 0;
     // Empfehlung: warmer Auftrag aus dem Stadtteil
-    if (e.rep >= MARKET.repWarm && s.offers.filter((o) => !o.tpl).length < 24 && s.day - (e.lastRec ?? -99) >= MARKET.warmCooldown && r() < MARKET.warmChance) {
+    if (e.rep >= MARKET.repWarm && s.offers.filter((o) => !o.tpl && !o.mktSrc).length < 24 && s.day - (e.lastRec ?? -99) >= MARKET.warmCooldown && r() < MARKET.warmChance) {
       const o = regularOffer(r, d); if (!o) continue; e.lastRec = s.day;
       s.offers.push({ ...o, recommendedFrom: d.id, expiresInDays: 9 });
       pushNews(s, r, 'RECOMMENDATION', '🗣️', 'Empfehlung aus {district}', 'Zufriedene Kunden in {district} haben dich weiterempfohlen: „{client}“ fragt direkt bei dir an (bessere Zuschlag-Chance).', { district: d.name, client: o.clientName }, [{ label: 'Angebote', tab: 'offers' }]);
@@ -140,7 +140,7 @@ function openingOffer(r: Rng, d: District): JobOffer | undefined {
   return undefined;
 }
 function weeklyOpenings(s: GameData, r: Rng) {
-  if (s.offers.filter((o) => !o.tpl).length >= 24 || s.day < 10 || r() >= MARKET.openChance) return;
+  if (s.offers.filter((o) => !o.tpl && !o.mktSrc).length >= 24 || s.day < 10 || r() >= MARKET.openChance) return;
   const d = s.setup!.districts[Math.floor(r() * s.setup!.districts.length)]; const o = openingOffer(r, d); if (!o) return;
   s.offers.push({ ...o, opening: true, expiresInDays: 11 });
   pushNews(s, r, 'NEW_BIZ', '🏪', 'Neueröffnung in {district}', '{client} eröffnet in {district} und sucht eine Reinigungsfirma ({type}).', { district: d.name, client: o.clientName, type: SERVICES[o.serviceType].label }, [{ label: 'Angebote', tab: 'offers' }]);

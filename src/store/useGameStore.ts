@@ -75,6 +75,9 @@ import { markRead, resolveMessage } from '../engine/comms';
 import { bookCourse, cancelCourse, type CourseId } from '../engine/training';
 import { startSearch, bookZeitarbeit, raiseLg, laborOf, onHire, type SearchChannel, type Search } from '../engine/laborMarket';
 import { hireTrainee, eqToAzubi } from '../engine/ausbildung';
+import { openOutpost, closeOutpost, closeFits } from '../engine/outposts';
+import { launchCampaign, stopCampaign } from '../engine/marketing';
+import type { MktId } from '../data/marketing';
 import { requestAid } from '../engine/world';
 import { useSettingsStore } from './useSettingsStore';
 import { QUALS, qualOf } from '../engine/qualification';
@@ -154,6 +157,11 @@ interface GameActions {
   setDiffPay: (on: boolean) => void;
   hireTrainee: (applicantId: string) => ActionResult;
   eqToAzubi: (empId: string) => ActionResult;
+  /** v1.57 Stützpunkte & Marketing */
+  openOutpost: (districtId: string, managerId: string) => ActionResult;
+  closeOutpost: (id: string) => ActionResult;
+  launchCampaign: (id: MktId, target?: string) => ActionResult;
+  stopCampaign: (campaignId: string) => ActionResult;
   rejectApplicant: (id: string) => void;
   submitBid: (b: BidInput) => ActionResult;
   /** v1.53.1: Anfrage ablehnen (landet unter „Zuletzt entfernte Anfragen“, am selben Tag rückgängig) */ declineOffer: (offerId: string) => ActionResult;
@@ -416,6 +424,10 @@ export const useGameStore = create<GameStore>()(
       setDiffPay: (on) => set((s) => ({ labor: { ...laborOf(s as GameData), diffPay: on } })),
       hireTrainee: (aid) => { const d = cloneData(get() as GameData); const a = d.applicants.find((x) => x.id === aid); if (!a) return fail('Bewerber nicht mehr verfügbar.'); const r = hireTrainee(d, a); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
       eqToAzubi: (empId) => { const d = cloneData(get() as GameData); const r = eqToAzubi(d, empId); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      openOutpost: (districtId, managerId) => { const d = cloneData(get() as GameData); d.guidance = useSettingsStore.getState().guidance; const r = openOutpost(d, districtId, managerId); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      closeOutpost: (id) => { const d = cloneData(get() as GameData); const r = closeOutpost(d, id, closeFits(d, id)); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      launchCampaign: (id, target) => { const d = cloneData(get() as GameData); d.guidance = useSettingsStore.getState().guidance; const r = launchCampaign(d, id, target); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
+      stopCampaign: (cid) => { const d = cloneData(get() as GameData); const r = stopCampaign(d, cid); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
       rejectApplicant: (id) => set((s) => ({ applicants: s.applicants.filter((a) => a.id !== id) })),
       declineOffer: (offerId) => {
         const s = get(); const o = s.offers.find((x) => x.id === offerId); if (!o) return fail('Anfrage nicht mehr offen.');

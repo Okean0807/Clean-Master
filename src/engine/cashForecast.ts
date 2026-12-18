@@ -1,3 +1,4 @@
+import { outpostRent } from './outposts';
 /** v1.51: Kassenprognose 30/60/90 Tage (rein, ohne Mutation). Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge
  *  (Zahlungsziel eingerechnet). Ausgaben: Monatsabschlüsse (Personal, Sozialabgaben, Miete, Fixkosten, Steuern/USt, Kredit, Entnahme …). */
 import type { GameData } from '../types/state';
@@ -25,7 +26,7 @@ export function monthlyOutflow(s: GameData): CashLine[] {
     wages += g; social += g * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : ECON.socialRate + ECON.leaveRate);
   }
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
-  const premise = s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
+  const premise = s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) + outpostRent(s) : 0; // v1.57
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
   const fixed = ECON.insuranceFixed + (s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? 0 : ECON.bookkeepingFixed) + legalMonthly(s) + wages * ECON.bgRate + s.fleet.reduce((a, v) => a + 25, 0) + s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
   const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;

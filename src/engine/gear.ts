@@ -1,3 +1,4 @@
+import { outpostBonus } from './outposts';
 /**
  * v1.15 Inventar-Markt: Mikrofaser (4 Farben), Mopps, Eimer, Wagen, Besen, Abzieher, PSA von 5+ Herstellern.
  * - Markt lebt: Preisindex je Firma, Aktionen, neue Hersteller, Innovationen (wöchentlich, deterministisch aus dem Tag – verändert den Spiel-RNG nicht).
@@ -198,7 +199,7 @@ export function gearPackPrice(s: Pick<GameData, 'gear'>, id: string): number {
   return Math.round(p.price * f.priceIdx * (1 - f.promoPct) * 100) / 100;
 }
 const GEAR_CAP: Record<string, number> = { HOMEOFFICE_GARAGE: 25, GEWERBE_BOX: 60, LAGERHALLE_BUERO: 160 };
-export const gearStorageCap = (s: Pick<GameData, 'setup'>): number => (GEAR_CAP[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 25) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 25 : 0);
+export const gearStorageCap = (s: Pick<GameData, 'setup'> & Partial<Pick<GameData, 'outposts'>>): number => outpostBonus(s).gear + (GEAR_CAP[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 25) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 25 : 0);
 export const gearUsed = (s: Pick<GameData, 'gear'>): number => { const g = gearOf(s); let u = 0; for (const [k, n] of Object.entries(g.stock)) { const p = g.products.find((x) => x.id === k.split('|')[0]); if (p) u += n * p.slots; } return Math.round(u * 10) / 10; };
 export const stockKey = (id: string, color?: ClothColor) => (color ? `${id}|${color}` : id);
 export const countOf = (s: Pick<GameData, 'gear'>, id: string, color?: ClothColor) => gearOf(s).stock[stockKey(id, color)] ?? 0;

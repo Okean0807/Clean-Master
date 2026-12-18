@@ -1,3 +1,4 @@
+import { outpostBonus } from './outposts';
 /**
  * v1.8 Lieferanten-Markt: Hersteller von Profi-Chemie und Reinigungstechnik entwickeln sich weiter, konkurrieren und kooperieren.
  * Neue Rezeptur-Generationen (weniger Verbrauch) und neue Geräte-Modelle (schneller, leiser) erscheinen im Spielverlauf;
@@ -146,7 +147,7 @@ export const bulkPct = (packs: number): number => BULK_TIERS.reduce((a, t) => (p
 export const nextBulkTier = (packs: number) => BULK_TIERS.find((t) => t.packs > packs) ?? null;
 /** Lagerkapazität für Chemie (Liter): Standort + Regale/Gefahrstoffschrank. */
 export const CHEM_CAP: Record<string, number> = { HOMEOFFICE_GARAGE: 80, GEWERBE_BOX: 200, LAGERHALLE_BUERO: 600 };
-export const chemStorageCap = (s: Pick<GameData, 'setup'>): number => (CHEM_CAP[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 80) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 40 : 0) + ((s.setup?.hqUpgrades ?? []).includes('GEFAHRSTOFF_DOSIER') ? 40 : 0);
+export const chemStorageCap = (s: Pick<GameData, 'setup'> & Partial<Pick<GameData, 'outposts'>>): number => outpostBonus(s).chem + (CHEM_CAP[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 80) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 40 : 0) + ((s.setup?.hqUpgrades ?? []).includes('GEFAHRSTOFF_DOSIER') ? 40 : 0);
 export const chemStock = (s: Pick<GameData, 'chemicals'>): number => s.chemicals.reduce((a, c) => a + c.litersRemaining, 0);
 export interface ChemOrder {
   packs: number; liters: number; unitBase: number; unit: number; pct: number; total: number; saved: number; netAfterVat: number;
@@ -167,7 +168,7 @@ export const machineBulkPct = (qty: number): number => MACHINE_TIERS.reduce((a, 
 export const nextMachineTier = (qty: number) => MACHINE_TIERS.find((t) => t.qty > qty) ?? null;
 /** Stellplätze für Geräte (Standort + Schwerlastregale). */
 export const MACHINE_SLOTS: Record<string, number> = { HOMEOFFICE_GARAGE: 3, GEWERBE_BOX: 8, LAGERHALLE_BUERO: 24 };
-export const machineSlots = (s: Pick<GameData, 'setup'>): number => (MACHINE_SLOTS[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 3) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 2 : 0);
+export const machineSlots = (s: Pick<GameData, 'setup'> & Partial<Pick<GameData, 'outposts'>>): number => outpostBonus(s).machines + (MACHINE_SLOTS[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 3) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 2 : 0);
 export interface MachineOrder {
   id: string; qty: number; unitBase: number; unit: number; pct: number; total: number; saved: number; netAfterVat: number;
   next: { qty: number; pct: number; unit: number } | null; slots: number; used: number; freeSlots: number; fitsSlots: boolean; affordable: boolean; short: boolean; closed: boolean; needsTransporter: boolean; hasTransporter: boolean;

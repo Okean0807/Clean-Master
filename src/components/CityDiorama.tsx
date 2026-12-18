@@ -3,7 +3,7 @@ import type { ActiveContract, FleetVehicle } from '../types/game';
 import { Sprite, buildingSprite, vehicleSprite } from './Sprite';
 import type { SpriteName } from './Sprite';
 
-export interface DioLayout { id: string; name: string; x: number; y: number; isHq: boolean }
+export interface DioLayout { id: string; name: string; x: number; y: number; isHq: boolean; isBranch?: boolean }
 const HQ_BY_PREMISE: Record<string, SpriteName> = { HOMEOFFICE_GARAGE: 'hq_1_garage', GEWERBE_BOX: 'hq_2_gewerbebox', LAGERHALLE_BUERO: 'hq_3_lagerhalle' };
 const BG: SpriteName[] = ['bldg_wohnhaus', 'bldg_villa', 'bldg_buerogebaeude', 'bldg_supermarkt', 'bldg_arztpraxis', 'bldg_industrie', 'bldg_treppenhaus', 'bldg_wohnhaus', 'bldg_buerogebaeude'];
 

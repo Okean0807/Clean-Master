@@ -12,7 +12,7 @@ export default function BueroView({ part }: { part: 'hq' | 'admin' }) {
   const pc = !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC');
   return (
     <div>
-      <PageHeader title={part === 'hq' ? '🏠 Dein Standort' : '🖥 Marketing & Büropersonal'} hint="Investitionen kosten sofort Geld und zahlen sich später aus.">{part === 'hq' ? 'Einmalige Module für deinen Firmensitz.' : 'Werbung bringt Anfragen, Büropersonal spart Wegezeit und Zeit bei Rechnungen.'}</PageHeader>
+      <PageHeader title={part === 'hq' ? '🏠 Dein Standort' : '🖥 Büro & Vertrieb'} hint="Investitionen kosten sofort Geld und zahlen sich später aus.">{part === 'hq' ? 'Einmalige Module für deinen Firmensitz.' : 'Werbung bringt Anfragen, Büropersonal spart Wegezeit und Zeit bei Rechnungen.'}</PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
         {part === 'hq' && (
         <Card title={`Standort: ${s.hq ? HQ_PREMISES[s.hq.premiseType].label : ''}`} subtitle="Einmalige Module für deinen Firmensitz.">

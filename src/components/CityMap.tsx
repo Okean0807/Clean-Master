@@ -10,7 +10,7 @@ import { SERVICES } from '../data/catalog';
 import { DISTRICT_LABEL } from '../engine/cityGenerator';
 import type { ActiveContract, District, FleetVehicle } from '../types/game';
 
-export interface MapDistrict { id: string; name: string; x: number; y: number; isHq: boolean }
+export interface MapDistrict { id: string; name: string; x: number; y: number; isHq: boolean; isBranch?: boolean }
 export interface StatusInfo { tone: 'red' | 'amber' | 'green' | 'violet' | 'slate'; label: string; fill: string }
 const HQ_BY_PREMISE: Record<string, SpriteName> = { HOMEOFFICE_GARAGE: 'hq_1_garage', GEWERBE_BOX: 'hq_2_gewerbebox', LAGERHALLE_BUERO: 'hq_3_lagerhalle' };
 /** Kartenfarben unabhängig vom Theme (gemalte Karte): nie schwarze Flächen. */
@@ -62,13 +62,14 @@ export function CityMapL1({ layout, districts, contracts, offersIn, premise, tou
       {tourPath.length > 1 && <polyline points={tourPath.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#2563eb" strokeWidth="1.1" strokeDasharray="2.4 1.4" strokeLinecap="round" opacity=".9" />}
       {layout.map((l) => {
         const d = districts.find((x) => x.id === l.id); const cs = contracts.filter((c) => c.offer.districtId === l.id); const off = offersIn(l.id); const rep = Math.round(districtRepOf({ districtReputation: dRep }, l.id));
-        const tint = l.isHq ? { fill: '#fff1c9', stroke: '#e8a21b' } : TINT[d?.incomeClass ?? 'BUERGERLICH'];
+        const tint = l.isHq ? { fill: '#fff1c9', stroke: '#e8a21b' } : l.isBranch ? { fill: '#ffe9d2', stroke: '#ea580c' } : TINT[d?.incomeClass ?? 'BUERGERLICH'];
         const ti = layout.indexOf(l); const { x, y, w, h } = tiles[ti];
         return (
-          <g key={l.id} onClick={() => onOpen(l.id)} className="cursor-pointer" role="button" tabIndex={0} aria-label={`${l.name}: ${cs.length} Objekte${l.isHq ? ', Firmensitz' : ''}`} data-testid={`map-d-${l.id}`} onKeyDown={(e) => e.key === 'Enter' && onOpen(l.id)}>
+          <g key={l.id} onClick={() => onOpen(l.id)} className="cursor-pointer" role="button" tabIndex={0} aria-label={`${l.name}: ${cs.length} Objekte${l.isHq ? ', Firmensitz' : l.isBranch ? ', Stützpunkt' : ''}`} data-testid={`map-d-${l.id}`} onKeyDown={(e) => e.key === 'Enter' && onOpen(l.id)}>
             <rect x={x} y={y + 0.8} width={w} height={h} rx="2.4" fill="#0f172a" opacity=".12" />
             <rect x={x} y={y} width={w} height={h} rx="2.4" fill={tint.fill} stroke={selected === l.id ? '#1d4ed8' : tint.stroke} strokeWidth={selected === l.id ? 1.2 : 0.7} />
             {l.isHq && <image href={spriteUrl(HQ_BY_PREMISE[premise] ?? "hq_1_garage")} x={x + w - 12} y={y + 1} width="9.5" height="9.5" />}
+            {l.isBranch && <g data-testid={`map-br-${l.id}`}><circle cx={x + 0.4} cy={y + 0.4} r="2.7" fill="#ea580c" stroke="#fff" strokeWidth=".45" /><text x={x + 0.4} y={y + 1.6} textAnchor="middle" fontSize="3.2">🏢</text><title>{tr('Stützpunkt')}</title></g>}
             <text x={x + 1.6} y={y + 5.6} fontSize="3.5" fontWeight="800" fill="#0f172a" stroke="#fff" strokeWidth=".9" paintOrder="stroke" data-testid={`map-lbl-${l.id}`}>{cut(l.name, l.isHq ? 13 : 15)}</text>
             <text x={x + 1.6} y={y + 9} fontSize="2.6" fill="#334155">{d ? DISTRICT_LABEL[d.incomeClass] : ''}</text>
             <text x={x + 1.6} y={y + 12.3} fontSize="3" fontWeight="700" fill="#0f172a">{cs.length} {cs.length === 1 ? 'Objekt' : 'Objekte'}</text>

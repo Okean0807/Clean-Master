@@ -376,6 +376,7 @@ export interface JobOffer {
   seasonal?: true;
   /** v1.55: Auftragsvorlage (`SERVICE_TPLS`), Richtsatz €/Std. statt Basisrate und Zusatzauftrag zu einem Vertrag (Upsell). */
   tpl?: string; rateRef?: number; upsell?: string;
+  /** v1.57: Herkunft aus einer Marketing-Kampagne (ROI-Zuordnung) */ mktSrc?: string; /** v1.57: Zuschlag-Bonus durch Empfehlung/Kampagne (0–0,3) */ mktBonus?: number;
   title: string;
   clientName: string;
   segment: CustomerSegment;

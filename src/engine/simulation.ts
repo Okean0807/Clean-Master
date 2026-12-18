@@ -27,6 +27,8 @@ import { weeklyTplOffers, upsellTick } from './specializationOffers';
 import { tierFx } from './marketFx';
 import { visitPay, notePhantom, guaranteedHours } from './laborMarket';
 import { azubiSpeed, azubiPayOf } from './ausbildung';
+import { outpostRent } from './outposts';
+import { mktRevenue } from './marketing';
 import { WERKSTUDENT, MIDIJOB } from '../data/tarifRtv';
 import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
 import { ROUTE, legMinutes, planTour, dueContracts, groupTours, tourSaving } from './routing';
@@ -94,7 +96,7 @@ export const ECON = {
   leaveRate: 0.1, // Urlaub, Krankheit, Feiertage
   minijobRate: 0.3, // Pauschalabgaben
   insuranceFixed: 90, // Betriebshaftpflicht etc. / Monat
-  overheadRate: 0.06, // v1.43: Verwaltung & Nebenkosten (Telefon, Software, Verbrauchsmaterial, Kleinreparaturen) – Anteil am Netto-Umsatz
+  overheadRate: 0.04, // v1.57: 6 % → 4 % (Ausgleich für den realistischen Midijob ohne AG-Rabatt) · v1.43: Verwaltung & Nebenkosten (Telefon, Software, Verbrauchsmaterial, Kleinreparaturen) – Anteil am Netto-Umsatz
   payrollPerHead: 25, bookkeepingFixed: 150, // Steuerberater / Monat (entfällt mit Buchhaltungskraft)
   bgRate: 0.02, // Berufsgenossenschaft auf Bruttolohn
   repGainDamping: 100, // Ruf-Zuwachs sinkt linear mit Ruf: gain × (1 − rep/damping)
@@ -238,6 +240,7 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   const o = c.offer;
   const deduction = quality < 45 ? (quality < 30 ? 0.5 : 0.25) : 0;
   const amount = Math.round((Math.round(amountGross * (1 - deduction) * challengeMods(s).pay * 100) / 100 + extraSum) * 100) / 100; // v1.26: Prüfwelle/Kadermangel/Materialwoche zahlen mehr
+  if (o.mktSrc) mktRevenue(s, o.mktSrc, amount); // v1.57: Marketing-ROI
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
   let term = PRICING_PACKAGES[c.pricingPackage].termDays;
   if (o.segment !== 'PRIVAT') term -= Math.round(officeBonus(s, 'BUCHHALTUNG') * 20);
@@ -655,7 +658,7 @@ function nextWeek(s: GameData, r: Rng) {
   if (s.setup) for (const m of active) {
     for (let i = 0; i < m.extraOffersPerCycle; i++) s.offers.push(generateOffer(r, s.setup.districts, { segments: chance(r, m.privatReachBonus / (m.privatReachBonus + m.gewerbeReachBonus)) ? ['PRIVAT'] : ['KLEINGEWERBE', 'HAUSVERWALTUNG', 'MITTELSTAND'], unlocked: unlockedServices(s), day: s.day }));
   }
-  { const tp = s.offers.filter((o) => o.tpl); s.offers = tp.length ? [...s.offers.filter((o) => !o.tpl).slice(-24), ...tp.slice(-8)] : s.offers.slice(-24); } // v1.55: Vorlagen-Anfragen verdrängen keine normalen Angebote
+  { const tp = s.offers.filter((o) => o.tpl || o.mktSrc); s.offers = tp.length ? [...s.offers.filter((o) => !o.tpl && !o.mktSrc).slice(-24), ...tp.slice(-14)] : s.offers.slice(-24); } // v1.55: Vorlagen-Anfragen verdrängen keine normalen Angebote
   { // v1.53: Saison-Nachfrage (Hash-gesteuert; Büro-Dämpfung im Sommer)
     const dm = seasonDemand(s.day);
     if (s.setup && dm.extra.length && iso(`sdem|${s.day}`) < dm.p) { const t = dm.extra[Math.floor(iso(`sdemt|${s.day}`) * dm.extra.length) % dm.extra.length]; const o = generateOffer(mulberry32(hashStr(`sdem|${s.day}`)), s.setup.districts, { force: t, day: s.day });/* eigener Zufallsstrom: Spiel-RNG bleibt unberührt */ s.offers.push({ ...o, seasonal: true }); addLog(s, 'INFO', `📈 Saison-Nachfrage: neue Anfrage „${o.title}“.`); }
@@ -711,7 +714,8 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
     if (e.subsidy && s.day <= e.subsidy.until) gross *= 1 - e.subsidy.pct; // v1.56: Eingliederungszuschuss mindert die Lohnkosten
     wages += gross;
     const midi = e.employmentType !== 'MINIJOB' && e.form !== 'WERKSTUDENT' && fixedPay === undefined && gross > MIDIJOB.min && gross <= MIDIJOB.max;
-    social += gross * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : e.form === 'WERKSTUDENT' ? WERKSTUDENT.socialRate : (ECON.socialRate + ECON.leaveRate) * (midi ? MIDIJOB.employerFactor : 1));
+    social += gross * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : e.form === 'WERKSTUDENT' ? WERKSTUDENT.socialRate : (ECON.socialRate + ECON.leaveRate));
+    if (midi) e.morale = Math.min(100, e.morale + MIDIJOB.morale); // v1.57: Midijob = höheres Netto für die Beschäftigten
     e.monthlyHoursWorked = 0; e.monthlySickHours = 0; e.monthlyEarningsGross = 0; e.monthlyBonus = 0;
   }
   const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
@@ -719,7 +723,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const insurance = fixedIns + bookk + (own ? legalMonthly(s) : 0) + wages * ECON.bgRate;
   const overhead = own ? Math.round(Math.max(0, s.monthRevenue) * ECON.overheadRate) : 0;
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
-  const premise = own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0;
+  const premise = (own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0) + (own ? outpostRent(s) : 0); // v1.57: + Stützpunkt-Mieten
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
   const maint = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
   const fuel0 = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);

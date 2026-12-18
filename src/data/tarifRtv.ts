@@ -24,7 +24,8 @@ export const SURCHARGE = { night: 0.3, sunday: 0.8, overtime: 0.25, hazardMin: 0
 export const OVERTIME_HOURS = 8;
 /** Wochenarbeitszeit Vollzeit nach RTV: 39 h/Woche ≙ 169 h/Monat. */
 export const FULLTIME = { weekly: 39, monthly: 169 } as const;
-export const MIDIJOB = { min: 603, max: 2000, employerFactor: 0.85, loyalty: 4 } as const;
+/** v1.57: realistisch – Arbeitgeber zahlt den vollen Satz; der Vorteil liegt beim Arbeitnehmer (höheres Netto → Moral/Bindung, weniger Fluktuation). */
+export const MIDIJOB = { min: 603, max: 2000, morale: 2 } as const;
 export const WERKSTUDENT = { weeklyMax: 20, socialRate: 0.06, guaranteed: 40 } as const;
 
 export const FORM_LABEL: Record<EmpForm, string> = { WERKSTUDENT: 'Werkstudent', AZUBI: 'Azubi', UMSCHUELER: 'Umschüler', PRAKTIKANT: 'Praktikant (EQ)', ZEITARBEIT: 'Zeitarbeit' };

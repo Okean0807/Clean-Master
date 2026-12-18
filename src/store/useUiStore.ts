@@ -4,7 +4,7 @@ import { create } from 'zustand';
 export type PageId = 'dash' | 'cal' | 'events' | 'offers' | 'comms' | 'books' | 'admin' | 'clients' | 'jobs' | 'buy_chem' | 'buy_gear' | 'buy_tech' | 'buy_car' | 'buy_market' | 'st_chem' | 'st_gear' | 'st_tech' | 'st_fleet' | 'pack' | 'crew' | 'teams' | 'staff' | 'ausb' | 'train' | 'plan' | 'menu';
 /** Alte Tab-Namen (Engine-Hinweise, alte Nachrichten in Spielständen) werden auf die neuen Seiten umgeleitet. */
 export type TabId = PageId | 'store' | 'gear' | 'fleet' | 'office' | 'firm' | 'market';
-export type AdminSub = 'firm' | 'spec' | 'hq' | 'partner' | 'market';
+export type AdminSub = 'firm' | 'spec' | 'hq' | 'partner' | 'market' | 'outposts' | 'mkt';
 import { resolveTab } from '../engine/guide';
 /** Reiner UI-Zustand (nicht persistiert): aktiver Tab, damit Hinweise zu einem Bereich springen können. */
 export type PlanSub = 'map' | 'week' | 'month' | 'pack';

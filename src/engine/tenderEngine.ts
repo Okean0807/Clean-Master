@@ -24,6 +24,7 @@ import { clamp, shuffle, pureId, uid, type Rng } from './rng';
 import { makeTenderCounter } from './tenderCounter';
 import { bidRepBonus, repFor } from './reputation2';
 import { ausbildungBid } from './ausbildung';
+import { mktBid } from './marketing';
 import { optionLoyalty, optionPriceFactor } from './serviceOptions';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
@@ -116,7 +117,7 @@ export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRa
   const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
   const repBonus = bidRepBonus(s, offer.segment); // v1.35: Privat- bzw. Gewerbe-Reputation
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
-  const p = QUICK_BID.base + priceEffect(ratio, offer, s) + repBonus * QUICK_BID.repWeight + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s) + foundationBidBonus(s, offer.segment) + starterBonus + specBidBonus(s, offer) + (offer.upsell ? 0.3 : 0) + ausbildungBid(s, isPublicTender(offer)); // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
+  const p = QUICK_BID.base + priceEffect(ratio, offer, s) + repBonus * QUICK_BID.repWeight + sales + (partner ? (partner.reputation - s.reputation) / 300 : 0) + (offer.hotFrom ? 0.12 : 0) + founderBidBonus(s) + foundationBidBonus(s, offer.segment) + starterBonus + specBidBonus(s, offer) + (offer.upsell ? 0.3 : 0) + ausbildungBid(s, isPublicTender(offer)) + mktBid(s, offer, isPublicTender(offer)); // „heißer“ Auftrag: weniger Konkurrenz; v1.20 Verhandlung des Gründers
   const sens = modeMods(s).priceSens * clamp(ratio - 0.95, 0, 0.5) * 4; // v1.14: Haifischbecken – Kunden reagieren auf Aufpreise
   // v1.52: Zweitversuch – der Kunde ist reserviert (−6 Pkt.); ohne spürbares Entgegenkommen (< 3 % günstiger) fast chancenlos
   const retry = offer.retried ? (offer.retryPrev !== undefined && effectiveRate >= offer.retryPrev * 0.97 ? -0.2 : -0.06) : 0;
