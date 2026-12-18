@@ -37,7 +37,7 @@ export function FirmWorthCard() {
               <ul className="mt-2 space-y-1 text-sm">{val.parts.map((p) => <li key={p.label} className="flex justify-between gap-2" title={p.hint}><span className="text-slate-300">{p.label}</span><span className={p.value < 0 ? 'text-rose-300' : ''}>{eur(p.value)}</span></li>)}</ul>
             </div>
             <div className="space-y-2">
-              {s.day < SALE_MIN_DAY && <Bar value={(s.day / SALE_MIN_DAY) * 100} label="Verkaufsreife" right={`Tag ${s.day}/${SALE_MIN_DAY}`} />}
+              {s.day < SALE_MIN_DAY && <Bar value={(s.day / SALE_MIN_DAY) * 100} label="Verkaufsreife" right={`Tag ${s.day + 1}/${SALE_MIN_DAY}`} />}
               {offers.map((o) => (
                 <div key={o.id} className="subcard p-2.5 text-sm">
                   <div className="flex justify-between gap-2"><b>{o.icon} {o.name}</b><span>{eur(o.price)}</span></div>

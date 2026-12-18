@@ -33,7 +33,7 @@ export default function FirmaView() {
   const members = validMembers(s);
   return (
     <div>
-      <PageHeader title="🏢 Meine Firma" hint="Profil, Privatleben des Gründers, Team-Überblick und Betriebsrat. Geld und Verkauf findest du in Finanzen.">{setup?.companyName ?? 'Reinigungsbetrieb'} · Tag {s.day}</PageHeader>
+      <PageHeader title="🏢 Meine Firma" hint="Profil, Privatleben des Gründers, Team-Überblick und Betriebsrat. Geld und Verkauf findest du in Finanzen.">{setup?.companyName ?? 'Reinigungsbetrieb'} · Tag {s.day + 1}</PageHeader>
       {s.sold && <Card tone="green" title="🏁 Firma verkauft">{s.sold.text}</Card>}
       {s.boss && <div className="mb-4 space-y-4"><BossPanel /><PeerCard /></div>}
       <div className="mb-4 space-y-2">{s.style && !s.boss && <p className="text-xs"><Badge tone="violet" title={STYLE_INFO[s.style.id].short}>{STYLE_INFO[s.style.id].icon} Führungsstil: {STYLE_INFO[s.style.id].label}</Badge></p>}<RetroCard /></div>
@@ -89,8 +89,8 @@ export default function FirmaView() {
             ))}
           </div>
           {brMsg && <div role="status" className="mt-2 text-xs text-emerald-300">{brMsg}</div>}
-          {activeAgreements(s).length > 0 && <div className="mt-3"><div className="text-xs text-slate-400">Aktive Vereinbarungen</div><ul className="mt-1 space-y-0.5 text-sm">{activeAgreements(s).map((a, i) => <li key={i}>📝 {a.text} <span className="text-xs text-slate-500">(seit Tag {a.day}, bis Tag {a.until})</span></li>)}</ul></div>}
-          <div className="mt-3"><div className="text-xs text-slate-400">Entscheidungs-Historie</div>{w.history.length ? <ul className="mt-1 space-y-0.5 text-xs text-slate-300">{w.history.slice(0, 8).map((h, i) => <li key={i}><span className="text-slate-500">Tag {h.day}:</span> {h.text}</li>)}</ul> : <div className="text-xs text-slate-500">Noch keine Beschlüsse.</div>}</div>
+          {activeAgreements(s).length > 0 && <div className="mt-3"><div className="text-xs text-slate-400">Aktive Vereinbarungen</div><ul className="mt-1 space-y-0.5 text-sm">{activeAgreements(s).map((a, i) => <li key={i}>📝 {a.text} <span className="text-xs text-slate-500">(seit Tag {a.day + 1}, bis Tag {a.until + 1})</span></li>)}</ul></div>}
+          <div className="mt-3"><div className="text-xs text-slate-400">Entscheidungs-Historie</div>{w.history.length ? <ul className="mt-1 space-y-0.5 text-xs text-slate-300">{w.history.slice(0, 8).map((h, i) => <li key={i}><span className="text-slate-500">Tag {h.day + 1}:</span> {h.text}</li>)}</ul> : <div className="text-xs text-slate-500">Noch keine Beschlüsse.</div>}</div>
           <div className="mt-2 text-xs text-slate-500">Wirkung: Kündigungen ×{WORKS.quitFactor}, Streikrisiko sinkt, Kündigungen kosten Abfindung. <button className="text-sky-400 underline" onClick={() => setTab('comms')}>📨 Nachrichten</button></div>
         </Card>}
       </div>

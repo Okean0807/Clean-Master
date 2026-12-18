@@ -26,7 +26,7 @@ function Negotiation({ c, ren, setMsg }: { c: ActiveContract; ren: Renewal; setM
   const send = (a: 'ACCEPT' | 'COUNTER' | 'DECLINE') => { const r = s.answerRenewal(ren.id, a, a === 'COUNTER' ? cnt : undefined); setMsg({ ok: r.ok, text: r.message }); };
   return (
     <div className="mt-2 space-y-2 rounded-lg border border-sky-800 bg-sky-950/30 p-2.5 text-sm" aria-label="Vertragsverlängerung">
-      <div className="flex flex-wrap items-center justify-between gap-1"><b>{ren.pub ? '🏛 Öffentliche Neuausschreibung' : '📄 Verlängerung'} bis Tag {ren.expiresDay}</b><Badge tone={ren.expiresDay - s.day <= 2 ? 'red' : 'amber'}>noch {Math.max(0, ren.expiresDay - s.day)} T</Badge></div>
+      <div className="flex flex-wrap items-center justify-between gap-1"><b>{ren.pub ? '🏛 Öffentliche Neuausschreibung' : '📄 Verlängerung'} bis Tag {ren.expiresDay + 1}</b><Badge tone={ren.expiresDay - s.day <= 2 ? 'red' : 'amber'}>noch {Math.max(0, ren.expiresDay - s.day)} T</Badge></div>
       <div className="text-xs text-slate-300">{ren.reason}</div>
       <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div><div className="text-slate-400">Bisher</div>{ren.oldBase.toFixed(2)} €/h</div><div><div className="text-slate-400">Kunde bietet</div><b>{ren.baseRate.toFixed(2)} €/h</b></div><div><div className="text-slate-400">Laufzeit</div>{ren.termDays} Tage</div><div><div className="text-slate-400">Marge (Kundenkond.)</div><span className={qc.margin < 0 ? 'text-rose-300' : 'text-emerald-300'}>{eur(qc.margin)} ({qc.marginPct} %)</span></div></div>
       <div className="flex flex-wrap gap-2"><Btn size="sm" onClick={() => send('ACCEPT')}>✓ Annehmen</Btn><Btn size="sm" tone="ghost" onClick={() => send('DECLINE')}>Auslaufen lassen</Btn></div>
@@ -66,7 +66,7 @@ export default function RenewalCard({ c }: { c: ActiveContract }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   return (
     <div>
-      <div className="mt-2 flex flex-wrap items-center gap-1 text-xs"><Badge tone={c.ending ? 'slate' : left <= RENEW.leadDays ? 'amber' : 'sky'}>{c.ending ? `📄 läuft aus: Tag ${c.endDay}` : c.endDay === undefined ? '📄 laufend' : `📄 Vertrag bis Tag ${c.endDay} (noch ${Math.max(0, left)} T)`}</Badge><Badge title="Basis-Stundensatz ohne Paket/Optionen">{baseRateOf(c).toFixed(2)} €/h</Badge>{optionsOf(c).length > 0 && <Badge tone="violet">{optionsOf(c).length} Option(en)</Badge>}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-1 text-xs"><Badge tone={c.ending ? 'slate' : left <= RENEW.leadDays ? 'amber' : 'sky'}>{c.ending ? `📄 läuft aus: Tag ${(c.endDay ?? 0) + 1}` : c.endDay === undefined ? '📄 laufend' : `📄 Vertrag bis Tag ${(c.endDay ?? 0) + 1} (noch ${Math.max(0, left)} T)`}</Badge><Badge title="Basis-Stundensatz ohne Paket/Optionen">{baseRateOf(c).toFixed(2)} €/h</Badge>{optionsOf(c).length > 0 && <Badge tone="violet">{optionsOf(c).length} Option(en)</Badge>}</div>
       {ren && !c.ending && <Negotiation key={ren.id} c={c} ren={ren} setMsg={setMsg} />}
       {msg && <div role="status" className={`mt-2 rounded-lg p-2 text-xs ${msg.ok ? 'bg-emerald-950/40 text-emerald-200' : 'bg-amber-950/40 text-amber-200'}`}>{msg.text}</div>}
     </div>

@@ -10,7 +10,7 @@ import { confirmThen } from './ConfirmModal';
 import type { Employee, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
 import { SKILLS, SKILL_INFO, ceilXp, ensureSkills } from '../engine/skills';
-import { COURSES } from '../engine/training';
+import { COURSES, TRAIN_HOURS_PER_DAY, bestStart, courseSpanLabel, trainingConflicts } from '../engine/training';
 import { absenceOf, abmahnungen, conflictsOf, courseOptions, employmentPreview, evidence, goalCheck, homeContract, isApart, leaveCheck, licenseCheck, noticeDays, OPS, pairCheck, REASON_LABEL, severance, STANCE_LABEL, terminationOptions, type AbmahnReason, type EmpType, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import { canMentor } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
@@ -31,7 +31,11 @@ export function DevelopExtras({ emp, run }: { emp: Employee; run: Run }) {
     <>
       <Sec label="Weiterbilden" testid="course-box">
         <H>🎓 Weiterbilden lassen</H>
-        <div className="flex flex-wrap gap-1.5">{opts.length === 0 ? <span className="text-slate-400">Alle Zertifikate vorhanden.</span> : opts.map((o) => <Btn key={o.id} size="sm" tone="ghost" disabled={!!o.err} title={o.err ?? `${o.days} Tage · ${COURSES[o.id].label}`} data-testid={`course-${o.id}`} onClick={() => run('course', emp.id, o.id)}>{COURSES[o.id].icon} {o.label} · {eur(o.cost)} · {o.days} T</Btn>)}</div>
+        <div className="flex flex-wrap gap-1.5">{opts.length === 0 ? <span className="text-slate-400">Alle Zertifikate vorhanden.</span> : opts.map((o) => <Btn key={o.id} size="sm" tone="ghost" disabled={!!o.err} title={o.err ?? `${o.days} Tage · ${COURSES[o.id].label}`} data-testid={`course-${o.id}`} onClick={() => { const c = COURSES[o.id]; const start = bestStart(s, emp.id, c.days); const clash = trainingConflicts(s, emp.id, start, c.days); const names = [...new Set(clash.map((x) => x.title))];
+          confirmThen({ title: `🎓 ${tr(c.label)} – ${emp.name}`, cost: eur(c.cost), okLabel: tr('Kurs buchen'),
+            lines: [`${tr('Zeitraum')}: ${courseSpanLabel(start, c.days)}`, `${tr('Kasse')}: ${eur(s.cash)} → ${eur(s.cash - c.cost)}`],
+            effects: [`${emp.name.split(' ')[0]} ${tr('fällt an den Kurstagen aus')} (${c.days} ${tr('Tag(e)')}, ${c.days * TRAIN_HOURS_PER_DAY} ${tr('bezahlte Std.')}).`, clash.length ? `⚠ ${tr('Betroffene Einsätze')}: ${names.slice(0, 3).join(', ') || clash.length}` : tr('Kein Einsatz betroffen.'), tr('Rückgängig: bis zur nächsten Aktion / zum Tageswechsel.')] },
+            () => { const r = useGameStore.getState().bookCourse(emp.id, o.id, start); notify(r.message, r.ok); }); }}>{COURSES[o.id].icon} {o.label} · {eur(o.cost)} · {o.days} T</Btn>)}</div>
         <p className="text-slate-500">Frühester freier Starttermin; während des Kurses fällt die Person aus. Kurs bringt Zertifikat, XP und erkennt Anlagen.</p>
       </Sec>
       <Sec label="Hospitation" testid="pair-box">

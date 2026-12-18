@@ -22,13 +22,13 @@ export default function RunEndDialog() {
         <div className="text-4xl" aria-hidden>{good ? '🏆' : '💥'}</div>
         <h2 className="mt-1 text-xl font-bold">{r.title}</h2>
         <p className="mt-1 text-sm">{cause}</p>
-        <p className="mt-1 text-xs text-slate-300">Tag {s.day} · Ruf {Math.round(s.reputation)} % · Kasse {eur(s.cash)}</p>
+        <p className="mt-1 text-xs text-slate-300">Tag {s.day + 1} · Ruf {Math.round(s.reputation)} % · Kasse {eur(s.cash)}</p>
         <div className="mt-3 space-y-1 text-sm" data-testid="run-end-story">{r.story.map((t, i) => <p key={i}>{t}</p>)}</div>
         <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
           <div className="subcard p-2"><b>💰 Hauptquellen</b>{r.income.length ? r.income.map((x) => <div key={x.label}>{x.icon} {x.label}: {eur(x.amount)} ({x.share} %)</div>) : <div className="text-slate-400">Keine Daten</div>}</div>
           <div className="subcard p-2"><b>📉 Größte Lasten</b>{r.costs.length ? r.costs.map((x) => <div key={x.label}>{x.icon} {x.label}: {eur(x.amount)}</div>) : <div className="text-slate-400">Keine Daten</div>}</div>
           <div className="subcard p-2"><b>⭐ Stützen</b>{r.pillars.length ? r.pillars.map((x) => <div key={x.name}>{x.name} <span className="text-slate-400">· {x.text}</span></div>) : <div className="text-slate-400">Allein gearbeitet</div>}</div>
-          <div className="subcard p-2"><b>⚠️ Riskanteste Entscheidungen</b>{r.risks.length ? r.risks.map((x, i) => <div key={i}>Tag {x.day}: {x.text}</div>) : <div className="text-slate-400">Keine auffälligen</div>}</div>
+          <div className="subcard p-2"><b>⚠️ Riskanteste Entscheidungen</b>{r.risks.length ? r.risks.map((x, i) => <div key={i}>Tag {x.day + 1}: {x.text}</div>) : <div className="text-slate-400">Keine auffälligen</div>}</div>
         </div>
         {r.lessons.length > 0 && <ul className="mt-3 list-disc space-y-0.5 pl-5 text-xs text-slate-200">{r.lessons.slice(0, 3).map((l, i) => <li key={i}>{l}</li>)}</ul>}
         <div className="mt-4 flex flex-col gap-2">

@@ -87,8 +87,8 @@ export function trafficLights(s: GameData): { money: TrafficLight; clients: Traf
 }
 
 /** v1.50: nächster geplanter Einsatz aus dem echten Kalender (heute/morgen/Datum). */
-export function nextVisitOf(s: GameData, horizon = 14): { day: number; label: string; title: string } | null {
-  for (let d = s.day; d < s.day + horizon; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return { day: d, label: d === s.day ? 'heute' : d === s.day + 1 ? `morgen, ${fmtShort(d)}` : fmtShort(d), title: c.offer.clientName }; }
+export function nextVisitOf(s: GameData, horizon = 14, from = s.day): { day: number; label: string; title: string } | null {
+  for (let d = from; d < from + horizon; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return { day: d, label: d === s.day ? 'heute' : d === s.day + 1 ? `morgen, ${fmtShort(d)}` : fmtShort(d), title: c.offer.clientName }; }
   return null;
 }
 export interface GuideStep { id: 'order' | 'staff' | 'ready' | 'start'; label: string; done: boolean }
@@ -99,8 +99,8 @@ export function guideNext(s: GameData): GuideNext {
   const open = openItems(s); // v1.50: gleiche Quelle wie der Kalender („Offen / Einplanen“)
   const unassigned = open.filter((o) => o.reasons.includes('Niemand zugewiesen'));
   const staffed = hasC && unassigned.length === 0;
-  const nextVisit = nextVisitOf(s);
   const rd = readiness(s);
+  const nextVisit = nextVisitOf(s, 14, rd.stops > 0 ? s.day : s.day + 1); // v1.62.2: heute schon erledigt/nichts fällig → ab morgen suchen (kein Widerspruch zur Bereitschafts-Ampel)
   const ready = hasC && rd.level !== 'KRITISCH';
   const steps: GuideStep[] = [
     { id: 'order', label: 'Auftrag wählen', done: hasC },
@@ -119,5 +119,5 @@ export function guideNext(s: GameData): GuideNext {
   if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne Büro → Angebote, nimm eine Anfrage in deiner Nähe und gib ein Angebot ab. Danach planst du Mitarbeiter und Termine im Kalender.', cta: 'Zu den Anfragen', tab: 'offers' };
   if (cur === 'staff') return { ...base, title: 'Weise einen Mitarbeiter zu', text: `${unassigned[0]?.contract.offer.clientName ?? 'Ein Vertrag'} hat noch niemanden. Plane im Kalender („Offen / Einplanen“) – oder stelle jemanden ein.`, cta: 'Zum Kalender', tab: 'cal' };
   if (cur === 'ready') return { ...base, title: 'Prüfe die Bereitschaft', text: rd.issues[0]?.text ? `${rd.issues[0].text} – kläre das vor dem Start.` : 'Prüfe Rucksack, Chemie und Fahrzeug für die nächste Schicht.', cta: 'Bereitschaft öffnen', tab: 'plan', sub: 'pack' };
-  return { ...base, title: rd.stops || (nextVisit && nextVisit.day === s.day) ? 'Starte die Schicht' : 'Heute ist nichts geplant', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : nextVisit ? (nextVisit.day === s.day ? `Heute steht ein Einsatz an (${nextVisit.title}). Lass den Tag laufen.` : `Heute ist nichts fällig. Nächster Einsatz: ${nextVisit.label} (${nextVisit.title}).`) : 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.', cta: rd.stops ? '▶ Schicht starten' : '▶ Nächster Tag', start: true };
+  return { ...base, title: rd.stops ? 'Starte die Schicht' : 'Heute ist nichts geplant', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : nextVisit ? `Heute ist nichts fällig. Nächster Einsatz: ${nextVisit.label} (${nextVisit.title}).` : 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.', cta: rd.stops ? '▶ Schicht starten' : '▶ Nächster Tag', start: true };
 }

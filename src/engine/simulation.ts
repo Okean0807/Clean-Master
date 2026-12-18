@@ -21,6 +21,7 @@ import type {
 import { MINIJOB_LIMIT } from './tenderEngine';
 import { taxTick, addTaxRevenue, inputVatOf } from './tax';
 import type { GameData, MonthReport } from '../types/state';
+import { invoiceTermDays } from './payTerms';
 import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
 import { generateApplicant, MIN_HOURLY_WAGE } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
@@ -250,9 +251,7 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   questRevenue(s, c, amount); // v1.58
   if (o.mktSrc) mktRevenue(s, o.mktSrc, amount); // v1.57: Marketing-ROI
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
-  let term = PRICING_PACKAGES[c.pricingPackage].termDays;
-  if (o.segment !== 'PRIVAT') term -= Math.round(officeBonus(s, 'BUCHHALTUNG') * 20);
-  const dueIn = Math.max(3, term);
+  const dueIn = invoiceTermDays(o.segment, c.pricingPackage, officeBonus(s, 'BUCHHALTUNG'));
   const cat = c.pricingPackage === 'NOTDIENST_EXPRESS' ? 'NOTDIENST' as const : dueIn <= 3 ? 'SOFORT' as const : 'RECHNUNG' as const;
   const inv: PendingInvoice = { id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + dueIn, segment: o.segment, cat, ...(extras.length ? { extras } : {}) };
   applyS35a(s, c, inv); // v1.35: § 35a EStG – Arbeits-/Materialkosten getrennt ausweisen

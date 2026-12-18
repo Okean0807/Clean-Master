@@ -68,7 +68,7 @@ export default function DashboardView() {
 
       {/* Kennzahlen */}
       {stage >= 2 && <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : s.cash < 2000 ? 'amber' : 'green'} sub={`offene Rechnungen ${eur(pending)}${s.debt ? ` · Schulden ${eur(s.debt)}` : ''}`} />
+        <Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : s.cash < 2000 ? 'amber' : 'green'} sub={`${t('offene Rechnungen')} ${eur(pending)}${s.debt ? ` · ${t('Schulden')} ${eur(s.debt)}` : ''}`} />
         <Stat icon="🛟" label="Runway" value={`${rw.days} Tage`} tone={rwTone} hint="So lange reicht die Kasse bei laufenden Fixkosten ohne neue Einnahmen (offene Rechnungen zu 80 % gezählt)." sub={`Kosten ca. ${eur(rw.costs)}/Monat`}>
           <Bar value={Math.min(100, (rw.days / 90) * 100)} tone={rwTone} />
         </Stat>

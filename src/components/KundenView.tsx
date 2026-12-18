@@ -66,7 +66,7 @@ export default function KundenView() {
                   <div className="min-w-0"><div className="font-medium">{contact.name}</div><div className="text-sm text-slate-400">{contact.role} · {contact.age} J.</div><div className="mt-1 text-sm italic text-slate-300">{quoteOf(contact.name, sat >= 70 ? 'FIT' : sat >= 45 ? 'TIRED' : 'STRESSED')}</div><div className="text-xs text-slate-500">{contact.quirk}</div></div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3"><Bar value={sat} tone={pct(sat, 70, 45) === 'green' ? 'emerald' : pct(sat, 70, 45) === 'amber' ? 'amber' : 'rose'} label="Zufriedenheit" tip="So entsteht die Zufriedenheit: 70 % bisheriger Wert + 30 % Qualität des letzten Einsatzes (+1,5 Service-Bonus). Abzüge: übersprungene Räume/Verspätung (Pünktlichkeit), Beschwerden, zu hoher Preis. Deshalb springt der Wert nach einem guten Einsatz nur schrittweise – z. B. Qualität 79 hebt 66 % auf ca. 70 %." right={`${Math.round(sat)} %`} /><Bar value={loy} tone="sky" label="Treue" right={`${Math.round(loy)} %`} /></div>
-                {rec && <div className="mt-2 flex flex-wrap gap-1"><Badge>{rec.jobsDone} Einsätze</Badge><Badge tone="sky">Ø Qualität {Math.round(rec.avgQuality)} %</Badge><Badge>zuletzt Tag {rec.lastJobDay}</Badge></div>}
+                {rec && <div className="mt-2 flex flex-wrap gap-1"><Badge>{rec.jobsDone} Einsätze</Badge><Badge tone="sky">Ø Qualität {Math.round(rec.avgQuality)} %</Badge><Badge>zuletzt Tag {rec.lastJobDay + 1}</Badge></div>}
               </Card>
               {results.length > 0 && <Card title="Letzter Einsatz – Qualitätsfaktoren">{results.map((r) => <div key={r.contractId} className="text-sm"><b>{r.employeeName}</b> · Qualität {r.quality} %<QualityChecklist list={r.checklist} id={`k-${r.contractId}`} /></div>)}</Card>}
               {contracts.map((c) => {
@@ -91,7 +91,7 @@ export default function KundenView() {
               {!contracts.length && <Card><Empty icon="📁">Kein aktiver Vertrag mit diesem Kunden.</Empty></Card>}
               <Card title="⚠ Vorfälle & Qualität">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400"><span>{invs.length ? `${invs.length} offene Rechnung(en) · ${eur(invs.reduce((x, i) => x + i.amountNet + i.vatAmount, 0))}` : 'Keine offenen Rechnungen.'}</span>{invs.length > 0 && <Btn size="sm" tone="ghost" onClick={() => setTab('books')} data-testid="to-books">🧾 In Finanzen ansehen</Btn>}</div>
-                {evs.map((e) => <div key={e.id} className="mt-2 rounded bg-amber-950/40 p-2 text-sm text-amber-200">⚠ {e.title} (bis Tag {e.expiresDay})</div>)}
+                {evs.map((e) => <div key={e.id} className="mt-2 rounded bg-amber-950/40 p-2 text-sm text-amber-200">⚠ {e.title} (bis Tag {e.expiresDay + 1})</div>)}
                 {hist.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-slate-400">{hist.map((h, i) => <li key={i}>{(h as unknown as { text?: string; title?: string }).title ?? (h as unknown as { text?: string }).text ?? 'Ereignis'}</li>)}</ul>}
                 {results.length > 0 && <div className="mt-2 text-xs text-slate-400">Letzter Tag: {results.map((r) => `${r.title} ${Math.round(r.quality)} %`).join(' · ')}</div>}
               </Card>

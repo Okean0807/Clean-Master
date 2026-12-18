@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
-import { useT } from '../i18n';
+import { useT, nf } from '../i18n';
 import { notify } from '../store/notify';
 import { purchaseThen } from './PurchaseConfirm';
 import NumInput from './NumInput';
@@ -46,6 +46,14 @@ function Order({ a, onClose, only }: { a: MarketArticle; onClose: () => void; on
       {q.outage > 0 && <p className="text-amber-300">⚠ {t('Aktuell nicht lieferbar')} ({q.outage} {t('Tage')})</p>}
       {q.storage.fits && <p className="text-[0.6875rem] text-slate-400" data-testid="mk-free">📦 {t('Lager frei')}: {q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} {q.storage.unit}</p>}
       {!q.storage.fits && <p className="text-rose-300">⚠ {t('Zu wenig Lagerplatz')}: {q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} {q.storage.unit} {t('frei')}{q.storage.unit === 'l' && <> · {t('Lager ausbauen: Stadtplan → Ausbau (Regale, Gefahrstoffschrank), größerer Standort oder Stützpunkt.')}</>}</p>}
+      {q.ok && (() => { const goods = Math.round((q.subtotal - q.staffelAmt - q.depositAmt) * 100) / 100; const adj = Math.round((goods - q.list) * 100) / 100; const pct = q.list > 0 ? Math.round(Math.abs(adj) / q.list * 100) : 0; const bu = q.units > 0 ? q.list / q.units : 0; const dec = Math.abs(bu * 100 - Math.round(bu * 100)) < 1e-6 ? 2 : 4;
+        const parts = [SUPPLIER_BY_ID[sup].name, q.staffelPct ? `${t('Staffel')} −${Math.round(q.staffelPct * 100)} %` : '', q.depositPct ? `${t('Pfand')} −${Math.round(q.depositPct * 100)} %` : ''].filter(Boolean).join(' · ');
+        return <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 rounded-lg bg-slate-900/50 p-2 text-[0.6875rem] text-slate-300" data-testid="ord-math">
+          <dt>{q.units} {a.unit} × {nf(bu, dec)} €</dt><dd className="text-right" data-testid="ord-sub">{money(q.list)}</dd>
+          {adj !== 0 && <><dt>{adj < 0 ? '−' : '+'} {pct} % ({parts})</dt><dd className={`text-right ${adj < 0 ? 'text-emerald-300' : 'text-amber-300'}`}>{adj < 0 ? '−' : '+'}{money(Math.abs(adj))}</dd></>}
+          {q.shipFee > 0 && <><dt>+ {t('Versand')}</dt><dd className="text-right">{money(q.shipFee)}</dd></>}
+          <dt className="font-semibold text-slate-100">= {t('Zu zahlen')}</dt><dd className="text-right font-semibold text-slate-100" data-testid="ord-math-total">{money(q.total)}</dd>
+        </dl>; })()}
       <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm" data-testid="ord-total">{money(q.total)}</b>{q.shipFee > 0 && <span className="text-slate-400">{t('inkl. Versand')} {money(q.shipFee)}</span>}<Btn size="sm" data-testid={`ord-buy-${a.id}`} disabled={!q.ok || q.outage > 0 || !q.storage.fits} onClick={go}>🛒 {t('Kaufen')}</Btn></div>
     </div>
   );

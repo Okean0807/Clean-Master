@@ -38,7 +38,7 @@ export function SummaryCard() {
 export function SeasonCard({ stage }: { stage: number }) {
   const s = useGameStore() as unknown as GameData; const se = seasonOf(s.day); const info = SEASON_INFO[se]; const rhythm = seasonRhythm(s); const imp = stage >= 2 ? seasonImpact(s).slice(0, 3) : [];
   return (
-    <Card title={<span data-testid="season-card"><Tip title={`Jahreszeit: ${info.label}`} text={`${SEASON_HELP[se]?.text ?? info.tip} Wirkt auf Zeit, Chemie und Ermüdung (auf 60 % abgeschwächt).`}><span>{info.icon} {info.label}</span></Tip> · {info.driver}</span>} subtitle={`Noch ${seasonDaysLeft(s.day)} Tage bis zum Saisonwechsel`}>
+    <Card title={<span data-testid="season-card"><Tip title={`Jahreszeit: ${info.label}`} text={`${tr(SEASON_HELP[se]?.text ?? info.tip)} ${tr('Wirkt auf Zeit, Chemie und Ermüdung (auf 60 % abgeschwächt).')}`}><span>{info.icon} {info.label}</span></Tip> · {info.driver}</span>} subtitle={`Noch ${seasonDaysLeft(s.day)} Tage bis zum Saisonwechsel`}>
       <p className="text-xs text-slate-300">{info.tip}</p>
       <div data-testid="season-rhythm" className="mt-2 space-y-1 rounded-lg bg-slate-800/60 p-2 text-xs text-slate-200">
         <div className="flex flex-wrap items-center gap-1.5"><Badge tone="sky">{info.icon} {tr(info.label)}</Badge><span className="text-slate-400">{tr('noch')} {rhythm.daysLeft} {tr('Tage')} · {tr('danach')} {SEASON_INFO[nextSeason(se)].icon} {tr(SEASON_INFO[nextSeason(se)].label)}</span></div>

@@ -10,7 +10,7 @@ import { SearchBar } from './Dynamics';
 import { LEDGER_CATS, PERIOD_LABEL, filterLedger, summarizeLedger, type LedgerPeriod } from '../engine/ledger';
 import { runway } from '../engine/insights';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, Stat, eur } from './ui';
-import { useT } from '../i18n';
+import { useT, tr } from '../i18n';
 import { DevelopmentCard } from './FinanzExtras';
 import { AnnualArchiveCard, DebtCard, ExitCard } from './V158';
 
@@ -88,6 +88,8 @@ export default function BuchhaltungView() {
       <Card title="📜 Journal" right={
         <div className="flex gap-1" role="group" aria-label="Filter">{([['ALL', 'Alle'], ['IN', 'Einnahmen'], ['OUT', 'Ausgaben']] as const).map(([k, l]) => <button key={k} onClick={() => setCatFilter(k)} className={`min-h-[36px] rounded-lg px-2.5 text-xs ring-1 ${catFilter === k ? 'bg-sky-700 text-white ring-sky-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{l}</button>)}</div>}>
         <div className="mb-2"><SearchBar value={q} onChange={setQ} placeholder="Buchungen suchen (Text, Kategorie)" testid="ledger-search" count={list.length} total={entries.length} /></div>
+        {(() => { const op = s.ledger.filter((e) => e.cat === 'OPENING'); if (!op.length) return null; const pos = op.filter((e) => e.amount > 0).reduce((a, e) => a + e.amount, 0); const neg = op.filter((e) => e.amount < 0).reduce((a, e) => a + e.amount, 0);
+          return <div className="mb-2 rounded-lg bg-slate-800/60 p-2 text-xs text-slate-300" data-testid="opening-sum">{tr('Eröffnungsbilanz: Startkapital')} <b>{eur(pos)}</b> {tr('(Eigenkapital + Darlehen)')} · {tr('Startkosten')} <b>{eur(neg)}</b> = {tr('Startkasse')} <b>{eur(pos + neg)}</b></div>; })()}
         {list.length === 0 && <Empty icon="📭">Noch keine Buchungen. Spiele einen Tag oder kaufe etwas ein.</Empty>}
         <ul className="divide-y divide-slate-800">
           {list.slice(0, limit).map((e, i) => (

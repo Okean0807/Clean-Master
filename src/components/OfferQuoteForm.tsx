@@ -2,7 +2,7 @@ import NumInput from './NumInput';
 import OfferTags from './MarketBadges';
 import { rateIdx } from '../engine/livingMarket';
 import { useEffect, useRef, useState } from 'react';
-import { tr, useT } from '../i18n';
+import { nf, tr, useT } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import { notify } from '../store/notify';
 import { useUiStore } from '../store/useUiStore';
@@ -14,7 +14,8 @@ import type { BidPlan, ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } fr
 import { liveCompetitors } from '../engine/competitors';
 import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, PH_COMPAT, PRICING_PACKAGES, SERVICES, marketRate, recommendedPh } from '../data/catalog';
 import { DUMPING_FLOOR, discountNote, isPublicTender, tenderWeights } from '../engine/tenderEngine';
-import { chemLitersNeeded, firmSubCut, travelMinutes } from '../engine/simulation';
+import { chemLitersNeeded, firmSubCut, officeBonus, travelMinutes } from '../engine/simulation';
+import { invoiceTermDays } from '../engine/payTerms';
 import { ChemPassportView } from './Passport';
 import { ReqIcons, RoomScene } from './Visuals';
 import { CERT_LABEL, relevantCerts } from '../engine/training';
@@ -33,6 +34,7 @@ import { AppSelect } from './AppSelect';
 
 const SEG: Record<string, string> = { PRIVAT: 'Privat', KLEINGEWERBE: 'Kleingewerbe', HAUSVERWALTUNG: 'Hausverwaltung', MITTELSTAND: 'Mittelstand', GROSSKONZERN: 'Großkonzern' };
 const COMPAT_TONE: Record<string, Tone> = { BEST: 'green', OK: 'slate', RISK: 'amber', DAMAGE: 'red' };
+const PKG_SHORT_NAME: Record<PricingPackageId, string> = { BASIS: 'Basis', SKONTO: 'Skonto', FESTPREIS_KOMPLETT: 'Festpreis', RAHMENVERTRAG: 'Rahmen', NOTDIENST_EXPRESS: 'Express' };
 const COMPAT_LABEL: Record<string, string> = { BEST: 'ideal', OK: 'ok', RISK: 'riskant', DAMAGE: 'beschädigt!' };
 export interface BidResult { ok: boolean; message: string; contractId?: string; tender?: boolean }
 
@@ -54,7 +56,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const [plan, setPlan] = useState<BidPlan>({ ...DEFAULT_PLAN, skill: offer.requiresRki || offer.requiresHeightCert ? 'FACHKRAFT' : 'HELFER' });
   const [msg, setMsg] = useState(''); const [done, setDone] = useState(false);
   const pub = isPublicTender(offer); const sub = !!offer.isSubcontractFromCorp;
-  const pk = PRICING_PACKAGES[pkg]; const diff = difficultyOf(offer); const high = heightRelevant(offer);
+  const pk = PRICING_PACKAGES[pkg]; const termDays = invoiceTermDays(offer.segment, pkg, officeBonus(s, 'BUCHHALTUNG')); const diff = difficultyOf(offer); const high = heightRelevant(offer);
   const qIn = (r: number) => ({ empId: undefined, partnerId: partnerId || undefined, machineId: machineId || null, brandId: brand, ph, rate: r, pkg, options: opts, plan });
   const q0 = quote(s as never, offer, qIn(market)); // Bezug bei Marktpreis: Umsatz ist linear im Satz
   const marketFlat = q0.revenueNet; const marketSqm = offer.areaM2 > 0 ? marketFlat / offer.areaM2 : 0;
@@ -86,13 +88,13 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
     if (r.ok && !pub && !c && !embedded && r.message.includes('nachverhandeln')) window.scrollTo({ top: 0, behavior: 'smooth' });
     onResult?.({ ok: r.ok, message: r.message, contractId: c?.id, tender: pub && r.ok });
   };
-  const promised = `${t('ca.')} ${q.personHours.toFixed(1)} ${t('Std.')}${plan.persons > 1 && !partnerId ? ` (${t('bei {n} Pers.', { n: plan.persons })} = ${q.onSiteHours.toFixed(2)} ${t('Std. vor Ort')})` : ''}`;
+  const promised = `${t('ca.')} ${nf(q.personHours, 1)} ${t('Std.')}${plan.persons > 1 && !partnerId ? ` (${t('bei {n} Pers.', { n: plan.persons })} = ${nf(q.onSiteHours, 2)} ${t('Std. vor Ort')})` : ''}`;
   return (
     <div ref={rowRef} id={`offer-${offer.id}`} data-testid={embedded ? 'offer-form-modal' : `offer-row-${offer.id}`} className={`${embedded ? '' : 'subcard p-3'} text-sm ${focus === offer.id ? 'ring-2 ring-sky-400' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         <RoomScene type={offer.serviceType} size={64} />
         <div className="min-w-0 flex-1" />
-        <div className="text-right"><div className="text-base font-bold text-emerald-400" data-testid="of-revenue">≈ {eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-400">{t('pro Einsatz')} · {eff.toFixed(2)} €/h</div></div>
+        <div className="text-right"><div className="text-base font-bold text-emerald-400" data-testid="of-revenue">≈ {eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-400">{t('pro Einsatz')} · {nf(eff, 2)} €/h</div></div>
       </div>
       <div className="mt-1 space-y-0.5 break-words">
           <div className="font-semibold" data-testid="of-title">{offer.title}<Hint title={t('Anfrage')} text="Der Betrag ist der Umsatz pro Einsatz bei deinem Stundensatz. Davon gehen Lohn, Chemie und Fahrzeit ab." /></div>
@@ -109,7 +111,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
         <Badge title="Zu reinigende Fläche. Mehr Fläche = mehr Stunden, mehr Chemie und mehr Umsatz pro Einsatz.">{offer.areaM2} m²</Badge>
         <Badge title="Vertragsrhythmus: wie oft pro Woche (und an welchen Tagen) gereinigt wird. „einmalig“ = ein einziger Einsatz.">{offer.frequencyPerWeek === 0 ? t('einmalig') : `${offer.frequencyPerWeek}×/${t('Woche')} (${wd})`} · {SHIFT_LABEL[offer.requiredShift ?? 'FRUEH']}</Badge>
         <Badge title="Anfahrtszeit mit dem Auto vom Firmensitz. Sie wird als Fahrtlohn bezahlt und kostet Kraftstoff – weite Wege schmälern den Gewinn.">🚗 {travel} min</Badge>
-        <Badge title="Zahlungsziel: So viele Tage nach der Rechnung zahlt der Kunde. Lange Ziele binden Liquidität.">💳 {offer.paymentTermDays} T</Badge>
+        <span data-testid="qf-term"><Badge title={termDays !== offer.paymentTermDays ? t('Zahlungsziel laut Vertrag: {n} Tage (Preis-Paket „{p}“, Buchhaltungs-Bonus eingerechnet). Der Kunde wünscht {w} Tage – maßgeblich ist dein Paket.', { n: termDays, p: tr(pk.label), w: offer.paymentTermDays }) : t('Zahlungsziel: So viele Tage nach der Rechnung zahlt der Kunde. Lange Ziele binden Liquidität.')} >💳 {termDays} {t('T')}</Badge></span>
         <Badge tone={offer.expiresInDays <= 2 ? 'amber' : 'slate'} title="Angebotsfrist: So lange wartet der Kunde auf deine Antwort. Danach geht der Auftrag an die Konkurrenz.">⏳ {t('noch {n} Tage', { n: offer.expiresInDays })}</Badge>
         <Badge tone={diff.tone} title="Schwierigkeitsfaktor: Verschmutzung und Zustand des Objekts. Er verlängert Zeit und Chemiebedarf – und steckt damit im Preis.">⚙️ {t('Schwierigkeit')}: {t(diff.label)}</Badge>
       </div>
@@ -146,10 +148,11 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="mb-2 flex flex-wrap gap-1" role="radiogroup">
             {(['HOURLY', 'PER_SQM', 'FLAT'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={sub} data-testid={`qf-mode-${m}`} onClick={() => switchMode(m)} className={`rounded-lg px-3 py-1.5 text-xs font-medium ring-1 ${mode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-800 text-slate-300 ring-slate-600'}`}>{m === 'HOURLY' ? t('Nach Zeit') : m === 'PER_SQM' ? t('Nach m²') : t('Pauschal')}</button>)}
           </div>
-          <Field label={`${mode === 'HOURLY' ? t('Endpreis netto') + ' (€/' + t('Std.') + ')' : mode === 'PER_SQM' ? t('Endpreis netto') + ' (€/m²)' : t('Endpreis netto') + ' (€)'} – ${mode === 'HOURLY' ? `${t('Markt')} ${q0.effRate.toFixed(2)} €/${t('Std.')}` : mode === 'PER_SQM' ? `${t('Markt')} ${marketSqm.toFixed(2)} €/m²` : `${t('Markt')} ${t('ca.')} ${Math.round(marketFlat)} €`}`}><div className="flex items-center gap-2"><NumInput disabled={sub} value={val} onChange={(v) => { setExact(null); setVal(v); }} className="field min-w-0 flex-1" data-testid="qf-rate" aria-label={t('Preis')} /><span className="shrink-0 whitespace-nowrap" data-testid="qf-delta"><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></span></div></Field>
-          <div className="mt-1 text-[0.6875rem] text-slate-300" data-testid="qf-endnet">{t('Endpreis netto')}: <b>{q.revenueNet.toFixed(2)} €</b>{pk.rateMult > 1 && <span className="ml-1 text-amber-300" data-testid="qf-express-note">· {t('inkl. Express-Zuschlag')} ×{pk.rateMult}</span>}</div>
-          {q.market > 0 && Math.abs(q.effRate / q.market - 1) >= 0.005 && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-vs-market">{t('Preis vs. Markt')}: {(q.effRate / q.market - 1 > 0 ? '+' : '−') + Math.abs(Math.round((q.effRate / q.market - 1) * 100))} % ({t('Marktpreis')} {q.market.toFixed(2)} €/{t('Std.')} · {t('Rabatt senkt Marge, erhöht die Zuschlag-Chance; Aufschlag umgekehrt')})</div>}
-          {mode !== 'HOURLY' && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-equiv">≈ {(q.personHours > 0 ? q.revenueNet / q.personHours : 0).toFixed(2)} €/{t('Std.')} · {(offer.areaM2 > 0 ? q.revenueNet / offer.areaM2 : 0).toFixed(2)} €/m²{mode === 'FLAT' || mode === 'PER_SQM' ? ` · ${t('Kunde zahlt genau diese Summe')}` : ''}</div>}
+          <Field label={`${mode === 'HOURLY' ? t('Endpreis netto') + ' (€/' + t('Std.') + ')' : mode === 'PER_SQM' ? t('Endpreis netto') + ' (€/m²)' : t('Endpreis netto') + ' (€)'} – ${mode === 'HOURLY' ? `${t('Markt')} ${nf(q0.effRate, 2)} €/${t('Std.')}` : mode === 'PER_SQM' ? `${t('Markt')} ${nf(marketSqm, 2)} €/m²` : `${t('Markt')} ${t('ca.')} ${Math.round(marketFlat)} €`}`}><div className="flex items-center gap-2"><NumInput disabled={sub} value={val} onChange={(v) => { setExact(null); setVal(v); }} className="field min-w-0 flex-1" data-testid="qf-rate" aria-label={t('Preis')} /><span className="shrink-0 whitespace-nowrap" data-testid="qf-delta"><Badge tone={priceDelta < -8 ? 'amber' : priceDelta > 8 ? 'sky' : 'slate'}>{priceDelta > 0 ? '+' : ''}{priceDelta} %</Badge></span></div></Field>
+          <div className="mt-1 text-[0.6875rem] text-slate-300" data-testid="qf-endnet">{t('Endpreis netto')}: <b>{nf(q.revenueNet, 2)} € {t('pro Einsatz')}</b>{offer.frequencyPerWeek > 0 && <span className="ml-1 text-slate-400" data-testid="qf-month">· ≈ {Math.round(q.revenueNet * offer.frequencyPerWeek * 30 / 7)} € / {t('Monat')}</span>}{pk.rateMult > 1 && <span className="ml-1 text-amber-300" data-testid="qf-express-note">· {t('inkl. Express-Zuschlag')} ×{pk.rateMult}</span>}</div>
+          {q.market > 0 && Math.abs(q.effRate / q.market - 1) >= 0.005 && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-vs-market">{t('Preis vs. Markt')}: {(q.effRate / q.market - 1 > 0 ? '+' : '−') + Math.abs(Math.round((q.effRate / q.market - 1) * 100))} % ({t('Marktpreis')} {nf(q.market, 2)} €/{t('Std.')} · {t('Rabatt senkt Marge, erhöht die Zuschlag-Chance; Aufschlag umgekehrt')})</div>}
+          {q.market > 0 && Math.abs(q.effRate / q.market - 1) >= 0.005 && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-basis-note">{t('„{p} {s}{d} %“ = dein Endpreis liegt {d} % {dir} dem Marktpreis dieses Tarifs (nicht auf eine Rechnung, sondern auf den Stundensatz).', { p: tr(PKG_SHORT_NAME[pkg]), d: Math.abs(Math.round((q.effRate / q.market - 1) * 100)), s: q.effRate < q.market ? '−' : '+', dir: q.effRate < q.market ? t('unter') : t('über') })}</div>}
+          {mode !== 'HOURLY' && <div className="mt-1 text-[0.6875rem] text-slate-400" data-testid="qf-equiv">≈ {nf(q.personHours > 0 ? q.revenueNet / q.personHours : 0, 2)} €/{t('Std.')} · {nf(offer.areaM2 > 0 ? q.revenueNet / offer.areaM2 : 0, 2)} €/m²{mode === 'FLAT' || mode === 'PER_SQM' ? ` · ${t('Kunde zahlt genau diese Summe')}` : ''}</div>}
         </div>
         {high && plan.extra === 'NONE' && !partnerId && <div className="mt-1 text-xs text-amber-300">🪜 {t('Arbeiten in der Höhe: Rollgerüst oder Hebebühne senken das Unfallrisiko und erhöhen die Zuschlag-Chance.')}</div>}
         {pub && (
@@ -175,7 +178,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
               {([['travel', 'Fahrtlohn', 'Anfahrt / Fahrtlohn', q.travel], ['fuel', 'Kraftstoff', 'Fahrtkosten / Kraftstoff', q.fuel], ['chem', 'Chemie', 'Chemie & Material', q.chem]] as const).map(([k, lab, , amt]) => (
                 <li key={k} className="flex items-center justify-between gap-2 text-xs text-slate-300">
                   <label className="flex min-w-0 items-center gap-1.5" title={t('An Kunden berechnen')}><input type="checkbox" className="shrink-0" data-testid={`qf-pass-${k}`} checked={!!plan.pass?.[k]} onChange={(e) => setPlan({ ...plan, pass: { ...plan.pass, [k]: e.target.checked } })} /><span className="truncate">{t(lab)}</span></label>
-                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums">{plan.pass?.[k] && amt > 0 && <span data-testid={`qf-pass-badge-${k}`}><Badge tone="green">+{amt < 10 ? amt.toFixed(1) : Math.round(amt)} € {t('in Rechnung')}</Badge></span>}<span>{eur(amt)}</span></span>
+                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums">{plan.pass?.[k] && amt > 0 && <span data-testid={`qf-pass-badge-${k}`}><Badge tone="green">+{amt < 10 ? nf(amt, 1) : Math.round(amt)} € {t('in Rechnung')}</Badge></span>}<span>{eur(amt)}</span></span>
                 </li>
               ))}
             </ul>
@@ -189,7 +192,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="text-[0.6875rem] text-slate-500">{partnerId ? t('Der Partner führt aus.') : t('Das sagst du dem Kunden zu – wer wirklich kommt, entscheidest du nach dem Zuschlag im Kalender (Einsatz-Planer).')}</div>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="od-estimate">
-          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 {t('Umsatz/Einsatz')}</div><div className="text-base font-bold" data-testid="of-total">{eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-500">{q.personHours.toFixed(1)} h × {eff.toFixed(2)} €/h{q.passNet > 0 ? ` + ${eur(q.passNet)} ${t('Nebenkosten')}` : ''}</div></div>
+          <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">💶 {t('Umsatz/Einsatz')}</div><div className="text-base font-bold" data-testid="of-total">{eur(q.netTotal)}</div><div className="text-[0.6875rem] text-slate-500">{nf(q.personHours, 1)} h × {nf(eff, 2)} €/h{q.passNet > 0 ? ` + ${eur(q.passNet)} ${t('Nebenkosten')}` : ''}</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">📈 {t('Marge')}</div><div className={`text-base font-bold ${q.margin >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{q.margin >= 0 ? '+' : ''}{eur(q.margin)}</div><div className="text-[0.6875rem] text-slate-500">{q.rent ? `${t('Mietkosten')} ${eur(q.rent)} · ` : ''}{q.marginPct} %</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">🧴 {t('Material')}</div><div className="text-base font-bold">{partnerId ? '–' : eur(q.chem)}</div><div className="text-[0.6875rem] text-slate-500">{t('Standard-Richtwert')}</div></div>
           <div className="rounded-lg bg-slate-900 p-2"><div className="text-[0.625rem] uppercase text-slate-400">{winP !== null ? `🎯 ${t('Zuschlag-Chance')}` : '⭐ ' + t('Qualität')}</div>
@@ -207,7 +210,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
             </div>
             <ul className="mt-1.5 space-y-0.5">{q.lines.map((l, i) => <li key={i} className={`flex justify-between gap-2 ${l.kind === 'TOTAL' ? 'border-t border-slate-700 pt-0.5 font-semibold' : l.kind === 'COST' ? 'text-slate-400' : ''}`}><span>{l.label}</span><span>{eur(l.value)}</span></li>)}</ul>
             {q.winParts.length > 0 && <div className="mt-1.5 text-slate-500">({q.winParts.map((w) => `${w.label} ${w.value > 0 ? '+' : ''}${w.value}`).join(' · ')})</div>}
-            {q.rivals.length > 0 && <div className="mt-1 text-slate-400">Konkurrenz (€/h): {q.rivals.map((r) => `${r.name} ${r.rate.toFixed(2)}`).join(' · ')}</div>}
+            {q.rivals.length > 0 && <div className="mt-1 text-slate-400">Konkurrenz (€/h): {q.rivals.map((r) => `${r.name} ${nf(r.rate, 2)}`).join(' · ')}</div>}
           </div>
         )}
         {q.warnings.map((w, i) => <div key={i} className="mt-1 text-xs text-amber-400">⚠ {w}</div>)}

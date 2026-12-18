@@ -61,14 +61,14 @@ export function outageLeft(day: number, supplier: MSupplierId, id: string): numb
 export const staffelPct = (qty: number): number => STAFFEL.find((x) => qty >= x.from)?.pct ?? 0;
 const itemClosed = (): boolean => false;
 export interface MarketQuote {
-  ok: boolean; reason?: string; article: MarketArticle; supplier: MSupplierId; packIdx: number; qty: number; units: number; unitEff: number; list: number; seasonPct: number; seasonNote: string; offerPct: number; staffelPct: number; depositPct: number; shipFee: number; total: number; saved: number;
+  ok: boolean; reason?: string; article: MarketArticle; supplier: MSupplierId; packIdx: number; qty: number; units: number; unitEff: number; list: number; seasonPct: number; seasonNote: string; offerPct: number; staffelPct: number; depositPct: number; shipFee: number; subtotal: number; staffelAmt: number; depositAmt: number; total: number; saved: number;
   per100: number | null; use100: number | null; storage: { need: number; free: number; cap: number; unit: string; fits: boolean }; canCredit: boolean; outage: number;
 }
 export interface BuyOpts { onCredit?: boolean; returnCans?: boolean }
 export function quoteMarket(s: GameData, supplierId: MSupplierId, articleId: string, packIdx: number, qty: number, opts: BuyOpts = {}): MarketQuote {
   const a = ARTICLE_BY_ID[articleId]; const sup = SUPPLIER_BY_ID[supplierId]; const m = marketOf(s); const n = Math.max(0, Math.floor(qty));
   const pack = a?.packs[Math.min(Math.max(0, packIdx), (a?.packs.length ?? 1) - 1)];
-  const empty = { article: a, supplier: supplierId, packIdx, qty: n, units: 0, unitEff: 0, list: 0, seasonPct: 0, seasonNote: '', offerPct: 0, staffelPct: 0, depositPct: 0, shipFee: 0, total: 0, saved: 0, per100: null, use100: null, storage: { need: 0, free: 0, cap: 0, unit: '', fits: true }, canCredit: false, outage: 0 } as Omit<MarketQuote, 'ok'>;
+  const empty = { article: a, supplier: supplierId, packIdx, qty: n, units: 0, unitEff: 0, list: 0, seasonPct: 0, seasonNote: '', offerPct: 0, staffelPct: 0, depositPct: 0, shipFee: 0, subtotal: 0, staffelAmt: 0, depositAmt: 0, total: 0, saved: 0, per100: null, use100: null, storage: { need: 0, free: 0, cap: 0, unit: '', fits: true }, canCredit: false, outage: 0 } as Omit<MarketQuote, 'ok'>;
   if (!a || !sup || !pack) return { ...empty, ok: false, reason: 'Unbekannter Artikel.' };
   if (!suppliersFor(a).includes(supplierId)) return { ...empty, ok: false, reason: `${sup.name} führt diesen Artikel nicht.` };
   if (n < 1) return { ...empty, ok: false, reason: 'Menge wählen.' };
@@ -83,6 +83,7 @@ export function quoteMarket(s: GameData, supplierId: MSupplierId, articleId: str
   const dep = opts.returnCans && sup.deposit && m.canisters >= n && a.cat === 'CHEM' && a.unit === 'l' ? DEPOSIT_PCT : 0;
   let goods = unitEff * units * (1 - stf) * (1 - dep); goods = r2(goods);
   const ship = sup.ship && goods < sup.ship.below ? sup.ship.fee : 0;
+  const subtotal = r2(unitEff * units); const staffelAmt = r2(subtotal * stf); const depositAmt = r2(subtotal - staffelAmt - goods);
   const total = r2(goods + ship); const saved = Math.max(0, r2(list - goods));
   let storage = { need: 0, free: 0, cap: 0, unit: '', fits: true };
   if (a.cat === 'CHEM' && a.unit === 'l') { const cap = chemStorageCap(s); const free = Math.max(0, cap - chemStock(s)); storage = { need: units, free, cap, unit: 'l', fits: units <= free + 1e-9 }; }
@@ -91,7 +92,7 @@ export function quoteMarket(s: GameData, supplierId: MSupplierId, articleId: str
   const g = a.cat === 'CHEM' ? CHEM_BY_GROUP[a.group] : undefined;
   const per100 = g ? r2(a.unitPrice * pack.mult * sup.priceMult * (1 + se.pct) * (1 - off) * (1 - spd) * (1 - stf) * use100Of(g, a.tier)) : null;
   const canCredit = !!sup.credit && (starsOf(repPrivate(s)) >= CREDIT.minStars || !!s.legacy?.includes('EINKAUF'));
-  return { ...empty, ok: true, units, unitEff: r2(unitEff), list, seasonPct: se.pct, seasonNote: se.note, offerPct: off, staffelPct: stf, depositPct: dep, shipFee: ship, total, saved, per100, use100: g ? use100Of(g, a.tier) : null, storage, canCredit, outage };
+  return { ...empty, ok: true, units, unitEff: r2(unitEff), list, seasonPct: se.pct, seasonNote: se.note, offerPct: off, staffelPct: stf, depositPct: dep, shipFee: ship, subtotal, staffelAmt, depositAmt, total, saved, per100, use100: g ? use100Of(g, a.tier) : null, storage, canCredit, outage };
 }
 /** Slots, die Zubehör/PSA/Hygiene im gemeinsamen Inventar-Lager belegen. */
 export const marketUsed = (s: Pick<GameData, 'bazaar'>): number => r2(Object.entries(marketOf(s).stock).reduce((acc, [id, n]) => acc + (ARTICLE_BY_ID[id] ? slotsOf(ARTICLE_BY_ID[id]) * n : 0), 0));

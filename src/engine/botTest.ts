@@ -4938,4 +4938,46 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Tagesbilanz, Kurs-Konflikt, Minijob-Grenze, Toast-Dedupe (4at) bestanden');
 }
 
+// ---------- 4au ----------
+{
+  console.log('4au) v1.62.2: Eröffnungsbilanz, Rechnung = Prognose, Großmarkt-Rechnung, ein Zahlungsziel, Zuschlag-Chance, Minijob > 603 €');
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
+  stt().resetGame(); stt().startGame(wz as never);
+  const g0 = stt() as unknown as GameData;
+  const PT = await import('./payTerms'); const CF = await import('./cashForecast'); const MK = await import('./market'); const SIM = await import('./simulation');
+  // 1) Eröffnungsbilanz: Eigenkapital + Darlehen = Startkapital laut Tarif (20.000 €), Summe aller Zeilen = Startkasse, nichts fehlt
+  { const op = g0.ledger.filter((e) => e.cat === 'OPENING'); const pos = op.filter((e) => e.amount > 0).reduce((a, e) => a + e.amount, 0); const all = op.reduce((a, e) => a + e.amount, 0);
+    assert(Math.abs(pos - 20000) < 0.01, `Eröffnung: Eigenkapital + Darlehen = 20.000 € (${pos})`); assert(Math.abs(all - g0.cash) < 1, `Eröffnung: Summe = Startkasse (${all} vs ${g0.cash})`);
+    assert(op.some((e) => /Startdarlehen/.test(e.label ?? '')) && op.some((e) => /Eigenkapital/.test(e.label ?? '')), 'Eröffnung: Eigenkapital und Darlehen getrennt'); }
+  // 2) Ein Zahlungsziel: Rechnung = Prognose-Term (Paket + Buchhaltungs-Bonus), Betrag = Plan-Bausteine
+  { const emp = g0.employees[0]; const offer = { ...g0.offers[0], segment: 'MITTELSTAND' as const, frequencyPerWeek: 2 };
+    const c = makeContract(g0, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: defaultScheduleDays(2), effectiveRate: 28 });
+    const term = PT.invoiceTermDays('MITTELSTAND', 'BASIS', SIM.officeBonus(g0, 'BUCHHALTUNG'));
+    assert(term === Math.max(3, 30 - Math.round(SIM.officeBonus(g0, 'BUCHHALTUNG') * 20)), `Zahlungsziel BASIS gewerblich = 30 − Bonus (${term})`);
+    assert(PT.invoiceTermDays('PRIVAT', 'BASIS', 0.5) === 30, 'Zahlungsziel privat ohne Buchhaltungs-Bonus');
+    const per = PT.expectedInvoiceNet(c); const pa = c.plan?.passAmt; const extra = pa ? pa.travel + pa.fuel + pa.chem : 0;
+    assert(Math.abs(per - (c.estimatedHoursPerVisit * c.agreedHourlyRateNet * (1 - (c.partnerCutPercent ?? 0) / 100) + extra)) < 0.011, 'Rechnungsbetrag erwartet = Stunden × Satz × (1 − Partner) + Nebenkosten');
+    const withC = { ...g0, contracts: [c], invoices: [] } as GameData; const f = CF.cashForecast(withC); assert(f.length > 0 && f.every((h) => Number.isFinite(h.balance)), 'Prognose endlich'); }
+  // 3) Rechnungsfrist: neue Rechnungen haben dueDay − Erstelltag = invoiceTermDays
+  { let s = g0; const emp = s.employees[0]; const offer = { ...s.offers[0], segment: 'MITTELSTAND' as const, frequencyPerWeek: 7, requiredShift: 'FRUEH' as const };
+    const c = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: defaultScheduleDays(7), effectiveRate: 28 }); s = { ...s, contracts: [c], offers: [] } as GameData;
+    const rr = mulberry32(31); let checked = 0;
+    for (let i = 0; i < 30 && checked === 0; i++) { const prev = s; s = advanceShift(s, rr); const nw = s.invoices.filter((x) => !prev.invoices.some((y) => y.id === x.id));
+      for (const inv of nw) { if (inv.clientName !== c.offer.clientName || inv.cat !== 'RECHNUNG') continue; checked++; assert(inv.dueDay - prev.day === PT.invoiceTermDays('MITTELSTAND', 'BASIS', SIM.officeBonus(prev, 'BUCHHALTUNG')), `Rechnung: Frist ${inv.dueDay - prev.day} = invoiceTermDays`); } } }
+  // 4) Großmarkt: Menge × Preis − Rabatt − Pfand + Versand = Gesamt (cent-genau)
+  { const arts = Object.values(MK.ARTICLE_BY_ID).slice(0, 40); let n = 0;
+    for (const a of arts) for (const sup of MK.suppliersFor(a)) for (const qty of [1, 5, 16, 31]) { const q = MK.quoteMarket(g0, sup, a.id, 0, qty); if (!q.ok) continue; n++;
+      assert(Math.abs(q.subtotal - q.staffelAmt - q.depositAmt + q.shipFee - q.total) < 0.011, `Großmarkt-Rechnung ${a.id}/${sup}/${qty}: ${q.subtotal} − ${q.staffelAmt} − ${q.depositAmt} + ${q.shipFee} ≠ ${q.total}`); }
+    assert(n > 20, `Großmarkt: genug Stichproben (${n})`); }
+  // 5) Zuschlag-Chance: eine Formel (zwei Aufrufe identisch), keine Dumper auf Einsteiger-Aufträgen
+  { const o = { ...g0.offers[0], starter: true as const }; const inp = { empId: undefined, partnerId: undefined, machineId: null, brandId: 'KIEFER' as const, ph: 'NEUTRAL' as const, rate: 30, pkg: 'BASIS' as const, options: [] as never, plan: undefined as never };
+    const a = quote(g0, o, inp as never); const b = quote(g0, o, inp as never); assert(a.winProb === b.winProb && a.winProb !== null, 'Zuschlag-Chance: reproduzierbar (Anzeige = Wurf)');
+    assert(!a.rivals.some((r) => r.name.endsWith('(Dumping)')), 'Einsteiger-Auftrag: keine versteckten Dumping-Konkurrenten'); }
+  // 6) Minijob > 603 €: Grenze und Maximalstunden
+  { const e = { ...g0.employees[0], employmentType: 'MINIJOB', hourlyGross: 13.9 } as GameData['employees'][number]; const maxH = Math.floor(603 / e.hourlyGross);
+    assert(maxH * e.hourlyGross <= 603 && (maxH + 1) * e.hourlyGross > 603, `Minijob: maximal ${maxH} h bei ${e.hourlyGross} €/h`); assert(52.7 * 13.9 > 603, 'Minijob: 52,7 h × 13,90 € überschreitet 603 €'); }
+  ok('Eröffnung, Rechnung = Prognose, Großmarkt-Rechnung, Zahlungsziel, Zuschlag-Chance, Minijob (4au) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -96,7 +96,7 @@ export function AppSelect({ value, onChange, children, className = '', disabled,
   let idx = -1;
   return (
     <>
-      <button ref={trigRef} type="button" id={id} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel ? t(ariaLabel) : undefined} title={title} disabled={disabled} data-testid={testId} data-value={cur}
+      <button ref={trigRef} type="button" id={id} role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel ? t(ariaLabel) : shownLabel ? undefined : t(placeholder ?? 'Auswählen')} title={title} disabled={disabled} data-testid={testId} data-value={cur}
         className={`${/\bfield\b/.test(className) ? '' : 'field '}${className} flex items-center justify-between gap-1.5 !text-left`} onClick={() => setOpen(true)}>
         <span className="min-w-0 flex-1 truncate">{shownLabel || '\u00A0'}</span>
         <span aria-hidden className="shrink-0 text-[10px] opacity-60">▾</span>

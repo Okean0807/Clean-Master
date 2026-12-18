@@ -174,7 +174,7 @@ export default function StartWizard() { useLang();
               <button key={d.id} type="button" aria-pressed={districtId === d.id} onClick={() => setHqD(d.id)} className={`relative rounded-lg border p-2.5 text-left text-sm transition ${districtId === d.id ? 'border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>
                 {districtId === d.id && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}
                 <div className="font-medium">{d.name}</div>
-                <div className="mt-1 flex flex-wrap gap-1"><Badge>{DISTRICT_LABEL[d.incomeClass]}</Badge><Badge tone={d.priceMultiplier >= 1.1 ? 'green' : d.priceMultiplier < 0.95 ? 'amber' : 'slate'}>{tr(`Preise ×`)}{d.priceMultiplier}</Badge><Badge tone="sky">{tr(`Ø Anfahrt`)} {avg} {tr(`min`)}</Badge></div>
+                <div className="mt-1 flex flex-wrap gap-1"><Badge plain>{DISTRICT_LABEL[d.incomeClass]}</Badge><Badge plain tone={d.priceMultiplier >= 1.1 ? 'green' : d.priceMultiplier < 0.95 ? 'amber' : 'slate'}>{tr(`Preise ×`)}{d.priceMultiplier}</Badge><Badge plain tone="sky">{tr(`Ø Anfahrt`)} {avg} {tr(`min`)}</Badge></div>
               </button>
             );
           })}

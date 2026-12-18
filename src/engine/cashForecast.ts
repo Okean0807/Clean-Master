@@ -3,7 +3,9 @@ import { outpostRent } from './outposts';
  *  (Zahlungsziel eingerechnet). Ausgaben: Monatsabschlüsse (Personal, Sozialabgaben, Miete, Fixkosten, Steuern/USt, Kredit, Entnahme …). */
 import type { GameData } from '../types/state';
 import { ECON, DAYS_PER_MONTH } from './simulation';
-import { PRICING_PACKAGES, HQ_PREMISES, CAPITAL_TIERS } from '../data/catalog';
+import { expectedInvoiceNet, invoiceTermDays } from './payTerms';
+import { officeBonus } from './simulation';
+import { HQ_PREMISES, CAPITAL_TIERS } from '../data/catalog';
 import { dueOn } from './dispatch';
 import { legalMonthly } from './foundation';
 
@@ -48,7 +50,7 @@ export function cashForecast(s: GameData): CashHorizon[] {
   const last = s.day + 90;
   for (const c of s.contracts) {
     if (c.subcontractedToPartner) continue;
-    const term = Math.max(3, PRICING_PACKAGES[c.pricingPackage].termDays); const per = c.agreedHourlyRateNet * c.estimatedHoursPerVisit * (reg ? 1.19 : 1);
+    const term = invoiceTermDays(c.offer.segment, c.pricingPackage, officeBonus(s, 'BUCHHALTUNG')); const per = expectedInvoiceNet(c) * (reg ? 1.19 : 1);
     const end = c.ending && c.endDay ? Math.min(last, c.endDay) : last;
     for (let v = s.day; v <= end; v++) if (dueOn(s, c, v)) { const pay = v + term; if (pay > s.day && pay <= last) add(pay, per); }
   }

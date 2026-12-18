@@ -41,7 +41,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
           {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {t('{n} Einsatz/Einsätze fallen in die Kurszeit:').replace('{n}', String(clash.length))} {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. {t('Vorher neu besetzen!')}</div>}
           <Btn className="w-full" disabled={!!err} data-testid={`course-book-${c.id}`} onClick={() => {
             const names = [...new Set(clash.map((x) => x.title))];
-            confirmThen({ title: `🎓 ${c.label} – ${emp?.name ?? ''}`, cost: eur(c.cost), okLabel: t('Kurs buchen'),
+            confirmThen({ title: `🎓 ${t(c.label)} – ${emp?.name ?? ''}`, cost: eur(c.cost), okLabel: t('Kurs buchen'),
               lines: [`${t('Zeitraum')}: ${courseSpanLabel(start, c.days)}`, `${t('Kasse')}: ${eur(s.cash)} → ${eur(s.cash - c.cost)}`],
               effects: [`${emp?.name.split(' ')[0] ?? ''} ${t('fällt an den Kurstagen aus')} (${c.days} ${t('Tag(e)')}, ${c.days * TRAIN_HOURS_PER_DAY} ${t('bezahlte Std.')}).`, clash.length ? `⚠ ${t('Betroffene Einsätze')}: ${names.slice(0, 3).join(', ') || clash.length}` : t('Kein Einsatz betroffen.'), t('Rückgängig: bis zur nächsten Aktion / zum Tageswechsel.')] },
               () => { const r = s.bookCourse(empId, c.id, start); setOffset(0); notify(r.message, r.ok); });

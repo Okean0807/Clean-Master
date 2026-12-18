@@ -641,3 +641,15 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Sonstiges:** Großmarkt-Bestellung zeigt freie Lagerkapazität; Hilfe listet Sanierungsfall; Experten-Checkbox klarer; `grid-cols-1` gegen 384-px-Überlauf (Bewerbungen).
 - **Bewusst unverändert:** Chemie-Markennamen (Buzzil/Diversity/Tonia) sind Parodie-Namen (Markenrecht). Helfer-XP: kein Defekt reproduzierbar (`awardVisitXp` läuft über alle Teammitglieder). Doppel-Toast: `flash` dedupliziert und hält 1 Toast (Playwright: 1 Toast nach Einstellen).
 - **Tests:** botTest `4at`; verify Marge 8,8 %, 0 % Pleiten, FUZZ OK, 0 Circular, Playwright 384×844 DE/RU/EN (0 verschachtelte Buttons, 0 `<select>`, Overflow 0, 0 Konsolenfehler).
+
+## v1.62.2 – Sprint C: Re-Audit (Konsistenz Preis/Frist/Rechnung, Sprache, Bedienung)
+- **Tag 1 überall 1-basiert:** Verwaltung, Kundenkarte, Lager-Notizen, Run-Ende, Verkaufs-Sperre, Verlängerung (`Tag {n + 1}`). „Was jetzt?“ sucht den nächsten Einsatz ab morgen, wenn heute nichts ansteht (kein Widerspruch zur Bereitschafts-Ampel).
+- **Ein Zahlungsziel:** `engine/payTerms.ts` (`invoiceTermDays`) ist die Quelle für Rechnung (`bookInvoice`), Kassenprognose und Angebots-Anzeige (Badge zeigt das tatsächliche Ziel je Preis-Paket; Kundenwunsch im Tooltip; Detail-Modal nennt „Tarif Basis“). `expectedInvoiceNet` = Stunden × Satz × (1 − Partner) + weiterberechnete Nebenkosten – die Prognose nutzt dieselben Bausteine wie die Rechnung.
+- **Angebot:** Endpreis mit Einheit („pro Einsatz“, „≈ x €/Monat“), Erklärzeile zum Paket-Aufschlag („Basis −10 %“ = Abweichung vom Marktpreis dieses Tarifs).
+- **Finanzen:** Journal-Kopf „Eröffnungsbilanz: Startkapital (Eigenkapital + Darlehen) · Startkosten = Startkasse“. Großmarkt-Bestellung zeigt `Menge × Preis`, Staffel-Rabatt, Pfand, Versand und „Zu zahlen“ (cent-genau aus `quoteMarket`: `subtotal/staffelAmt/depositAmt`).
+- **Minijob:** Stundenlimits rechnen offen vor (h × Satz > 603 €, Maximalstunden, Midijob-Last).
+- **Personal:** Kurs im Reiter „Entwickeln“ nutzt denselben Bestätigungsdialog (Preis, Kasse vorher/nachher, Konflikte, Undo) wie Weiterbildung. Doppelte Meldung (Toast + UndoBar-Label) behoben: UndoBar zeigt bei identischem Text „Letzte Aktion rückgängig machen?“. Helfer-XP: Schichtbilanz markiert Helfer („Helfer im Einsatz“), bis zu 6 Zeilen.
+- **A11y/Bedienung:** `Badge plain` (kein Tap-to-Explain in Karten-Buttons → keine verschachtelten Buttons im Wizard), Slot-Kacheln im Kalender als `group` bei Inhalt + `aria-label`, AppSelect-Fallback-Label.
+- **Sprache:** RU/EN Büro-Unterseiten (Wetter/Saison-Tooltips, Runway, offene Rechnungen, PSA, Express-Tooltip, Kalender-Fristen) ergänzt; Detektor `a162.cjs` (deutsche Wortliste) → 0 Treffer außer Eigennamen.
+- **Tests:** botTest `4au`.
+- **Nachbesserung:** Paketnamen RU/EN, Großmarkt-Rechnung mit Basispreis + Rabattzeile (cent-genau), lokalisierter Kurstitel im Bestätigungsdialog, `nf()` für Zahlen in Anzeigetexten, Vorzeichen im Paket-Hinweis.

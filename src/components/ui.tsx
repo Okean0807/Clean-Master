@@ -71,7 +71,7 @@ export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
   return <abbr title={GLOSSARY[k] ?? ''} className="cursor-help underline decoration-dotted underline-offset-2">{k}</abbr>;
 }
 
-export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => {
+export const Badge = ({ children, tone = 'slate', title, plain }: { children: ReactNode; tone?: Tone; title?: string; plain?: boolean }) => {
   const t = useT();
   const kids = typeof children === 'string' ? t(children) : Array.isArray(children) ? children.map((x) => (typeof x === 'string' ? t(x) : x)) : children;
   const el = <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{kids}</span>;
@@ -79,7 +79,7 @@ export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode
   const head = typeof children === 'string' ? children : Array.isArray(children) ? children.filter((x) => typeof x === 'string' || typeof x === 'number').join('').trim() : typeof children === 'number' ? String(children) : undefined;
   // v1.33: ohne eigenes `title` erklärt das zentrale Wörterbuch (`explainBadge`) gängige Beschriftungen automatisch
   const auto = !title && head ? explainBadge(head) : null;
-  if (!title && !auto) return el;
+  if (plain || (!title && !auto)) return el; // plain: kein Tap-to-Explain (z. B. Badge in einer Karte, die selbst ein Button ist – keine verschachtelten Buttons)
   return <Tip title={auto?.title ?? (head || undefined)} text={title ?? auto!.text}>{el}</Tip>; // Tip übersetzt Titel/Text selbst
 };
 
