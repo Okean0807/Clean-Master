@@ -29,6 +29,7 @@ const WRAP: { name: string; kind: UndoRec['kind']; label: (r: Res) => string }[]
   { name: 'serviceVehicle', kind: 'BUY', label: (r) => r.message || 'Wartung' },
   { name: 'repairMachine', kind: 'BUY', label: (r) => r.message || 'Wartung' },
   { name: 'chemShopBuy', kind: 'BUY', label: (r) => r.message || 'Chemie-Einkauf' },
+  { name: 'supShopBuy', kind: 'BUY', label: (r) => r.message || 'Kleinteile-Einkauf' },
   { name: 'marketBuy', kind: 'BUY', label: (r) => r.message || 'Großmarkt-Einkauf' },
   { name: 'marketBuyUsed', kind: 'BUY', label: (r) => r.message || 'Gebrauchtgerät gekauft' },
   { name: 'marketRent', kind: 'BUY', label: (r) => r.message || 'Gerät gemietet' },
@@ -37,6 +38,8 @@ const WRAP: { name: string; kind: UndoRec['kind']; label: (r: Res) => string }[]
 ];
 
 /** Umhüllt die Aktionen; `inAction` verhindert, dass die Aktion selbst den Schnappschuss verwirft. */
+/** Namen der rückgängig-fähigen Aktionen (Tests). */
+export const undoNames = (): string[] => WRAP.map((w) => w.name);
 export function installUndo(store: UseBoundStore<StoreApi<GameData & Record<string, unknown>>>): void {
   let inAction = false;
   store.subscribe(() => { if (!inAction && useUndoStore.getState().rec) useUndoStore.setState({ rec: null }); });

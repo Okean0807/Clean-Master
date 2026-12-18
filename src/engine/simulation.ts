@@ -4,6 +4,8 @@ import { crisisTick } from './crises';
 import { restockTick } from './restock';
 import { marketTick } from './market';
 import { compatFx } from './chemCompat';
+import { supFx, consumeSup } from './suppliesCompat';
+import { deliverSup } from './suppliesOrder';
 import { deliverChem } from './chemOrder';
 import { plannedId } from './rotationCore';
 import { buildChecklist, eventsFactor } from './qualityList';
@@ -348,7 +350,7 @@ export function visitInputs(s: GameData, c: ActiveContract, emp: Employee, env: 
     else if (machineSel.brokenDown) { machineNote = `${machineSel.name} ist defekt`; machineSel = undefined; }
   } else if (c.assignedMachineId) machineNote = 'zugewiesenes Gerät nicht mehr vorhanden';
   const fx = skillFx(s, emp, o);
-  const need = chemLitersNeeded(s, o, c.selectedBrand) * fx.chem * seasonFx(s, o.serviceType).chem;
+  const need0 = chemLitersNeeded(s, o, c.selectedBrand) * fx.chem * seasonFx(s, o.serviceType).chem;
   const stock = s.chemicals.find((x) => x.brandId === c.selectedBrand && x.phGroup === c.selectedPh);
   const have = stock?.litersRemaining ?? 0;
   const needs = buildNeeds(s, c, emp, machineSel?.id ?? null);
@@ -367,7 +369,8 @@ export function visitInputs(s: GameData, c: ActiveContract, emp: Employee, env: 
   const machine = gear.machineMissing ? undefined : machineSel;
   const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0;
   const compat = compatFx(s, c, machine ?? undefined); gearHours += compat.hoursAdd; gearDamage += compat.damage; // v1.59: Produktwahl (neutral ohne Wahl)
-  return { compat, manual, body, car, machineSel, machine, machineNote, fx, need, stock, have, needs, gear0, gear, extra, clothN, gearHours, gearDamage, gearShare, keyForgot, brand };
+  const sup = supFx(s, c, machine ?? undefined, compat.q); gearHours += sup.hoursAdd; gearDamage += sup.damage; const need = need0 * sup.chem; // v1.60: Kleinteile (neutral ohne Kauf)
+  return { compat, sup, manual, body, car, machineSel, machine, machineNote, fx, need, stock, have, needs, gear0, gear, extra, clothN, gearHours, gearDamage, gearShare, keyForgot, brand };
 }
 
 function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: VisitCtx) {
@@ -420,7 +423,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   const team = cp && cp.members.length > 1 ? cp : null;
   if (team) { hours = Math.round(hours * team.factor * 10) / 10; for (const m of team.members) { ctx.busyEmp?.add(m.id); if (m.id !== emp.id) ctx.workers?.push(m.id); } }
 
-  const baseQ = baseQuality(sv, o, emp, brand, qMod) + inp.compat.q + (r() - 0.5) * 16;
+  const baseQ = baseQuality(sv, o, emp, brand, qMod) + inp.compat.q + inp.sup.q + (r() - 0.5) * 16;
   let chemPenalty = 0;
   let visitPenalty = 0;
 
@@ -448,6 +451,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   applyMicro(roomEvals, c); // v1.28: Mikro-Eingriffe (gleiche Quelle wie der Visualizer)
   if (gear.clothsMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Tücher fehlen (${gear.clothsMissing.join(', ')}) – Kreuzkontaminationsgefahr.`);
 
+  consumeSup(s, inp.sup.use); // v1.60: Kleinteile-Verbrauch (nur Artikel im Regal)
   // ---- Geräte-Verschleiß & Risiken ----
   if (machine) {
     const careful = (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * inp.compat.wear;
@@ -645,6 +649,7 @@ function nextDay(s: GameData, r: Rng) {
   careerTick(s, r); // v1.20: Gehaltswünsche
   teamTick(s, (t, x) => addLog(s, t, x)); // v1.32: Eingespieltheit der Teams
   deliverChem(s, (t, x) => addLog(s, t, x)); // v1.59: verzögerte Chemie-Lieferungen
+  deliverSup(s, (t, x) => addLog(s, t, x)); // v1.60: verzögerte Kleinteile-Lieferungen
   marketTick(s, (t, x) => addLog(s, t, x)); // v1.54: Großmarkt (Wochenangebote, Rechnungen, Mietpark, Hygiene-Service) – nur wenn je genutzt
   restockTick(s, (t, x) => addLog(s, t, x)); // v1.52: Auto-Nachkauf (nur bei aktiviertem Schalter)
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)

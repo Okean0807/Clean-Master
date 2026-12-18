@@ -96,7 +96,9 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `StartWizard.tsx` (24 KB) 
 - `SteuerCard.tsx` (4 KB) Steuerstatus: Kleinunternehmer (§ 19 UStG) oder Regelbesteuerung, Umsatzgrenzen, Wechsel (v1.11).
 - `StockRulesCard.tsx` (4 KB) 
+- `SupPick.tsx` (4 KB) 
 - `SupplierBadge.tsx` (2 KB) v1.44: Anbieter-Status (Rabattaktion / Ausverkauf / Neueröffnung / hohe Nachfrage) mit durchgestrichenem Liste
+- `SuppliesShopView.tsx` (16 KB) 
 - `TarifUebersicht.tsx` (2 KB) v1.57: einklappbare Tarif-Übersicht (RTV Gebäudereinigung): Lohngruppen LG 1–9 und Zuschläge. Mobil: Karten st
 - `TaskPicker.tsx` (3 KB) 
 - `TeamsView.tsx` (11 KB) 
@@ -134,6 +136,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `services2.ts` (16 KB) 
 - `specializations.ts` (4 KB) 
 - `suppliers.ts` (3 KB) v1.54 Großmarkt – 5 Lieferanten mit eigenen Regeln. (Die Hersteller-Preisindizes liegen weiter in engine/suppl
+- `suppliesCatalog.ts` (14 KB) 
 - `tarifRtv.ts` (4 KB) 
 
 ## src/engine
@@ -149,7 +152,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (698 KB) 
+- `botTest.ts` (717 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -264,6 +267,9 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `subContract.ts` (2 KB) v1.53.1: Subunternehmer-Rahmenvertrag – Partner sind erst nach Unterschrift wählbar.
 - `summary.ts` (6 KB) 
 - `suppliers.ts` (18 KB) 
+- `suppliesAdvisor.ts` (6 KB) 
+- `suppliesCompat.ts` (11 KB) 
+- `suppliesOrder.ts` (6 KB) 
 - `tax.ts` (7 KB) 
 - `teamAssign.ts` (3 KB) v1.32: Zuweisung einer ganzen Crew an einen Vertrag. Ausführende/r = bestgeeignetes Mitglied (Teamleiter bevor
 - `teams.ts` (11 KB) 
@@ -281,19 +287,19 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (3 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (218 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (232 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (6 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (300 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (319 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (43 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (45 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler.
 - `saves.ts` (6 KB) 
-- `undo.ts` (4 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
+- `undo.ts` (5 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
 - `useGameStore.ts` (86 KB) 
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).

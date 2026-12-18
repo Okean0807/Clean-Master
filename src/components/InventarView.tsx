@@ -3,7 +3,8 @@ import { tr } from '../i18n';
 import { Sprite } from './Sprite';
 import VehGearPanel from './VehGearPanel';
 import { notify } from '../store/notify';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+const SuppliesShopView = lazy(() => import('./SuppliesShopView'));
 import { useUiStore } from '../store/useUiStore';
 import type { ClothColor } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
@@ -125,10 +126,11 @@ export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
   useEffect(() => { if (!hl || part !== 'buy') return; if (isSpecialCat(hl)) setCat('SPEZ'); const t1 = window.setTimeout(() => document.querySelector(`[data-buy-id="${hl}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120); const t2 = window.setTimeout(() => useUiStore.getState().clearHighlight(), 7000); return () => { window.clearTimeout(t1); window.clearTimeout(t2); }; }, [hl, part]);
   const g = gearOf(s); const prof = gearProfile(s); const used = gearUsed(s); const cap = gearStorageCap(s);
   const list = useMemo(() => (stage === 1 ? basicProducts(s) : g.products.filter((p) => cat === 'ALL' || (cat === 'SPEZ' ? isSpecialCat(p.cat) : p.cat === cat))).slice().sort((a, b) => a.cat.localeCompare(b.cat) || a.price - b.price), [stage, g.products, cat, s.day]); // eslint-disable-line react-hooks/exhaustive-deps
-  const buy = useGameStore((x) => x.buyGear);
+  const buy = useGameStore((x) => x.buyGear); const [old, setOldRaw] = useState(false); const setOld = useCallback((v: boolean) => setOldRaw(v), []);
   return (
     <div>
       <PageHeader title={part === 'buy' ? '🛒 Einkauf: Besen, Wischgestell, Inventar & Leitern' : '🗄 Lager: Besen, Wischgestell, Inventar & Leitern'} hint="Tücher, Mopps, Eimer, Wagen, Besen, Abzieher und PSA. Gutes Material macht schneller, schont die Kräfte und senkt das Kreuzkontaminations-Risiko.">Ohne eigenes Inventar arbeitet das Team mit einfacher Basis-Ausstattung. Gekaufte Ausrüstung nutzt sich pro Einsatz ab und wirkt automatisch.</PageHeader>
+      {part === 'buy' && <Suspense fallback={null}><SuppliesShopView onOld={setOld} /></Suspense>}
       {part === 'stock' && <div className="grid gap-4 lg:grid-cols-2">
         <Card title="🗄 Lager & Wirkung">
           <Bar value={Math.min(100, (used / cap) * 100)} tone={used / cap > 0.9 ? 'rose' : 'emerald'} label={`Lagerplatz ${used} / ${cap}`} />
@@ -146,7 +148,7 @@ export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
         </Card>
         <VehGearPanel />
       </div>}
-      {part === 'buy' && <div className="grid gap-4">
+      {part === 'buy' && old && <div className="grid gap-4">
         <div className="space-y-3">
           {stage === 1 && (
             <Card title="Basis-Inventar" subtitle="Einfache Standard-Qualität – Marken und Kennwerte schaltet das Spiel später frei.">
@@ -169,9 +171,9 @@ export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
           )}
         </div>
       </div>}
-      {part === 'buy' && stage >= 2 && <Recalls />}
-      {part === 'buy' && stage >= 2 && <Supplies detail={stage >= 3} />}
-      {part === 'buy' && stage >= 3 && (
+      {part === 'buy' && old && stage >= 2 && <Recalls />}
+      {part === 'buy' && old && stage >= 2 && <Supplies detail={stage >= 3} />}
+      {part === 'buy' && old && stage >= 3 && (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Card title="🏭 Hersteller" subtitle="Preisindex, Aktionen, Neueröffnungen.">
             <div className="space-y-1.5" data-testid="gear-firms">{g.firms.map((f) => <div key={f.id} className="flex flex-wrap items-center justify-between gap-1 text-sm"><span><b>{f.name}</b> <span className="text-xs text-slate-400">{PROFILE_LABEL[f.profile]}</span></span><span className="text-xs">Index {f.priceIdx.toFixed(2)} {f.promoPct > 0 && <Badge tone="amber">−{Math.round(f.promoPct * 100)} %</Badge>} {f.opened > 0 && s.day - f.opened < 30 && <Badge tone="sky">neu</Badge>}</span></div>)}</div>

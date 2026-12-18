@@ -1,5 +1,7 @@
 /** Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann). */
 import { PRODUCT_BY_ID } from '../data/chemCatalog';
+import { SUP_BY_ID } from '../data/suppliesCatalog';
+import { SUP_PAD_SET, SUP_SPONGE_SET, type SupPending, type SupX } from '../engine/suppliesCompat';
 import type { ChemPending, ChemX } from '../engine/chemCompat';
 import { pruneOrphans } from '../engine/orphans';
 import { ensureMacro, ensureDistrictRep, type DistrictRep, type MacroEconomy } from '../engine/livingMarket';
@@ -135,6 +137,16 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
       for (const [k, v] of Object.entries(rpe)) if (typeof v === 'number' && Number.isFinite(v) && v > 0) nr[k] = v;
       const pend = Array.isArray(x.pending) ? (x.pending as ChemPending[]).filter((p) => p && Number.isFinite(p.day) && Number.isFinite(p.eq) && Number.isFinite(p.real) && typeof p.brand === 'string') : [];
       d.chemx = { sel: ns, rpe: nr, entsch: fin(x.entsch), pending: pend, spent: (x.spent && typeof x.spent === 'object' ? x.spent : {}) as ChemX['spent'], orders: fin(x.orders), saved: fin(x.saved), gran: (x.gran && typeof x.gran === 'object' ? x.gran : {}) as ChemX['gran'] };
+    }
+  }
+  if (d.supx !== undefined) { // v1.60: Kleinteile normalisieren (unbekannte Artikel/Verträge verwerfen, Zahlen klemmen)
+    const x = d.supx as unknown as Record<string, unknown>; const fin = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0);
+    if (!x || typeof x !== 'object') d.supx = undefined; else {
+      const st: Record<string, number> = {}; for (const [k, v] of Object.entries((x.stock && typeof x.stock === 'object' ? x.stock : {}) as Record<string, unknown>)) if (SUP_BY_ID[k]) st[k] = Math.min(100000, fin(v));
+      const sel: Record<string, { pad?: string; sponge?: string }> = {};
+      for (const [k, v] of Object.entries((x.sel && typeof x.sel === 'object' ? x.sel : {}) as Record<string, { pad?: unknown; sponge?: unknown }>)) if (d.contracts.some((c) => c.id === k) && v && typeof v === 'object') { const e: { pad?: string; sponge?: string } = {}; if (typeof v.pad === 'string' && SUP_PAD_SET.has(v.pad)) e.pad = v.pad; if (typeof v.sponge === 'string' && SUP_SPONGE_SET.has(v.sponge)) e.sponge = v.sponge; if (e.pad || e.sponge) sel[k] = e; }
+      const pend = Array.isArray(x.pending) ? (x.pending as SupPending[]).filter((p) => p && SUP_BY_ID[p.itemId] && Number.isFinite(p.day) && Number.isFinite(p.units) && p.units > 0) : [];
+      d.supx = { stock: st, sel, pending: pend, spent: (x.spent && typeof x.spent === 'object' ? x.spent : {}) as SupX['spent'], orders: fin(x.orders), saved: fin(x.saved), used: fin(x.used) };
     }
   }
   if (d.maint && (typeof d.maint !== 'object' || typeof d.maint.warn !== 'object')) d.maint = undefined;

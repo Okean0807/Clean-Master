@@ -3,6 +3,8 @@ import { chooseSpec, dropSpec, specOf } from '../engine/specialization';
 import { tplBlock } from '../engine/specializationReady';
 import type { SpecId } from '../data/specializations';
 import { buyChemBatch } from '../engine/chemOrder';
+import { buySupBatch } from '../engine/suppliesOrder';
+import { setSupSel as setSupSelFn } from '../engine/suppliesCompat';
 import { setContractProduct } from '../engine/chemCompat';
 import { ensureMarket, buyMarket, buyUsed, rentMachine, rentLift, buyMarketVehicle, setHygiene, type BuyOpts } from '../engine/market';
 import type { MSupplierId } from '../data/suppliers';
@@ -208,6 +210,8 @@ interface GameActions {
   marketOpen: () => void;
   /** v1.59: Chemie-Ökosystem (5 Kanäle, Sets, Produktwahl) */
   chemShopBuy: (lines: { offerId: string; qty: number }[], opts?: { onCredit?: boolean }) => ActionResult;
+  supShopBuy: (lines: { offerId: string; qty: number }[], opts?: { onCredit?: boolean }) => ActionResult;
+  setSupSel: (contractId: string, patch: { pad?: string | null; sponge?: string | null }) => ActionResult;
   setChemProduct: (contractId: string, key: string | null) => ActionResult;
   marketBuy: (supplier: MSupplierId, articleId: string, packIdx: number, qty: number, opts?: BuyOpts) => ActionResult;
   marketBuyUsed: (usedId: string) => ActionResult;
@@ -705,6 +709,8 @@ export const useGameStore = create<GameStore>()(
         return left ? ok(`${added} Teil(e) ergänzt – ${left} passen nicht mehr hinein (Kapazität).`) : ok(added ? `${added} Teil(e) ergänzt – alles komplett.` : 'Nichts fehlt.');
       },
       marketOpen: () => { const d = cloneData(get() as GameData); ensureMarket(d); set({ bazaar: d.bazaar }); },
+      supShopBuy: (lines, opts) => { const d = cloneData(get() as GameData); const r = buySupBatch(d, lines, opts); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      setSupSel: (cid, patch) => { const d = cloneData(get() as GameData); const r = setSupSelFn(d, cid, patch); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       chemShopBuy: (lines, opts) => { const d = cloneData(get() as GameData); const r = buyChemBatch(d, lines, opts); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       setChemProduct: (cid, key) => { const d = cloneData(get() as GameData); const r = setContractProduct(d, cid, key); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       marketBuy: (sup, id, pk, qty, opts) => { const d = cloneData(get() as GameData); const r = buyMarket(d, sup, id, pk, qty, opts); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },

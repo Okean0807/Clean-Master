@@ -146,6 +146,7 @@ function Advisor({ s, jump, onCatalog }: { s: GameData; jump: { task?: string; c
     <div className="subcard p-2 text-xs" data-testid="adv-why"><div className="mb-1 font-semibold">{tk.icon} {t(tk.label)} – {t('das brauchst du und warum')}</div>
       <ul className="space-y-1.5">{tk.products.map((id) => { const p = PRODUCT_BY_ID[id]; const iss = cur ? checkProduct(p, cur.o).filter((i) => i.level !== 'INFO') : []; return (<li key={id}><button type="button" className="text-left underline decoration-dotted" onClick={() => onCatalog(id)}>{t(p.name)}</button> <span className="text-slate-500">({phText(p)})</span> – <span className="text-slate-300">{t(tk.why[id] ?? p.note)}</span>{iss.length > 0 && <div className="text-amber-300">⚠️ {txIssue(t, iss[0])}</div>}</li>); })}</ul></div>
     <div className="grid gap-2 md:grid-cols-3">{bundles.map((b) => <BundleCard key={b.tier} b={b} s={s} />)}</div>
+    <Btn size="sm" tone="ghost" className="w-full" data-testid="adv-to-sup" onClick={() => useUiStore.getState().goSup(src ? { contractId: src } : { task })}>🧩 {t('Passende Kleinteile dazu suchen')}</Btn>
   </div>);
 }
 
