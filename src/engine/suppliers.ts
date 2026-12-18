@@ -1,3 +1,4 @@
+import { realStock } from './chemCompat';
 import { outpostBonus } from './outposts';
 /**
  * v1.8 Lieferanten-Markt: Hersteller von Profi-Chemie und Reinigungstechnik entwickeln sich weiter, konkurrieren und kooperieren.
@@ -148,7 +149,7 @@ export const nextBulkTier = (packs: number) => BULK_TIERS.find((t) => t.packs > 
 /** Lagerkapazität für Chemie (Liter): Standort + Regale/Gefahrstoffschrank. */
 export const CHEM_CAP: Record<string, number> = { HOMEOFFICE_GARAGE: 120, GEWERBE_BOX: 260, LAGERHALLE_BUERO: 600 };
 export const chemStorageCap = (s: Pick<GameData, 'setup'> & Partial<Pick<GameData, 'outposts'>>): number => outpostBonus(s).chem + (CHEM_CAP[s.setup?.hqPremiseType ?? 'HOMEOFFICE_GARAGE'] ?? 80) + ((s.setup?.hqUpgrades ?? []).includes('SCHWERLASTREGALE') ? 60 : 0) + ((s.setup?.hqUpgrades ?? []).includes('GEFAHRSTOFF_DOSIER') ? 60 : 0);
-export const chemStock = (s: Pick<GameData, 'chemicals'>): number => s.chemicals.reduce((a, c) => a + c.litersRemaining, 0);
+export const chemStock = (s: Pick<GameData, 'chemicals'> & Partial<Pick<GameData, 'chemx'>>): number => s.chemx?.rpe ? realStock({ chemicals: s.chemicals, chemx: s.chemx }) : s.chemicals.reduce((a, c) => a + c.litersRemaining, 0);
 export interface ChemOrder {
   packs: number; liters: number; unitBase: number; unit: number; pct: number; total: number; saved: number; netAfterVat: number;
   next: { packs: number; pct: number; unit: number } | null; stock: number; cap: number; room: number; fitsStorage: boolean; affordable: boolean; short: boolean; closed: boolean;

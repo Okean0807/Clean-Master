@@ -1,7 +1,8 @@
 import { MaintRow, AssetCard } from './MaintPanel';
 import { tr } from '../i18n';
 import { Sprite, PH_GROUP_SPRITE, machineSprite } from './Sprite';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+const ChemShopView = lazy(() => import('./ChemShopView'));
 import { FilterChips } from './Dynamics';
 import { SPECIAL_CHEM_IDS, SPECIAL_MACHINE_IDS } from '../data/services2';
 import { useUiStore } from '../store/useUiStore';
@@ -30,7 +31,7 @@ const TITLES: Record<LagerPart, [string, string, string]> = {
 };
 export type LagerPart = 'chem-stock' | 'chem-buy' | 'tech-stock' | 'tech-buy';
 export default function LagerView({ part }: { part: LagerPart }) {
-  const show = (x: LagerPart) => x === part;
+  const show = (x: LagerPart) => x === part; const [chemOld, setChemOldRaw] = useState(false); const setChemOld = useCallback((v: boolean) => setChemOldRaw(v), []);
   const s = useGameStore();
   const [ph, setPh] = useState<PhGroup>('NEUTRAL'); const hl = useUiStore((x) => x.buyHighlight); const [cf, setCf] = useState<'ALL' | 'SPEZ' | 'STD'>('ALL'); const [mf, setMf] = useState<'ALL' | 'SPEZ' | 'STD'>('ALL');
   useEffect(() => { if (hl && SPECIAL_CHEM_IDS.includes(hl)) setCf('SPEZ'); if (hl && SPECIAL_MACHINE_IDS.includes(hl)) setMf('SPEZ'); }, [hl]);
@@ -62,7 +63,8 @@ export default function LagerView({ part }: { part: LagerPart }) {
         </Card>)}
         {show('chem-stock') && <StockRulesCard />}
 
-        {show('chem-buy') && (
+        {show('chem-buy') && <div className="lg:col-span-2"><Suspense fallback={null}><ChemShopView onOld={setChemOld} /></Suspense></div>}
+        {show('chem-buy') && chemOld && (
         <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<select aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</select>} className="min-w-0">
           <div className="mb-2 min-w-0 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
             <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <select aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
@@ -110,7 +112,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
         </Card>)}
         {show('tech-stock') && <div className="lg:col-span-2"><KitsCard /></div>}
 
-        {show('chem-buy') && (
+        {show('chem-buy') && chemOld && (
         <Card title="🏭 Herstellermarkt" subtitle="Preise schwanken wöchentlich; neue Rezepturen und Geräte erscheinen mit der Zeit." className="lg:col-span-2">
           {(() => { const sp = suppliersOf(s); return (<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="space-y-1.5">{sp.firms.map((f) => (<div key={f.id} className="subcard flex items-center justify-between gap-2 p-2 text-sm"><span className="min-w-0 flex-1"><span className="flex min-w-0 items-center gap-2"><Sprite name={f.kind === 'CHEM' ? 'chem_neutral' : 'mach_scheuersaug'} size={34} fallback={f.kind === 'CHEM' ? '🧴' : '⚙️'} /><span className="min-w-0"><b className="block truncate">{f.name}</b><span className="block truncate text-xs text-slate-400">{f.brands.map(brandLabel).join(' · ')}</span></span></span></span><span className="flex shrink-0 gap-1"><Badge tone="sky" title="Innovationskraft">💡 {Math.round(f.innovation)}</Badge><Badge tone={f.health < 35 ? 'red' : 'green'}>❤ {Math.round(f.health)}</Badge></span></div>))}</div>

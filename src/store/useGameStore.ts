@@ -2,6 +2,8 @@ import { askUpsell } from '../engine/specializationOffers';
 import { chooseSpec, dropSpec, specOf } from '../engine/specialization';
 import { tplBlock } from '../engine/specializationReady';
 import type { SpecId } from '../data/specializations';
+import { buyChemBatch } from '../engine/chemOrder';
+import { setContractProduct } from '../engine/chemCompat';
 import { ensureMarket, buyMarket, buyUsed, rentMachine, rentLift, buyMarketVehicle, setHygiene, type BuyOpts } from '../engine/market';
 import type { MSupplierId } from '../data/suppliers';
 import type { Tier } from '../data/catalogChemie';
@@ -204,6 +206,9 @@ interface GameActions {
   serviceVehicle: (id: string) => ActionResult;
   /** v1.54 Großmarkt */
   marketOpen: () => void;
+  /** v1.59: Chemie-Ökosystem (5 Kanäle, Sets, Produktwahl) */
+  chemShopBuy: (lines: { offerId: string; qty: number }[], opts?: { onCredit?: boolean }) => ActionResult;
+  setChemProduct: (contractId: string, key: string | null) => ActionResult;
   marketBuy: (supplier: MSupplierId, articleId: string, packIdx: number, qty: number, opts?: BuyOpts) => ActionResult;
   marketBuyUsed: (usedId: string) => ActionResult;
   marketRent: (typeId: string, tier: Tier, days: number) => ActionResult;
@@ -700,6 +705,8 @@ export const useGameStore = create<GameStore>()(
         return left ? ok(`${added} Teil(e) ergänzt – ${left} passen nicht mehr hinein (Kapazität).`) : ok(added ? `${added} Teil(e) ergänzt – alles komplett.` : 'Nichts fehlt.');
       },
       marketOpen: () => { const d = cloneData(get() as GameData); ensureMarket(d); set({ bazaar: d.bazaar }); },
+      chemShopBuy: (lines, opts) => { const d = cloneData(get() as GameData); const r = buyChemBatch(d, lines, opts); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
+      setChemProduct: (cid, key) => { const d = cloneData(get() as GameData); const r = setContractProduct(d, cid, key); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       marketBuy: (sup, id, pk, qty, opts) => { const d = cloneData(get() as GameData); const r = buyMarket(d, sup, id, pk, qty, opts); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       marketBuyUsed: (id) => { const d = cloneData(get() as GameData); const r = buyUsed(d, id); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },
       marketRent: (type, tier, days) => { const d = cloneData(get() as GameData); const r = rentMachine(d, type, tier, days); if (!r.ok) return fail(r.message); set(d); return ok(r.message); },

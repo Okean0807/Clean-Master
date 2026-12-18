@@ -83,7 +83,7 @@ export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false
   const evals = evaluateRooms({ offer: o, phGroup: c.selectedPh, brand, machine, emp: partner ? undefined : emp, crossMult: gearProfile(sv).crossMult * (inp ? inp.fx.cross : 1), order: effOrder(c) });
   if (inp) for (const re of evals) { if (inp.gear.clothsMissing.includes(re.color)) { re.crossChance = Math.max(re.crossChance, 0.35); re.qAdj -= 5; } if (inp.gearDamage > 0 && re.damageChance >= 0) re.damageChance += inp.gearDamage; }
   applyMicro(evals, c); // v1.28
-  const base = emp && !partner ? baseQuality(sv, o, emp, brand, traitMod(emp, o.requiredShift).q) : 60;
+  const base = emp && !partner ? baseQuality(sv, o, emp, brand, traitMod(emp, o.requiredShift).q) + (inp?.compat.q ?? 0) : 60;
   const plan = partner ? planRoomTimes(evals, 0, 1) : planRoomTimes(evals, hours, budgetHours, !!effOrder(c)?.length);
   const rooms: ObjectRoom[] = evals.map((re, i) => {
     const skip = plan.skipped[i];

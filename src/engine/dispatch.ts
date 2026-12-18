@@ -21,6 +21,7 @@ import { plannedId } from './rotationCore';
 import { quickChemBuy, type QuickBuy } from './restock';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { coordOf } from './crewVisit';
+import { checkProduct, selOf, type CompatIssue } from './chemCompat';
 
 export type R = { ok: boolean; message: string };
 const bad = (message: string): R => ({ ok: false, message }); const good = (message: string): R => ({ ok: true, message });
@@ -173,7 +174,7 @@ export function estimateFor(s: GameData, c: ActiveContract, lead: Employee | und
   return n >= 2 ? h / Math.max(1, n * coordOf(n, true, 0)) : h;
 }
 
-export interface Equip { machines: { id: string; name: string; ok: boolean; why?: string }[]; machineId: string | null; chem: { name: string; need: number; stock: number; /** v1.52: Direktkauf-Vorschlag, wenn der Bestand nicht reicht */ buy?: QuickBuy }; rki?: { have: boolean }; vehicle: { id: string; name: string } | null; vehGearShort: string[]; warnings: string[]; /** v1.41: Pflicht-/Empfohlen-Ausstattung der Auftragsart */ reqs: ReqLine[] }
+export interface Equip { machines: { id: string; name: string; ok: boolean; why?: string }[]; machineId: string | null; chem: { name: string; need: number; stock: number; /** v1.52: Direktkauf-Vorschlag, wenn der Bestand nicht reicht */ buy?: QuickBuy }; rki?: { have: boolean }; vehicle: { id: string; name: string } | null; vehGearShort: string[]; warnings: string[]; /** v1.59: Verträglichkeit des gewählten Produkts */ chemIssues?: CompatIssue[]; chemSel?: string; /** v1.41: Pflicht-/Empfohlen-Ausstattung der Auftragsart */ reqs: ReqLine[] }
 /** Ausstattung & Fahrzeug für einen Vertrag (nur Lesen). */
 export function equipmentFor(s: GameData, c: ActiveContract): Equip {
   const lead = s.employees.find((e) => e.id === c.assignedEmployeeId) ?? s.employees[0];
@@ -192,7 +193,9 @@ export function equipmentFor(s: GameData, c: ActiveContract): Equip {
   if (short.length) warnings.push(`Fahrzeug-Inventar fehlt im Lager: ${short.join(', ')}`);
   const reqs = reqLines(s, c.offer.serviceType);
   for (const l of reqs) if (l.kind === 'MUST' && !l.have) warnings.unshift(`Pflicht fehlt: ${l.name}`);
-  return { reqs, machines, machineId: c.assignedMachineId, chem: { name: brand?.name ?? c.selectedBrand, need, stock, buy: cc.level !== 'OK' && brand ? quickChemBuy(s, c.selectedBrand, c.selectedPh, need, stock) : undefined }, rki, vehicle: veh ? { id: veh.id, name: veh.modelName } : null, vehGearShort: short, warnings };
+  const csel = selOf(s, c.id); const chemIssues = csel ? checkProduct(csel.p, c.offer, { shop: csel.shop, machine: c.assignedMachineId ? s.machines.find((m) => m.id === c.assignedMachineId) : undefined, entsch: s.chemx?.entsch }) : [];
+  for (const i of chemIssues) if (i.level !== 'INFO') warnings.unshift(`🧪 ${i.text}`);
+  return { chemIssues, chemSel: s.chemx?.sel?.[c.id], reqs, machines, machineId: c.assignedMachineId, chem: { name: brand?.name ?? c.selectedBrand, need, stock, buy: cc.level !== 'OK' && brand ? quickChemBuy(s, c.selectedBrand, c.selectedPh, need, stock) : undefined }, rki, vehicle: veh ? { id: veh.id, name: veh.modelName } : null, vehGearShort: short, warnings };
 }
 export function setContractMachine(s: GameData, contractId: string, machineId: string | null): R {
   const c = s.contracts.find((x) => x.id === contractId); if (!c) return bad('Vertrag nicht gefunden.');

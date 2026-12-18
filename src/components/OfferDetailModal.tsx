@@ -62,6 +62,7 @@ function Facts({ offer, rate }: { offer: JobOffer; rate?: number }) {
       <div className="flex flex-wrap items-center gap-1"><ReqIcons offer={offer} ph={recommendedPh(offer.surface)} />
         {relevantCerts(offer).map((c) => <Badge key={c}>{CERT_LABEL[c].icon} {CERT_LABEL[c].label}</Badge>)}
         {isPublicTender(offer) && <Badge tone="sky">🏛 {t('Ausschreibung · 3 Runden')}</Badge>}
+        <button type="button" className="min-h-[34px] rounded-full bg-slate-800 px-2.5 text-xs text-sky-200 ring-1 ring-slate-700" data-testid="offer-chem-besorgen" onClick={() => { useUiStore.getState().closeOffer(); useUiStore.getState().goChem({ contractId: offer.id }); }}>🧭 {t('Chemie besorgen')}</button>
         <OfferTags offer={offer} />
         {offer.hotFrom && <Badge tone="amber">🔥 {offer.hotFrom}</Badge>}{offer.origin && <Badge tone={offer.origin === 'INSOLVENCY' ? 'red' : 'amber'}>{tr(offer.origin === 'INSOLVENCY' ? 'Nachfolge nach Insolvenz' : 'Unzufrieden mit Voranbieter')}</Badge>}</div>
     </div>

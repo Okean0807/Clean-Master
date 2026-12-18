@@ -3,6 +3,8 @@ import { maintTick, maintWarned, maintExpired, MAINT } from './maintenance';
 import { crisisTick } from './crises';
 import { restockTick } from './restock';
 import { marketTick } from './market';
+import { compatFx } from './chemCompat';
+import { deliverChem } from './chemOrder';
 import { plannedId } from './rotationCore';
 import { buildChecklist, eventsFactor } from './qualityList';
 import { EXTRAS } from './bidPlan';
@@ -364,7 +366,8 @@ export function visitInputs(s: GameData, c: ActiveContract, emp: Employee, env: 
   if (gear.toolMissing) { gearHours += 0.3; gearDamage += 0.05; }
   const machine = gear.machineMissing ? undefined : machineSel;
   const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0;
-  return { manual, body, car, machineSel, machine, machineNote, fx, need, stock, have, needs, gear0, gear, extra, clothN, gearHours, gearDamage, gearShare, keyForgot, brand };
+  const compat = compatFx(s, c, machine ?? undefined); gearHours += compat.hoursAdd; gearDamage += compat.damage; // v1.59: Produktwahl (neutral ohne Wahl)
+  return { compat, manual, body, car, machineSel, machine, machineNote, fx, need, stock, have, needs, gear0, gear, extra, clothN, gearHours, gearDamage, gearShare, keyForgot, brand };
 }
 
 function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: VisitCtx) {
@@ -417,7 +420,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   const team = cp && cp.members.length > 1 ? cp : null;
   if (team) { hours = Math.round(hours * team.factor * 10) / 10; for (const m of team.members) { ctx.busyEmp?.add(m.id); if (m.id !== emp.id) ctx.workers?.push(m.id); } }
 
-  const baseQ = baseQuality(sv, o, emp, brand, qMod) + (r() - 0.5) * 16;
+  const baseQ = baseQuality(sv, o, emp, brand, qMod) + inp.compat.q + (r() - 0.5) * 16;
   let chemPenalty = 0;
   let visitPenalty = 0;
 
@@ -447,7 +450,8 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   // ---- Geräte-Verschleiß & Risiken ----
   if (machine) {
-    const careful = (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1);
+    const careful = (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * inp.compat.wear;
+    if (inp.compat.foamUse && (s.chemx?.entsch ?? 0) > 0) s.chemx!.entsch = Math.max(0, Math.round((s.chemx!.entsch! - 0.1) * 100) / 100);
     machine.condition = clamp(Math.round((machine.condition - (1.5 + r() * 1.5) * careful * kitWear(s, machine.id, veh?.id)) * 10) / 10, 0, 100);
     const breakChance = machine.condition < 40 ? (40 - machine.condition) / 150 : 0;
     if (chance(r, breakChance) && maintWarned(s, machine.id)) { /* v1.53: nur nach Vorwarnung (keine stillen Ausfälle) */ machine.brokenDown = true; visitPenalty += 5; addLog(s, 'DANGER', `${machine.name} ist ausgefallen (Zustand ${machine.condition}%)! Reparatur im Lager-Tab.`); }
@@ -640,6 +644,7 @@ function nextDay(s: GameData, r: Rng) {
   careerAskTick(s, (t, x) => addLog(s, t, x)); // v1.52
   careerTick(s, r); // v1.20: Gehaltswünsche
   teamTick(s, (t, x) => addLog(s, t, x)); // v1.32: Eingespieltheit der Teams
+  deliverChem(s, (t, x) => addLog(s, t, x)); // v1.59: verzögerte Chemie-Lieferungen
   marketTick(s, (t, x) => addLog(s, t, x)); // v1.54: Großmarkt (Wochenangebote, Rechnungen, Mietpark, Hygiene-Service) – nur wenn je genutzt
   restockTick(s, (t, x) => addLog(s, t, x)); // v1.52: Auto-Nachkauf (nur bei aktiviertem Schalter)
   supplyTick(s, (cost) => bossAllows(s, cost).ok, (t, x) => addLog(s, t, x)); // v1.16: Rahmenverträge (täglich, ohne Zufall)

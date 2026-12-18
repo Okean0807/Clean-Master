@@ -1,4 +1,6 @@
 /** Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann). */
+import { PRODUCT_BY_ID } from '../data/chemCatalog';
+import type { ChemPending, ChemX } from '../engine/chemCompat';
 import { pruneOrphans } from '../engine/orphans';
 import { ensureMacro, ensureDistrictRep, type DistrictRep, type MacroEconomy } from '../engine/livingMarket';
 import { VEH_CLOTH_COLORS, VEH_GEAR_REFS, type VehGearItem } from '../engine/vehGear';
@@ -123,6 +125,17 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     for (const k of ['offers', 'used', 'rentals', 'credit', 'log']) if (!Array.isArray(b[k])) b[k] = [];
     for (const k of ['week', 'rebateDay', 'hygRev', 'hygCount', 'hygWarnDay', 'liftUntil', 'canisters', 'saved']) num(k);
     const st = b.stock as Record<string, number>; for (const k of Object.keys(st)) if (!Number.isFinite(st[k]) || st[k] <= 0) delete st[k];
+  }
+  if (d.chemx !== undefined) { // v1.59: Chemie-Ökosystem normalisieren (nur optionale Felder; alte Lagerzeilen bleiben unverändert)
+    const x = d.chemx as unknown as Record<string, unknown>; const fin = (v: unknown, lo = 0): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, v) : 0);
+    if (!x || typeof x !== 'object') d.chemx = {}; else {
+      const sel = (x.sel && typeof x.sel === 'object' ? x.sel : {}) as Record<string, unknown>; const ns: Record<string, string> = {};
+      for (const [k, v] of Object.entries(sel)) if (typeof v === 'string' && PRODUCT_BY_ID[v.split('@')[0]] && d.contracts.some((c) => c.id === k)) ns[k] = v;
+      const rpe = (x.rpe && typeof x.rpe === 'object' ? x.rpe : {}) as Record<string, unknown>; const nr: Record<string, number> = {};
+      for (const [k, v] of Object.entries(rpe)) if (typeof v === 'number' && Number.isFinite(v) && v > 0) nr[k] = v;
+      const pend = Array.isArray(x.pending) ? (x.pending as ChemPending[]).filter((p) => p && Number.isFinite(p.day) && Number.isFinite(p.eq) && Number.isFinite(p.real) && typeof p.brand === 'string') : [];
+      d.chemx = { sel: ns, rpe: nr, entsch: fin(x.entsch), pending: pend, spent: (x.spent && typeof x.spent === 'object' ? x.spent : {}) as ChemX['spent'], orders: fin(x.orders), saved: fin(x.saved), gran: (x.gran && typeof x.gran === 'object' ? x.gran : {}) as ChemX['gran'] };
+    }
   }
   if (d.maint && (typeof d.maint !== 'object' || typeof d.maint.warn !== 'object')) d.maint = undefined;
   for (const v of d.fleet) if (v.downUntil !== undefined && !Number.isFinite(v.downUntil)) v.downUntil = undefined;

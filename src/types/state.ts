@@ -145,7 +145,7 @@ export interface GameData {
   /** v1.58: Prestige-Boni dieses Laufs */ legacy?: string[];
   /** v1.58: Exit (Verkauf mit Abschlussbilanz) */ exit?: import('../engine/companyExit').ExitState;
   /** v1.56: Arbeitsmarkt (Suchaufträge), Tarif (Differenzlohn, Phantomlohn-Zähler), Ausbildung */ labor?: import('../engine/laborMarket').LaborState;
-  /** v1.53: Wartungs-Vorwarnungen (Frist), Tour-Ersparnis des Monats, operative Krisen */ maint?: import('../engine/maintenance').MaintState; /** v1.54 */ bazaar?: import('../engine/marketFx').MarketState; monthTourSaveMin?: number; monthTourSaveEur?: number; crisis?: import('../engine/crises').CrisisState;
+  /** v1.53: Wartungs-Vorwarnungen (Frist), Tour-Ersparnis des Monats, operative Krisen */ maint?: import('../engine/maintenance').MaintState; /** v1.59: Chemie-Ökosystem (Produktwahl je Vertrag, echte Liter, Lieferungen) */ chemx?: import('../engine/chemCompat').ChemX; /** v1.54 */ bazaar?: import('../engine/marketFx').MarketState; monthTourSaveMin?: number; monthTourSaveEur?: number; crisis?: import('../engine/crises').CrisisState;
   /** v1.52: Mindestbestände & Auto-Nachkauf */ stockRules?: import('../engine/restock').StockRules;
   gear?: GearState; // v1.15: Inventar-Markt (Hersteller, Bestand, Innovationen)
   /** v1.43: Lebendige Welt – Arbeiter-Pool, Firmenzustand je KI-Firma, Marktnachrichten. */

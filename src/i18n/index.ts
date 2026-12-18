@@ -38,6 +38,7 @@ function viaPattern(lang: Lang, de: string): string | undefined {
   const cache = (MISS[lang] ??= new Map()); const hit = cache.get(de); if (hit !== undefined) return hit || undefined;
   let res = '';
   for (const p of patsOf(lang)) { const m = p.re.exec(de); if (!m) continue; let out = p.out; p.names.forEach((n, i) => { out = out.split(`{${n}}`).join(m[i + 1]); }); res = out; break; }
+  if (!res) { const wd = /^(Mo|Di|Mi|Do|Fr|Sa|So)(, \d{2}\.\d{2}\.\d{4}.*)$/.exec(de) ?? /^(.*\b)(Mo|Di|Mi|Do|Fr|Sa|So)(, \d{2}\.\d{2}\.\d{4}.*)$/.exec(de); if (wd) { const k = wd.length === 3 ? [ '', wd[1], wd[2] ] : [ wd[1], wd[2], wd[3] ]; const w = DICT[lang]?.[k[1]]; if (w) res = k[0] + w + k[2]; } } // v1.59: „Sa, 17.01.2026“ → „Сб, 17.01.2026“
   if (cache.size > 4000) cache.clear(); cache.set(de, res); return res || undefined;
 }
 /** Übersetzt einen deutschen Text; `{name}`-Platzhalter werden ersetzt. */

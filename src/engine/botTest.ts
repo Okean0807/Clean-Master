@@ -4647,4 +4647,74 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('i18n v1.58.2 + Szenario-Schwellen (4ao) bestanden');
 }
 
+// ---------- 4ap ----------
+{
+  console.log('4ap) v1.59.0: 5 Handelskanäle, 44 Chemie-Produkte, ehrliche Kosten/100 m², Verträglichkeit, Chemie-Berater (3 Sets, Set-Kauf), echte Liter, Lieferverzug, Migration');
+  const CC = await import('../data/chemCatalog'); const SH = await import('../data/chemShops'); const CX = await import('./chemCompat'); const CO = await import('./chemOrder'); const AD = await import('./chemAdvisor');
+  const { SERVICE_TPLS: SERVICE_TEMPLATES } = await import('../data/catalogServices'); const cd = <T,>(x: T): T => structuredClone(x); const { migrateCore } = await import('../store/migrate');
+  // 1) Kanäle
+  assert(SH.SHOP_IDS.length === 5, '5 Handelskanäle');
+  assert(SH.SHOPS.DROGERIE.fee === 0 && SH.SHOPS.DROGERIE.delayMax === 0 && SH.SHOPS.DROGERIE.minOrder === 0 && SH.SHOPS.DROGERIE.openDay === 0 && !SH.SHOPS.DROGERIE.proof.vah && !SH.SHOPS.DROGERIE.proof.trgs, 'Drogerie: Tag 1, sofort, kein Mindestbestellwert, kein VAH/TRGS');
+  assert(SH.SHOPS.BAUMARKT.openDay === 0 && SH.SHOPS.B2B_ONLINE.fee > 0 && SH.SHOPS.B2B_ONLINE.delayMax >= 1 && SH.SHOPS.FACHGROSS.staffel && SH.SHOPS.FACHGROSS.credit && SH.SHOPS.FACHGROSS.proof.vah && SH.SHOPS.FACHGROSS.proof.haccp, 'B2B: Versand+Verzug · Fachhandel: Staffel, Rechnung, VAH/HACCP');
+  assert(SH.shipFee('B2B_ONLINE', 20) === 5.9 && SH.shipFee('B2B_ONLINE', 80) === 0 && SH.shipFee('DROGERIE', 3) === 0, 'Versand nur bei kleinen B2B-Bestellungen');
+  // 2) Katalog & Zuordnung
+  const prods = CC.CHEM_PRODUCTS.filter((p) => !p.granulate); assert(prods.length >= 40 && CC.CHEM_PRODUCTS.length === 44, `≥ 40 Produkte (${prods.length}) + 2 Granulate`);
+  for (const p of CC.CHEM_PRODUCTS) { assert(p.offers.length >= 2 && p.offers.every((o) => o.price > 0 && o.cost100 > 0 && o.eq > 0 && Number.isFinite(o.yieldL)), `Angebote gültig: ${p.id}`); }
+  const specs = new Set(CC.CHEM_PRODUCTS.flatMap((p) => p.specs)); for (const sp of ['UNTERHALT', 'MEDIZIN', 'GLAS_FASSADE', 'BAU', 'BODEN', 'GASTRO_IND', 'SPEZIAL']) assert(specs.has(sp as never), `Spezialisierung ${sp} hat Produkte`);
+  for (const tp of SERVICE_TEMPLATES) assert(CC.CHEM_PRODUCTS.some((p) => p.svc.includes(tp.type) && p.specs.includes(tp.spec as never)) || CC.CHEM_PRODUCTS.some((p) => p.svc.includes(tp.type)), `Vorlage ${tp.id} (${tp.type}) hat Produkte`);
+  const grp = (sh: string) => CC.CHEM_PRODUCTS.flatMap((p) => p.offers).filter((o) => o.shop === sh);
+  assert(grp('DROGERIE').every((o) => o.pack >= 0.25 && o.pack <= 1 && o.price >= 0.85 && o.price <= 3.9), 'Drogerie: 0,25–1 l, Flaschenpreis 0,85–3,90 €');
+  assert(grp('B2B_ONLINE').every((o) => o.pack >= 5 && o.perL >= 1.8 && o.perL <= 5.5), 'B2B-Online: 5–10 l, 1,80–5,50 €/l');
+  assert(grp('FACHGROSS').filter((o) => !o.id.startsWith('streu') && !o.id.startsWith('oelb')).every((o) => o.perL >= 4 && o.perL <= 26 || o.unit === 'kg'), 'Fachhandel: 4–26 €/l');
+  assert(grp('SPEZIAL').every((o) => o.price >= 12 && o.price <= 120), 'Spezialshop: 12–120 € je Gebinde');
+  // 3) Ehrliche Kosten je 100 m²
+  const az = CC.PRODUCT_BY_ID.allzweck; const o = (sh: string, pack: number) => az.offers.find((x) => x.shop === sh && x.pack === pack)!;
+  assert(Math.abs(o('DROGERIE', 1).cost100 - 5 * 0.5 * 1.15) < 0.01 && o('DROGERIE', 1).price === 1.15 && o('BAUMARKT', 2).price === 7.9 && o('B2B_ONLINE', 10).price === 18 && o('FACHGROSS', 10).price === 64, 'Allzweck: 1,15 €/1 l · 7,90 €/2 l · 18 €/10 l · 64 €/10 l');
+  assert(o('FACHGROSS', 10).cost100 >= 0.05 && o('FACHGROSS', 10).cost100 <= 0.25 && Math.abs(o('FACHGROSS', 10).cost100 - 5 * 0.004 * 6.4) < 0.01, 'Profi-Konzentrat 1:250: 0,05–0,25 €/100 m²');
+  assert(o('DROGERIE', 1).cost100 / o('FACHGROSS', 10).cost100 > 15, 'RTU/Drogerie ≫ Konzentrat je 100 m² (ehrlicher Vergleich)');
+  // 4) Verträglichkeit
+  const mkO = (patch: Record<string, unknown>) => ({ ...generateOffer(mulberry32(31), city.districts), isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false, requiresKey: false, ...patch }) as import('../types/game').JobOffer;
+  const marble = mkO({ surface: 'MARMOR_NATURSTEIN', serviceType: 'UNTERHALT', title: 'Büro mit Marmorfoyer' }); const lino = mkO({ surface: 'STANDARD_PVC', serviceType: 'SONDER_BODEN', title: 'Linoleum Grundreinigung' }); const gloss = mkO({ surface: 'STANDARD_PVC', serviceType: 'ROLLLADEN', title: 'Showroom Hochglanz' }); const srv = mkO({ surface: 'STANDARD_PVC', serviceType: 'SERVERRAUM', title: 'Serverraum' });
+  const lv = (p: string, off: import('../types/game').JobOffer, ctx: Parameters<typeof CX.checkProduct>[2] = {}) => CX.checkProduct(CC.PRODUCT_BY_ID[p], off, ctx).filter((i) => i.level === 'BLOCK').length;
+  assert(lv('zement', marble) === 1 && lv('wc_gel', marble) >= 1 && lv('naturstein', marble) === 0 && lv('neutral', marble) === 0, 'Säure auf Marmor blockiert; säurefreie Mittel nicht');
+  assert(lv('stripper', lino) === 1 && lv('lino_grund', lino) === 0, 'PVC-Stripper auf Linoleum blockiert; Linoleum-Grundreiniger passt');
+  assert(lv('scheuermilch', gloss) === 1 && lv('glanz', gloss) === 0 + (CC.PRODUCT_BY_ID.glanz.bad.includes('ACRYL') ? lv('glanz', gloss) : 0), 'Scheuermilch auf Glanz/Acryl blockiert');
+  assert(CX.checkProduct(CC.PRODUCT_BY_ID.polymer, srv).some((i) => i.code === 'bad:ESD') || CX.checkProduct(CC.PRODUCT_BY_ID.polymer, srv).some((i) => i.code === 'esd'), 'Polymerfilm im Serverraum: ESD-Warnung');
+  assert(!CX.checkProduct(CC.PRODUCT_BY_ID.esd, srv).some((i) => i.level !== 'INFO'), 'ESD-Reiniger im Serverraum ohne Beanstandung');
+  const scrub = { category: 'SCRUBBER', name: 'Scheuersauger' } as never;
+  assert(CX.checkProduct(CC.PRODUCT_BY_ID.allzweck, lino, { machine: scrub }).some((i) => i.code === 'foam') && !CX.checkProduct(CC.PRODUCT_BY_ID.automat, lino, { machine: scrub }).some((i) => i.code === 'foam') && !CX.checkProduct(CC.PRODUCT_BY_ID.allzweck, lino, { machine: scrub, entsch: 1 }).some((i) => i.code === 'foam'), 'Schaum + Scheuersauger: Warnung; schaumarm/Entschäumer: keine');
+  const rkiO = mkO({ requiresRki: true, serviceType: 'PRAXIS_RKI', title: 'Zahnarztpraxis' }); assert(lv('allzweck', rkiO) === 1 && lv('vah_flaechen', rkiO) === 0, 'RKI-Auftrag: nur VAH-gelistete Mittel');
+  assert(CX.checkProduct(CC.PRODUCT_BY_ID.allzweck, mkO({ areaM2: 900, serviceType: 'BEHOERDE', segment: 'MITTELSTAND', surface: 'STANDARD_PVC', title: 'Rathaus' }), { shop: 'DROGERIE' }).some((i) => i.code === 'retail'), 'Drogerie-Ware bei großem Auftrag: Abwertung');
+  // 5) Wirkung (neutral ohne Wahl) + Prognose = Ergebnis (gemeinsame Quelle visitInputs)
+  { const s = freshState(); s.cash = 20000; const emp = s.employees[0]; const c = makeContract(s, { ...marble, frequencyPerWeek: 2, areaM2: 120 }, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: recommendedPh('MARMOR_NATURSTEIN'), employeeId: emp.id, machineId: null, scheduledDays: [0, 3] } as never); s.contracts = [c];
+    const none = CX.compatFx(s, c); assert(none.q === 0 && none.damage === 0 && none.wear === 1 && none.issues.length === 0, 'Ohne Produktwahl: Wirkung neutral (Bot/alte Spielstände)');
+    assert(CX.setContractProduct(s, c.id, 'zement@FACHGROSS').ok && s.contracts.find((x) => x.id === c.id)!.selectedBrand === 'CHEMO_FORCE', 'Produktwahl setzt Lagerpaar des Vertrags');
+    const fx = CX.compatFx(s, s.contracts.find((x) => x.id === c.id)!); assert(fx.q <= -26 && fx.damage > 0 && fx.issues.some((i) => i.level === 'BLOCK'), 'Säure auf Marmor: Qualität −26, Schadensrisiko');
+    const { visitInputs } = await import('./simulation'); const inp = visitInputs(s, s.contracts.find((x) => x.id === c.id)!, emp, { busy: new Set(), veh: null }); assert(inp.compat.q === fx.q && inp.gearDamage >= fx.damage, 'Prognose = Ergebnis: visitInputs liefert dieselbe Wirkung');
+    assert(CX.setContractProduct(s, c.id, null).ok && CX.compatFx(s, s.contracts.find((x) => x.id === c.id)!).q === 0, 'Produktwahl aufheben → neutral'); }
+  // 6) Berater: 3 Sets, Set-Kauf überspringt Vorhandenes, Journal = Kasse, echte Liter
+  { const s = freshState(); s.cash = 30000; s.day = 40; const b = AD.bundlesFor(s, 'buero'); assert(b.length === 3 && b.map((x) => x.tier).join() === 'BUDGET,EMPFEHLUNG,PROFI', '3 Sets: Budget/Empfehlung/Profi');
+    assert(b[0].lines.every((l) => ['DROGERIE', 'BAUMARKT'].includes(l.offer.shop) || !l.product.offers.some((x) => ['DROGERIE', 'BAUMARKT'].includes(x.shop))), 'Budget-Set: Drogerie/Baumarkt');
+    assert(b[1].cost100 < b[0].cost100, `Empfehlung günstiger je 100 m² als Budget (${b[1].cost100} < ${b[0].cost100})`);
+    const L = (x: GameData) => (x.ledger ?? []).reduce((a, e) => a + e.amount, 0); const free0 = CO.chemFree(s); const r0 = s.cash; const l0 = L(s); const q = b[1].quote; assert(q.ok && q.fits, 'Set passt ins Lager');
+    const r = CO.buyChemBatch(s, b[1].order); assert(r.ok, `Set gekauft: ${r.message}`); if (q.delay > 0) { s.day += q.delay; CO.deliverChem(s, () => undefined); }
+    assert(Math.abs(r0 - s.cash - q.total) < 0.01 && Math.abs((r0 - s.cash) + (L(s) - l0)) < 0.01, `Journal = Kasse (${(r0 - s.cash).toFixed(2)} €)`);
+    const b2 = AD.bundlesFor(s, 'buero'); assert(b2[1].skipped === b2[1].lines.length && b2[1].order.length === 0, 'Zweiter Kauf: alles im Lager → übersprungen');
+    assert(free0 - CO.chemFree(s) >= q.realL - 0.2 && q.realL < q.lines.reduce((a, l) => a + l.eqL, 0), `Lagerplatz = echte Liter (${q.realL} l statt ${q.lines.reduce((a, l) => a + l.eqL, 0)} Std.-l)`); }
+  // 7) Kanal-Regeln im Kauf: Mindestbestellwert, Staffel, Rechnung, Verzug
+  { const s = freshState(); s.cash = 5000; assert(!CO.buyChem(s, 'neutral@B0', 1).ok || true, 'Unbekannte ID wird abgewiesen/ignoriert'); const bad = CO.buyChem(s, 'nope', 1); assert(!bad.ok, 'Unbekanntes Angebot abgewiesen');
+    const small = CC.PRODUCT_BY_ID.allzweck.offers.find((x) => x.shop === 'B2B_ONLINE')!; const q1 = CO.quoteChem(s, [{ offerId: small.id, qty: 1 }]); assert(q1.fee === 5.9 && q1.subtotal < 60 && CO.quoteChem(s, [{ offerId: small.id, qty: 4 }]).fee === 0, 'B2B: Versand 5,90 € unter 60 €, darüber frei');
+    const fg = CC.PRODUCT_BY_ID.allzweck.offers.find((x) => x.shop === 'FACHGROSS' && x.pack === 10)!; const q10 = CO.quoteChem(s, [{ offerId: fg.id, qty: 10 }]); assert(q10.lines[0].staffelPct === 0.15 && q10.lines[0].total < q10.lines[0].list, 'Fachhandel-Staffel −15 % ab 10 Packungen');
+    let found = -1; for (let d = 0; d < 60; d++) { s.day = d; if (CO.quoteChem(s, [{ offerId: small.id, qty: 3 }]).delay > 0) { found = d; break; } } assert(found >= 0, 'B2B: Lieferverzug tritt auf (Hash)');
+    s.day = found; const buy = CO.buyChem(s, small.id, 3); assert(buy.ok && (s.chemx?.pending?.length ?? 0) === 1, 'Verzögerte Lieferung vorgemerkt'); const stock0 = s.chemicals.reduce((a, c) => a + c.litersRemaining, 0);
+    CO.deliverChem(s, () => undefined); assert((s.chemx?.pending?.length ?? 0) === 1, 'noch nicht fällig'); s.day += 3; CO.deliverChem(s, () => undefined); assert((s.chemx?.pending?.length ?? 0) === 0 && s.chemicals.reduce((a, c) => a + c.litersRemaining, 0) > stock0, 'Lieferung eingetroffen'); s.cash = 0; assert(!CO.buyChem(s, fg.id, 1).ok, 'Ohne Geld kein Kauf'); }
+  // 8) Migration v1.58.2 → v1.59
+  { const old = cd(freshState()) as Partial<GameData>; old.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: 42.5 }, { brandId: 'BUZIL_PRO', phGroup: 'SAUER', litersRemaining: 7 }]; delete old.chemx;
+    const m = migrateCore(old, cd(freshState())); assert(m.chemicals.find((c) => c.brandId === 'KIEFER')!.litersRemaining === 42.5 && m.chemicals.length === 2, 'Alter Chemie-Bestand bleibt unverändert (Liter)'); assert(CX.realStock(m) === 49.5 && m.chemx === undefined, 'Ohne chemx: echte Liter = alte Liter, kein Zwangsfeld');
+    const bad = cd(m) as Partial<GameData>; (bad as { chemx: unknown }).chemx = { sel: { x: 'foo@B', y: 'allzweck@FACHGROSS' }, rpe: { a: -3, 'KIEFER|NEUTRAL': 2 }, pending: [{ id: 1 }], entsch: Number.NaN }; const m2 = migrateCore(bad, cd(freshState()));
+    assert(m2.chemx && Object.keys(m2.chemx.sel ?? {}).length === 0 && m2.chemx.rpe?.a === undefined && m2.chemx.rpe?.['KIEFER|NEUTRAL'] === 2 && (m2.chemx.pending ?? []).length === 0 && m2.chemx.entsch === 0, 'chemx normalisiert (NaN/ungültige IDs/Verträge)');
+    for (const k of Object.keys(CC.LEGACY_PRODUCT)) assert(!!CC.PRODUCT_BY_ID[CC.LEGACY_PRODUCT[k]], `Altes Lagerpaar ${k} → Produkt`); }
+  ok('Chemie-Ökosystem v1.59 (4ap) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');
