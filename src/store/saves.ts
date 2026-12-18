@@ -76,7 +76,8 @@ export function loadSlot(id: SlotId): { ok: boolean; error?: string } {
 }
 export function loadData(raw: Partial<GameData>): { ok: boolean; error?: string } {
   if (!raw || typeof raw !== 'object' || !raw.setup) return { ok: false, error: 'Kein gültiger Spielstand (Firmen-Setup fehlt).' };
-  useGameStore.setState(migrateData(raw));
+  let data: GameData; try { data = migrateData(raw); } catch (e) { return { ok: false, error: `Spielstand beschädigt (${(e as Error).message})` }; }
+  useGameStore.setState(data);
   useUiStore.getState().setScreen('game');
   return { ok: true };
 }

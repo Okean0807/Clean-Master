@@ -924,7 +924,15 @@ export const useGameStore = create<GameStore>()(
       version: 37,
       // v1.29: der Autosave von zustand läuft durch dieselbe Migration wie Slots/Import (Sanitizer, keine Nachzahlung von Zielen).
       migrate: (persisted) => persisted as GameStore,
-      merge: (persisted, current) => { const p = persisted as Partial<GameStore> | undefined; return p && p.setup ? ({ ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore) : ({ ...current, ...(p ?? {}) }); },
+      merge: (persisted, current) => {
+        const p = persisted as Partial<GameStore> | undefined;
+        if (!p || !p.setup) return { ...current, ...(p ?? {}) };
+        try { return { ...current, ...migrateCore(p as Partial<GameData>, initialData()) } as GameStore; }
+        catch (e) { // v1.61.1: ein kaputter Spielstand darf nie den Start verhindern – Kopie sichern, frisch starten
+          try { localStorage.setItem('clean-master-save-corrupt-backup', JSON.stringify(p)); console.warn('Spielstand-Migration fehlgeschlagen, Sicherung angelegt', e); } catch { /* ignorieren */ }
+          return current;
+        }
+      },
       partialize: (s) => {
         const data: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(s)) if (typeof v !== 'function') data[k] = v;
