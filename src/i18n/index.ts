@@ -1,18 +1,48 @@
 import { useSettingsStore } from '../store/useSettingsStore';
-import { EN } from './en';
-import { RU } from './ru';
+import { create } from 'zustand';
 
 /** v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Text stehen. */
 export type Lang = 'de' | 'ru' | 'en';
 export const LANGS: { id: Lang; label: string; flag: string }[] = [
   { id: 'de', label: 'Deutsch', flag: '🇩🇪' }, { id: 'ru', label: 'Русский', flag: '🇷🇺' }, { id: 'en', label: 'English', flag: '🇬🇧' },
 ];
-const DICT: Record<Lang, Record<string, string>> = { de: {}, ru: RU, en: EN };
+const DICT: Record<Lang, Record<string, string>> = { de: {}, ru: {}, en: {} };
+/** v1.58.2: Wörterbücher werden erst bei Bedarf nachgeladen (eigene Chunks); `v` zählt Registrierungen → useT rendert neu. */
+export const useDictStore = create<{ v: number }>(() => ({ v: 0 }));
+export function registerDict(lang: Lang, d: Record<string, string>) { DICT[lang] = d; delete PATS[lang]; delete MISS[lang]; useDictStore.setState((s) => ({ v: s.v + 1 })); }
+const LOADERS: Record<'ru' | 'en', () => Promise<Record<string, string>>> = { ru: () => import('./ru').then((m) => m.RU), en: () => import('./en').then((m) => m.EN) };
+const pending: Partial<Record<Lang, Promise<void>>> = {};
+/** Lädt das Wörterbuch einmalig (Cache im Speicher). `de` ist der Schlüssel selbst. */
+export function loadLang(lang: Lang): Promise<void> {
+  if (lang === 'de' || Object.keys(DICT[lang]).length) return Promise.resolve();
+  return (pending[lang] ??= LOADERS[lang]().then((d) => { registerDict(lang, d); }).catch(() => { delete pending[lang]; }));
+}
+export const isLoaded = (lang: Lang) => lang === 'de' || Object.keys(DICT[lang]).length > 0;
 export const isLang = (x: unknown): x is Lang => x === 'de' || x === 'ru' || x === 'en';
 
+/** v1.58.2: Schlüssel mit `{platzhalter}` dienen zusätzlich als Muster für bereits ausgefüllte Texte (dynamische Anzeigen). */
+interface Pat { re: RegExp; names: string[]; out: string }
+const PATS: Partial<Record<Lang, Pat[]>> = {}; const MISS: Partial<Record<Lang, Map<string, string>>> = {};
+function patsOf(lang: Lang): Pat[] {
+  const c = PATS[lang]; if (c) return c;
+  const list: Pat[] = [];
+  for (const [k, v] of Object.entries(DICT[lang])) {
+    if (!/\{\w+\}/.test(k)) continue;
+    const names: string[] = []; const src = k.split(/(\{\w+\})/).map((part) => { const m = /^\{(\w+)\}$/.exec(part); if (m) { names.push(m[1]); return '(.+?)'; } return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('');
+    list.push({ re: new RegExp(`^${src}$`), names, out: v });
+  }
+  list.sort((a, b) => b.re.source.length - a.re.source.length);
+  return (PATS[lang] = list);
+}
+function viaPattern(lang: Lang, de: string): string | undefined {
+  const cache = (MISS[lang] ??= new Map()); const hit = cache.get(de); if (hit !== undefined) return hit || undefined;
+  let res = '';
+  for (const p of patsOf(lang)) { const m = p.re.exec(de); if (!m) continue; let out = p.out; p.names.forEach((n, i) => { out = out.split(`{${n}}`).join(m[i + 1]); }); res = out; break; }
+  if (cache.size > 4000) cache.clear(); cache.set(de, res); return res || undefined;
+}
 /** Übersetzt einen deutschen Text; `{name}`-Platzhalter werden ersetzt. */
 export function translate(lang: Lang, de: string, vars?: Record<string, string | number>): string {
-  let out = DICT[lang]?.[de] ?? de;
+  let out = DICT[lang]?.[de] ?? (lang !== 'de' && !vars ? viaPattern(lang, de) : undefined) ?? de;
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v));
   return out;
 }
@@ -22,10 +52,13 @@ export const tr = (de: string, vars?: Record<string, string | number>) => transl
 /** Hook: rendert neu, wenn die Sprache wechselt. */
 export function useT(): (de: string, vars?: Record<string, string | number>) => string {
   const lang = useSettingsStore((s) => s.lang);
+  useDictStore((s) => s.v);
   const l: Lang = isLang(lang) ? lang : 'de';
   return (de, vars) => translate(l, de, vars);
 }
 export const useLang = (): Lang => { const l = useSettingsStore((s) => s.lang); return isLang(l) ? l : 'de'; };
+/** Sprachwechsel → Wörterbuch nachladen (nur Browser/Dev; Tests registrieren synchron per `registerDict`). */
+if (typeof window !== 'undefined') useSettingsStore.subscribe((s, p) => { if (s.lang !== p.lang && isLang(s.lang)) void loadLang(s.lang); });
 /** Deutsche Fachbegriffe bleiben im Original; Kurzerklärung je Sprache. */
 export const TERM_NOTE: Record<string, { en: string; ru: string }> = {
   Minijob: { en: 'marginal employment, capped at €603/month', ru: 'мини-работа, до 603 €/мес.' },

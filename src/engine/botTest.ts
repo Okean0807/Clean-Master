@@ -2911,7 +2911,7 @@ console.log('4) Ökonomie über mehrere Seeds');
 {
   console.log('\n[4l] v1.37.1 Sprachlabel · Protokoll-Höhe · Frisuren');
   const { langLabel, LANG_DE } = await import('../i18n/langLabel');
-  const { translate } = await import('../i18n');
+  const { translate, registerDict } = await import('../i18n'); registerDict('ru', (await import('../i18n/ru')).RU); registerDict('en', (await import('../i18n/en')).EN);
   const lv = Object.keys(LANG_DE) as (keyof typeof LANG_DE)[];
   for (const l of lv) for (const lang of ['de', 'en', 'ru'] as const) {
     const txt = langLabel(l, (d) => translate(lang, d));
@@ -4547,14 +4547,14 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     PR.resetLegacy(); assert(PR.readLegacy().runs.length === 0 && PR.readLegacy().points === 0, 'Ruhmeshalle zurücksetzbar'); PR.setLegacyEnabled(false); assert(!PR.readLegacy().enabled && !PR.prestigeReady(PR.readLegacy()), 'Prestige deaktivierbar'); PR.setLegacyEnabled(true);
   }
   { // 4) Szenarien: Start, Sieg, Niederlage (Frist/Insolvenz)
-    assert(QD.QUEST_ORDER.length === 4 && QD.QUESTS.SANIERUNG.days === 270 && QD.QUESTS.RKI_PIONIER.days === 240 && QD.QUESTS.GLAS_PROFI.days === 240 && QD.QUESTS.AUSBILDER.days === 360, '4 Szenarien mit Fristen 270/240/240/360');
+    assert(QD.QUEST_ORDER.length === 4 && QD.QUESTS.SANIERUNG.days === 270 && QD.QUESTS.RKI_PIONIER.days === 240 && QD.QUESTS.GLAS_PROFI.days === 270 && QD.QUESTS.AUSBILDER.days === 420, '4 Szenarien mit Fristen 270/240/270/420');
     const mk = (id: import('../data/scenarios').QuestId): GameData => { const s = freshState(); s.day = 1; s.guidance = 'VOLL' as never; QE.startQuest(s, id); return s; };
     { const s = mk('SANIERUNG'); assert(s.debt === 8000 && s.cash === 2800 && s.reputation === 38 && s.quest!.deadline === 271 && s.fleet.every((v) => v.condition <= 38), 'Sanierung: Startlage'); assert(!QE.goalsOf(s).every((g) => g.done) && !QE.goalsOf(s).find((g) => g.def.id === 'debt')!.done, 'Sanierung: Start ohne erfülltes Schuldenziel');
       s.debt = 0; s.cash = 26000; s.reputation = 80; s.day = 100; QE.questDaily(s); assert(s.quest!.status === 'WON', 'Sanierung: Sieg bei allen Zielen'); const l = mk('SANIERUNG'); l.day = 271; QE.questDaily(l); assert(l.quest!.status === 'LOST', 'Sanierung: Niederlage nach Frist');
       const b = mk('SANIERUNG'); b.gameOver = 'Insolvenz'; assert(QE.questView(b)!.status === 'LOST', 'Szenario: Insolvenz = ehrliche Niederlage'); }
     { const s = mk('RKI_PIONIER'); assert(s.spec?.chosen.includes('MEDIZIN') && s.quest!.deadline === 241, 'RKI: Spezialisierung vorgewählt'); s.spec = { ...s.spec!, visits: { MEDIZIN: 9999 } }; assert(QE.goalValue(s, 'RKI_PIONIER', 'spec') === 3 && QE.goalValue(s, 'RKI_PIONIER', 'quality') === 0, 'RKI: Stufe zählt, Qualität braucht ≥ 6 Einsätze'); s.quest!.mn = 8; s.quest!.mq = 90; assert(QE.goalValue(s, 'RKI_PIONIER', 'quality') === 90, 'RKI: Ø Qualität'); }
     { const s = mk('GLAS_PROFI'); assert(s.spec?.chosen.includes('GLAS_FASSADE'), 'Glas: Spezialisierung vorgewählt'); const c0 = { offer: { serviceType: 'GLAS' } } as never; QE.questRevenue(s, c0, 1000); assert((s.quest!.niche ?? 0) === 1000 || (s.quest!.niche ?? 0) === 0, 'Glas: Nischenumsatz zählt nur Nische'); }
-    { const s = mk('AUSBILDER'); assert(s.cash === 4500 && s.debt === 0 && s.quest!.deadline === 361, 'Ausbilder: knappes Startkapital'); const g = QE.goalsOf(s); assert(g.length === 4 && g.every((x) => !x.done), 'Ausbilder: 4 Ziele offen'); }
+    { const s = mk('AUSBILDER'); assert(s.cash === 4500 && s.debt === 0 && s.quest!.deadline === 421, 'Ausbilder: knappes Startkapital'); const g = QE.goalsOf(s); assert(g.length === 4 && g.every((x) => !x.done), 'Ausbilder: 4 Ziele offen'); }
     const k = freshState(); QE.questDaily(k); assert(k.quest === undefined, 'Klassik: kein Szenario-Zustand');
   }
   { // 5) Migration v1.57 → v1.58 + Bereinigung
@@ -4607,7 +4607,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   { // 4) Szenarien: Ziele erreichbar (Zustand nach Plan), Hinweise
     const mk = (id: import('../data/scenarios').QuestId): GameData => { const s = freshState(); s.day = 1; s.guidance = 'VOLL' as never; QE2.startQuest(s, id); return s; };
     { const s = mk('SANIERUNG'); assert(s.debt === SPD.QUESTS.SANIERUNG.start.debt && s.cash === SPD.QUESTS.SANIERUNG.start.cash, 'Sanierung: Startlage'); const need = SPD.QUESTS.SANIERUNG.goals.find((g) => g.id === 'cash')!.target; s.cash = s.debt + need + 100; s.reputation = 80; assert(DBT.sondertilgung(s, s.debt).ok && s.debt === 0 && s.cash >= need, 'Sanierung: Sondertilgung macht das Schuldenziel erreichbar'); s.day = 100; QE2.questDaily(s); assert(s.quest!.status === 'WON', 'Sanierung: Sieg mit Sondertilgung'); }
-    assert(SPD.QUESTS.GLAS_PROFI.goals.find((g) => g.id === 'niche')!.target === 38000, 'Glas: Nischenumsatz 38.000 €');
+    assert(SPD.QUESTS.GLAS_PROFI.goals.find((g) => g.id === 'niche')!.target === 25000, 'Glas: Nischenumsatz 25.000 €');
     assert((SPD.QUESTS.AUSBILDER.hints ?? []).some((h) => h.includes('Vorarbeiter') && h.includes('Objektleiter')), 'Ausbilder: Hinweis zur Kette Vorarbeiter → Objektleiter');
     { const s = mk('RKI_PIONIER'); s.spec = { ...s.spec!, visits: { MEDIZIN: 25 } }; s.quest!.mn = 8; s.quest!.mq = 90; assert(QE2.goalValue(s, 'RKI_PIONIER', 'spec') === 2 && QE2.goalValue(s, 'RKI_PIONIER', 'quality') === 90, 'RKI: Stufe 2 bei 25 Profil-Einsätzen, Qualität Ø 90'); }
   }
@@ -4623,6 +4623,28 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     const MKT = await import('./market'); assert(MKT.HYGIENE_TYPES.length === 7 && MKT.HYGIENE_TYPES.every((x: string) => !!SERVICES[x as keyof typeof SERVICES]), 'Hygiene-Service: 7 Objektarten, alle mit Bezeichnung');
   }
   ok('Stabilisierung v1.58.1 (4an) bestanden');
+}
+
+// ---------- 4ao ----------
+{
+  console.log('4ao) v1.58.2: i18n-Lücken (24 Audit-Schlüssel), Titel/Nav RU, Lazy-Wörterbuch, Muster-Fallback, Szenario-Schwellen, Bot-Sanierungsregeln');
+  const { translate, registerDict, isLoaded } = await import('../i18n');
+  const RUd = (await import('../i18n/ru')).RU as Record<string, string>; const END = (await import('../i18n/en')).EN as Record<string, string>;
+  registerDict('ru', RUd); registerDict('en', END);
+  assert(isLoaded('ru') && isLoaded('en') && isLoaded('de'), 'Wörterbücher geladen (lazy → registerDict)');
+  const must = ['👷 Bewerbungen & Markt', 'Mitarbeiter', 'Stadtplan', 'Weiterbildung', 'Ausbildung', 'Reinigungsmittel', 'Tagesbilanz · Tag {n}', 'Noch {n} Tage bis zum Saisonwechsel', 'Kontrolle: {x}', 'Wünsche', '📅 Woche', '🗓 Monat', 'Schlüssel gehen nicht verloren.'];
+  for (const k of must) { assert(!!RUd[k] && !!END[k], `i18n-Schlüssel vorhanden: ${k}`); }
+  assert(translate('ru', 'Mitarbeiter') === 'Кадры' && translate('ru', 'Stadtplan') === 'Карта', 'RU-Nav kurz (Кадры/Карта, keine Ellipse)');
+  assert(translate('ru', 'Tagesbilanz · Tag 39') === 'Итоги дня · День 39', 'Muster-Fallback: gefüllter Platzhalter-Text wird übersetzt');
+  assert(translate('ru', 'Noch 16 Tage bis zum Saisonwechsel').startsWith('До смены сезона'), 'Muster-Fallback (Zahl im Satz)');
+  assert(translate('en', '0/5 geschafft – jedes Ziel bringt eine Belohnung') !== '0/5 geschafft – jedes Ziel bringt eine Belohnung', 'EN: Ziele-Untertitel (gefüllt) übersetzt');
+  assert(translate('de', 'Mitarbeiter') === 'Mitarbeiter', 'DE bleibt Schlüssel');
+  for (const k of Object.keys(RUd)) assert(typeof RUd[k] === 'string' && RUd[k].length > 0, `RU-Wert nicht leer: ${k}`);
+  const SPD2 = await import('../data/scenarios');
+  assert(SPD2.QUESTS.AUSBILDER.days === 420 && SPD2.QUESTS.AUSBILDER.goals.find((g) => g.id === 'staff')!.target === 4 && SPD2.QUESTS.AUSBILDER.goals.find((g) => g.id === 'value')!.target === 45000, 'AUSBILDER: 420 Tage, 4 Mitarbeitende, 45.000 €');
+  assert(SPD2.QUESTS.GLAS_PROFI.days === 270, 'GLAS_PROFI: 270 Tage');
+  assert(SPD2.QUESTS.AUSBILDER.start.text.includes('420 Tage Zeit') && RUd['420 Tage Zeit'] === '420 дней', 'Szenario-Texte übersetzt');
+  ok('i18n v1.58.2 + Szenario-Schwellen (4ao) bestanden');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

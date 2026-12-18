@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useT } from '../i18n';
 
 /** v1.31: Tap-to-Explain. Tippen öffnet eine kleine Karte (Titel + 1–2 Sätze), zweites Tippen, Tippen daneben, Esc oder Scrollen schließt sie.
  *  Die Karte wird per Portal am <body> gezeichnet und an den Bildschirmrand geklemmt (kein Abschneiden bei 390 px). Nur eine Karte gleichzeitig. */
 const OPEN_EVT = 'cm-tip-open';
 export default function Tip({ title, text, children, className = '', inline = true }: { title?: string; text: string; children: ReactNode; className?: string; inline?: boolean }) {
+  const tl = useT(); title = title ? tl(title) : title; text = tl(text);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null); const pop = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; arrow: number } | null>(null);

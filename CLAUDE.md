@@ -1,4 +1,4 @@
-# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.58.1)
+# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.58.2)
 
 React 18 + TypeScript (strict, kein `any`) + Vite + Tailwind + Zustand (persist). UI/Code-Texte Deutsch; i18n DE/RU/EN. Node 22.x, Deploy Vercel (SPA).
 Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: `docs/CHANGELOG.md`** (nicht auto-geladen; gezielt `grep -n "^## v1.4" docs/CHANGELOG.md`). Kurzstand `STATE.md`, Dateikarte `REPO_MAP.md` – **nur bei Bedarf lesen**, kein `@`-Import.
@@ -19,7 +19,7 @@ Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: 
 - `npm run ai:map` → `REPO_MAP.md` (generiert, nicht von Hand ändern). `npm run dev` / `vite build`.
 - botTest-Sektionen: `// ---------- 4xx ----------\n{ console.log('4xx) …'); … ok('…'); }` vor `console.log('\nALLE BOT-TESTS BESTANDEN');`. Tests mit geteiltem RNG sind zufallsabhängig → Zustand explizit setzen (z. B. Minijob-MA auf VOLLZEIT).
 - Playwright (Chromium vorinstalliert): `(npx vite --port 4174 >/dev/null 2>&1 &); sleep 12`; `NODE_PATH=$(npm root -g) timeout N node script.cjs </dev/null`; danach `pkill -f "vite --port"`. Viewports 390×844 + 1400×1000; `window.__store` nur im Dev-Server; React-eigene DOM-Knoten nie `.remove()` (mit `style.display='none'` verstecken).
-- i18n: deutscher Text = Schlüssel; Einträge ans Ende von `src/i18n/ru.ts` / `en.ts` (vor dem letzten `};`).
+- i18n: deutscher Text = Schlüssel (auch `{platzhalter}`-Muster); Einträge ans Ende von `src/i18n/ru.ts` / `en.ts` (vor dem letzten `};`). RU/EN-Wörterbuch lazy (`loadLang`/`registerDict`, `main.tsx` lädt vor dem 1. Render; Node-Tests rufen `registerDict`); DS-Komponenten + `i18n/domFallback.ts` übersetzen Resttexte. Bundle: `manualChunks` in `vite.config.ts`, schwere Views `React.lazy`.
 
 ## 3. Architektur
 ```

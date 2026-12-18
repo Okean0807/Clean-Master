@@ -17,7 +17,7 @@ export function NextActionBanner() { useLang();
       {g.urgent && (
         <div className="mb-3 flex flex-col gap-2 rounded-lg border border-rose-700 bg-rose-950/60 p-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm"><b>{g.urgent.icon} {tr(`Dringend:`)} {tr(g.urgent.title)}</b><div className="text-xs text-rose-100/80">{tr(g.urgent.text)}</div></div>
-          {g.urgent.tab && <Btn size="sm" tone="danger" onClick={() => setTab(g.urgent!.tab!)}>{g.urgent.cta ?? 'Öffnen'} →</Btn>}
+          {g.urgent.tab && <Btn size="sm" tone="danger" onClick={() => setTab(g.urgent!.tab!)}>{tr(g.urgent.cta ?? 'Öffnen')} →</Btn>}
         </div>
       )}
       <ol className="mb-3 flex flex-wrap items-center gap-1.5 text-[0.6875rem]" aria-label="Schritte">

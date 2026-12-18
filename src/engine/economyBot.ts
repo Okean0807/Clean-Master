@@ -23,6 +23,7 @@ import { isPublicTender, makeContract, quickBidWinProbability } from './tenderEn
 import { autoPolicy, resolveEvent } from './events';
 import { subNeeds, candidatesFor, setSubstitute } from './dispatch';
 import { mulberry32, type Rng } from './rng';
+import { terminate, terminationOptions } from './staffOps';
 import { initialWorld } from './worldTypes';
 import { autoAction, resolveMessage } from './comms';
 import { acceptChallenge, skipChallenge } from './challenges';
@@ -83,13 +84,27 @@ export function newEconomyState(seed: number): { s: GameData; r: Rng } {
 const avgStat = (a: Applicant) => Object.values(a.hiddenStats).reduce((x, y) => x + y, 0) / 8;
 
 /** Eine "Tagesentscheidung" des Bots (vor der Frühschicht). */
-function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number; lastHireDay?: number; lastBreak?: number }) {
+function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number; lastHireDay?: number; lastBreak?: number; lastMonth?: number; trough?: number; profits?: number[]; lastCut?: number }) {
   const premiseMax = HQ_PREMISES[s.hq!.premiseType].maxContracts;
   // v1.58.1: Liquiditäts-Disziplin wie ein vorsichtiger Spieler – Privatentnahme auf das Minimum, solange die Kasse dünn ist (Hysterese), sonst Standard.
   if (!s.boss) {
     const lp = s.lastReport ? s.lastReport.profit : 0;
-    const want = s.cash < -1500 ? 0 : s.cash < 800 ? 500 : s.cash > 6500 ? 1800 : s.cash < 3000 ? 1100 : Math.max(900, Math.min(1800, Math.round((lp + 900) / 100) * 100));
+    // v1.58.2: Tiefpunkt nach dem letzten Monatsabschluss merken – vor dem Abschluss ist die Kasse durch eingegangene Rechnungen hoch, danach folgen Löhne/USt/Tilgung/Entnahme auf einmal.
+    if (s.lastReport && s.lastReport.month !== state.lastMonth) { state.lastMonth = s.lastReport.month; state.trough = s.cash; state.profits = [...(state.profits ?? []), s.lastReport.profit].slice(-3); }
+    const ref = Math.min(s.cash, state.trough ?? s.cash);
+    const want = ref < -1500 ? 0 : ref < 800 ? 500 : s.cash > 6500 && ref > 1500 ? 1800 : ref < 3000 ? 1100 : Math.max(900, Math.min(1800, Math.round((lp + 900) / 100) * 100));
     s.founder.monthlyPersonalDraw = want;
+  }
+  // v1.58.2: Gesundschrumpfen wie ein vorsichtiger Spieler – nach zwei Verlustmonaten in Folge bei dünner Kasse die schwächste Auslastung ordentlich kündigen (Fristen/Anhörung über die Engine), höchstens alle 60 Tage, nie die letzte Kraft.
+  if (!s.boss) {
+    const crewE = s.employees.filter((e) => e.employmentType !== 'INHABER' && e.leavesDay === undefined);
+    const pf = state.profits ?? [];
+    if (crewE.length >= 2 && pf.length >= 2 && pf[pf.length - 1] < 0 && pf[pf.length - 2] < 0 && Math.min(s.cash, state.trough ?? s.cash) < 1500 && s.day - (state.lastCut ?? -99) >= 60) {
+      const load = (id: string) => s.contracts.filter((c) => c.assignedEmployeeId === id).length;
+      const weakest = [...crewE].sort((a, b) => load(a.id) - load(b.id) || a.morale - b.morale)[0];
+      const o = terminationOptions(s, weakest).find((x) => x.kind === 'PROBEZEIT' && x.allowed) ?? terminationOptions(s, weakest).find((x) => x.kind === 'ORDENTLICH' && x.allowed);
+      if (o && terminate(s, weakest.id, o.kind).ok) state.lastCut = s.day;
+    }
   }
   // v1.58.1: Auszeit bei hohem Stress (wie der Hinweis im Spiel empfiehlt): −15 % Stress, +5 Familie, höchstens alle 10 Tage (Ausfalltag nicht modelliert)
   if (!s.boss && s.founder.stressLevel > 70 && s.day - (state.lastBreak ?? -99) >= 10) { s.founder.stressLevel = Math.max(0, s.founder.stressLevel - 15); s.founder.familyHappiness = Math.min(100, s.founder.familyHappiness + 5); state.lastBreak = s.day; }

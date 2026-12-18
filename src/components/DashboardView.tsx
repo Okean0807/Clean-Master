@@ -88,8 +88,8 @@ export default function DashboardView() {
         <div className="space-y-2">
           {actions.slice(0, 3).map((a) => (
             <div key={a.id} className={`flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${ACTION_BG[a.tone]}`}>
-              <div className="flex gap-2.5"><span className="text-xl leading-none" aria-hidden>{a.icon}</span><div><div className="text-sm font-semibold">{a.title}</div><div className="text-xs text-slate-300">{a.text}</div></div></div>
-              {a.tab && <Btn size="sm" tone={a.tone === 'red' ? 'danger' : 'primary'} onClick={() => setTab(a.tab!)} className="shrink-0 self-start sm:self-center">{a.cta ?? 'Öffnen'} →</Btn>}
+              <div className="flex gap-2.5"><span className="text-xl leading-none" aria-hidden>{a.icon}</span><div><div className="text-sm font-semibold">{t(a.title)}</div><div className="text-xs text-slate-300">{t(a.text)}</div></div></div>
+              {a.tab && <Btn size="sm" tone={a.tone === 'red' ? 'danger' : 'primary'} onClick={() => setTab(a.tab!)} className="shrink-0 self-start sm:self-center">{t(a.cta ?? 'Öffnen')} →</Btn>}
             </div>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { explainBadge } from '../engine/explain';
 import Hint from './Hint';
 import Tip from './Tip';
@@ -5,6 +6,8 @@ import type { ReactNode } from 'react';
 import { GLOSSARY } from '../data/catalog';
 import type { CustomerStatus, PricingPackageId } from '../types/game';
 
+/** v1.58.2: Texte (Strings) der Design-System-Bausteine laufen zentral durch das Wörterbuch; bereits übersetzte/dynamische Texte bleiben unverändert. */
+const LX = (t: (de: string) => string, x: ReactNode): ReactNode => (typeof x === 'string' ? t(x) : x);
 export const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 export type Tone = 'slate' | 'green' | 'red' | 'amber' | 'sky' | 'violet';
 
@@ -23,15 +26,16 @@ export const toneEdge = (t: Tone) => TONE_EDGE[t];
 export const toneText = (t: Tone) => TONE_TEXT[t];
 
 export function Card({ title, children, right, subtitle, tone, className = '' }: { title?: ReactNode; children: ReactNode; right?: ReactNode; subtitle?: ReactNode; tone?: Tone; className?: string }) {
+  const t = useT();
   return (
     <section className={`card p-3 sm:p-4 ${tone ? `border-l-4 ${TONE_EDGE[tone]}` : ''} ${className}`}>
       {(title || right) && (
         <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <div className="min-w-0">
-            <h2 className="text-[0.9375rem] font-semibold leading-tight text-slate-100">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
+            <h2 className="text-[0.9375rem] font-semibold leading-tight text-slate-100">{LX(t, title)}</h2>
+            {subtitle && <p className="mt-0.5 text-xs text-slate-400">{LX(t, subtitle)}</p>}
           </div>
-          {right && <div className="shrink-0">{right}</div>}
+          {right && <div className="max-w-full shrink-0">{right}</div>}
         </div>
       )}
       {children}
@@ -42,14 +46,16 @@ export function Card({ title, children, right, subtitle, tone, className = '' }:
 export function Btn({ children, onClick, disabled, tone = 'primary', className = '', size = 'md', title, 'aria-label': ariaLabel, 'data-testid': testId }: { 'data-testid'?: string; 'aria-label'?: string; children: ReactNode; onClick?: () => void; disabled?: boolean; tone?: 'primary' | 'ghost' | 'danger' | 'warn'; className?: string; size?: 'sm' | 'md' | 'lg'; title?: string }) {
   const tones = { primary: 'bg-accent-600 hover:bg-accent-500 text-white shadow-sm shadow-accent-950', ghost: 'bg-slate-800 hover:bg-slate-700 text-slate-200 ring-1 ring-slate-700', danger: 'bg-rose-700 hover:bg-rose-600 text-white', warn: 'bg-amber-600 hover:bg-amber-500 text-white' };
   const sizes = { sm: 'min-h-[34px] px-2.5 text-xs', md: 'min-h-[40px] px-3.5 text-sm', lg: 'min-h-[48px] px-5 text-base' };
+  const t = useT();
   return (
-    <button type="button" data-testid={testId} aria-label={ariaLabel} title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${sizes[size]} ${className}`}>
-      {children}
+    <button type="button" data-testid={testId} aria-label={ariaLabel} title={title ? t(title) : title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${sizes[size]} ${className}`}>
+      {LX(t, children)}
     </button>
   );
 }
 
 export function Bar({ value, tone = 'emerald', label, right, height = 'h-2', tip }: { tip?: string; value: number; tone?: 'emerald' | 'amber' | 'rose' | 'sky' | Tone; label?: ReactNode; right?: ReactNode; height?: string }) {
+  const tt = useT(); label = LX(tt, label); right = LX(tt, right);
   const t: Tone = tone === 'emerald' ? 'green' : tone === 'rose' ? 'red' : (tone as Tone);
   return (
     <div className="w-full">
@@ -66,37 +72,44 @@ export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
 }
 
 export const Badge = ({ children, tone = 'slate', title }: { children: ReactNode; tone?: Tone; title?: string }) => {
-  const el = <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{children}</span>;
+  const t = useT();
+  const kids = typeof children === 'string' ? t(children) : Array.isArray(children) ? children.map((x) => (typeof x === 'string' ? t(x) : x)) : children;
+  const el = <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset ${TONE_BADGE[tone]}`}>{kids}</span>;
   // v1.31: jedes Badge mit Beschreibung erklärt sich per Tippen (Tap-to-Explain)
   const head = typeof children === 'string' ? children : Array.isArray(children) ? children.filter((x) => typeof x === 'string' || typeof x === 'number').join('').trim() : typeof children === 'number' ? String(children) : undefined;
   // v1.33: ohne eigenes `title` erklärt das zentrale Wörterbuch (`explainBadge`) gängige Beschriftungen automatisch
   const auto = !title && head ? explainBadge(head) : null;
   if (!title && !auto) return el;
-  return <Tip title={auto?.title ?? (head || undefined)} text={title ?? auto!.text}>{el}</Tip>;
+  return <Tip title={auto?.title ?? (head || undefined)} text={title ?? auto!.text}>{el}</Tip>; // Tip übersetzt Titel/Text selbst
 };
 
 /** Kennzahl-Kachel: Wert groß, Einordnung klein, Farbe nach Status. */
 export function Stat({ label, value, sub, tone = 'slate', icon, children, hint, className = '' }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; icon?: string; children?: ReactNode; hint?: string; className?: string }) {
+  const t = useT(); const lb = t(label);
   return (
     <div className={`subcard p-2.5 sm:p-3 ${className}`}>
-      <div className="flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wide text-slate-400">{hint ? <Tip title={label} text={hint}><span className="inline-flex items-center gap-1">{icon && <span aria-hidden>{icon}</span>}{label}<span aria-hidden className="text-slate-500">ⓘ</span></span></Tip> : <>{icon && <span aria-hidden>{icon}</span>}{label}</>}</div>
+      <div className="flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wide text-slate-400">{hint ? <Tip title={label} text={hint}><span className="inline-flex items-center gap-1">{icon && <span aria-hidden>{icon}</span>}{lb}<span aria-hidden className="text-slate-500">ⓘ</span></span></Tip> : <>{icon && <span aria-hidden>{icon}</span>}{lb}</>}</div>
       <div className={`mt-0.5 text-xl font-bold leading-tight sm:text-2xl ${TONE_TEXT[tone]}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
+      {sub && <div className="mt-0.5 text-xs text-slate-400">{LX(t, sub)}</div>}
       {children && <div className="mt-2">{children}</div>}
     </div>
   );
 }
 
 export function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
-  return <label className={`block ${className}`}><span className="label">{label}</span>{children}</label>;
+  const t = useT();
+  return <label className={`block ${className}`}><span className="label">{t(label)}</span>{children}</label>;
 }
 
 export function Empty({ icon = '📭', children }: { icon?: string; children: ReactNode }) {
-  return <div className="rounded-lg border border-dashed border-slate-700 p-4 text-center text-sm text-slate-400"><div className="mb-1 text-2xl" aria-hidden>{icon}</div>{children}</div>;
+  const t = useT();
+  return <div className="rounded-lg border border-dashed border-slate-700 p-4 text-center text-sm text-slate-400"><div className="mb-1 text-2xl" aria-hidden>{icon}</div>{LX(t, children)}</div>;
 }
 
 export function PageHeader({ title, children, hint }: { title: string; children?: ReactNode; hint?: string }) {
-  return <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h1 className="text-lg font-bold sm:text-xl">{title}{hint && <Hint title={title} text={hint} />}</h1>{children && <p className="max-w-xl text-xs text-slate-400">{children}</p>}</div>;
+  const t = useT(); // v1.58.2: Titel, Hinweis und Untertitel (String) zentral übersetzen
+  const ti = t(title);
+  return <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h1 className="text-lg font-bold sm:text-xl">{ti}{hint && <Hint title={ti} text={t(hint)} />}</h1>{children && <p className="max-w-xl text-xs text-slate-400">{typeof children === 'string' ? t(children) : children}</p>}</div>;
 }
 
 // ---------- Domänen-Badges ----------
