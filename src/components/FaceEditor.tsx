@@ -1,9 +1,10 @@
 import { Avatar } from './Visuals';
 import { FACE_OPTIONS, faceFrom, normalizeFace, type FaceSpec } from '../engine/people';
 import { Btn, Field } from './ui';
+import { AppSelect } from './AppSelect';
 
 const SEL = ({ label, value, opts, onChange }: { label: string; value: number; opts: readonly string[]; onChange: (v: number) => void }) => (
-  <Field label={label}><select className="field" value={value} onChange={(e) => onChange(+e.target.value)}>{opts.map((o, i) => <option key={i} value={i}>{o}</option>)}</select></Field>
+  <Field label={label}><AppSelect className="field" value={value} onChange={(e) => onChange(+e.target.value)}>{opts.map((o, i) => <option key={i} value={i}>{o}</option>)}</AppSelect></Field>
 );
 /** Gesichts-Editor (Gründer): Vorschau + Auswahl der Merkmale, „Zufällig“ würfelt neu. */
 export default function FaceEditor({ name, face, onChange }: { name: string; face: FaceSpec | null; onChange: (f: FaceSpec) => void }) {

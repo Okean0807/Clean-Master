@@ -13,6 +13,7 @@ import { COURSES } from '../engine/training';
 import { absenceOf, abmahnungen, conflictsOf, courseOptions, employmentPreview, evidence, goalCheck, homeContract, isApart, leaveCheck, licenseCheck, noticeDays, OPS, pairCheck, REASON_LABEL, severance, STANCE_LABEL, terminationOptions, type AbmahnReason, type EmpType, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import { canMentor } from '../engine/staffHub';
 import { workingNow } from '../engine/crew';
+import { AppSelect } from './AppSelect';
 
 export type Run = <K extends StaffOpName>(op: K, ...args: StaffOpArgs<K>) => void;
 const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
@@ -36,8 +37,8 @@ export function DevelopExtras({ emp, run }: { emp: Employee; run: Run }) {
         <H>🤝 Einarbeitung / Hospitation</H>
         {pair && s.day <= pair.until ? <p className="text-violet-300">Läuft bei {s.employees.find((x) => x.id === pair.mentorId)?.name ?? '–'} bis Tag {pair.until + 1}.</p> : (
           <div className="flex flex-wrap items-center gap-2">
-            <select className="field !w-full min-w-0 !py-1 sm:!w-auto" value={mentor} onChange={(e) => setMentor(e.target.value)} data-testid="pair-select" aria-label="Mentor"><option value="">– Mentor –</option>{mentors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-            <select className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Tage">{[5, 7, 14].map((d) => <option key={d} value={d}>{d} Tage</option>)}</select>
+            <AppSelect className="field !w-full min-w-0 !py-1 sm:!w-auto" value={mentor} onChange={(e) => setMentor(e.target.value)} data-testid="pair-select" aria-label="Mentor"><option value="">– Mentor –</option>{mentors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</AppSelect>
+            <AppSelect className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Tage">{[5, 7, 14].map((d) => <option key={d} value={d}>{d} Tage</option>)}</AppSelect>
             <Btn size="sm" tone="ghost" disabled={!!pErr} title={pErr ?? ''} data-testid="pair-go" onClick={() => run('pair', emp.id, mentor, days)}>Starten</Btn>
           </div>)}
         <p className="text-slate-500">{pErr && !pair ? pErr : 'XP ×1,5 und Qualität +1,5 in gemeinsamen Schichten, Einsätze ~4 % länger.'}</p>
@@ -46,8 +47,8 @@ export function DevelopExtras({ emp, run }: { emp: Employee; run: Run }) {
         <H>🎯 Entwicklungsziel</H>
         {goal && s.day <= goal.until ? <p className="text-sky-300">{SKILL_INFO[goal.skill].icon} {SKILL_INFO[goal.skill].label}: +{Math.round((sk.xp[goal.skill] ?? 0) - goal.xp0)} / {goal.target} XP bis Tag {goal.until + 1}.</p> : (
           <div className="flex flex-wrap items-center gap-2">
-            <select className="field !w-auto !py-1" value={skill} onChange={(e) => setSkill(e.target.value as SkillId)} data-testid="goal-skill" aria-label="Bereich">{SKILLS.map((id) => <option key={id} value={id}>{SKILL_INFO[id].icon} {SKILL_INFO[id].label} ({Math.round(sk.xp[id])}/{Math.round(ceilXp(sk.apt[id]))})</option>)}</select>
-            <select className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Zeitraum">{[14, 28].map((d) => <option key={d} value={d}>{d} Tage</option>)}</select>
+            <AppSelect className="field !w-auto !py-1" value={skill} onChange={(e) => setSkill(e.target.value as SkillId)} data-testid="goal-skill" aria-label="Bereich">{SKILLS.map((id) => <option key={id} value={id}>{SKILL_INFO[id].icon} {SKILL_INFO[id].label} ({Math.round(sk.xp[id])}/{Math.round(ceilXp(sk.apt[id]))})</option>)}</AppSelect>
+            <AppSelect className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Zeitraum">{[14, 28].map((d) => <option key={d} value={d}>{d} Tage</option>)}</AppSelect>
             <Btn size="sm" tone="ghost" disabled={!!gErr} title={gErr ?? ''} data-testid="goal-go" onClick={() => run('goal', emp.id, skill, days)}>Ziel setzen</Btn>
           </div>)}
         <p className="text-slate-500">{gErr && !(goal && s.day <= goal.until) ? gErr : '+25 % Lernen im Bereich; nach Ablauf Bilanz: erreicht → Moral/Treue ↑, verfehlt → leichte Enttäuschung.'}</p>
@@ -81,7 +82,7 @@ export function ContractPanel({ emp, run }: { emp: Employee; run: Run }) {
         <H>🏖 Urlaub & Freizeitausgleich</H> {ab && <Badge tone="amber">gerade abwesend</Badge>}
         {emp.leaveWish && <div className="rounded bg-amber-950/40 p-1.5 text-amber-200">Urlaubswunsch (seit Tag {emp.leaveWish.day + 1}, erschöpft): <Btn size="sm" tone="ghost" data-testid="leave-yes" onClick={() => run('leaveWish', emp.id, true)}>3 Tage genehmigen</Btn> <Btn size="sm" tone="ghost" data-testid="leave-no" onClick={() => run('leaveWish', emp.id, false)}>Ablehnen</Btn></div>}
         <div className="flex flex-wrap items-center gap-2">
-          <select className="field !w-auto !py-1" value={lv} onChange={(e) => setLv(Number(e.target.value))} aria-label="Tage">{[1, 2, 3, 5, 7, 10].map((d) => <option key={d} value={d}>{d} T</option>)}</select>
+          <AppSelect className="field !w-auto !py-1" value={lv} onChange={(e) => setLv(Number(e.target.value))} aria-label="Tage">{[1, 2, 3, 5, 7, 10].map((d) => <option key={d} value={d}>{d} T</option>)}</AppSelect>
           <Btn size="sm" tone="ghost" disabled={!!urlErr} title={urlErr ?? ''} data-testid="leave-urlaub" onClick={() => run('leave', emp.id, 'URLAUB', lv)}>Urlaub ab morgen</Btn>
           <Btn size="sm" tone="ghost" disabled={!!ausErr} title={ausErr ?? ''} data-testid="leave-comp" onClick={() => run('leave', emp.id, 'AUSGLEICH', Math.min(3, lv))}>Freizeitausgleich</Btn>
         </div>
@@ -117,13 +118,13 @@ export function DisciplinePanel({ emp, run }: { emp: Employee; run: Run }) {
       </Sec>
       <Sec label="Kritikgespräch" testid="warn-box">
         <H>🗣 Ermahnung / Abmahnung</H>
-        <div className="flex flex-wrap items-center gap-2"><select className="field !w-full min-w-0 !py-1 sm:!w-auto" value={reason} onChange={(e) => setReason(e.target.value as AbmahnReason)} data-testid="warn-reason" aria-label="Grund">{(Object.keys(REASON_LABEL) as AbmahnReason[]).map((r) => <option key={r} value={r}>{REASON_LABEL[r]}</option>)}</select></div>
+        <div className="flex flex-wrap items-center gap-2"><AppSelect className="field !w-full min-w-0 !py-1 sm:!w-auto" value={reason} onChange={(e) => setReason(e.target.value as AbmahnReason)} data-testid="warn-reason" aria-label="Grund">{(Object.keys(REASON_LABEL) as AbmahnReason[]).map((r) => <option key={r} value={r}>{REASON_LABEL[r]}</option>)}</AppSelect></div>
         <div className="flex flex-wrap gap-1.5"><Btn size="sm" tone="ghost" data-testid="warn-ermahnung" onClick={() => run('discipline', emp.id, 'ERMAHNUNG', reason)}>Ermahnung (mündlich)</Btn><Btn size="sm" tone={ev.valid ? 'primary' : 'ghost'} data-testid="warn-abmahnung" onClick={() => run('discipline', emp.id, 'ABMAHNUNG', reason)}>Abmahnung (schriftlich)</Btn></div>
         <p className={ev.valid ? 'text-emerald-300' : 'text-rose-300'}>{ev.valid ? `✔ Beleg: ${ev.proof}` : `⚠ ${ev.proof} Eine unbelegte Abmahnung ist unwirksam und kostet Vertrauen.`}</p>
       </Sec>
       <Sec label="Freistellung" testid="suspend-box">
         <H>⏸ Freistellung</H> {emp.suspendedUntil !== undefined && emp.suspendedUntil >= s.day && <Badge tone="amber">bis Tag {emp.suspendedUntil + 1}</Badge>}
-        <div className="flex flex-wrap items-center gap-2"><select className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Tage">{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} T</option>)}</select><input className="field !w-full min-w-0 !py-1 sm:!w-56" value={why} onChange={(e) => setWhy(e.target.value)} aria-label="Grund" /><Btn size="sm" tone="ghost" data-testid="suspend-go" onClick={() => run('suspend', emp.id, days, why)}>Ab morgen freistellen</Btn></div>
+        <div className="flex flex-wrap items-center gap-2"><AppSelect className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Tage">{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} T</option>)}</AppSelect><input className="field !w-full min-w-0 !py-1 sm:!w-56" value={why} onChange={(e) => setWhy(e.target.value)} aria-label="Grund" /><Btn size="sm" tone="ghost" data-testid="suspend-go" onClick={() => run('suspend', emp.id, days, why)}>Ab morgen freistellen</Btn></div>
         <p className="text-slate-500">Bezahlt (Lohn läuft weiter); Einsätze fallen aus. Betriebsratsmitglieder sind geschützt.</p>
       </Sec>
       <Sec label="Beendigung" testid="term-box">
@@ -169,7 +170,7 @@ export function TeamPanel({ emp, run }: { emp: Employee; run: Run }) {
       </Sec>
       <Sec label="Objekt-Feedback" testid="feedback-box">
         <H>📋 Objekt-Feedback einholen</H>
-        {mine.length === 0 ? <p className="text-slate-500">Keine Objekte zugeteilt.</p> : <div className="flex flex-wrap items-center gap-2"><select className="field !w-full min-w-0 !py-1 sm:!w-auto" value={cid} onChange={(e) => setCid(e.target.value)} data-testid="feedback-contract" aria-label="Objekt">{mine.map((c) => <option key={c.id} value={c.id}>{c.offer.clientName}</option>)}</select><Btn size="sm" tone="ghost" data-testid="feedback-go" onClick={() => run('feedback', emp.id, cid || mine[0].id)}>Fragen</Btn></div>}
+        {mine.length === 0 ? <p className="text-slate-500">Keine Objekte zugeteilt.</p> : <div className="flex flex-wrap items-center gap-2"><AppSelect className="field !w-full min-w-0 !py-1 sm:!w-auto" value={cid} onChange={(e) => setCid(e.target.value)} data-testid="feedback-contract" aria-label="Objekt">{mine.map((c) => <option key={c.id} value={c.id}>{c.offer.clientName}</option>)}</AppSelect><Btn size="sm" tone="ghost" data-testid="feedback-go" onClick={() => run('feedback', emp.id, cid || mine[0].id)}>Fragen</Btn></div>}
         <p className="text-slate-500">Zeigt echte Probleme der Stelle (Zeit, Schlüssel, Gerät, Kunde). Bei wenig Vertrauen erzählt die Person nur das Offensichtliche.</p>
       </Sec>
       <Sec label="Stichprobe" testid="check-box">

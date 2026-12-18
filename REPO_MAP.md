@@ -11,6 +11,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/components
 
 - `AdminView.tsx` (2 KB) 
+- `AppSelect.tsx` (9 KB) v1.60.1: einheitliche Auswahl statt nativem Select-Element (Android-Systemdialog). Drop-in: gleiche <option>/<
 - `ArbeitsmarktPanel.tsx` (4 KB) 
 - `AssignPicker.tsx` (10 KB) 
 - `AuftraegeView.tsx` (20 KB) 
@@ -22,7 +23,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `Certs.tsx` (1 KB) Zertifikate als Plaketten mit Symbol; `hide` blendet das Basis-Zertifikat aus (Standard).
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
 - `ChemPick.tsx` (4 KB) 
-- `ChemShopView.tsx` (20 KB) 
+- `ChemShopView.tsx` (21 KB) 
 - `CityDiorama.tsx` (12 KB) 
 - `CityMap.tsx` (15 KB) 
 - `ClientExtras.tsx` (3 KB) 
@@ -35,11 +36,11 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `Dialog.tsx` (1 KB) Einfacher modaler Dialog (Esc/Klick daneben schließt, scrollbar, mobil als Bottom-Sheet).
 - `DispatchBoard.tsx` (18 KB) 
 - `Dynamics.tsx` (15 KB) 
-- `EinsatzPlaner.tsx` (16 KB) 
+- `EinsatzPlaner.tsx` (17 KB) 
 - `EmpBadges.tsx` (2 KB) 
 - `EreignisseView.tsx` (8 KB) 
 - `EventLog.tsx` (6 KB) 
-- `FaceEditor.tsx` (2 KB) Gesichts-Editor (Gründer): Vorschau + Auswahl der Merkmale, „Zufällig“ würfelt neu.
+- `FaceEditor.tsx` (2 KB) 
 - `FeedbackDialog.tsx` (3 KB) 
 - `FinanzExtras.tsx` (4 KB) 
 - `FirmaView.tsx` (11 KB) 
@@ -67,7 +68,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `NumInput.tsx` (1 KB) Zahlenfeld ohne „klebrige Null“: hält den getippten Text (`draft`) selbst, erlaubt leeres Feld, Punkt und Komm
 - `OfferDetailModal.tsx` (8 KB) 
 - `OfferQuoteForm.tsx` (26 KB) 
-- `OutpostsView.tsx` (6 KB) 
+- `OutpostsView.tsx` (7 KB) 
 - `PartnerContracts.tsx` (2 KB) Büro → Verwaltung → Partner: Subunternehmer-Rahmenverträge (v1.53.1).
 - `Passport.tsx` (6 KB) 
 - `PayInfo.tsx` (3 KB) 
@@ -98,7 +99,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `StockRulesCard.tsx` (4 KB) 
 - `SupPick.tsx` (4 KB) 
 - `SupplierBadge.tsx` (2 KB) v1.44: Anbieter-Status (Rabattaktion / Ausverkauf / Neueröffnung / hohe Nachfrage) mit durchgestrichenem Liste
-- `SuppliesShopView.tsx` (16 KB) 
+- `SuppliesShopView.tsx` (17 KB) 
 - `TarifUebersicht.tsx` (2 KB) v1.57: einklappbare Tarif-Übersicht (RTV Gebäudereinigung): Lohngruppen LG 1–9 und Zuschläge. Mobil: Karten st
 - `TaskPicker.tsx` (3 KB) 
 - `TeamsView.tsx` (11 KB) 
@@ -287,10 +288,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (3 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (232 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (233 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (6 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (319 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (320 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 

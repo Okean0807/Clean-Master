@@ -29,11 +29,11 @@ export function KitsCard() {
               <div key={k.id} className="subcard p-3" data-testid={`kit-${k.id}`}>
                 <div className="flex items-start justify-between gap-2"><div><div className="font-medium">{k.icon} {k.label}</div><div className="text-xs text-slate-400">{k.machineIds.map((id) => s.machines.find((m) => m.id === id)?.name).filter(Boolean).join(', ') || 'Geräte verkauft'}</div></div>{heavy && <Badge tone="amber">🚐 schwer</Badge>}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <select className="field" aria-label="Fahrzeug" value={k.vehicleId ?? ''} onChange={(e) => say(assignKit(k.id, e.target.value || null, null))}>
+                  <AppSelect className="field" aria-label="Fahrzeug" value={k.vehicleId ?? ''} onChange={(e) => say(assignKit(k.id, e.target.value || null, null))}>
                     <option value="">Im Lager</option>
                     {s.fleet.map((v) => { const c = canAssignKit(s, k.id, v.id, null); return <option key={v.id} value={v.id} disabled={!c.ok && v.id !== k.vehicleId}>{v.modelName} ({vehicleKits(s, v.id).length}/{KIT.perVehicle}){c.ok || v.id === k.vehicleId ? '' : ' ✗'}</option>; })}
-                  </select>
-                  {veh && <select className="field" aria-label="Crew" value={k.crewId ?? ''} onChange={(e) => say(assignKit(k.id, k.vehicleId, e.target.value || null))}><option value="">Crew automatisch</option>{crews.filter((c) => !c.vehicleId || c.vehicleId === k.vehicleId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+                  </AppSelect>
+                  {veh && <AppSelect className="field" aria-label="Crew" value={k.crewId ?? ''} onChange={(e) => say(assignKit(k.id, k.vehicleId, e.target.value || null))}><option value="">Crew automatisch</option>{crews.filter((c) => !c.vehicleId || c.vehicleId === k.vehicleId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</AppSelect>}
                   {veh ? <Badge tone="green">auf {veh.modelName}</Badge> : <Badge>im Lager</Badge>}
                 </div>
                 {heavy && !s.fleet.some((v) => v.canCarryHeavyMachines) && <div className="mt-1 text-xs text-amber-300">Schwere Geräte brauchen einen Transporter.</div>}
@@ -48,6 +48,7 @@ export function KitsCard() {
 
 import { purchaseThen } from './PurchaseConfirm';
 import { tr } from '../i18n';
+import { AppSelect } from './AppSelect';
 function askCar(_cash: number, o: DealerOffer, type: 'BUY' | 'LEASE', fn: () => void) {
   const lease = type === 'LEASE';
   purchaseThen({ name: o.modelName, category: lease ? tr('Fahrzeug-Leasing') : tr('Fahrzeugkauf'), qty: `${(o.mileageKm ?? 0).toLocaleString('de-DE')} km · ${tr('Zustand')} ${o.initialCondition} %`, total: lease ? o.leaseDownPayment : o.buyPrice, note: lease ? `${tr('Anzahlung')} + ${o.monthlyLease} €/${tr('Monat')} ${tr('Leasing')}` : o.dealerName }, fn);
@@ -129,7 +130,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
               <div key={c.id} className="subcard p-2.5 text-sm" data-testid={`fleet-crew-${c.id}`}>
                 <div className="flex items-center justify-between"><b>{c.name}</b><span className="text-xs text-slate-400">{c.memberIds.length} Pers. · 🤝 {Math.round(c.sync ?? 0)} %</span></div>
                 <div className="mt-1 flex flex-wrap gap-1.5 text-xs">{c.memberIds.map((id) => { const e = s.employees.find((x) => x.id === id); return e ? <span key={id} className="flex items-center gap-1 rounded-full bg-slate-800 py-0.5 pl-0.5 pr-2 ring-1 ring-slate-700"><Avatar name={e.name} size={20} age={e.age} exhaustion={e.exhaustion} morale={e.morale} /> {e.name.split(' ')[0]}</span> : null; })}</div>
-                <select aria-label="Fahrzeug der Crew" className="field mt-2" value={c.vehicleId ?? ''} onChange={(e) => say(s.setCrewVehicle(c.id, e.target.value || null))}><option value="">Kein Fahrzeug</option>{s.fleet.map((v) => <option key={v.id} value={v.id}>{v.modelName.slice(0, 28)}</option>)}</select>
+                <AppSelect aria-label="Fahrzeug der Crew" className="field mt-2" value={c.vehicleId ?? ''} onChange={(e) => say(s.setCrewVehicle(c.id, e.target.value || null))}><option value="">Kein Fahrzeug</option>{s.fleet.map((v) => <option key={v.id} value={v.id}>{v.modelName.slice(0, 28)}</option>)}</AppSelect>
               </div>
             ))}
           </div>

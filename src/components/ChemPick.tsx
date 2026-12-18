@@ -7,6 +7,7 @@ import { CAT_INFO, CHEM_CATS, CHEM_PRODUCTS, PRODUCT_BY_ID, shopsOf, SURF_LABEL 
 import { SHOPS, type ShopId } from '../data/chemShops';
 import { splitSel, surfaceTags, type CompatIssue } from '../engine/chemCompat';
 import type { ActiveContract } from '../types/game';
+import { AppSelect } from './AppSelect';
 
 /** Planer-Warnungen der Engine (deutsche Sätze) lokalisieren – Muster mit übersetzten Variablen. */
 export const txWarn = (t: (de: string, v?: Record<string, string | number>) => string, w: string): string => {
@@ -25,9 +26,9 @@ export default function ChemPick({ c, issues, sel, onClose }: { c: ActiveContrac
     <div className="label mb-1">🧪 {t('Reinigungsmittel für diesen Auftrag')}</div>
     <div className="mb-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400">{t('Oberfläche')}: {tags.map((x) => <Badge key={x}>{t(SURF_LABEL[x])}</Badge>)}</div>
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label={t('Produkt')} className="field w-full min-w-0 basis-full" value={cur?.p.id ?? ''} onChange={(e) => pick(e.target.value)} data-testid="pl-chem-select"><option value="">{t('— Standard-Chemie des Vertrags —')}</option>
-        {CHEM_CATS.map((k) => <optgroup key={k} label={`${CAT_INFO[k].icon} ${t(CAT_INFO[k].label)}`}>{CHEM_PRODUCTS.filter((p) => p.cat === k && !p.granulate).map((p) => <option key={p.id} value={p.id}>{t(p.name)}</option>)}</optgroup>)}</select>
-      {cur && <select aria-label={t('Bezugsquelle')} className="field !w-auto" value={cur.shop ?? ''} onChange={(e) => apply(`${cur.p.id}@${e.target.value as ShopId}`)}>{shopsOf(cur.p).map((sh) => <option key={sh} value={sh}>{SHOPS[sh].icon} {t(SHOPS[sh].name)}</option>)}</select>}
+      <AppSelect aria-label={t('Produkt')} className="field w-full min-w-0 basis-full" value={cur?.p.id ?? ''} onChange={(e) => pick(e.target.value)} data-testid="pl-chem-select"><option value="">{t('— Standard-Chemie des Vertrags —')}</option>
+        {CHEM_CATS.map((k) => <optgroup key={k} label={`${CAT_INFO[k].icon} ${t(CAT_INFO[k].label)}`}>{CHEM_PRODUCTS.filter((p) => p.cat === k && !p.granulate).map((p) => <option key={p.id} value={p.id}>{t(p.name)}</option>)}</optgroup>)}</AppSelect>
+      {cur && <AppSelect aria-label={t('Bezugsquelle')} className="field !w-auto" value={cur.shop ?? ''} onChange={(e) => apply(`${cur.p.id}@${e.target.value as ShopId}`)}>{shopsOf(cur.p).map((sh) => <option key={sh} value={sh}>{SHOPS[sh].icon} {t(SHOPS[sh].name)}</option>)}</AppSelect>}
       <Btn size="sm" tone="ghost" data-testid="pl-chem-buy" onClick={() => { onClose(); useUiStore.getState().goChem({ contractId: c.id }); }}>🧭 {t('Passend besorgen')}</Btn>
     </div>
     {bad.length > 0 && <ul className="mt-2 space-y-1" data-testid="pl-chem-bad">{bad.map((i) => <li key={i.code} className="rounded-lg border-2 border-rose-500 bg-rose-950/60 p-1.5 text-xs font-semibold text-rose-100">⛔ {txIssue(t, i)}</li>)}<li className="text-[0.6875rem] text-rose-200">{t('Trotzdem eingesetzt: Qualität −26, Schaden-/Beschwerderisiko steigt.')}</li></ul>}

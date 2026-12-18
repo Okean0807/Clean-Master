@@ -4,6 +4,7 @@ import { candidatesFor } from '../engine/dispatch';
 import { notify } from '../store/notify';
 import { Badge, Btn } from './ui';
 import { useT } from '../i18n';
+import { AppSelect } from './AppSelect';
 
 const first = (n: string) => n.split(' ')[0];
 const nextOn = (day: number, wd: number): number => { let d = day; while (((d % 7) + 7) % 7 !== wd) d++; return d; };
@@ -22,9 +23,9 @@ export default function RotationCard({ contractId }: { contractId: string }) {
         const cands = candidatesFor(s, c.id, nextOn(s.day, r.weekday));
         return (
           <label key={r.weekday} className="flex min-w-0 items-center gap-1 text-slate-300"><span className="w-6 shrink-0 font-semibold">{t(WD[r.weekday])}</span>
-            <select className="field !w-full min-w-0 !py-1" value={r.empId} data-testid={`rot-${c.id}-${r.weekday}`} onChange={(e) => { const res = s.setRotation(c.id, r.weekday, e.target.value === c.assignedEmployeeId ? null : e.target.value); notify(res.message, res.ok); }}>
+            <AppSelect className="field !w-full min-w-0 !py-1" value={r.empId} data-testid={`rot-${c.id}-${r.weekday}`} onChange={(e) => { const res = s.setRotation(c.id, r.weekday, e.target.value === c.assignedEmployeeId ? null : e.target.value); notify(res.message, res.ok); }}>
               {cands.map((x) => <option key={x.emp.id} value={x.emp.id} disabled={!!x.err && x.emp.id !== r.empId}>{first(x.emp.name)}{x.emp.id === c.assignedEmployeeId ? ` (${t('Stammkraft')})` : ''}{x.err && x.emp.id !== r.empId ? ' ✕' : ''}</option>)}
-            </select></label>);
+            </AppSelect></label>);
       })}</div>
       <p className="text-slate-500">{t('✕ = an diesem Tag nicht möglich (Zertifikat, Doppelbelegung, Minijob-Grenze, Abwesenheit).')}</p>
     </div>

@@ -18,6 +18,7 @@ import { WizardLegacy, WizardQuest } from './V158';
 import { QUESTS, type QuestId } from '../data/scenarios';
 import { readLegacy, prestigeReady, setLegacyPrefer, type BonusId } from '../engine/prestige';
 import { useSettingsStore, GUIDANCE_LABEL, type GuidanceId } from '../store/useSettingsStore';
+import { AppSelect } from './AppSelect';
 
 const STEPS = ['Start & Hilfe', 'Gründer', 'Stadt', 'Sitz & Fuhrpark', 'Module'];
 const BOSS_STEPS = ['Zentrale', 'Dein Profil', 'Einsatzgebiet'];
@@ -117,7 +118,7 @@ export default function StartWizard() { useLang();
       </Card>}
       {st === 1 && <Card title={boss ? '2 · Dein Profil' : '2 · Gründer'} subtitle={tr(`Dein Profil bestimmt Fachwissen, Tempo und Kundenumgang.`)}>
         <div className="grid gap-3 sm:grid-cols-2">
-          {boss ? <Field label={tr(`Zentrale (dein Arbeitgeber)`)}><select className="field" value={bossCompany} onChange={(e) => setBossCompany(e.target.value)} data-testid="boss-company">{BOSS_COMPANIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+          {boss ? <Field label={tr(`Zentrale (dein Arbeitgeber)`)}><AppSelect className="field" value={bossCompany} onChange={(e) => setBossCompany(e.target.value)} data-testid="boss-company">{BOSS_COMPANIES.map((c) => <option key={c}>{c}</option>)}</AppSelect></Field>
             : <Field label={tr(`Firmenname`)}><input className="field" value={companyName} onChange={(e) => setCompanyName(e.target.value)} /></Field>}
           <Field label={tr(`Dein Name`)}><input className="field" value={founderName} onChange={(e) => setFounderName(e.target.value)} /></Field>
         </div>
@@ -172,9 +173,9 @@ export default function StartWizard() { useLang();
         </div>
         {(() => { const d = city.districts.find((x) => x.id === districtId); return d && d.priceMultiplier < 0.95 ? <p className="mt-2 rounded-lg border border-amber-700 bg-amber-950/40 p-2 text-xs text-amber-200" data-testid="district-price-warn">⚠ {tr(`Preise ×`)}{d.priceMultiplier}: {tr(`In diesem Stadtteil liegen die Marktpreise unter dem Durchschnitt – deine Einnahmen pro Stunde sind entsprechend niedriger. Für einen leichteren Start wähle einen Stadtteil mit ×1,0.`)}</p> : null; })()}
         <details className="mt-3 hidden text-xs md:block"><summary className="cursor-pointer text-sky-400">{tr(`Wegezeiten-Matrix (Minuten)`)}</summary>
-          <div className="mt-2 overflow-x-auto"><table className="w-full">
-            <thead><tr className="text-left text-slate-400"><th className="p-1">{tr(`von \\ nach`)}</th>{city.districts.map((d) => <th key={d.id} className="px-1">{d.name.slice(0, 7)}</th>)}</tr></thead>
-            <tbody>{city.districts.map((d) => <tr key={d.id} className="border-t border-slate-800"><td className="p-1">{d.name}</td>{city.districts.map((o) => <td key={o.id} className="px-1 text-center text-slate-400">{city.travelMatrix[d.id][o.id]}′</td>)}</tr>)}</tbody>
+          <div className="subcard mt-2 max-w-full overflow-x-auto"><table className="w-full border-collapse text-xs tabular-nums">
+            <thead><tr className="text-left text-slate-400"><th className="p-1.5">{tr(`von \\ nach`)}</th>{city.districts.map((d) => <th key={d.id} className="px-1 py-1.5 text-center font-semibold">{d.name.slice(0, 7)}</th>)}</tr></thead>
+            <tbody>{city.districts.map((d, i) => <tr key={d.id} className={`border-t border-slate-700/30 ${i % 2 ? 'bg-slate-500/5' : ''}`}><td className="whitespace-nowrap p-1.5 font-medium">{d.name}</td>{city.districts.map((o) => <td key={o.id} className="px-1 py-1.5 text-center text-slate-400">{city.travelMatrix[d.id][o.id]}′</td>)}</tr>)}</tbody>
           </table></div>
         </details>
         <p className="mt-2 text-xs text-slate-500"><Term k="Wegezeit" /> {tr(`wird bei jedem Einsatz bezahlt, aber nicht abgerechnet.`)}</p>

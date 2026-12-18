@@ -13,6 +13,7 @@ import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, MAX_FOUNDER_LEAVE, absenceOn, ca
 import { subRisk } from '../engine/rotation';
 import { fmtShort, holidayOfDay } from '../engine/realCalendar';
 import type { GameData } from '../types/state';
+import { AppSelect } from './AppSelect';
 
 type T = (d: string, v?: Record<string, string | number>) => string;
 const first = (n: string) => n.split(' ')[0];
@@ -113,8 +114,8 @@ export function LeaveDialog() {
   return (
     <Dialog title={`🌴 ${t('Urlaub eintragen')}`} onClose={() => setLeave(false)}>
       <div className="space-y-2" data-testid="leave-dialog">
-        <label className="block text-xs text-slate-400">{t('Person')}<select className="field mt-0.5 w-full" value={who} onChange={(e) => setWho(e.target.value)} data-testid="fl-who">{s.employees.map((e) => <option key={e.id} value={e.id}>{e.employmentType === 'INHABER' ? `${t('Ich')} (${e.name})` : e.name}</option>)}</select></label>
-        {isF && <label className="block text-xs text-slate-400">{t('Beginn')}<select className="field mt-0.5 w-full" value={from} onChange={(e) => setFrom(Number(e.target.value))} data-testid="fl-from">{Array.from({ length: 60 }, (_, i) => s.day + 1 + i).map((d) => <option key={d} value={d}>{fmtShort(d)} · {t('Tag')} {d + 1}</option>)}</select></label>}
+        <label className="block text-xs text-slate-400">{t('Person')}<AppSelect className="field mt-0.5 w-full" value={who} onChange={(e) => setWho(e.target.value)} data-testid="fl-who">{s.employees.map((e) => <option key={e.id} value={e.id}>{e.employmentType === 'INHABER' ? `${t('Ich')} (${e.name})` : e.name}</option>)}</AppSelect></label>
+        {isF && <label className="block text-xs text-slate-400">{t('Beginn')}<AppSelect className="field mt-0.5 w-full" value={from} onChange={(e) => setFrom(Number(e.target.value))} data-testid="fl-from">{Array.from({ length: 60 }, (_, i) => s.day + 1 + i).map((d) => <option key={d} value={d}>{fmtShort(d)} · {t('Tag')} {d + 1}</option>)}</AppSelect></label>}
         {!isF && <p className="text-xs text-slate-400">{t('Mitarbeiter-Urlaub beginnt morgen.')}</p>}
         <label className="block text-xs text-slate-400">{t('Dauer (Tage)')}: <b className="text-slate-200" data-testid="fl-days-label">{days}</b><input type="range" min={1} max={MAX_FOUNDER_LEAVE} value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-full" data-testid="fl-days" /></label>
         <p className="text-xs text-slate-400">{isF ? t('Im Urlaub kannst du nicht selbst putzen, erholst dich aber täglich zusätzlich. Das Team arbeitet weiter; wo du eingeplant bist, brauchst du eine Vertretung.') : t('Wo die Person eingeplant ist, brauchst du eine Vertretung.')}</p>

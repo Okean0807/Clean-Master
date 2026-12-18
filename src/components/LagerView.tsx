@@ -18,6 +18,7 @@ import { KitsCard } from './FuhrparkView';
 import { ChemPassportView, MachinePassportView } from './Passport';
 import { purchaseThen } from './PurchaseConfirm';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
+import { AppSelect } from './AppSelect';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 const PH: PhGroup[] = ['SAUER', 'NEUTRAL', 'ALKALISCH'];
@@ -65,9 +66,9 @@ export default function LagerView({ part }: { part: LagerPart }) {
 
         {show('chem-buy') && <div className="lg:col-span-2"><Suspense fallback={null}><ChemShopView onOld={setChemOld} /></Suspense></div>}
         {show('chem-buy') && chemOld && (
-        <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<select aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</select>} className="min-w-0">
+        <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<AppSelect aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</AppSelect>} className="min-w-0">
           <div className="mb-2 min-w-0 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
-            <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <select aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
+            <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <AppSelect aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</AppSelect></label>
               <span className="min-w-0 basis-full text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
             <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} tip="Lagerplatz für Chemie in Litern. Größere Räume und Regale fassen mehr; ist das Lager voll, kannst du nichts nachbestellen." label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
           </div>
@@ -139,7 +140,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
         {show('tech-buy') && (
         <Card title="🏪 Gerätehandel" right={!hasTransporter && <Badge tone="amber">🚚 Kein Transporter mit Rampe</Badge>}>
           <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="machine-bulk-info">
-            <label className="text-slate-300">Stückzahl: <select aria-label="Stückzahl Geräte" className="field !w-auto" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n}×{n > 1 ? ` (−${Math.round((MACHINE_TIERS.filter((t) => n >= t.qty).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</select></label>
+            <label className="text-slate-300">Stückzahl: <AppSelect aria-label="Stückzahl Geräte" className="field !w-auto" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n}×{n > 1 ? ` (−${Math.round((MACHINE_TIERS.filter((t) => n >= t.qty).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</AppSelect></label>
             <span className="text-slate-400">Mengenrabatt: {MACHINE_TIERS.map((t) => `ab ${t.qty} Stück −${Math.round(t.pct * 100)} %`).join(' · ')}</span>
             <span className="text-slate-300">Stellplätze {machineOrder(s, allMachines(s)[0].id, 1).used}/{machineOrder(s, allMachines(s)[0].id, 1).slots}</span>
           </div>

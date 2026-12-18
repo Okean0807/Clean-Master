@@ -7,6 +7,7 @@ import { notify } from '../store/notify';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { confirmThen } from './ConfirmModal';
 import { Badge, Btn, Card, eur } from './ui';
+import { AppSelect } from './AppSelect';
 
 /** v1.57: Büro → Verwaltung → Filialen: bis zu 2 Stützpunkte in anderen Stadtteilen (nächste Basis für Anfahrt, mehr Lager, mehr Anfragen). */
 export default function OutpostsView() {
@@ -42,8 +43,8 @@ export default function OutpostsView() {
       {list.length < OUTPOST.max && (
         <Card title={`➕ ${t('Neuer Stützpunkt')}`} subtitle={t('Voraussetzung: Stufe 3, Leitung mit Objektleiter-Zertifikat oder Meistertitel.')}>
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="text-xs"><span className="label">{t('Stadtteil')}</span><select data-testid="op-district" value={dsel} onChange={(e) => setDist(e.target.value)} className="mt-1 min-h-[40px] w-full rounded-lg bg-slate-800 px-2 text-sm ring-1 ring-slate-700">{free.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-            <label className="text-xs"><span className="label">{t('Leitung')}</span><select data-testid="op-manager" value={msel} onChange={(e) => setMgr(e.target.value)} className="mt-1 min-h-[40px] w-full rounded-lg bg-slate-800 px-2 text-sm ring-1 ring-slate-700">{mgrs.length === 0 && <option value="">{t('— niemand verfügbar —')}</option>}{mgrs.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+            <label className="text-xs"><span className="label">{t('Stadtteil')}</span><AppSelect data-testid="op-district" value={dsel} onChange={(e) => setDist(e.target.value)} className="mt-1 min-h-[40px] w-full rounded-lg bg-slate-800 px-2 text-sm ring-1 ring-slate-700">{free.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</AppSelect></label>
+            <label className="text-xs"><span className="label">{t('Leitung')}</span><AppSelect data-testid="op-manager" value={msel} onChange={(e) => setMgr(e.target.value)} className="mt-1 min-h-[40px] w-full rounded-lg bg-slate-800 px-2 text-sm ring-1 ring-slate-700">{mgrs.length === 0 && <option value="">{t('— niemand verfügbar —')}</option>}{mgrs.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</AppSelect></label>
           </div>
           {costs && <p className="mt-2 break-words text-xs text-slate-300" data-testid="op-costs">{t('Kaution & Einrichtung')}: <b>{eur(costs.total)}</b> ({eur(costs.deposit)} {t('Kaution')} + {eur(costs.setup)} {t('Einrichtung')}) · {t('Miete')} {eur(costs.rent)}/{t('Monat')}</p>}
           {err && <p className="mt-1 text-xs text-rose-300" data-testid="op-err">{t(err)}</p>}

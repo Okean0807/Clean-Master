@@ -14,6 +14,7 @@ import { GEAR_LOAD } from '../engine/loadout';
 import { SUPPLY, openRecalls, recallOptions, supplyOf, supplyQuote, stockOfProduct, CLOTH_COLORS, CLOTH_LABEL, GEAR_CATS, isSpecialCat, PROFILE_LABEL, basicProducts, countOf, gearDiscount, gearOf, gearOrder, gearPackPrice, gearProfile, gearStorageCap, gearUsed, nextGearTier, type GearCat, type GearProduct } from '../engine/gear';
 import { purchaseThen } from './PurchaseConfirm';
 import { Badge, Bar, Btn, Card, PageHeader, eur } from './ui';
+import { AppSelect } from './AppSelect';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 const pct = (m: number | undefined) => (m === undefined || m === 1 ? null : `${m < 1 ? '−' : '+'}${Math.abs(Math.round((1 - m) * 100))} %`);
@@ -105,8 +106,8 @@ function Supplies({ detail }: { detail: boolean }) {
         <div className="subcard p-3">
           <div className="mb-2 text-xs font-medium text-slate-300">Neuer Rahmenvertrag</div>
           <div className="flex flex-wrap items-center gap-2">
-            <select className="field !w-auto max-w-[14rem]" aria-label="Produkt" value={pid} onChange={(e) => setPid(e.target.value)} data-testid="supply-product">{g.products.filter((p) => !p.innovation || true).map((p) => <option key={p.id} value={p.id}>{p.name}{detail ? ` – ${g.firms.find((f) => f.id === p.firm)?.name ?? ''}` : ''}</option>)}</select>
-            {prod?.cat === 'CLOTH' && <select className="field !w-auto" aria-label="Farbe" value={color} onChange={(e) => setColor(e.target.value as ClothColor)}>{CLOTH_COLORS.map((c) => <option key={c} value={c}>{CLOTH_LABEL[c]}</option>)}</select>}
+            <AppSelect className="field !w-auto max-w-[14rem]" aria-label="Produkt" value={pid} onChange={(e) => setPid(e.target.value)} data-testid="supply-product">{g.products.filter((p) => !p.innovation || true).map((p) => <option key={p.id} value={p.id}>{p.name}{detail ? ` – ${g.firms.find((f) => f.id === p.firm)?.name ?? ''}` : ''}</option>)}</AppSelect>
+            {prod?.cat === 'CLOTH' && <AppSelect className="field !w-auto" aria-label="Farbe" value={color} onChange={(e) => setColor(e.target.value as ClothColor)}>{CLOTH_COLORS.map((c) => <option key={c} value={c}>{CLOTH_LABEL[c]}</option>)}</AppSelect>}
             <label className="text-xs text-slate-400">Packs <NumInput value={packs} onChange={(n) => setPacks(Math.max(1, n || 1))} className="field ml-1 w-16" aria-label="Packs je Lieferung" /></label>
             <label className="text-xs text-slate-400">alle <NumInput value={every} onChange={(n) => setEvery(n || SUPPLY.minEvery)} className="field ml-1 w-16" aria-label="Intervall in Tagen" /> Tage</label>
             <label className="flex items-center gap-1 text-xs text-slate-400"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} data-testid="supply-lock" /> 🔒 Preisbindung (12 Wochen)</label>

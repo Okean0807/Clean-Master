@@ -4,9 +4,10 @@ import { Sprite, buildingSprite } from './Sprite';
 import { Badge } from './ui';
 import { SERVICES } from '../data/catalog';
 import type { HubTask } from '../engine/staffHub';
+import { AppSelect } from './AppSelect';
 
 const SEG: Record<string, string> = { PRIVAT: 'Privat', KLEINGEWERBE: 'Kleingewerbe', HAUSVERWALTUNG: 'Hausverwaltung', MITTELSTAND: 'Mittelstand', GROSSKONZERN: 'Konzern' };
-/** v1.37: Soft-3D-Auswahl statt nativem <select>: Objektkarten mit Gebäude-Sprite, Leistung, Kundenart, Fläche, Auflagen. */
+/** v1.37: Soft-3D-Auswahl statt nativem <AppSelect>: Objektkarten mit Gebäude-Sprite, Leistung, Kundenart, Fläche, Auflagen. */
 function TaskCard({ t, active, onPick }: { t: HubTask; active: boolean; onPick: () => void }) {
   const o = t.offer;
   return (

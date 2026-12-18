@@ -29,6 +29,7 @@ import { SHIFT_LABEL } from '../engine/simulation';
 import ReqList from './ReqList';
 import TplReqs from './TplReqs';
 import { Badge, Btn, Field, PackageBadge, eur, type Tone } from './ui';
+import { AppSelect } from './AppSelect';
 
 const SEG: Record<string, string> = { PRIVAT: 'Privat', KLEINGEWERBE: 'Kleingewerbe', HAUSVERWALTUNG: 'Hausverwaltung', MITTELSTAND: 'Mittelstand', GROSSKONZERN: 'Großkonzern' };
 const COMPAT_TONE: Record<string, Tone> = { BEST: 'green', OK: 'slate', RISK: 'amber', DAMAGE: 'red' };
@@ -118,27 +119,27 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
       {!embedded && stageOf(s.day, s.guidance) >= 2 && s.employees.length > 1 && <button className="mt-2 ml-3 text-xs text-sky-400 underline-offset-2 hover:underline" data-testid={`offer-who-${offer.id}`} onClick={() => goStaff(`o:${offer.id}`)}>👥 {t('Wer passt dafür?')}</button>}
       {!done && <div className={`${open || embedded ? 'block' : 'hidden'} sm:block`} data-testid="quote-form">
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {stageOf(s.day, s.guidance) >= 2 && <Field label={t('Wer führt aus?')}><select className="field" value={partnerId} onChange={(e) => setPartner(e.target.value)} data-testid="qf-partner">
+          {stageOf(s.day, s.guidance) >= 2 && <Field label={t('Wer führt aus?')}><AppSelect className="field" value={partnerId} onChange={(e) => setPartner(e.target.value)} data-testid="qf-partner">
             <option value="">{t('Eigene Besetzung')}</option>
             {liveCompetitors(s).filter((f) => f.canActAsSubcontractor && !f.acquiredBy && hasSubContract(s, f.id)).map((f) => <option key={f.id} value={f.id}>Partner: {f.name} (−{firmSubCut(s, f.id)}%)</option>)}
-          </select>
+          </AppSelect>
           {liveCompetitors(s).some((f) => f.canActAsSubcontractor && !f.acquiredBy && !hasSubContract(s, f.id)) && <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-700 bg-amber-950/40 p-1.5 text-xs text-amber-200" data-testid="qf-sub-locked">
             <span>🔒 {t('Noch kein Subunternehmer-Vertrag')}</span>
             <button type="button" className="underline" data-testid="qf-sub-sign" onClick={() => { useUiStore.getState().closeOffer(); useUiStore.getState().goAdmin('partner'); }}>{t('Vertrag abschließen →')}</button>
           </div>}</Field>}
-          <Field label={t('Geplante Personen')}><select disabled={!!partnerId} className="field" value={plan.persons} onChange={(e) => setPlan({ ...plan, persons: +e.target.value as BidPlan['persons'] })} data-testid="qf-persons">
-            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} {n === 1 ? t('Person') : t('Personen')}</option>)}</select></Field>
-          <Field label={t('Personal-Qualifikation')}><select disabled={!!partnerId} className="field" value={plan.skill} onChange={(e) => setPlan({ ...plan, skill: e.target.value as BidPlan['skill'] })} data-testid="qf-skill">
-            {(Object.keys(SKILLS) as BidPlan['skill'][]).map((k) => <option key={k} value={k}>{t(SKILLS[k].label)}</option>)}</select></Field>
-          <Field label={t('Maschineneinsatz')}><select disabled={!!partnerId} className="field" value={machineId} onChange={(e) => setMachine(e.target.value)} data-testid="qf-machine">
+          <Field label={t('Geplante Personen')}><AppSelect disabled={!!partnerId} className="field" value={plan.persons} onChange={(e) => setPlan({ ...plan, persons: +e.target.value as BidPlan['persons'] })} data-testid="qf-persons">
+            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} {n === 1 ? t('Person') : t('Personen')}</option>)}</AppSelect></Field>
+          <Field label={t('Personal-Qualifikation')}><AppSelect disabled={!!partnerId} className="field" value={plan.skill} onChange={(e) => setPlan({ ...plan, skill: e.target.value as BidPlan['skill'] })} data-testid="qf-skill">
+            {(Object.keys(SKILLS) as BidPlan['skill'][]).map((k) => <option key={k} value={k}>{t(SKILLS[k].label)}</option>)}</AppSelect></Field>
+          <Field label={t('Maschineneinsatz')}><AppSelect disabled={!!partnerId} className="field" value={machineId} onChange={(e) => setMachine(e.target.value)} data-testid="qf-machine">
             <option value="">{t('Von Hand')}</option>
             {s.machines.map((m) => <option key={m.id} value={m.id}>{tr(m.name)} {m.suitableServices.includes(offer.serviceType) ? '✓' : '✗'} {m.brokenDown ? '(defekt)' : `${m.condition}%`}</option>)}
-          </select></Field>
-          {stageOf(s.day, s.guidance) >= 2 && <Field label={t('Zusatztechnik / Mietgeräte')}><select disabled={!!partnerId} className="field" value={plan.extra} onChange={(e) => setPlan({ ...plan, extra: e.target.value as BidPlan['extra'] })} data-testid="qf-extra">
-            {(Object.keys(EXTRAS) as BidPlan['extra'][]).map((k) => <option key={k} value={k}>{t(EXTRAS[k].label)}{EXTRAS[k].rent ? ` · ${EXTRAS[k].rent} €/${t('Einsatz')}` : ''}</option>)}</select></Field>}
-          <Field label={t('Preis-Paket')}><select className="field" value={pkg} onChange={(e) => setPkg(e.target.value as PricingPackageId)}>
+          </AppSelect></Field>
+          {stageOf(s.day, s.guidance) >= 2 && <Field label={t('Zusatztechnik / Mietgeräte')}><AppSelect disabled={!!partnerId} className="field" value={plan.extra} onChange={(e) => setPlan({ ...plan, extra: e.target.value as BidPlan['extra'] })} data-testid="qf-extra">
+            {(Object.keys(EXTRAS) as BidPlan['extra'][]).map((k) => <option key={k} value={k}>{t(EXTRAS[k].label)}{EXTRAS[k].rent ? ` · ${EXTRAS[k].rent} €/${t('Einsatz')}` : ''}</option>)}</AppSelect></Field>}
+          <Field label={t('Preis-Paket')}><AppSelect className="field" value={pkg} onChange={(e) => setPkg(e.target.value as PricingPackageId)}>
             {Object.entries(PRICING_PACKAGES).map(([k, v]) => <option key={k} value={k} disabled={!!v.urgentOnly !== offer.isUrgentNotdienst}>{v.label}</option>)}
-          </select></Field>
+          </AppSelect></Field>
         </div>
         <div className="mt-2 rounded-lg bg-slate-900/60 p-2" data-testid="qf-pricing">
           <div className="mb-1 text-xs font-semibold text-slate-300">{t('Abrechnungsart')}</div>

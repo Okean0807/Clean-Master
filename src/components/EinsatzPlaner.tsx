@@ -19,6 +19,7 @@ import { minijobForecast } from '../engine/minijobForecast';
 import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, absenceOn, candidatesFor, equipmentFor, estimateFor, promisedFor, isOneOff, ONEOFF_HORIZON } from '../engine/dispatch';
 import { fmtShort } from '../engine/realCalendar';
 import type { ShiftType } from '../types/game';
+import { AppSelect } from './AppSelect';
 
 /** Einsatz-Planer (Soft-3D-Blatt): Slot, Tage/Termin, mehrere Personen, Ausstattung & Fahrzeug – alles ohne den Kalender zu verlassen. */
 export default function EinsatzPlaner() {
@@ -64,7 +65,7 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
         <section className="subcard p-2.5">
           {one ? (<>
             <div className="label mb-1">{t('Termin')} <span className="font-normal text-slate-500">({urgent ? t('Notdienst: heute oder morgen') : t('Frist: bis {n} Tage im Voraus', { n: ONEOFF_HORIZON })})</span></div>
-            <select className="field w-full" value={date} onChange={(e) => setDate(Number(e.target.value))} data-testid="pl-date" aria-label={t('Termin')}>{dateOptions.map((d) => <option key={d} value={d}>{fmtShort(d)} · {t('Tag')} {d + 1}{d === s.day ? ` (${t('heute')})` : ''}</option>)}</select>
+            <AppSelect className="field w-full" value={date} onChange={(e) => setDate(Number(e.target.value))} data-testid="pl-date" aria-label={t('Termin')}>{dateOptions.map((d) => <option key={d} value={d}>{fmtShort(d)} · {t('Tag')} {d + 1}{d === s.day ? ` (${t('heute')})` : ''}</option>)}</AppSelect>
           </>) : (<>
             <div className="mb-1 flex items-center justify-between"><div className="label">{t('Einsatztage pro Woche')}</div><Badge tone={complete ? 'green' : 'amber'}><span data-testid="pl-days-count">{t('{a}/{b} Tage gewählt', { a: days.length, b: c.offer.frequencyPerWeek })}</span></Badge></div>
             <div className="grid grid-cols-7 gap-1">{WD.map((w, d) => <button key={w} type="button" aria-pressed={days.includes(d)} data-testid={`pl-day-${d}`} onClick={() => toggleDay(d)} className={`min-h-[40px] rounded-lg text-sm ring-1 ${days.includes(d) ? 'bg-sky-700 text-white ring-sky-400' : 'bg-slate-800 text-slate-200 ring-slate-700'}`}>{w}</button>)}</div>
@@ -98,8 +99,8 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
           <Btn size="sm" tone="ghost" data-testid="pl-kit" onClick={() => { const r = s.assignRecommendedKit(cid); notify(r.message, r.ok); }}>📦 {t('Empfohlenes Set aus Lager zuweisen')}</Btn></div>
           <div className="grid gap-2 sm:grid-cols-2">
             <div><div className="text-[0.6875rem] text-slate-400">{t('Gerät')}</div>
-              <select className="field w-full" value={eq.machineId ?? ''} data-testid="pl-machine" aria-label={t('Gerät')} onChange={(e) => { const r = s.setContractMachine(cid, e.target.value || null); if (!r.ok) notify(r.message, false); }}>
-                <option value="">{t('— kein Gerät (Handarbeit) —')}</option>{eq.machines.map((m) => <option key={m.id} value={m.id} disabled={!m.ok && m.id !== eq.machineId}>{m.name}{m.why ? ` (${t(m.why)})` : ''}</option>)}</select></div>
+              <AppSelect className="field w-full" value={eq.machineId ?? ''} data-testid="pl-machine" aria-label={t('Gerät')} onChange={(e) => { const r = s.setContractMachine(cid, e.target.value || null); if (!r.ok) notify(r.message, false); }}>
+                <option value="">{t('— kein Gerät (Handarbeit) —')}</option>{eq.machines.map((m) => <option key={m.id} value={m.id} disabled={!m.ok && m.id !== eq.machineId}>{m.name}{m.why ? ` (${t(m.why)})` : ''}</option>)}</AppSelect></div>
             <div><div className="text-[0.6875rem] text-slate-400">{t('Fahrzeug')}</div><div className="min-h-[40px] rounded-lg bg-slate-800 px-2.5 py-2 text-sm ring-1 ring-slate-700">🚐 {eq.vehicle?.name ?? t('keins')}</div></div>
           </div>
           <div className="mt-2"><Bar label={`${t('Chemie')}: ${eq.chem.name}`} right={`${eq.chem.stock.toFixed(1)} / ${eq.chem.need.toFixed(1)} l`} value={eq.chem.need > 0 ? Math.min(100, (eq.chem.stock / eq.chem.need) * 100) : 100} tone={eq.chem.stock >= eq.chem.need ? 'emerald' : 'rose'} />

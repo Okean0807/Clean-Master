@@ -16,6 +16,7 @@ import { bestIn, gearOf, type GearCat } from '../engine/gear';
 import { Avatar, BackpackSvg, RoomScene, VehicleSvg } from './Visuals';
 import Hint from './Hint';
 import ProtocolPanel from './ProtocolPanel';
+import { AppSelect } from './AppSelect';
 
 const requiredFor = (g: StopGear, ms: Parameters<typeof itemsFor>[1]) => (g.needs ? itemsFor(g.needs, ms).map((x) => x.item) : []);
 const itemLabel = (it: LoadItem, machines: { id: string; name: string }[]) => {
@@ -65,13 +66,13 @@ function Holder({ id, title, sub, cap, kind, vehicle, missing = 0 }: { id: strin
             {Object.keys(GEAR_LOAD).filter((c) => !!bestIn(gearOf(s), c as GearCat)).map((c) => <Btn key={c} size="sm" tone="ghost" onClick={() => add({ kind: 'GEAR', ref: c, qty: 1 })}>{GEAR_LOAD[c].icon} {tr(GEAR_LOAD[c].label)}</Btn>)}
           </div>
           <div className="flex flex-wrap gap-1">
-            <select aria-label="Chemie wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={chem} onChange={(e) => setChem(e.target.value)}><option value="">🧴 Chemie…</option>{s.chemicals.map((c) => <option key={`${c.brandId}|${c.phGroup}`} value={`${c.brandId}|${c.phGroup}`}>{CHEMICAL_BY_ID[c.brandId]?.name} ({c.phGroup}) – Lager {c.litersRemaining.toFixed(0)} L</option>)}</select>
+            <AppSelect aria-label="Chemie wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={chem} onChange={(e) => setChem(e.target.value)}><option value="">🧴 Chemie…</option>{s.chemicals.map((c) => <option key={`${c.brandId}|${c.phGroup}`} value={`${c.brandId}|${c.phGroup}`}>{CHEMICAL_BY_ID[c.brandId]?.name} ({c.phGroup}) – Lager {c.litersRemaining.toFixed(0)} L</option>)}</AppSelect>
             <Btn size="sm" tone="ghost" disabled={!chem} onClick={() => add({ kind: 'CHEM', ref: chem, qty: 5 })}>+5 L</Btn>
           </div>
           <div className="flex flex-wrap gap-1">
-            <select aria-label="Schlüssel wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={key} onChange={(e) => setKey(e.target.value)}><option value="">🔑 Schlüssel…</option>{keyContracts.map((c) => <option key={c.id} value={c.id}>{c.offer.title}</option>)}</select>
+            <AppSelect aria-label="Schlüssel wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={key} onChange={(e) => setKey(e.target.value)}><option value="">🔑 Schlüssel…</option>{keyContracts.map((c) => <option key={c.id} value={c.id}>{c.offer.title}</option>)}</AppSelect>
             <Btn size="sm" tone="ghost" disabled={!key} onClick={() => add({ kind: 'KEY', ref: key, qty: 1 })}>Einpacken</Btn>
-            <select aria-label="Gerät wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={mach} onChange={(e) => setMach(e.target.value)}><option value="">⚙️ Gerät…</option>{s.machines.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.weightKg} kg)</option>)}</select>
+            <AppSelect aria-label="Gerät wählen" className="field !w-auto max-w-[10rem] !py-1 text-xs" value={mach} onChange={(e) => setMach(e.target.value)}><option value="">⚙️ Gerät…</option>{s.machines.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.weightKg} kg)</option>)}</AppSelect>
             <Btn size="sm" tone="ghost" disabled={!mach} onClick={() => add({ kind: 'MACHINE', ref: mach, qty: 1 })}>Einladen</Btn>
             <Btn size="sm" tone="danger" onClick={() => s.clearLoad(id)}>Leeren</Btn>
           </div>

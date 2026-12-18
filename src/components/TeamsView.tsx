@@ -9,6 +9,7 @@ import { crewCheck } from '../engine/teamAssign';
 import { Avatar } from './Visuals';
 import Tip from './Tip';
 import { Badge, Bar, Btn, Card, Empty, PageHeader } from './ui';
+import { AppSelect } from './AppSelect';
 
 const SYNC_TIP = 'Eingespieltheit: wächst mit jedem gemeinsamen Arbeitstag bei gleicher Besetzung (+3…5 %/Tag). Umbesetzung oder Leiterwechsel kostet einen Teil. Wirkt auf Tempo (≤ −6 % Zeit), Sorgfalt (≤ +2,5 Qualität), Ermüdung (≤ −8 %) und Kreuzkontamination.';
 
@@ -81,10 +82,10 @@ function CrewCard({ c }: { c: FleetCrew }) {
       </ul>
       {st.notes.length > 0 && <ul className="mt-2 space-y-0.5 text-xs" data-testid={`team-chem-${c.id}`}>{st.notes.map((n, i) => <li key={i} className={n.good ? 'text-emerald-300' : 'text-amber-300'}>{n.good ? '💚' : '⚠'} {n.text}</li>)}</ul>}
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <select aria-label="Mitglied hinzufügen" data-testid={`team-add-${c.id}`} className="field" value="" disabled={c.memberIds.length >= MAX_CREW_SIZE} onChange={(e) => e.target.value && run(act().setCrewMember(c.id, e.target.value, true))}>
-          <option value="">{c.memberIds.length >= MAX_CREW_SIZE ? `Voll (${MAX_CREW_SIZE})` : '+ Mitglied…'}</option>{free.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
-        <select aria-label="Fahrzeug der Crew" className="field" value={c.vehicleId ?? ''} onChange={(e) => run(act().setCrewVehicle(c.id, e.target.value || null))}>
-          <option value="">Kein Fahrzeug</option>{s.fleet.map((v) => <option key={v.id} value={v.id}>{v.modelName.slice(0, 24)}</option>)}</select>
+        <AppSelect aria-label="Mitglied hinzufügen" data-testid={`team-add-${c.id}`} className="field" value="" disabled={c.memberIds.length >= MAX_CREW_SIZE} onChange={(e) => e.target.value && run(act().setCrewMember(c.id, e.target.value, true))}>
+          <option value="">{c.memberIds.length >= MAX_CREW_SIZE ? `Voll (${MAX_CREW_SIZE})` : '+ Mitglied…'}</option>{free.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</AppSelect>
+        <AppSelect aria-label="Fahrzeug der Crew" className="field" value={c.vehicleId ?? ''} onChange={(e) => run(act().setCrewVehicle(c.id, e.target.value || null))}>
+          <option value="">Kein Fahrzeug</option>{s.fleet.map((v) => <option key={v.id} value={v.id}>{v.modelName.slice(0, 24)}</option>)}</AppSelect>
       </div>
       <CrewAssign c={c} />
     </div>

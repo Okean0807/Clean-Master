@@ -8,6 +8,7 @@ import { OPTION_IDS, SERVICE_OPTIONS, type ServiceOptionId } from '../engine/ser
 import type { ActiveContract } from '../types/game';
 import type { GameData } from '../types/state';
 import { Badge, Btn, eur } from './ui';
+import { AppSelect } from './AppSelect';
 
 function Negotiation({ c, ren, setMsg }: { c: ActiveContract; ren: Renewal; setMsg: (m: { ok: boolean; text: string }) => void }) {
   const s = useGameStore() as unknown as GameData & ReturnType<typeof useGameStore.getState>;
@@ -33,7 +34,7 @@ function Negotiation({ c, ren, setMsg }: { c: ActiveContract; ren: Renewal; setM
         <div className="mb-1 text-xs font-semibold text-slate-200">🤝 Gegenangebot</div>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-slate-300">Stundensatz netto (Basis): <b>{rate.toFixed(2)} €</b><input aria-label="Stundensatz Gegenangebot" type="range" className="w-full" min={Math.round(ren.oldBase * 80) / 100} max={Math.round(ren.oldBase * 130) / 100} step={0.25} value={rate} onChange={(e) => setRate(+e.target.value)} /></label>
-          <label className="text-xs text-slate-300">Laufzeit<select aria-label="Laufzeit" className="field mt-0.5" value={term} onChange={(e) => setTerm(+e.target.value)}>{[RENEW.minTerm, 60, 90, 120, RENEW.maxTerm, ...(ren.pub ? [270, PUBLIC.termMax] : [])].map((d) => <option key={d} value={d}>{d} Tage</option>)}</select></label>
+          <label className="text-xs text-slate-300">Laufzeit<AppSelect aria-label="Laufzeit" className="field mt-0.5" value={term} onChange={(e) => setTerm(+e.target.value)}>{[RENEW.minTerm, 60, 90, 120, RENEW.maxTerm, ...(ren.pub ? [270, PUBLIC.termMax] : [])].map((d) => <option key={d} value={d}>{d} Tage</option>)}</AppSelect></label>
         </div>
         {chk && <div className="mt-2 space-y-1 rounded-lg bg-slate-950/60 p-2 text-xs" data-testid="pub-check">
           <div className="font-semibold text-slate-200">🏛 Vergabe-Check</div>

@@ -1,4 +1,4 @@
-# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.60.0)
+# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.60.1)
 
 React 18 + TypeScript (strict, kein `any`) + Vite + Tailwind + Zustand (persist). UI/Code-Texte Deutsch; i18n DE/RU/EN. Node 22.x, Deploy Vercel (SPA).
 Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: `docs/CHANGELOG.md`** (nicht auto-geladen; gezielt `grep -n "^## v1.4" docs/CHANGELOG.md`). Kurzstand `STATE.md`, Dateikarte `REPO_MAP.md` – **nur bei Bedarf lesen**, kein `@`-Import.
@@ -45,7 +45,7 @@ src/types/    state.ts (GameData, MonthReport), Engine-Typen
 8. **Objektleiter-Modus (`GameData.boss`):** kein Eigentümer-Geld (Miete, Steuer, Entnahme …); Ausgaben gegen Bereichsbudget (`bossAllows`, `areaSpent`); gesperrte Aktionen `BOSS_LOCK`. `initialData()` setzt `mode/boss: undefined`.
 9. **Personal:** Maßnahmen über `staffOp(...)`/`runStaffOp<K>` (typisiert); Minijob-Grenze 603 €/Monat überall prüfen (`plannedMonthlyPay`, `monthlyBonus`); Kurse nur über `bookCourseChecked`; Kündigung mit Fristen/§ 626/§ 102 BetrVG-Anhörung; verborgene Negativ-Eigenschaften nur situativ enthüllt; Familie neutral (kein Wert-Bonus).
 10. **Engine-Texte** sind deutsch (Spielstand/Protokoll); Anzeige lokalisiert über `tr()`/`t()`/`localizeEngine`. Neue UI-Texte DE/RU/EN pflegen.
-11. **Mobile-first:** keine breiten Tabellen, kein horizontaler Overflow bei 390 px, `data-testid` für E2E, Tap-to-Explain (`Tip`, `Badge title`, `explain.ts`) statt Hover.
+11. **Mobile-first:** kein natives `<select>` (→ `AppSelect`); keine breiten Tabellen, kein horizontaler Overflow bei 390 px, `data-testid` für E2E, Tap-to-Explain (`Tip`, `Badge title`, `explain.ts`) statt Hover.
 
 ## 5. Spielsystem in Kürze
 - **Zeit:** Spieltag 0 = Mo 05.01.2026 (Wochentag = `day % 7`), Steuerjahr 360 Tage, Monatsabschluss alle 30 Tage, Saison Winter→Frühling→Sommer→Herbst (Wechsel Tag 56/146/236/326), `seasonFx`/`seasonDemand`.
@@ -59,7 +59,7 @@ src/types/    state.ts (GameData, MonthReport), Engine-Typen
 - **Führung für Einsteiger:** `guide.ts` (Ampeln, „Was jetzt?“), Mini-Ziele, Tutorial-Overlay, Start-Wächter (`startRisks`), Tagesbilanz, `Hint`.
 
 ## 6. Balance & Tests (Leitplanken)
-- `BALANCE` in botTest.ts: Nettomarge **8–13 %** (Bot n=48 aktuell ≈ 8,7 %), Seeds mit Kasse < 1.000 € niedrig (≈ 10 %), **Pleiten 0 %**, Median-Monatsgewinn > 0; Bot-Läufe seed-chaotisch (±3 pp), deterministisch je Seed. Hebel: `ECON`, `PRICE_LEVEL`, `CHEM_LITERS_PER_M2`, `QUICK_BID`, `ROUTE.fuelPerMin` 0,14, `ECON.overheadRate` 4 %, `payrollPerHead`.
+- `BALANCE` in botTest.ts: Nettomarge **8–13 %**, Seeds mit Kasse < 1.000 € niedrig (≈ 10 %), **Pleiten 0 %**, Median-Monatsgewinn > 0; Bot-Läufe seed-chaotisch (±3 pp), deterministisch je Seed. Hebel: `ECON`, `PRICE_LEVEL`, `CHEM_LITERS_PER_M2`, `QUICK_BID`, `ROUTE.fuelPerMin` 0,14, `ECON.overheadRate` 4 %, `payrollPerHead`.
 - Neue Mechanik **bot-neutral** halten (ohne Nutzung neutral; Bot ignoriert `seasonal`-Anfragen, Großmarkt, Namens-Gebote bleiben). Änderungen an Zufallsströmen verschieben Bot-Ergebnisse → n=48 prüfen.
 - Pflicht vor „fertig“: `tsc` sauber, `verify` grün, `test:fuzz` `FUZZ OK`, bei UI zusätzlich Playwright 390×844 + 1400×1000 ohne Overflow/NaN/Konsolenfehler. Ergebnisse ehrlich berichten (auch Einschränkungen).
 

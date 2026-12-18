@@ -13,6 +13,7 @@ import Hint from './Hint';
 import { confirmThen } from './ConfirmModal';
 import { courseDayLabel, courseSpanLabel } from '../engine/training';
 import { useT } from '../i18n';
+import { AppSelect } from './AppSelect';
 
 function CourseCard({ c, empId }: { c: Course; empId: string }) {
   const s = useGameStore();
@@ -67,7 +68,7 @@ export default function WeiterbildungView() {
           <Card title="Wer soll lernen?">
             <div className="mb-3 flex items-center gap-3">
               {emp && <Avatar role={empSprite(emp)} gender={emp.gender} name={emp.name} exhaustion={emp.exhaustion} morale={emp.morale} revealed={[]} />}
-              <select aria-label="Mitarbeiter wählen" className="field max-w-xs" value={emp?.id ?? ''} onChange={(e) => setEmpId(e.target.value)}>{s.employees.map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === 'founder' ? ' (du)' : ''}</option>)}</select>
+              <AppSelect aria-label="Mitarbeiter wählen" className="field max-w-xs" value={emp?.id ?? ''} onChange={(e) => setEmpId(e.target.value)}>{s.employees.map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === 'founder' ? ' (du)' : ''}</option>)}</AppSelect>
             </div>
             {emp && emp.employmentType !== 'INHABER' && <div className="mb-1"><EmpBadges e={emp} day={s.day} /></div>}
             {emp && <div className="flex flex-wrap gap-1"><CertBadges certs={emp.certificates} />{emp.certificates.filter((c) => c !== 'BASIS').length === 0 && <span className="text-xs text-slate-500">Noch keine Zusatz-Zertifikate.</span>}</div>}

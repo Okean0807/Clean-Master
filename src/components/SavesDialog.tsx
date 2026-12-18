@@ -5,6 +5,7 @@ import { useUiStore } from '../store/useUiStore';
 import { SLOT_COUNT, dataOf, deleteSlot, exportJson, loadData, loadSlot, parseImport, readSlots, saveToSlot, type SaveSlot, type SlotId } from '../store/saves';
 import Dialog from './Dialog';
 import { Badge, Btn, eur } from './ui';
+import { AppSelect } from './AppSelect';
 
 const fmtDate = (iso: string) => { try { return new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }); } catch { return iso; } };
 function download(name: string, text: string) {
@@ -73,9 +74,9 @@ export default function SavesDialog() {
         <div className="label">JSON-Datei</div>
         <div className="flex flex-wrap items-center gap-2">
           <Btn tone="ghost" size="sm" disabled={!hasGame} onClick={() => download(`clean-master_aktuell_tag${useGameStore.getState().day + 1}.json`, exportJson(dataOf(useGameStore.getState())))}>⬇ Aktuelles Spiel exportieren</Btn>
-          <select aria-label="Importziel" className="field !w-auto" value={String(importTarget)} onChange={(e) => setImportTarget(e.target.value === 'play' ? 'play' : e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as SlotId))}>
+          <AppSelect aria-label="Importziel" className="field !w-auto" value={String(importTarget)} onChange={(e) => setImportTarget(e.target.value === 'play' ? 'play' : e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as SlotId))}>
             <option value="play">Import → direkt spielen</option><option value="auto">Import → Autosave-Slot</option>{Array.from({ length: SLOT_COUNT }, (_, i) => <option key={i} value={i}>Import → Slot {i + 1}</option>)}
-          </select>
+          </AppSelect>
           <label className="inline-flex min-h-[36px] cursor-pointer items-center rounded-lg bg-slate-800 px-3 text-xs font-medium text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700">⬆ Datei wählen…<input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} /></label>
         </div>
       </div>

@@ -25,6 +25,7 @@ import { HUB, TALK_INFO, assignCheck, bonusCheck, canMentor, fitFor, hubTasks, m
 import { workingNow } from '../engine/crew';
 import { absenceOf } from '../engine/staffOps';
 import { ContractPanel, DevelopExtras, DisciplinePanel, TeamPanel, type Run } from './StaffOpsPanels';
+import { AppSelect } from './AppSelect';
 
 const FIT_TONE: Record<Fit['level'], Tone> = { GUT: 'green', OK: 'sky', SCHWACH: 'amber', BLOCKIERT: 'red' };
 const FILTERS: { id: StaffFilter; label: string }[] = [{ id: 'ALL', label: 'Alle' }, { id: 'FIT', label: 'Passend' }, { id: 'FREE', label: 'Frei' }, { id: 'TIRED', label: 'Erschöpft' }, { id: 'WISH', label: 'Wünsche' }];
@@ -88,10 +89,10 @@ function Actions({ emp }: { emp: Employee }) {
         <b className="text-slate-100">🎓 Anleitung & Unterstellung</b>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <label className="flex w-full min-w-0 items-center gap-1 text-slate-300 sm:w-auto">Unter:
-            <select className="field !w-full min-w-0 !py-1 sm:!w-auto" value={emp.mentorId ?? ''} data-testid="mentor-select" onChange={(e) => setMsg(act.assignMentor(emp.id, e.target.value || null).message)}>
+            <AppSelect className="field !w-full min-w-0 !py-1 sm:!w-auto" value={emp.mentorId ?? ''} data-testid="mentor-select" onChange={(e) => setMsg(act.assignMentor(emp.id, e.target.value || null).message)}>
               <option value="">– keine –</option>
               {s.employees.filter((m) => m.id !== emp.id && m.employmentType !== 'INHABER').map((m) => { const err = canMentor(m) ?? assignCheck(s, emp.id, m.id); return <option key={m.id} value={m.id} disabled={!!err && m.id !== emp.mentorId}>{m.name}{err ? ' ✕' : ''}</option>; })}
-            </select>
+            </AppSelect>
           </label>
           {s.employees.some((m) => m.id !== emp.id && m.employmentType !== 'INHABER' && canMentor(m)) && <span className="text-slate-500">✕ = noch nicht möglich (Senior/Brigadier oder Spezialist nötig, Platz frei)</span>}
           {mentor && <Badge tone="violet">🎓 {mentor.name.split(' ')[0]}</Badge>}

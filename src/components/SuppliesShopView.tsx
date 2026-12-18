@@ -3,7 +3,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
 import { notify } from '../store/notify';
-import { useT } from '../i18n';
+import { useT, tr, currentLang } from '../i18n';
 import { Badge, Btn, Card, type Tone } from './ui';
 import { purchaseThen } from './PurchaseConfirm';
 import { DIR_INFO, SUP_BY_ID, SUP_DIRS, SUP_ITEMS, costPerVisit, packVisits, supShopsOf, type SupDir, type SupItem, type SupOffer } from '../data/suppliesCatalog';
@@ -15,9 +15,18 @@ import { quoteSup } from '../engine/suppliesOrder';
 import { isTracked, shelfCap, shelfUsed, supStock, visitsLeft } from '../engine/suppliesCompat';
 import type { GameData } from '../types/state';
 import type { JobOffer } from '../types/game';
+import { AppSelect } from './AppSelect';
 
 const money = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-const packLbl = (pack: number, unit: string): string => `${String(pack).replace('.', ',')} ${unit}`;
+const RU_PL: Record<string, [string, string, string]> = { Set: ['набор', 'набора', 'наборов'], Klinge: ['лезвие', 'лезвия', 'лезвий'], Satz: ['комплект', 'комплекта', 'комплектов'], Rolle: ['рулон', 'рулона', 'рулонов'], Paar: ['пара', 'пары', 'пар'], Streifen: ['полоска', 'полоски', 'полосок'] };
+const EN_PL = new Set(['Set', 'Klinge', 'Satz', 'Rolle', 'Paar', 'Streifen']);
+/** Packungsangabe mit korrekter Mehrzahl (RU: 1/2–4/5+, EN: -s); `unit` = deutsche Einheit. */
+const packLbl = (pack: number, unit: string): string => {
+  const lang = currentLang(); const n = Math.round(pack); const frac = Math.abs(pack - n) > 1e-9; let u = tr(unit);
+  if (lang === 'ru' && RU_PL[unit]) { const m10 = n % 10, m100 = n % 100; const f = RU_PL[unit]; u = frac ? f[1] : m10 === 1 && m100 !== 11 ? f[0] : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? f[1] : f[2]; }
+  else if (lang === 'en' && EN_PL.has(unit) && (frac || n !== 1)) u = unit === 'Paar' ? 'pairs' : `${u}s`;
+  return `${String(pack).replace('.', ',')} ${u}`;
+};
 const perVisit = (n: number) => (n < 0.01 ? '< 0,01 €' : money(n));
 const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString('de-DE');
 const BADGE: Record<SupBadge, { text: string; tone: Tone }> = { CONTRACTS: { text: '✅ Für deine Verträge', tone: 'green' }, NEW: { text: '🟢 Für Einsteiger', tone: 'green' }, EMPTY: { text: '⚠️ Verbrauchsartikel aufgebraucht', tone: 'amber' } };
@@ -45,13 +54,13 @@ export function SupPassport({ it, s }: { it: SupItem; s: GameData }) {
   </div>);
 }
 function OfferRow({ o, it, s }: { o: SupOffer; it: SupItem; s: GameData }) {
-  const t = useT(); const buy = useGameStore((x) => x.supShopBuy); const [qty, setQty] = useState(1); const q = quoteSup(s, [{ offerId: o.id, qty }]); const sh = SHOPS[o.shop]; const sz = packLbl(o.pack, t(it.unit));
+  const t = useT(); const buy = useGameStore((x) => x.supShopBuy); const [qty, setQty] = useState(1); const q = quoteSup(s, [{ offerId: o.id, qty }]); const sh = SHOPS[o.shop]; const sz = packLbl(o.pack, it.unit);
   const go = (credit = false) => purchaseThen({ name: `${t(it.name)} · ${sz}`, category: t(sh.name), qty: `${qty}× ${sz}`, total: q.total, discount: q.saved > 0 ? `−${money(q.saved)}` : undefined, note: [q.fee > 0 ? t('Versand {n}', { n: money(q.fee) }) : '', q.delay > 0 ? t('Lieferung in bis zu {n} Tagen', { n: q.delay }) : '', credit ? t('auf Rechnung') : ''].filter(Boolean).join(' · ') || undefined }, () => { const r = buy([{ offerId: o.id, qty }], { onCredit: credit }); notify(r.message, r.ok); });
   return (<li className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-900/60 p-1.5 text-xs" data-testid={`sup-offer-${o.id}`}>
     <span className="w-5 text-center">{sh.icon}</span>
     <span className="min-w-0 flex-1 basis-32"><b>{sz}</b> <span className="text-slate-400">· {t(sh.short)}</span><br /><span className="text-slate-400">{money(o.unitPrice)}/{t(it.unit)} · ≈ {t('{n} Einsätze', { n: num(packVisits(o)) })}</span></span>
     <b className="whitespace-nowrap">{money(q.total - q.fee)}</b>
-    <select aria-label={t('Menge')} className="field !w-14 !px-1" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}×</option>)}</select>
+    <AppSelect aria-label={t('Menge')} className="field !w-14 !px-1" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}×</option>)}</AppSelect>
     <Btn size="sm" tone="ghost" disabled={!q.ok || !q.fits || !q.affordable} title={!q.fits ? t('Regal voll') : !q.affordable ? t('Nicht genug Geld.') : undefined} onClick={() => go(false)} data-testid={`sup-buy-${o.id}`}>{t('Kaufen')}</Btn>
     {q.lines[0] && q.lines[0].staffelPct > 0 && <Badge tone="green">−{Math.round(q.lines[0].staffelPct * 100)} %</Badge>}{q.lines[0] && q.lines[0].dealPct > 0 && <Badge tone="amber">{t('Wochenangebot')} −{Math.round(q.lines[0].dealPct * 100)} %</Badge>}
     {q.canCredit && <Btn size="sm" tone="ghost" onClick={() => go(true)}>{t('auf Rechnung')}</Btn>}
@@ -64,7 +73,7 @@ function ItemCard({ it, s, shops, open, onToggle }: { it: SupItem; s: GameData; 
       <span className="text-lg">{DIR_INFO[it.dir].icon}</span>
       <span className="min-w-0 flex-1"><span className="block font-medium leading-tight">{t(it.name)}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1">{badges.map((b) => <Badge key={b} tone={BADGE[b].tone}>{t(BADGE[b].text)}</Badge>)}{isTracked(s, it.id) && !badges.includes('EMPTY') && <StockChip s={s} id={it.id} />}</span></span>
-      <span className="shrink-0 text-right text-xs text-slate-400">{best ? <>{t('ab')} <b className="text-emerald-300">{money(best.price)}</b><br />/{packLbl(best.pack, t(it.unit))}</> : '–'}</span>
+      <span className="shrink-0 text-right text-xs text-slate-400">{best ? <>{t('ab')} <b className="text-emerald-300">{money(best.price)}</b><br />/{packLbl(best.pack, it.unit)}</> : '–'}</span>
     </button>
     {open && <><SupPassport it={it} s={s} /><ul className="mt-2 space-y-1">{offers.map((o) => <OfferRow key={o.id} o={o} it={it} s={s} />)}</ul>{!offers.length && <div className="mt-1 text-xs text-slate-500">{t('In den gewählten Kanälen nicht erhältlich.')}</div>}</>}
   </li>);
@@ -87,7 +96,7 @@ function BundleCard({ b, s }: { b: SupBundle; s: GameData }) {
   const doBuy = () => purchaseThen({ name: `${m.icon} ${t(m.label)} · ${t(task.label)}`, category: t('Kleinteile-Set'), qty: t('{n} Artikel', { n: b.order.length }), total: q.total, discount: q.saved > 0 ? `−${money(q.saved)}` : undefined, note: [b.skipped ? t('{n} schon im Lager – übersprungen', { n: b.skipped }) : '', q.fee > 0 ? t('Versand {n}', { n: money(q.fee) }) : '', q.delay > 0 ? t('Lieferung in bis zu {n} Tagen', { n: q.delay }) : ''].filter(Boolean).join(' · ') || undefined }, () => { const r = buy(b.order); notify(r.message, r.ok); });
   return (<div className={`subcard p-2.5 text-sm ${b.tier === 'EMPFEHLUNG' ? 'ring-1 ring-emerald-500/60' : ''}`} data-testid={`sup-bundle-${b.tier}`}>
     <div className="flex flex-wrap items-center justify-between gap-1"><b>{m.icon} {t(m.label)}</b><span className="text-xs text-slate-400">≈ {t('{n} Einsätze', { n: b.visits })}</span></div>
-    <ul className="mt-1.5 space-y-1 text-xs">{b.lines.map((l) => (<li key={l.item.id} className={l.skip ? 'opacity-60' : ''}><span className="font-medium">{t(l.item.name)}</span> <span className="text-slate-400">· {SHOPS[l.offer.shop].icon} {l.qty}× {packLbl(l.offer.pack, t(l.item.unit))} · {l.skip ? t('✅ im Lager') : money(l.total)}</span></li>))}</ul>
+    <ul className="mt-1.5 space-y-1 text-xs">{b.lines.map((l) => (<li key={l.item.id} className={l.skip ? 'opacity-60' : ''}><span className="font-medium">{t(l.item.name)}</span> <span className="text-slate-400">· {SHOPS[l.offer.shop].icon} {l.qty}× {packLbl(l.offer.pack, l.item.unit)} · {l.skip ? t('✅ im Lager') : money(l.total)}</span></li>))}</ul>
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs"><span>{t('Summe')}: <b>{empty ? '–' : money(q.total)}</b>{q.fee > 0 && <span className="text-slate-400"> ({t('inkl. Versand {n}', { n: money(q.fee) })})</span>}</span><span className="text-slate-400">{t('Regal frei')}: {num(q.free)}{!empty && ` · ${t('benötigt')} ${num(q.vol)}`}</span></div>
     <Btn size="sm" className="mt-1.5 w-full" disabled={empty || !q.ok || !q.fits || !q.affordable} onClick={doBuy} data-testid={`sup-bundle-buy-${b.tier}`}>{empty ? t('Alles schon im Lager') : !q.fits ? t('Regal zu voll') : !q.affordable ? t('Nicht genug Geld.') : t('Set in 1 Klick kaufen')}</Btn>
   </div>);
@@ -99,11 +108,11 @@ function Advisor({ s, jump, onCatalog }: { s: GameData; jump: { task?: string; c
   const bundles = useMemo(() => supBundlesFor(s, task), [s, task]); const tk = TASK_BY_ID[task]; const tt = SUP_TASKS[task];
   return (<div className="space-y-2" data-testid="sup-advisor">
     <label className="block text-xs text-slate-400">{t('Aus einem Auftrag')}
-      <select aria-label={t('Auftrag wählen')} className="field mt-0.5 w-full" value={src} onChange={(e) => { setSrc(e.target.value); const o = e.target.value ? ctx(e.target.value) : null; if (o) setTask(taskForOffer(o).id); }} data-testid="sup-src"><option value="">{t('– Aufgabe unten wählen –')}</option>
+      <AppSelect aria-label={t('Auftrag wählen')} className="field mt-0.5 w-full" value={src} onChange={(e) => { setSrc(e.target.value); const o = e.target.value ? ctx(e.target.value) : null; if (o) setTask(taskForOffer(o).id); }} data-testid="sup-src"><option value="">{t('– Aufgabe unten wählen –')}</option>
         {s.contracts.length > 0 && <optgroup label={t('Laufende Aufträge')}>{s.contracts.map((c) => <option key={c.id} value={c.id}>{c.offer.title}</option>)}</optgroup>}
-        {s.offers.length > 0 && <optgroup label={t('Offene Anfragen')}>{s.offers.slice(0, 12).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</optgroup>}</select></label>
+        {s.offers.length > 0 && <optgroup label={t('Offene Anfragen')}>{s.offers.slice(0, 12).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</optgroup>}</AppSelect></label>
     <label className="block text-xs text-slate-400">{t('Aufgabe')}
-      <select aria-label={t('Aufgabe')} className="field mt-0.5 w-full" value={task} onChange={(e) => { setTask(e.target.value); setSrc(''); }} data-testid="sup-task">{ADV_TASKS.map((x) => <option key={x.id} value={x.id}>{x.icon} {t(x.label)}</option>)}</select></label>
+      <AppSelect aria-label={t('Aufgabe')} className="field mt-0.5 w-full" value={task} onChange={(e) => { setTask(e.target.value); setSrc(''); }} data-testid="sup-task">{ADV_TASKS.map((x) => <option key={x.id} value={x.id}>{x.icon} {t(x.label)}</option>)}</AppSelect></label>
     <div className="subcard p-2 text-xs" data-testid="sup-why"><div className="mb-1 font-semibold">{tk.icon} {t(tk.label)} – {t('Wozu jede Kleinigkeit?')}</div>
       <ul className="space-y-1.5">{tt.items.map((id) => <li key={id}><button type="button" className="text-left underline decoration-dotted" onClick={() => onCatalog(id)}>{t(SUP_BY_ID[id].name)}</button> – <span className="text-slate-300">{t(SUP_BY_ID[id].note)}</span></li>)}</ul></div>
     <div className="grid gap-2 md:grid-cols-3">{bundles.map((b) => <BundleCard key={b.tier} b={b} s={s} />)}</div>

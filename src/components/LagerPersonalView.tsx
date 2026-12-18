@@ -23,6 +23,7 @@ import TarifUebersicht from './TarifUebersicht';
 import ArbeitsmarktPanel from './ArbeitsmarktPanel';
 import { EmpBadges } from './EmpBadges';
 import { lgRate, lgOf } from '../data/tarifRtv';
+import { AppSelect } from './AppSelect';
 
 const STAT_LABEL: Record<keyof EmployeeStats, string> = { tempo: 'Tempo', sorgfalt: 'Sorgfalt', belastbarkeit: 'Belastbarkeit', zuverlaessigkeit: 'Zuverlässigkeit', chemieKompetenz: 'Chemie', kundenumgang: 'Kundenumgang', technikAffinitaet: 'Technik', stressresistenz: 'Stressresistenz' };
 const TYPE_LABEL: Record<EmploymentType, string> = { INHABER: 'Inhaber', MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: '★ Vorarbeiter' };
@@ -78,12 +79,12 @@ export default function LagerPersonalView() {
                   </details>
                   <div className="mt-1 text-xs text-slate-500">{a.familyNote} · ✉ {a.coverLetterHint}</div>
                   <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-                    <select aria-label="Anstellungsart" className="field" value={t} onChange={(e) => setTypes({ ...types, [a.id]: e.target.value as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' | 'WERKSTUDENT' })}>
+                    <AppSelect aria-label="Anstellungsart" className="field" value={t} onChange={(e) => setTypes({ ...types, [a.id]: e.target.value as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' | 'WERKSTUDENT' })}>
                       <option value="MINIJOB">Minijob – keine Garantie, max. 603 €</option>
                       <option value="TEILZEIT">Teilzeit – {ECON.guaranteedHours.TEILZEIT} h/Monat garantiert</option>
                       <option value="VOLLZEIT">Vollzeit – {ECON.guaranteedHours.VOLLZEIT} h/Monat garantiert</option>
                       <option value="WERKSTUDENT">{tt('Werkstudent – max. 20 h/Woche, geringe Sozialabgaben')}</option>
-                    </select>
+                    </AppSelect>
                     {(() => { const mm = hireMismatch(a, tCore); return mm.level === 'NONE' ? null : <div role="alert" data-testid={`hire-mismatch-${a.id}`} className={`mt-1.5 rounded-lg border p-2 text-xs ${mm.level === 'STRONG' ? 'border-rose-700 bg-rose-950/60 text-rose-100' : 'border-amber-700 bg-amber-950/60 text-amber-100'}`}>⚠ {tr('Abweichung vom Wunsch')}: {tr(mm.text)} {tr('Start-Moral')} {mm.morale}{mm.loyalty ? `, ${tr('Treue')} ${mm.loyalty}` : ''}.</div>; })()}
                     <Btn data-testid={`hire-app-${a.id}`} onClick={() => { const tsel = types[a.id] ?? a.desiredType; const ty = (tsel === 'WERKSTUDENT' ? 'TEILZEIT' : tsel) as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT'; const hp = hirePreview(useGameStore.getState() as unknown as GameData, a, ty);
                       confirmThen({ title: `${a.name} einstellen?`, lines: [`Anstellung: ${ty === 'MINIJOB' ? 'Minijob' : ty === 'TEILZEIT' ? 'Teilzeit' : 'Vollzeit'}.`, ...hp.lines], cost: hp.minijob ? `Bis ${Math.round(hp.monthly)} € Fixkosten/Monat nur bei Einsätzen (Minijob).` : `${eur(hp.monthly)} Fixkosten pro Monat (Lohn ${eur(hp.gross)} + Abgaben ${eur(hp.social)}).`, effects: [...(hp.mismatch.level !== 'NONE' ? [`⚠ ${tr('Abweichung vom Wunsch')}: ${tr(hp.mismatch.text)} ${tr('Start-Moral')} ${hp.mismatch.morale}${hp.mismatch.loyalty ? `, ${tr('Treue')} ${hp.mismatch.loyalty}` : ''}.`] : []), `Kasse heute ${eur(hp.cash)} → nach einem Monat Fixkosten ca. ${eur(hp.cashAfterMonth)}.`, 'Du kannst die Einstellung heute noch rückgängig machen, solange nichts anderes passiert ist.'], okLabel: 'Einstellen' },

@@ -9,6 +9,7 @@ import { notify } from '../store/notify';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { confirmThen } from './ConfirmModal';
 import { Badge, Bar, Btn, Card, eur } from './ui';
+import { AppSelect } from './AppSelect';
 
 /** v1.57: Büro → Verwaltung → Marketing & Marke – Kampagnen mit Budget, Laufzeit und messbarem ROI; Markenbekanntheit 0–100 %. */
 export default function MarketingView() {
@@ -55,7 +56,7 @@ export default function MarketingView() {
               <div className="flex items-start gap-2"><span className="text-2xl" aria-hidden>{d.icon}</span><div className="min-w-0 flex-1"><b className="block break-words text-sm leading-tight">{t(d.label)}</b><span className="block break-words text-[0.6875rem] text-slate-400">{t(d.teaser)}</span></div></div>
               <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs"><Badge tone="amber">{d.kind === 'MONTHLY' ? `${eur(d.cost)}/${t('Monat')}` : d.kind === 'PER_VEHICLE' ? `${eur(d.cost)} / ${t('Fahrzeug')}` : eur(d.cost)}</Badge>{d.days > 0 && <Badge tone="slate">{d.days} {t('Tage')}</Badge>}{d.leadsPerWeek > 0 && <Badge tone="sky">≈ {String(d.leadsPerWeek).replace('.', ',')} {t('Anfragen/Woche')}</Badge>}{d.bid > 0 && <Badge tone="green">+{Math.round(d.bid * 100)} % {t('Zuschlag')}</Badge>}</div>
               {(st.spent > 0 || st.leads > 0) && <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs" data-testid={`mkt-roi-${id}`}><Badge tone="slate">{t('Anfragen')} {st.leads}</Badge><Badge tone="green">{t('Zuschläge')} {st.won}</Badge><Badge tone="sky">{t('Umsatz')} {eur(st.revenue)}</Badge><Badge tone={roi === null ? 'slate' : roi >= 0 ? 'green' : 'red'} title={t('ROI = (Umsatz − Ausgaben) ÷ Ausgaben')}>ROI {roi === null ? '–' : `${roi} %`}</Badge></div>}
-              {o.length > 1 && !running && !lock && <select aria-label={t(d.label)} data-testid={`mkt-target-${id}`} value={pick[id] ?? o[0]?.v} onChange={(e) => setPick({ ...pick, [id]: e.target.value })} className="mt-1.5 min-h-[40px] w-full rounded-lg bg-slate-800 px-2 text-sm ring-1 ring-slate-700">{o.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</select>}
+              {o.length > 1 && !running && !lock && <AppSelect aria-label={t(d.label)} data-testid={`mkt-target-${id}`} value={pick[id] ?? o[0]?.v} onChange={(e) => setPick({ ...pick, [id]: e.target.value })} className="mt-1.5 min-h-[40px] w-full rounded-lg bg-slate-800 px-2 text-sm ring-1 ring-slate-700">{o.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</AppSelect>}
               {lock ? <p className="mt-1.5 text-xs text-amber-200" data-testid={`mkt-lock-${id}`}>🔒 {t(lock)}</p> : need ? <p className="mt-1.5 text-xs text-amber-200">ℹ {t(need)}</p> : null}
               {!lock && <div className="mt-2 flex flex-wrap items-center gap-2"><Btn size="sm" data-testid={`mkt-go-${id}`} disabled={!!err} onClick={() => go(id)}>{running ? `✓ ${t('Aktiv')}` : t('Starten')}</Btn>{err && !running && !need && <span className="text-[0.6875rem] text-slate-400">{t(err)}</span>}</div>}
             </div>);

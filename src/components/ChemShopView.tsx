@@ -14,6 +14,7 @@ import { txIssue } from './ChemPick';
 import { quoteChem, chemFree } from '../engine/chemOrder';
 import type { GameData } from '../types/state';
 import type { JobOffer } from '../types/game';
+import { AppSelect } from './AppSelect';
 
 const money = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const liters = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('de-DE')} l`;
@@ -65,7 +66,7 @@ function OfferRow({ o, p, s }: { o: ChemOffer; p: ChemProduct; s: GameData }) {
     <span className="w-5 text-center">{sh.icon}</span>
     <span className="min-w-0 flex-1 basis-32"><b>{o.sizeLabel}</b> <span className="text-slate-400">· {o.brand}</span><br /><span className="text-slate-400">{o.fmt === 'RTU' ? 'RTU' : t('Konzentrat')} · {money(o.perL)}/{o.unit} · <b className="text-emerald-300">{money(o.cost100)}</b> /100 m²{isBestPrice(p, o) && ' 💎'}</span></span>
     <b className="whitespace-nowrap">{money(q.total - q.fee)}</b>
-    <select aria-label={t('Menge')} className="field !w-14 !px-1" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}×</option>)}</select>
+    <AppSelect aria-label={t('Menge')} className="field !w-14 !px-1" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}×</option>)}</AppSelect>
     <Btn size="sm" tone="ghost" disabled={!q.ok || !q.fits || !q.affordable} title={!q.fits ? t('Lager voll') : !q.affordable ? t('Nicht genug Geld.') : undefined} onClick={() => go(false)} data-testid={`offer-buy-${o.id}`}>{t('Kaufen')}</Btn>
     {q.lines[0] && q.lines[0].staffelPct > 0 && <Badge tone="green">−{Math.round(q.lines[0].staffelPct * 100)} %</Badge>}{q.lines[0] && q.lines[0].dealPct > 0 && <Badge tone="amber">{t('Wochenangebot')} −{Math.round(q.lines[0].dealPct * 100)} %</Badge>}
     {q.canCredit && <Btn size="sm" tone="ghost" onClick={() => go(true)}>{t('auf Rechnung')}</Btn>}
@@ -106,8 +107,8 @@ function Catalog({ s, focus }: { s: GameData; focus: string | null }) {
     </div>
     {shops.length === 1 && <div className="rounded-lg bg-slate-900/60 p-2 text-xs text-slate-300" data-testid="shop-note"><b>{t(SHOPS[shops[0]].sub)}</b><br />{t(SHOPS[shops[0]].note)}</div>}
     <div className="flex flex-wrap items-center gap-1.5">
-      <select aria-label={t('Kategorie')} className="field !w-auto" value={cat} onChange={(e) => setCat(e.target.value as ChemCat | 'ALL')}><option value="ALL">{t('Alle Kategorien')}</option>{CHEM_CATS.map((c) => <option key={c} value={c}>{CAT_INFO[c].icon} {t(CAT_INFO[c].label)}</option>)}</select>
-      <select aria-label="pH" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as typeof ph)}><option value="ALL">pH: {t('Alle')}</option><option value="SAUER">{t('Sauer')}</option><option value="NEUTRAL">{t('Neutral')}</option><option value="ALKALISCH">{t('Alkalisch')}</option></select>
+      <AppSelect aria-label={t('Kategorie')} className="field !w-auto" value={cat} onChange={(e) => setCat(e.target.value as ChemCat | 'ALL')}><option value="ALL">{t('Alle Kategorien')}</option>{CHEM_CATS.map((c) => <option key={c} value={c}>{CAT_INFO[c].icon} {t(CAT_INFO[c].label)}</option>)}</AppSelect>
+      <AppSelect aria-label="pH" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as typeof ph)}><option value="ALL">pH: {t('Alle')}</option><option value="SAUER">{t('Sauer')}</option><option value="NEUTRAL">{t('Neutral')}</option><option value="ALKALISCH">{t('Alkalisch')}</option></AppSelect>
       <input aria-label={t('Suche')} placeholder={t('Suche…')} className="field !w-32" value={q} onChange={(e) => setQ(e.target.value)} />
     </div>
     <div className="flex flex-wrap gap-1.5"><Chip on={flt.vah} onClick={() => setFlt({ ...flt, vah: !flt.vah })}>VAH/RKI</Chip><Chip on={flt.haccp} onClick={() => setFlt({ ...flt, haccp: !flt.haccp })}>HACCP</Chip><Chip on={flt.foam} onClick={() => setFlt({ ...flt, foam: !flt.foam })}>{t('Schaumarm')}</Chip><Chip on={flt.oeko} onClick={() => setFlt({ ...flt, oeko: !flt.oeko })}>🌿 {t('Öko')}</Chip></div>
@@ -138,11 +139,11 @@ function Advisor({ s, jump, onCatalog }: { s: GameData; jump: { task?: string; c
   const pickSrc = (id: string) => { setSrc(id); const x = id ? ctx(id) : null; if (x) setTask(taskForOffer(x.o).id); };
   return (<div className="space-y-2" data-testid="chem-advisor">
         <label className="block text-xs text-slate-400">{t('Aus einem Auftrag')}
-      <select aria-label={t('Auftrag wählen')} className="field mt-0.5 w-full" value={src} onChange={(e) => pickSrc(e.target.value)} data-testid="adv-src"><option value="">{t('– Aufgabe unten wählen –')}</option>
+      <AppSelect aria-label={t('Auftrag wählen')} className="field mt-0.5 w-full" value={src} onChange={(e) => pickSrc(e.target.value)} data-testid="adv-src"><option value="">{t('– Aufgabe unten wählen –')}</option>
         {s.contracts.length > 0 && <optgroup label={t('Laufende Aufträge')}>{s.contracts.map((c) => <option key={c.id} value={c.id}>{c.offer.title}</option>)}</optgroup>}
-        {s.offers.length > 0 && <optgroup label={t('Offene Anfragen')}>{s.offers.slice(0, 12).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</optgroup>}</select></label>
+        {s.offers.length > 0 && <optgroup label={t('Offene Anfragen')}>{s.offers.slice(0, 12).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</optgroup>}</AppSelect></label>
     <label className="block text-xs text-slate-400">{t('Aufgabe')}
-      <select aria-label={t('Aufgabe')} className="field mt-0.5 w-full" value={task} onChange={(e) => { setTask(e.target.value); setSrc(''); }} data-testid="adv-task">{ADV_TASKS.map((x) => <option key={x.id} value={x.id}>{x.icon} {t(x.label)}</option>)}</select></label>
+      <AppSelect aria-label={t('Aufgabe')} className="field mt-0.5 w-full" value={task} onChange={(e) => { setTask(e.target.value); setSrc(''); }} data-testid="adv-task">{ADV_TASKS.map((x) => <option key={x.id} value={x.id}>{x.icon} {t(x.label)}</option>)}</AppSelect></label>
     <div className="subcard p-2 text-xs" data-testid="adv-why"><div className="mb-1 font-semibold">{tk.icon} {t(tk.label)} – {t('das brauchst du und warum')}</div>
       <ul className="space-y-1.5">{tk.products.map((id) => { const p = PRODUCT_BY_ID[id]; const iss = cur ? checkProduct(p, cur.o).filter((i) => i.level !== 'INFO') : []; return (<li key={id}><button type="button" className="text-left underline decoration-dotted" onClick={() => onCatalog(id)}>{t(p.name)}</button> <span className="text-slate-500">({phText(p)})</span> – <span className="text-slate-300">{t(tk.why[id] ?? p.note)}</span>{iss.length > 0 && <div className="text-amber-300">⚠️ {txIssue(t, iss[0])}</div>}</li>); })}</ul></div>
     <div className="grid gap-2 md:grid-cols-3">{bundles.map((b) => <BundleCard key={b.tier} b={b} s={s} />)}</div>

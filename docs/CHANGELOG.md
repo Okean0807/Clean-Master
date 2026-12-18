@@ -604,3 +604,9 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Berater** (`engine/suppliesAdvisor.ts`, `SuppliesShopView`): im Reiter Einkauf → Inventar Umschalter 🧭 Berater | 🧩 Kleinteile | 🧹 Klassisch; 12 Aufgaben, 3 Sets (Budget/Empfehlung/Profi, Mindestbestellwert je Kanal beachtet), 1-Klick-Kauf (Vorhandenes übersprungen), Katalog mit Kanal-/Richtungs-Filter, Suche, Badges, Datenblatt + Bestand. Chemie-Berater-Button „Passende Kleinteile dazu suchen“; Einsatz-Planer-Block `SupPick` (Status, Pad-/Schwammwahl, Deep-Link `goSup`).
 - **Fixes aus v1.59:** Planer-Warnungen „Kein {Produkt} ({Typ}) im Lager“ lokalisiert (`txWarn`), RU-Button `🧭 Подобрать`.
 - i18n: +164 RU/EN-Schlüssel. Migration: `supx` optional/normalisiert (`migrateCore`), `SAVE_VERSION` '1.37'. botTest `4aq`.
+
+## v1.60.1 – Einheitliche Auswahl (`AppSelect`) statt nativer `<select>`
+- **`components/AppSelect.tsx`** (Re-Export in `ui.tsx`): Drop-in für `<select>` (gleiche `<option>`/`<optgroup>`-Kinder, `onChange({target:{value}})`). Trigger im `.field`-Stil mit Ellipsis; Auswahl als Bottom-Sheet (Mobil) bzw. Karte (Desktop) per `createPortal` (`z-[120]`) in den Theme-Farben (`.card`, Akzent). `role=combobox/listbox/option`, Gruppen mit Überschrift, Suche ab > 10 Optionen, ✓ + Autoscroll zum gewählten Eintrag, Schließen per ✕/Hintergrund/Escape (stoppt Escape für darunterliegende Dialoge), Scroll-Sperre, `safe-area-inset-bottom`, Pfeiltasten + Enter. Texte laufen durch `t()`.
+- **Alle 55 nativen `<select>` ersetzt** (24 Komponenten, u. a. Einsatz-Planer, Chemie-/Kleinteile-Shop, Weiterbildung, Teams, Kunden/Angebote, Verwaltung, StartWizard); `grep "<select" src` → → 0.
+- Tabellen: einzige `<table>` (StartWizard Wegezeiten-Matrix) im Subcard-Stil (Zebra, `tabular-nums`, scrollbar); Tarif/Finanzen sind bereits Karten.
+- RU-Mehrzahl der Packungseinheiten (`25 лезвий`, `100 пар`, EN `-s`) in `SuppliesShopView.packLbl`; +16 i18n-Schlüssel (aria-Labels).
