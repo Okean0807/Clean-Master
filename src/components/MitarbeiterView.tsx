@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import LadderCard from './LadderCard';
 import { EmpBadges } from './EmpBadges';
 import NumInput from './NumInput';
@@ -42,7 +43,7 @@ function Actions({ emp }: { emp: Employee }) {
   const rels = relationsOf(s, emp.id).slice(0, 4);
   return (
     <div className="mt-3 space-y-3 border-t border-slate-800 pt-3 text-xs" data-testid={`actions-${emp.id}`}>
-      <p className="text-slate-300">Stimmung: {first} ist {moodText(emp)}.{absenceOf(s, emp) ? ' (gerade abwesend)' : ''}{emp.leavesDay !== undefined ? ` Endet am Tag ${emp.leavesDay + 1}.` : ''}</p>
+      <p className="text-slate-300">{`${tr('Stimmung')}: ${first} ${tr('ist')} ${moodText(emp).split(', ').map((x) => tr(x)).join(', ')}.${absenceOf(s, emp) ? ` (${tr('gerade abwesend')})` : ''}${emp.leavesDay !== undefined ? ` ${tr('Endet am Tag {n}.').replace('{n}', String(emp.leavesDay + 1))}` : ''}`}</p>
       {crew && <AssignedJobs empId={emp.id} />}
       {crew && <div className="flex flex-wrap gap-1" role="tablist" aria-label="Bereiche">{TABS.map((x) => <button key={x.id} role="tab" aria-selected={tab === x.id} data-testid={`tab-${x.id}`} onClick={() => setTab(x.id)} className={`rounded-full px-2.5 py-1 ring-1 ${tab === x.id ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{x.label}</button>)}</div>}
       {crew && tab === 'talk' && <section aria-label="Gespräch">
@@ -53,7 +54,7 @@ function Actions({ emp }: { emp: Employee }) {
         <b className="text-slate-100">💶 Gehalt erhöhen</b> <span className="text-slate-400">jetzt {emp.hourlyGross.toFixed(2)} €/h{gap >= 0.1 ? ` · Fachprämie offen ${gap.toFixed(2)} €/h` : ''}</span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1">+ <NumInput value={raise} onChange={(n) => setRaise(Math.round(n * 10) / 10)} className="field !w-20 !py-1" aria-label="Erhöhung in Euro pro Stunde" data-testid="raise-input" /> €/h</label>
-          <Btn size="sm" tone={raiseDue(emp) ? 'primary' : 'ghost'} disabled={!!rp.error} onClick={() => setMsg(act.giveRaise(emp.id, raise).message)} data-testid="raise-go">Erhöhen ({CAREER.raiseFee} € Gebühr)</Btn>
+          <Btn size="sm" tone={raiseDue(emp) ? 'primary' : 'ghost'} disabled={!!rp.error} onClick={() => setMsg(act.giveRaise(emp.id, raise).message)} data-testid="raise-go">{tr('Erhöhen ({n} € Gebühr)').replace('{n}', String(CAREER.raiseFee))}</Btn>
           {gap >= 0.1 && <Btn size="sm" tone="ghost" onClick={() => setRaise(Math.min(3, Math.round(gap * 10) / 10 || 0.1))}>Fachprämie ({gap.toFixed(2)})</Btn>}
         </div>
         <p className="mt-1 text-slate-400">{rp.error ?? `Neu ${rp.newRate.toFixed(2)} €/h · ca. +${eur(rp.monthlyDelta)}/Monat inkl. Abgaben.`}</p>

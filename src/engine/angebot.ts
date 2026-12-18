@@ -36,7 +36,7 @@ export interface Quote {
 /** Erwartete Stundensätze der stärksten Konkurrenz (Katalog + Weltfirmen) für den Leistungsumfang. */
 export function rivalRates(s: GameData, offer: JobOffer, scopePct: number): RivalRate[] {
   const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId)) * rateIdx(s);
-  const cat = liveCompetitors(s).filter((f) => !f.acquiredBy && !s.ownedFirms.includes(f.id)).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * (f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 1 : f.tier === 'DUMPING' ? 0.4 : 0.7)) }));
+  const cat = liveCompetitors(s).filter((f) => !f.acquiredBy && !s.ownedFirms.includes(f.id)).map((f) => ({ name: f.tier === 'DUMPING' ? `${f.name} (Dumping)` : f.name, rate: market * f.priceMultiplier * (1 + scopePct * (f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 1 : f.tier === 'DUMPING' ? 0.4 : 0.7)) }));
   const wld = activeWorldFirms(s).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * 0.7) }));
   return [...cat, ...wld].map((x) => ({ ...x, rate: Math.round(x.rate * 100) / 100 })).sort((a, b) => a.rate - b.rate).slice(0, 3);
 }
@@ -97,7 +97,7 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   if (!pk.fixedPrice && margin < 0) warnings.push('Negative Marge – der Auftrag kostet Geld.');
   // Zuschlag-Wahrscheinlichkeit
   const scopePct = scope - 1;
-  const rivals = rivalRates(s, offer, scopePct);
+  const rivals = rivalRates(s, offer, scopePct).filter((r) => !(r.name.endsWith('(Dumping)') && (s.day <= 3 || offer.starter))); // v1.62.1: Dumper sind selten – nicht auf Einsteiger-Aufträgen/Tag 1–3
   let passNote = ''; let passPen = 0;
   if (passNet > 0 && revenueNet > 0) {
     const share = passNet / revenueNet; const regular = offer.frequencyPerWeek > 0 && !offer.isUrgentNotdienst;

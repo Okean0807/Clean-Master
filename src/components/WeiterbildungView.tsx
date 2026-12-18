@@ -38,7 +38,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
             <span className="min-w-[7rem] text-center text-sm font-medium" data-testid="course-start">{t('ab')} {courseDayLabel(start)}</span>
             <Btn size="sm" tone="ghost" disabled={offset >= 6} onClick={() => setOffset(offset + 1)} aria-label="Später">▶</Btn>
           </div>
-          {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {clash.length} Einsatz/Einsätze fallen in die Kurszeit: {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. Vorher neu besetzen!</div>}
+          {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {t('{n} Einsatz/Einsätze fallen in die Kurszeit:').replace('{n}', String(clash.length))} {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. {t('Vorher neu besetzen!')}</div>}
           <Btn className="w-full" disabled={!!err} data-testid={`course-book-${c.id}`} onClick={() => {
             const names = [...new Set(clash.map((x) => x.title))];
             confirmThen({ title: `🎓 ${c.label} – ${emp?.name ?? ''}`, cost: eur(c.cost), okLabel: t('Kurs buchen'),
@@ -68,7 +68,7 @@ export default function WeiterbildungView() {
           <Card title="Wer soll lernen?">
             <div className="mb-3 flex items-center gap-3">
               {emp && <Avatar role={empSprite(emp)} gender={emp.gender} name={emp.name} exhaustion={emp.exhaustion} morale={emp.morale} revealed={[]} />}
-              <AppSelect aria-label="Mitarbeiter wählen" className="field max-w-xs" value={emp?.id ?? ''} onChange={(e) => setEmpId(e.target.value)}>{s.employees.map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === 'founder' ? ' (du)' : ''}</option>)}</AppSelect>
+              <AppSelect aria-label="Mitarbeiter wählen" className="field max-w-xs" value={emp?.id ?? ''} onChange={(e) => setEmpId(e.target.value)}>{s.employees.map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === 'founder' ? ' (' + tt('du') + ')' : ''}</option>)}</AppSelect>
             </div>
             {emp && emp.employmentType !== 'INHABER' && <div className="mb-1"><EmpBadges e={emp} day={s.day} /></div>}
             {emp && <div className="flex flex-wrap gap-1"><CertBadges certs={emp.certificates} />{emp.certificates.filter((c) => c !== 'BASIS').length === 0 && <span className="text-xs text-slate-500">Noch keine Zusatz-Zertifikate.</span>}</div>}

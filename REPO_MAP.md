@@ -19,7 +19,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `BeladungCenter.tsx` (22 KB) 
 - `BuchhaltungView.tsx` (15 KB) 
 - `BueroView.tsx` (4 KB) 
-- `CalendarView.tsx` (15 KB) 
+- `CalendarView.tsx` (16 KB) 
 - `CashForecastCard.tsx` (3 KB) Kassenprognose 30/60/90 Tage: erwartete Eingänge (offene Rechnungen + Verträge) gegen Ausgaben (v1.51).
 - `Certs.tsx` (1 KB) Zertifikate als Plaketten mit Symbol; `hide` blendet das Basis-Zertifikat aus (Standard).
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
@@ -34,7 +34,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ConfirmModal.tsx` (2 KB) v1.27: einheitliche Rückfrage mit Kosten-/Folgen-Vorschau (ersetzt window.confirm).
 - `DashboardView.tsx` (9 KB) 
 - `DaySummaryModal.tsx` (4 KB) 
-- `Dialog.tsx` (1 KB) Einfacher modaler Dialog (Esc/Klick daneben schließt, scrollbar, mobil als Bottom-Sheet).
+- `Dialog.tsx` (2 KB) Einfacher modaler Dialog (Esc/Klick daneben schließt, scrollbar, mobil als Bottom-Sheet).
 - `DispatchBoard.tsx` (18 KB) 
 - `Dynamics.tsx` (15 KB) 
 - `EinsatzPlaner.tsx` (17 KB) 
@@ -51,7 +51,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `GrossmarktView.tsx` (27 KB) 
 - `Hint.tsx` (1 KB) „?“-Knopf mit einzeiligem Klartext. Öffnet eine Karte am unteren Rand (mobil und Desktop gleich, kein Überlauf
 - `InventarView.tsx` (19 KB) 
-- `KundenView.tsx` (10 KB) 
+- `KundenView.tsx` (11 KB) 
 - `LadderCard.tsx` (2 KB) 
 - `LagerPersonalView.tsx` (12 KB) 
 - `LagerView.tsx` (19 KB) 
@@ -66,13 +66,13 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `MenuView.tsx` (3 KB) 
 - `MitarbeiterView.tsx` (18 KB) v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung.
 - `ModeCard.tsx` (20 KB) 
-- `NewGameModal.tsx` (3 KB) v1.62: Slot-Wahl (frei oder überschreibbar) + Speichern einer Partie – gemeinsam für „Neues Spiel“ und die Grü
+- `NewGameModal.tsx` (4 KB) v1.62: Slot-Wahl (frei oder überschreibbar) + Speichern einer Partie – gemeinsam für „Neues Spiel“ und die Grü
 - `NextActionBanner.tsx` (6 KB) 
 - `NumInput.tsx` (1 KB) Zahlenfeld ohne „klebrige Null“: hält den getippten Text (`draft`) selbst, erlaubt leeres Feld, Punkt und Komm
 - `OfferDetailModal.tsx` (8 KB) 
 - `OfferQuoteForm.tsx` (26 KB) 
 - `OutpostsView.tsx` (7 KB) 
-- `PartnerContracts.tsx` (2 KB) Büro → Verwaltung → Partner: Subunternehmer-Rahmenverträge (v1.53.1).
+- `PartnerContracts.tsx` (2 KB) 
 - `Passport.tsx` (6 KB) 
 - `PayInfo.tsx` (3 KB) 
 - `PlanHintHost.tsx` (3 KB) v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalend
@@ -97,7 +97,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `SkillPanel.tsx` (7 KB) v1.20 Entwicklung: Erfahrung je Bereich, Anlagen (Potenzial), Spezialisierung, Gehalt & Position. Stufe 1 komp
 - `SpecView.tsx` (5 KB) 
 - `Sprite.tsx` (5 KB) v1.36: 3D-Sprites aus public/assets/ (per scripts/sliceSprites.py geschnitten). Fehlt eine Datei, erscheint da
-- `StaffOpsPanels.tsx` (21 KB) v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback.
+- `StaffOpsPanels.tsx` (22 KB) v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback.
 - `StartGuard.tsx` (4 KB) Zentrale Startfunktion: prüft vor jedem Tageswechsel auf kritische Risiken (v1.10).
 - `StartWizard.tsx` (27 KB) 
 - `SteuerCard.tsx` (4 KB) Steuerstatus: Kleinunternehmer (§ 19 UStG) oder Regelbesteuerung, Umsatzgrenzen, Wechsel (v1.11).
@@ -159,7 +159,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (732 KB) 
+- `botTest.ts` (735 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -267,7 +267,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `specializationOffers.ts` (10 KB) 
 - `specializationReady.ts` (7 KB) 
 - `spend.ts` (1 KB) 
-- `staffHub.ts` (23 KB) 
+- `staffHub.ts` (24 KB) 
 - `staffOps.ts` (54 KB) 
 - `stage.ts` (0 KB) Einsteiger-Stufen (Progressive Disclosure) – eigenständig, damit Engine-Module sie ohne Import-Zyklen nutzen k
 - `startGuard.ts` (8 KB) v1.10: Vor-Schicht-Wächter – warnt vor riskanten Starts (reine Funktion, mutiert nichts).
@@ -296,11 +296,11 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `domFallback.ts` (3 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (243 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
+- `en.ts` (261 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (6 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (334 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (359 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 

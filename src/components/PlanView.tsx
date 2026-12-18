@@ -1,4 +1,5 @@
 import { tr } from '../i18n';
+import { wdList, wdShort } from '../i18n/weekday';
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
@@ -18,7 +19,6 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { planSubsFor, stageOf } from '../engine/guide';
 import BueroView from './BueroView';
 
-const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const TOUR_NO: Record<ShiftType, string> = { FRUEH: 'Tour 1', TAG: 'Tour 2', SPAET: 'Tour 3' }; // v1.31: keine Schichten mehr – nur Touren des Tages
 type Sub = 'map' | 'week' | 'month' | 'pack';
 const short = (c: ActiveContract) => c.offer.title.length > 22 ? c.offer.title.slice(0, 21) + '…' : c.offer.title;
@@ -59,9 +59,9 @@ function MapPanel() {
     <div className="space-y-3">
       <Card title={<>🗺 Stadtplan<Hint title="Stadtplan" text="Punkte sind deine Objekte, die blaue Linie ist die gewählte Tour des Tages. Manuell sortierst du die Reihenfolge selbst." /></>} subtitle="Stadtteile, Objekte (Punkte) und die Tour des gewählten Tages." right={<div className="flex flex-wrap justify-end gap-1.5 max-w-full">{(['AUTO', 'OPT', 'MANUAL'] as const).map((m) => <button key={m} aria-pressed={s.routeMode === m} onClick={() => s.setRouteMode(m)} className={`min-h-[36px] rounded-lg px-2.5 text-xs font-medium ring-1 whitespace-nowrap ${s.routeMode === m ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700'}`}>{m === 'AUTO' ? tr('⚙️ Automatisch') : m === 'OPT' ? tr('✨ Optimiert') : tr('✋ Manuell')}</button>)}</div>}>
         <div className="mb-2 flex flex-wrap gap-1.5">
-          {WD.map((d, i) => <button key={d} aria-pressed={wd === i} onClick={() => setWd(i)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${wd === i ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'} ${i === s.day % 7 ? 'font-bold underline' : ''}`}>{d}</button>)}
+          {wdList().map((d, i) => <button key={d} aria-pressed={wd === i} onClick={() => setWd(i)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${wd === i ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'} ${i === s.day % 7 ? 'font-bold underline' : ''}`}>{d}</button>)}
           <span className="mx-1 w-px bg-slate-800" />
-          {SHIFTS.map((sh) => <button key={sh} aria-pressed={shift === sh} onClick={() => setShift(sh)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${shift === sh ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🚐 {TOUR_NO[sh]}</button>)}
+          {SHIFTS.map((sh) => <button key={sh} aria-pressed={shift === sh} onClick={() => setShift(sh)} className={`min-h-[32px] rounded-md px-2 text-xs ring-1 ${shift === sh ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🚐 {tr(TOUR_NO[sh])}</button>)}
         </div>
         <div className="mb-2 flex gap-1.5 text-xs">
           <button data-testid="view-map" aria-pressed={view === 'map'} onClick={() => setView('map')} className={`min-h-[32px] rounded-md px-2 ring-1 ${view === 'map' ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-950 text-slate-400 ring-slate-800'}`}>🗺 Stadtplan</button>
@@ -73,7 +73,7 @@ function MapPanel() {
         <div className="mt-2 flex flex-wrap gap-1.5 text-[0.6875rem]"><Badge tone="green">● läuft</Badge><Badge tone="amber">● unzufrieden</Badge><Badge tone="red">● Notdienst</Badge><Badge tone="violet">● Partner</Badge><Badge>● ohne Personal</Badge><Badge tone="sky">- - Tour</Badge><Badge tone="amber">▮ offene Anfragen</Badge></div>
       </Card>
 
-      <Card title={`🚐 Tour ${WD[wd]} · ${TOUR_NO[shift]}`} tone={manual ? 'amber' : 'sky'} subtitle={manual ? tr('Manuell: du bestimmst die Reihenfolge – gute Ketten in einem Stadtteil sparen Fahrzeit.') : s.routeMode === 'OPT' ? tr('Optimiert: kürzeste Kette über die Stadtteile (nächster Nachbar + Verbesserung).') : tr('Automatisch: nächster Nachbar vom Firmensitz aus.')}>
+      <Card title={`🚐 ${tr('Tour')} ${wdShort(wd)} · ${tr(TOUR_NO[shift])}`} tone={manual ? 'amber' : 'sky'} subtitle={manual ? tr('Manuell: du bestimmst die Reihenfolge – gute Ketten in einem Stadtteil sparen Fahrzeit.') : s.routeMode === 'OPT' ? tr('Optimiert: kürzeste Kette über die Stadtteile (nächster Nachbar + Verbesserung).') : tr('Automatisch: nächster Nachbar vom Firmensitz aus.')}>
         {tour.order.length === 0 ? <Empty icon="🛋">In dieser Tour ist kein Einsatz geplant.</Empty> : (
           <>
             <div className="mb-2 grid grid-cols-3 gap-2 text-center text-xs">
@@ -109,7 +109,7 @@ function MapPanel() {
           {byDistrict(selD.id).length === 0 ? <Empty icon="🏘">Hier gibt es noch keine Objekte.</Empty> : (
             <ul className="space-y-1.5">{byDistrict(selD.id).map((c) => { const e = emp(c.assignedEmployeeId); const st = statusOf(c, !!e); return (
               <li key={c.id} className="subcard p-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-1"><span className="flex min-w-0 items-center gap-2"><RoomScene type={c.offer.serviceType} size={36} /><b className="truncate">{c.offer.title}</b></span><Badge tone={st.tone}>{st.label}</Badge></div>
-                <div className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge>{tr(SERVICES[c.offer.serviceType].label)}</Badge><Badge>{c.offer.frequencyPerWeek ? c.scheduledDays.map((d) => WD[d]).join('/') : 'einmalig'}</Badge><Badge tone="sky">👷 {c.subcontractedToPartner ? 'Partner' : e?.name ?? '–'}</Badge><Badge>😊 {Math.round(c.satisfaction)} %</Badge></div></li>
+                <div className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge>{tr(SERVICES[c.offer.serviceType].label)}</Badge><Badge>{c.offer.frequencyPerWeek ? c.scheduledDays.map((d) => wdShort(d)).join('/') : 'einmalig'}</Badge><Badge tone="sky">👷 {c.subcontractedToPartner ? 'Partner' : e?.name ?? '–'}</Badge><Badge>😊 {Math.round(c.satisfaction)} %</Badge></div></li>
             ); })}</ul>
           )}
         </Card>
@@ -133,7 +133,7 @@ function WeekPanel() {
       <Card title="📅 Wochenplan" subtitle="Alle Einsätze je Tag. Rot = Mitarbeiter doppelt verplant (Einsatz fällt aus).">
         {s.contracts.length === 0 ? <Empty icon="🗓">Noch keine Aufträge – nimm im Büro unter „Angebote“ Anfragen an.</Empty> : (
           <div className="grid gap-2 sm:grid-cols-7">
-            {WD.map((d, i) => (
+            {wdList().map((d, i) => (
               <div key={d} className={`rounded-lg border p-1.5 ${i === s.day % 7 ? 'border-sky-600 bg-sky-950/20' : 'border-slate-800 bg-slate-950/40'}`}>
                 <div className="mb-1 text-center text-xs font-bold">{d}{i === s.day % 7 && <span className="ml-1 text-sky-300">heute</span>}</div>
                 {SHIFTS.every((sh) => grid[i][sh].length === 0) && <div className="text-center text-[0.625rem] text-slate-600">–</div>}
@@ -175,14 +175,14 @@ function MonthPanel() {
         <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10">
           {days.map((d) => { const n = visits(d).length; const past = d < s.day; const inc = due(d); return (
             <button key={d} aria-pressed={pick === d} onClick={() => setPick(d)} className={`relative min-h-[52px] rounded-lg border p-1 text-left text-[0.6875rem] ${pick === d ? 'border-sky-400' : d === s.day ? 'border-sky-700' : 'border-slate-800'} ${past ? 'opacity-50' : ''}`} style={{ background: `rgba(16,185,129,${(n / max) * 0.35})` }}>
-              <div className="flex justify-between"><b>{d + 1}</b><span className="text-slate-400">{WD[d % 7]}</span></div>
+              <div className="flex justify-between"><b>{d + 1}</b><span className="text-slate-400">{wdShort(d % 7)}</span></div>
               <div>{n} Eins.</div>{inc > 0 && <div className="text-emerald-300">+{Math.round(inc)}</div>}
             </button>
           ); })}
         </div>
         <div className="mt-1 text-[0.6875rem] text-slate-500">Grün = Auslastung · „+ €“ = erwartete Zahlungseingänge · einmalige Aufträge nur heute.</div>
       </Card>
-      <Card title={`Tag ${pick + 1} (${WD[pick % 7]})`} right={due(pick) > 0 ? <Badge tone="green">+{eur(due(pick))} erwartet</Badge> : undefined}>
+      <Card title={`${tr('Tag')} ${pick + 1} (${wdShort(pick)})`} right={due(pick) > 0 ? <Badge tone="green">+{eur(due(pick))} erwartet</Badge> : undefined}>
         {list.length === 0 ? <Empty icon="🛋">Keine Einsätze.</Empty> : SHIFTS.map((sh) => { const cs = list.filter((c) => c.offer.requiredShift === sh); if (!cs.length) return null; const bad = conflicts(cs); return (
           <div key={sh} className="mb-2"><ul className="space-y-1">{cs.map((c) => <li key={c.id} className={`subcard flex items-center justify-between gap-2 p-2 text-sm ${bad.has(c.assignedEmployeeId) ? '!border-rose-700' : ''}`}><span className="truncate">{c.offer.title}</span><span className="shrink-0 text-xs text-slate-400">{s.employees.find((e) => e.id === c.assignedEmployeeId)?.name ?? '–'}{bad.has(c.assignedEmployeeId) && ' ⚠'}</span></li>)}</ul></div>
         ); })}

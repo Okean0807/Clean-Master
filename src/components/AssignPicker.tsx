@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -73,7 +74,7 @@ export function AssignedJobs({ empId }: { empId: string }) {
   const run = (r: { ok: boolean; message: string }) => flash(r.message, r.ok ? 'green' : 'amber');
   return (
     <section aria-label="Zugewiesene Aufträge" data-testid={`jobs-${empId}`} className="rounded-lg bg-slate-950/60 p-2 ring-1 ring-slate-800">
-      <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-100">📋 Zugewiesene Aufträge ({mine.length})</b>
+      <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-100">{`📋 ${tr('Zugewiesene Aufträge')} (${mine.length})`}</b>
         <Btn size="sm" data-testid={`job-add-${empId}`} onClick={() => setOpen((o) => !o)}>{open ? 'Schließen' : '＋ Auftrag zuweisen'}</Btn></div>
       {mine.length === 0 ? <p className="mt-1 text-slate-400">Noch keinem Auftrag zugeteilt.</p> : (
         <ul className="mt-1 space-y-1">{mine.map((c) => <li key={c.id} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{c.offer.title}</span><Btn size="sm" tone="ghost" data-testid={`job-drop-${empId}-${c.id}`} onClick={() => run(act().unassignContract(c.id))}>Lösen</Btn></li>)}</ul>)}

@@ -14,7 +14,7 @@ export default function SpecView() {
   const s = useGameStore(); const g = s as unknown as GameData; const t = useT(); const sl = specSlots(g); const st = specOf(g); const se = SEASON_INFO[seasonOf(g.day)];
   const toggle = (id: SpecId) => {
     if (st.chosen.includes(id)) confirmThen({ title: t('Spezialisierung abgeben?'), lines: [t('Einsätze bleiben gutgeschrieben, aber Bonus und Rabatt entfallen, bis du sie wieder wählst.')], okLabel: t('Abgeben') }, () => { s.specDrop(id); });
-    else s.specChoose(id);
+    else confirmThen({ title: `${t('Spezialisierung wählen?')} ${t(SPECS[id].label)}`, cost: `${t('Kosten')}: 0 €`, lines: [`+${Math.round(SPEC_BID[1] * 100)} % ${t('Zuschlag')} · −${Math.round(SPEC_DISCOUNT[1] * 100)} % ${t('Einkauf')}`], effects: [`${t('Auswirkung auf die Kasse')}: ±0 €`, t('Jederzeit abgebbar – Fortschritt bleibt gutgeschrieben')], okLabel: t('Wählen') }, () => { s.specChoose(id); });
   };
   return (
     <div className="space-y-3" data-testid="spec-view">

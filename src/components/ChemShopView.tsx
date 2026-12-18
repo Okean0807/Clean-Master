@@ -77,13 +77,13 @@ function ProductCard({ p, s, shops, open, onToggle }: { p: ChemProduct; s: GameD
   const t = useT(); const offers = p.offers.filter((o) => shops.includes(o.shop)); const best = [...offers].sort((a, b) => a.cost100 - b.cost100)[0];
   const badges = badgesFor(s, p); if (best && isBestPrice(p, best)) badges.push('BEST');
   return (<li className="subcard p-2 text-sm" data-testid={`cat-prod-${p.id}`}>
-    <button type="button" className="flex w-full min-w-0 items-start gap-2 text-left" aria-expanded={open} onClick={onToggle}>
+    <div className="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left" onClick={onToggle}>
       <span className="text-lg">{CAT_INFO[p.cat].icon}</span>
-      <span className="min-w-0 flex-1"><span className="block font-medium leading-tight">{t(p.name)}</span>
+      <span className="min-w-0 flex-1"><span role="button" tabIndex={0} aria-expanded={open} className="block font-medium leading-tight" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>{t(p.name)}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1"><Badge tone={PH_TONE[phKind(p)]}>{phText(p)}</Badge>{p.rtu ? <Badge>RTU</Badge> : <Badge tone="sky">{t('Konzentrat')}</Badge>}{p.appr.includes('VAH') && <Badge tone="green">VAH/RKI</Badge>}{p.appr.includes('HACCP') && <Badge tone="green">HACCP</Badge>}{p.appr.includes('OEKO') && <Badge tone="green">🌿</Badge>}{p.foam === 'SCHAUMARM' && <Badge>{t('Schaumarm')}</Badge>}</span>
         <span className="mt-0.5 flex flex-wrap gap-1">{badges.map((b) => <Badge key={b} tone={BADGE_META[b].tone}>{t(BADGE_META[b].text)}</Badge>)}</span></span>
       <span className="shrink-0 text-right text-xs text-slate-400">{best ? <>{t('ab')} <b className="text-emerald-300">{money(best.cost100)}</b><br />/100 m²</> : '–'}</span>
-    </button>
+    </div>
     {open && <>
       <Datasheet p={p} o={best} />
       <ul className="mt-2 space-y-1">{offers.map((o) => <OfferRow key={o.id} o={o} p={p} s={s} />)}</ul>

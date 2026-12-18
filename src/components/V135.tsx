@@ -150,7 +150,7 @@ export function LangSwitch({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label={t('Sprache')} data-testid="lang-switch">
       {!compact && <span className="label mr-1">{t('Sprache')}</span>}
-      {LANGS.map((l) => <button key={l.id} type="button" aria-pressed={lang === l.id} data-testid={`lang-${l.id}`} onClick={() => { void loadLang(l.id).then(() => set({ lang: l.id })); }} className={`min-h-[36px] rounded-lg px-3 text-sm ring-1 ${lang === l.id ? 'bg-emerald-600 text-white ring-emerald-400' : 'bg-slate-800 text-slate-200 ring-slate-700 hover:bg-slate-700'}`}>{l.flag} {l.label}{l.id !== 'de' && <span className="ml-1.5 rounded-full bg-amber-500/90 px-1.5 py-0.5 align-middle text-[0.5625rem] font-bold uppercase tracking-wide text-slate-900" data-testid={`lang-beta-${l.id}`}>Beta</span>}</button>)}
+      {LANGS.map((l) => <button key={l.id} type="button" data-native lang={l.id} aria-pressed={lang === l.id} data-testid={`lang-${l.id}`} onClick={() => { void loadLang(l.id).then(() => set({ lang: l.id })); }} className={`min-h-[36px] rounded-lg px-3 text-sm ring-1 ${lang === l.id ? 'bg-emerald-600 text-white ring-emerald-400' : 'bg-slate-800 text-slate-200 ring-slate-700 hover:bg-slate-700'}`}>{l.flag} {l.label}{l.id !== 'de' && <span className="ml-1.5 rounded-full bg-amber-500/90 px-1.5 py-0.5 align-middle text-[0.5625rem] font-bold uppercase tracking-wide text-slate-900" data-testid={`lang-beta-${l.id}`}>Beta</span>}</button>)}
     </div>
   );
 }

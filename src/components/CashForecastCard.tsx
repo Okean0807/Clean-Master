@@ -35,7 +35,8 @@ export default function CashForecastCard() {
           {f[0].lines.slice(0, 6).map((l) => <li key={l.key} className="flex justify-between"><span>{t(l.label)}</span><span>{eur(l.amount)}</span></li>)}
         </ul>
         <details className="text-[0.6875rem] text-slate-400" data-testid="cf-basis"><summary className="cursor-pointer">{t('Worauf basiert die Prognose?')}</summary>
-          <p className="mt-1">{t('Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge (mit Zahlungsziel). Ausgaben: Löhne & Sozialabgaben, Büropersonal, Miete, Fixkosten, Kreditrate, Privatentnahme, laufende Kosten. Keine Zufallsereignisse.')}</p></details>
+          <p className="mt-1">{t('Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge (mit Zahlungsziel). Ausgaben: Löhne & Sozialabgaben, Büropersonal, Miete, Fixkosten, Kreditrate, Privatentnahme, laufende Kosten. Keine Zufallsereignisse.')}</p>
+          <p className="mt-1" data-testid="cf-term">{t('Zahlungsziel: Ein Einsatz wird erst nach dem Zahlungsziel kassenwirksam (Basis-Tarif 30 Tage). Im 30-Tage-Fenster zählen daher nur Zahlungen, die in den nächsten 30 Tagen fällig werden – bei wöchentlichen Verträgen oft nur ein Teil der Einsätze.')}</p></details>
       </div>
     </Card>
   );

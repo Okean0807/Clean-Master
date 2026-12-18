@@ -3,6 +3,8 @@ import { subPartners } from '../engine/subContract';
 import { Badge, Btn, Card } from './ui';
 import { tr } from '../i18n';
 import { notify } from '../store/notify';
+import { confirmThen } from './ConfirmModal';
+import { eur } from './ui';
 
 /** Büro → Verwaltung → Partner: Subunternehmer-Rahmenverträge (v1.53.1). */
 export default function PartnerContracts() {
@@ -18,7 +20,7 @@ export default function PartnerContracts() {
             <div className="flex items-center gap-2">
               <Badge tone={f.signed ? 'green' : 'amber'}>{f.signed ? tr('Vertrag aktiv') : tr('Noch kein Subunternehmer-Vertrag')}</Badge>
               {f.signed ? <Btn tone="ghost" data-testid={`partner-cancel-${f.id}`} onClick={() => { const r = cancel(f.id); notify(r.message, r.ok); }}>{tr('Kündigen')}</Btn>
-                : <Btn tone="primary" data-testid={`partner-sign-${f.id}`} onClick={() => { const r = sign(f.id); notify(r.message, r.ok); }}>{tr('Vertrag abschließen')}</Btn>}
+                : <Btn tone="primary" data-testid={`partner-sign-${f.id}`} onClick={() => confirmThen({ title: `${tr('Rahmenvertrag abschließen?')} ${f.name}`, cost: `${tr('Kosten')}: ${eur(0)}`, lines: [`${tr('Partner-Abzug')} −${f.cut} % ${tr('vom Auftragsumsatz')}`], effects: [`${tr('Auswirkung auf die Kasse')}: ±0 €`, tr('Jederzeit kündbar, solange kein Auftrag über den Partner läuft')], okLabel: tr('Vertrag abschließen') }, () => { const r = sign(f.id); notify(r.message, r.ok); })}>{tr('Vertrag abschließen')}</Btn>}
             </div>
           </div>
         ))}

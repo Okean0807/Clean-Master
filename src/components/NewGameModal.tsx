@@ -7,15 +7,17 @@ import { AppSelect } from './AppSelect';
 
 /** v1.62: Slot-Wahl (frei oder überschreibbar) + Speichern einer Partie – gemeinsam für „Neues Spiel“ und die Gründungs-Bestätigung. */
 export function SlotSaveRow({ source, onSaved, testid = 'ng' }: { source: GameData | null; onSaved?: (slot: number) => void; testid?: string }) {
-  const t = useT(); const slots = readSlots().slots; const firstFree = slots.findIndex((x) => !x); const [pick, setPick] = useState(String(firstFree >= 0 ? firstFree : 0)); const [msg, setMsg] = useState<string | null>(null);
+  const t = useT(); const slots = readSlots().slots; const firstFree = slots.findIndex((x) => !x); const [pick, setPick] = useState(String(firstFree >= 0 ? firstFree : 0)); const [msg, setMsg] = useState<string | null>(null); const [armed, setArmed] = useState(false);
   if (!source?.setup) return null;
+  const occ = slots[Number(pick)];
   const label = (i: number) => { const s = slots[i]; return s ? `${t('Slot')} ${i + 1}: ${s.meta.company} · ${t('Tag')} ${s.meta.day} (${t('überschreiben')})` : `${t('Slot')} ${i + 1}: ${t('frei')}`; };
-  const save = () => { const r = saveToSlot(Number(pick) as SlotId, source); if (r.ok) { setMsg(`✓ ${t('Gespeichert in Slot')} ${Number(pick) + 1}`); onSaved?.(Number(pick)); } else setMsg(`⚠ ${t(r.error ?? 'Fehler')}`); };
+  const save = () => { if (occ && !armed) { setArmed(true); return; } setArmed(false); const r = saveToSlot(Number(pick) as SlotId, source); if (r.ok) { setMsg(`✓ ${t('Gespeichert in Slot')} ${Number(pick) + 1}`); onSaved?.(Number(pick)); } else setMsg(`⚠ ${t(r.error ?? 'Fehler')}`); };
   return (
     <div className="subcard mt-2 space-y-1.5 p-2.5" data-testid={`${testid}-saverow`}>
       <div className="text-xs text-slate-300">💾 {source.setup.companyName} · {t('Tag')} {source.day + 1} · {eur(Math.round(source.cash))}</div>
-      <AppSelect aria-label={t('Spielstand-Slot')} className="field" value={pick} onChange={(e) => setPick(e.target.value)} data-testid={`${testid}-slot`}>{Array.from({ length: SLOT_COUNT }, (_, i) => <option key={i} value={String(i)}>{label(i)}</option>)}</AppSelect>
-      <Btn size="sm" tone="ghost" data-testid={`${testid}-save`} onClick={save}>💾 {t('In Slot speichern')}</Btn>
+      <AppSelect aria-label={t('Spielstand-Slot')} className="field" value={pick} onChange={(e) => { setPick(e.target.value); setArmed(false); setMsg(null); }} data-testid={`${testid}-slot`}>{Array.from({ length: SLOT_COUNT }, (_, i) => <option key={i} value={String(i)}>{label(i)}</option>)}</AppSelect>
+      {occ && <div role="alert" className="rounded-lg bg-amber-500/15 p-1.5 text-xs text-amber-200" data-testid={`${testid}-overwrite`}>⚠ {t('Slot belegt: überschreibt')} „{occ.meta.company}“ · {t('Tag')} {occ.meta.day}{armed ? ` – ${t('Zum Bestätigen noch einmal tippen')}` : ''}</div>}
+      <Btn size="sm" tone={armed ? 'danger' : 'ghost'} data-testid={`${testid}-save`} onClick={save}>{armed ? `⚠ ${t('Ja, überschreiben')}` : `💾 ${t('In Slot speichern')}`}</Btn>
       {msg && <div role="status" className="text-xs text-emerald-400" data-testid={`${testid}-msg`}>{msg}</div>}
     </div>
   );

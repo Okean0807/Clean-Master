@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { askConfirm, confirmThen } from './ConfirmModal';
 import { concernRows } from '../engine/concern';
 import { useGameStore } from '../store/useGameStore';
@@ -18,7 +19,7 @@ export function ModeCard() {
   const ev = evaluateMode(s); if (!ev) return null; const info = MODE_INFO[m.id];
   const total = ev.rows.length ? ev.rows.reduce((a, r) => a + r.ratio, 0) / ev.rows.length : 0;
   return (
-    <Card title={<span data-testid="mode-card">{info.icon} Szenario: {info.label}</span>} tone={m.status === 'WON' ? 'green' : 'amber'} right={<Badge tone="slate">Tag {Math.max(0, s.day - m.startDay)}</Badge>} subtitle={info.goal}>
+    <Card title={<span data-testid="mode-card">{info.icon} Szenario: {info.label}</span>} tone={m.status === 'WON' ? 'green' : 'amber'} right={<Badge tone="slate">Tag {Math.max(0, s.day - m.startDay) + 1}</Badge>} subtitle={info.goal}>
       <Bar value={Math.round(total * 100)} label="Fortschritt zum Ziel" right={`${Math.round(total * 100)} %`} />
       <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
         {ev.rows.map((r) => (
@@ -105,11 +106,12 @@ export function HallOfFame() {
       <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">🏛 Hall of Fame</b>
         <span className="flex flex-wrap gap-1"><span className="rounded bg-slate-800 px-2 py-0.5" data-testid="hall-status">{statusBadge}</span>
           <button type="button" className="rounded bg-slate-700 px-2 py-0.5" data-testid="hall-online" disabled={busy} onClick={load}>{busy ? '…' : '🌐 Online laden'}</button>
-          <button type="button" className="rounded bg-slate-700 px-2 py-0.5" data-testid="hall-copy" disabled={!local.length} onClick={() => { const c = exportHallCode(local); setCode(c); setOpen(true); navigator.clipboard?.writeText(c).then(() => setMsg('Code kopiert – zum Teilen einfügen.')).catch(() => setMsg('Code unten markieren und kopieren.')); }}>📋 Teilen</button>
+          <button type="button" className="rounded bg-slate-700 px-2 py-0.5" data-testid="hall-copy" disabled={!local.length} title={!local.length ? tr('Teilen nicht möglich: noch keine abgeschlossene Partie in der Hall of Fame (und kein Online-Anbieter nötig – der Code wird lokal erzeugt).') : undefined} onClick={() => { const c = exportHallCode(local); setCode(c); setOpen(true); navigator.clipboard?.writeText(c).then(() => setMsg('Code kopiert – zum Teilen einfügen.')).catch(() => setMsg('Code unten markieren und kopieren.')); }}>📋 Teilen</button>
           <button type="button" className="rounded bg-slate-700 px-2 py-0.5" data-testid="hall-toggle" onClick={() => setOpen((o) => !o)}>📥 Importieren</button>
           <button type="button" className="rounded bg-slate-700 px-2 py-0.5" data-testid="hall-cfg" aria-expanded={cfgOpen} onClick={() => setCfgOpen((o) => !o)}>⚙️ Anbieter</button></span></div>
       <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Kategorie">{(['ALL', ...HALL_KINDS] as const).map((k) => <button key={k} type="button" data-testid={`hall-kind-${k}`} aria-pressed={kind === k} onClick={() => setKind(k)} className={`min-h-[32px] rounded-full px-2.5 py-0.5 ring-1 ${kind === k ? 'bg-accent-600 text-white ring-accent-500' : 'ring-slate-700 text-slate-300'}`}>{k === 'ALL' ? 'Alle' : HALL_KIND_LABEL[k]}</button>)}</div>
       {list.length > 0 ? <ul className="mt-2 space-y-0.5" data-testid="hall-list">{list.slice(0, 8).map((h, i) => <li key={hallKey(h) + i} className="flex justify-between gap-2"><span className="min-w-0 break-words">{i + 1}. {h.company} · Note {h.grade} <span className="text-slate-500">({HALL_KIND_LABEL[h.kind]}{origin(h) === 'online' ? ' · online' : ''})</span></span><span className="shrink-0 text-slate-400">{h.score} Pkt. · Tag {h.day + 1}</span></li>)}</ul> : <p className="mt-2 text-slate-400">Noch keine Einträge{kind === 'ALL' ? '' : ` in „${HALL_KIND_LABEL[kind]}“`} – gewinne ein Szenario, schließe eine Karriere ab oder verkaufe die Firma.</p>}
+      {!local.length && <p className="mt-1 text-slate-500" data-testid="hall-share-why">{tr('Teilen nicht möglich: noch keine abgeschlossene Partie in der Hall of Fame.')}</p>}
       {net && <p className={`mt-1 ${net.status === 'ONLINE' ? 'text-emerald-300' : 'text-amber-300'}`} role="status" data-testid="hall-net">{net.message}</p>}
       {cfgOpen && <div className="mt-2 space-y-1 rounded border border-slate-700 p-2" data-testid="hall-cfg-box">
         <p className="text-slate-400">Optionaler Online-Anbieter (HTTPS). Ohne Eintrag bleibt alles lokal – es gibt dann keinen Netzwerkzugriff. Antworten werden per Prüfsumme (HMAC) geprüft und bereinigt; Timeout 4 s, danach lokaler Cache.</p>

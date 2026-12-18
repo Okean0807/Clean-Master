@@ -62,10 +62,13 @@ export const certMatch = (e: Pick<Employee, 'certificates'> | undefined, o: JobO
 
 const weekdayOf = (d: number) => d % 7;
 /** Einsätze dieses Mitarbeiters, die in den Kurstagen anstehen würden (Titel + Tag). */
-export function trainingConflicts(s: Pick<GameData, 'contracts'>, empId: string, startDay: number, days: number): { day: number; title: string }[] {
+export function trainingConflicts(s: Pick<GameData, 'contracts'> & { crews?: GameData['crews'] }, empId: string, startDay: number, days: number): { day: number; title: string }[] {
   const out: { day: number; title: string }[] = [];
   for (const c of s.contracts) {
-    if (c.assignedEmployeeId !== empId || c.subcontractedToPartner || c.offer.frequencyPerWeek === 0) continue;
+    if (c.subcontractedToPartner || c.offer.frequencyPerWeek === 0) continue;
+    // v1.62.1: auch als Crew-Mitglied/Helfer eingeplant (Contract.crewId → FleetCrew.memberIds)
+    const crew = c.crewId && Array.isArray(s.crews) ? s.crews.find((x) => x.id === c.crewId) : undefined;
+    if (c.assignedEmployeeId !== empId && !(crew && crew.memberIds.includes(empId))) continue;
     for (let d = startDay; d < startDay + days; d++) if (c.scheduledDays.includes(weekdayOf(d))) out.push({ day: d, title: c.offer.title });
   }
   return out;

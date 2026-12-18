@@ -95,7 +95,12 @@ export default function CalendarView() {
           </div>
         )}
         {!card.past && card.visits.length > 1 && <div className="mt-2"><TourSavingChip day={pick} /></div>}
-        {!card.past && card.visits.length === 0 && <div className="mt-2"><Empty icon="🛋">Keine Einsätze an diesem Tag.</Empty></div>}
+        {!card.past && card.visits.length === 0 && (() => {
+          const done = (s.ledger ?? []).filter((e) => e.day === pick && e.cat.startsWith('REV_') && e.amount > 0); const sum = done.reduce((a, e) => a + e.amount, 0);
+          return done.length > 0 && pick === s.day
+            ? <div className="mt-2 rounded-lg bg-emerald-500/10 p-2 text-sm text-emerald-200" data-testid="cal-done-today">✅ {tr('Heute bereits erledigt')}: {done.length} {tr('Einnahme(n)')} · {eur(sum)}</div>
+            : <div className="mt-2"><Empty icon="🛋">Keine Einsätze an diesem Tag.</Empty></div>;
+        })()}
         {card.risks.length > 0 && (
           <div className="mt-2"><div className="label">Risiken &amp; Hinweise</div>
             <ul className="space-y-1">{card.risks.map((r, i) => <li key={i} className={`flex items-center justify-between gap-2 rounded-lg border p-2 text-sm ${r.level === 'HOCH' ? 'border-rose-800 bg-rose-950/40' : r.level === 'WARN' ? 'border-amber-800 bg-amber-950/30' : 'border-slate-800 bg-slate-900/50'}`}><span>{r.level === 'HOCH' ? '🔴' : r.level === 'WARN' ? '🟡' : 'ℹ️'} {r.text}</span>{r.tab && <Btn size="sm" tone="ghost" onClick={() => setTab(r.tab!)}>Öffnen</Btn>}</li>)}</ul>

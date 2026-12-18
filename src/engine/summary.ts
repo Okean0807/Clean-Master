@@ -18,7 +18,7 @@ export interface ShiftSummary {
 }
 const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 export function summarize(before: GameData, after: GameData, shifts = 1): ShiftSummary {
-  const t0 = tickOf(before.day, before.shift); const ents = (after.ledger ?? []).filter((e) => e.tick >= t0);
+  const t0 = tickOf(before.day, before.shift); const ents = (after.ledger ?? []).filter((e) => e.tick >= t0 && e.cat !== 'OPENING');
   const inc = new Map<string, number>(); const out = new Map<string, number>(); let income = 0, expense = 0;
   for (const e of ents) { const l = LEDGER_CATS[e.cat]?.label ?? e.cat; if (e.amount >= 0) { income += e.amount; inc.set(l, (inc.get(l) ?? 0) + e.amount); } else { expense += -e.amount; out.set(l, (out.get(l) ?? 0) - e.amount); } }
   const paid = ents.filter((e) => e.amount > 0 && e.cat.startsWith('REV_')).reduce((a, e) => a + e.amount, 0);

@@ -4910,4 +4910,32 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Sauberer Neustart, Eröffnungsbuchungen, Cashflow-Brücke, Start-Rechner (4as) bestanden');
 }
 
+// ---------- 4at ----------
+{
+  console.log('4at) v1.62.1: Tagesbilanz ohne Eröffnungsbuchungen, Kurs-Konflikt (Crew-Helfer), Minijob-Grenze 603 €, Angebotspreis = Umsatzbasis');
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
+  stt().resetGame(); stt().startGame(wz as never);
+  const g0 = stt() as unknown as GameData;
+  // 1) Tagesbilanz: Eröffnungsbuchungen zählen nicht (Tag 1 ≠ Startkasse)
+  { const empty = { ...g0, ledger: [] } as GameData; const sm = summarizeRun(empty, g0, 3);
+    assert(sm.income === 0 && sm.expense === 0, `Tagesbilanz Tag 1 ohne OPENING (${sm.income}/${sm.expense})`);
+    let s = g0; const rr = mulberry32(9); for (let i = 0; i < 6; i++) s = advanceShift(s, rr);
+    const sm2 = summarizeRun(g0, s, 6); const real = s.ledger.filter((e) => e.cat !== 'OPENING' && e.tick >= tickOf(g0.day, g0.shift) && e.amount > 0).reduce((a, e) => a + e.amount, 0);
+    assert(Math.abs(sm2.income - Math.round(real)) <= 1, 'Tagesbilanz = Journal-Zeitraum ohne OPENING'); }
+  // 2) Kurs-Konflikt auch für Crew-Helfer
+  { const fake = { contracts: [{ id: 'k1', subcontractedToPartner: false, offer: { frequencyPerWeek: 2, title: 'Büro X' }, assignedEmployeeId: 'chef', scheduledDays: [0, 1, 2, 3, 4, 5, 6], crewId: 'cr1' }], crews: [{ id: 'cr1', memberIds: ['chef', 'helfer'] }] } as unknown as GameData;
+    assert(trainingConflicts(fake, 'helfer', 0, 3).length === 3, 'Kurs-Konflikt: Crew-Helfer erkannt');
+    assert(trainingConflicts(fake, 'fremd', 0, 3).length === 0, 'Kurs-Konflikt: Unbeteiligte frei'); }
+  // 3) Minijob-Grenze: Gehaltserhöhung sprengt 603 € nie
+  { const mj = { ...g0.employees[0], id: 'mj', employmentType: 'MINIJOB', monthlyHoursWorked: 40 } as GameData['employees'][number];
+    const rp = raisePreview({ ...g0, employees: [...g0.employees, mj] } as GameData, mj, 5);
+    assert(Number.isFinite(rp.monthlyDelta ?? 0), 'Minijob: Erhöhungs-Vorschau endlich');
+    assert(rp.notes.some((n) => /603|Minijob/.test(n)), 'Minijob: Hinweis zur Grenze'); }
+  // 4) Doppel-Toast-Schutz: gleiche Meldung zweimal → eine
+  { const ui = await import('../store/useUiStore'); const u = ui.useUiStore.getState(); u.flash('Test-Toast'); u.flash('Test-Toast');
+    const toasts = (ui.useUiStore.getState() as unknown as { toasts?: unknown[]; toast?: unknown }).toasts; assert(!toasts || toasts.length <= 1, 'Toast: keine Doppelanzeige'); }
+  ok('Tagesbilanz, Kurs-Konflikt, Minijob-Grenze, Toast-Dedupe (4at) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

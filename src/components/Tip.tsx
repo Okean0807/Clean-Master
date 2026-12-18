@@ -38,7 +38,7 @@ export default function Tip({ title, text, children, className = '', inline = tr
   const w = Math.min(280, (typeof window === 'undefined' ? 390 : window.innerWidth) - 16);
   return (
     <>
-      <span ref={ref} role="button" tabIndex={0} aria-expanded={open} aria-label={`Erklärung${title ? `: ${title}` : ''}`} data-tip={title ?? ''} onClick={toggle} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') toggle(e); }} className={`${inline ? 'inline-flex max-w-full' : 'flex'} cursor-help ${className}`}>{children}</span>
+      <span ref={ref} role="button" tabIndex={0} aria-expanded={open} aria-label={`${tl('Erklärung')}${title ? `: ${title}` : ''}`} data-tip={title ?? ''} onClick={toggle} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') toggle(e); }} className={`${inline ? 'inline-flex max-w-full' : 'flex'} cursor-help ${className}`}>{children}</span>
       {open && createPortal(
         <div ref={pop} role="tooltip" data-testid="tip-pop" style={{ position: 'fixed', left: pos?.left ?? 8, top: pos?.top ?? -999, width: w, visibility: pos ? 'visible' : 'hidden' }} onClick={close} className="z-[80] rounded-xl border border-sky-700 bg-slate-900 p-2.5 text-sm text-slate-100 shadow-2xl">
           {title && <div className="mb-0.5 text-xs font-bold text-sky-300">{title}</div>}<div className="text-[0.8125rem] leading-snug">{text}</div>

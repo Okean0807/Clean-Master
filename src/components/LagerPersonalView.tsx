@@ -39,9 +39,9 @@ export default function LagerPersonalView() {
       <PageHeader title="👷 Bewerbungen & Markt" hint="Mitarbeiter einstellen und Verträgen zuweisen. Jeder kostet Lohn, auch wenn er gerade nichts zu tun hat.">Eingestellte Kräfte kosten Garantiestunden, auch ohne Auslastung. Weise sie Verträgen zu (Kunden → Verträge oder Büro → Kalender) und achte auf Erschöpfung und Moral.</PageHeader>
       <TarifUebersicht />
       <div className="mb-4"><ArbeitsmarktPanel /></div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={`Bewerbungen (${apps.length})`} subtitle="Nur Lebenslauf, kein Gespräch – versteckte Eigenschaften zeigen sich erst im Betrieb.">
-          <p className="mb-3 rounded-lg bg-slate-950 p-2 text-xs text-slate-400">🔎 Im Lebenslauf siehst du nur <b>positive Eigenschaften</b>. Schwächen zeigen sich erst im Betrieb – bei Stress, Überlastung, Kontrollen oder Fehlern mit Chemie und Oberflächen. 👪 Familie und Kinder sind reine Lebensumstände (seltene Betreuungs-Ausfälle, Schichtwünsche) und sagen nichts über Qualität oder Tempo.</p>
+          <p className="mb-3 rounded-lg bg-slate-950 p-2 text-xs text-slate-400">🔎 {tr('Im Lebenslauf siehst du nur')} <b>{tr('positive Eigenschaften')}</b>. {tr('Schwächen zeigen sich erst im Betrieb – bei Stress, Überlastung, Kontrollen oder Fehlern mit Chemie und Oberflächen.')} 👪 {tr('Familie und Kinder sind reine Lebensumstände (seltene Betreuungs-Ausfälle, Schichtwünsche) und sagen nichts über Qualität oder Tempo.')}</p>
           <div className="space-y-2.5">
             {apps.map((a) => {
               const t = types[a.id] ?? (a.desiredType === 'VORARBEITER' ? 'VOLLZEIT' : a.desiredType);
@@ -51,7 +51,7 @@ export default function LagerPersonalView() {
                   <div className="flex items-start gap-3">
                     <Avatar role="avatar_neuling" gender={a.gender} name={a.name} neutral age={a.age} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{a.name}, {a.age}</b><span className="text-xs text-slate-300">wünscht {TYPE_LABEL[a.desiredType]} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
+                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2"><b className="min-w-0 break-words">{a.name}, {a.age}</b><span className="min-w-0 break-words text-xs text-slate-300">{tr('wünscht')} {tr(TYPE_LABEL[a.desiredType])} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
                       <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>
                       <div data-testid={`app-station-${a.id}`}><StationLine history={a.history} fallback={(() => { const e0 = cvOf(a, s.world.firms.map((f) => f.name), s.day).entries[0]; return e0 ? { employer: e0.employer, reason: e0.reason } : undefined; })()} /></div>
                     </div>
@@ -78,7 +78,7 @@ export default function LagerPersonalView() {
                     </div>); })()}
                   </details>
                   <div className="mt-1 text-xs text-slate-500">{a.familyNote} · ✉ {a.coverLetterHint}</div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
                     <AppSelect aria-label="Anstellungsart" className="field" value={t} onChange={(e) => setTypes({ ...types, [a.id]: e.target.value as 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT' | 'WERKSTUDENT' })}>
                       <option value="MINIJOB">Minijob – keine Garantie, max. 603 €</option>
                       <option value="TEILZEIT">Teilzeit – {ECON.guaranteedHours.TEILZEIT} h/Monat garantiert</option>

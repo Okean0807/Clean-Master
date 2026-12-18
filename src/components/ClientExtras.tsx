@@ -1,3 +1,4 @@
+import { confirmThen } from './ConfirmModal';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { useT } from '../i18n';
@@ -20,7 +21,7 @@ export default function ClientExtras({ c }: { c: ActiveContract }) {
           <div className="mb-1 font-medium text-slate-200">🤝 {t('Zusatzleistungen')}</div>
           <div className="mb-1.5 flex flex-wrap gap-1">{opts.map((x) => <Badge key={x.id} tone="slate" title={t(x.note)}>{t(x.label.split(' (')[0])}</Badge>)}</div>
           {open ? <Badge tone="violet">{`📥 ${t('Angebot liegt vor – Büro → Angebote')}`}</Badge>
-            : <Btn size="sm" tone="ghost" disabled={left > 0} data-testid={`upsell-ask-${c.id}`} onClick={() => { const r = s.askUpsell(c.id); useUiStore.getState().flash?.(r.message); }}>{left > 0 ? t('Wieder in {n} Tagen', { n: left }) : t('Zusatzleistung anfragen')}</Btn>}
+            : <Btn size="sm" tone="ghost" disabled={left > 0} data-testid={`upsell-ask-${c.id}`} onClick={() => confirmThen({ title: t('Upsell-Anfrage stellen?'), cost: `${t('Kosten')}: 0 €`, lines: [c.offer.clientName], effects: [`${t('Auswirkung auf die Kasse')}: ±0 € (${t('Mehrumsatz erst nach Zusage')})`, t('Der Kunde kann ablehnen – wiederholte Anfragen belasten die Zufriedenheit')], okLabel: t('Anfragen') }, () => { const r = s.askUpsell(c.id); useUiStore.getState().flash?.(r.message); })}>{left > 0 ? t('Wieder in {n} Tagen', { n: left }) : t('Zusatzleistung anfragen')}</Btn>}
         </div>
       )}
       {!hyg && <div className="text-[0.6875rem] text-slate-500" data-testid={`hygsvc-na-${c.id}`}>🧻 {t('Hygiene-Service: nur für Büro, Praxis, Pflege, Schule, Fitness und Handel.')}</div>}

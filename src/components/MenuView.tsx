@@ -17,7 +17,7 @@ export default function MenuView() {
     <div className="space-y-4" data-testid="menu-page">
       <PageHeader title={`☰ ${t('Menü')}`} hint="Hier liegen Einstellungen, Spielstände, Hauptmenü und Neustart – nur an dieser Stelle.">Spiel verwalten</PageHeader>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Card title={`🌐 ${t('Sprache')}`} subtitle="Deutsch · Русский · English"><LangSwitch /></Card>
+        <Card title={`🌐 ${t('Sprache')}`} subtitle={<span data-native>Deutsch · Русский · English</span>}><LangSwitch /></Card>
         <Card title={`⚙️ ${t('Einstellungen')}`} subtitle="Schrift, Textgröße, Theme, Akzentfarbe, Spielhilfe und Tutorial.">
           <Btn onClick={() => setDialog('settings')} data-testid="menu-settings">{t('Einstellungen öffnen')}</Btn>
         </Card>

@@ -111,7 +111,14 @@ export function raisePreview(s: GameData, e: Employee, amount: number): RaisePre
   if (s.works?.status === 'AKTIV') notes.push('Betriebsrat aktiv: Kolleg:innen achten auf Gleichbehandlung (Unmut bei großen Alleingängen).');
   if (e.employmentType === 'MINIJOB') notes.push(`Minijob: höchstens ${MINIJOB_LIMIT} €/Monat.`);
   const gap = wageGap(e); if (gap >= 0.1) notes.push(`Fachprämie offen: ${eur2(gap)}/h.`);
-  return { newRate: Math.round((e.hourlyGross + amount) * 100) / 100, monthlyDelta: Math.round(amount * hours * (1 + ECON.socialRate + ECON.leaveRate)), error: err, notes };
+  const newRate = Math.round((e.hourlyGross + amount) * 100) / 100; let monthlyDelta = Math.round(amount * hours * (1 + ECON.socialRate + ECON.leaveRate));
+  if (e.employmentType === 'MINIJOB') { // v1.62.1: Minijob-Deckel 603 € – Auszahlung steigt nicht über die Grenze, Stunden schrumpfen stattdessen
+    const cur = Math.min(MINIJOB_LIMIT, hours * e.hourlyGross), nxt = Math.min(MINIJOB_LIMIT, hours * newRate);
+    monthlyDelta = Math.round((nxt - cur) * (1 + ECON.minijobRate));
+    notes.push(`Live: ${Math.round(hours)} h × ${eur2(newRate)} = ${eur2(hours * newRate)} (Grenze ${MINIJOB_LIMIT} €).`);
+    if (hours * newRate > MINIJOB_LIMIT) notes.push(`Grenze ${MINIJOB_LIMIT} €/Monat erreicht – die Stunden werden anteilig gekürzt (max. ${Math.floor(MINIJOB_LIMIT / newRate)} h), oder auf Teilzeit umstellen.`);
+  }
+  return { newRate, monthlyDelta, error: err, notes };
 }
 /** Fairness: große Alleingänge erzeugen bei aktivem Betriebsrat Unmut bei gleichrangigen Kolleg:innen. */
 export function raiseSideEffects(s: GameData, id: string, amount: number): void {

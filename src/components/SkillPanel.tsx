@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 /** v1.20 Entwicklung: Erfahrung je Bereich, Anlagen (Potenzial), Spezialisierung, Gehalt & Position. Stufe 1 kompakt, ab Stufe 2 voller Block. */
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
@@ -20,7 +21,7 @@ export function SkillChips({ emp }: { emp: Employee }) {
   const specs = specsOf(emp); const real = Math.round(Math.max(...SKILLS.map((id) => realization(sk, id))) * 100);
   return (
     <div className="mt-2 flex flex-wrap gap-1" data-testid="skill-chips">
-      {best ? <Badge tone={aptTone(sk.apt[best])} title={`Anlage: ${APT_LABEL[sk.apt[best]]}`}>🎯 Neigung {SKILL_INFO[best].icon} {SKILL_INFO[best].label.split(' ')[0]} {stars(sk.apt[best])}</Badge> : <Badge title="Zeigt sich mit der Praxis">❓ Neigung noch unbekannt</Badge>}
+      {best ? <Badge tone={aptTone(sk.apt[best])} title={`Anlage: ${APT_LABEL[sk.apt[best]]}`}>🎯 {tr('Neigung')} {SKILL_INFO[best].icon} {tr(SKILL_INFO[best].label).split(/[ ,]/)[0]} {stars(sk.apt[best])}</Badge> : <Badge title="Zeigt sich mit der Praxis">❓ Neigung noch unbekannt</Badge>}
       <Badge tone={specs.length ? 'violet' : 'slate'} title="Ab Stufe 3 in einem Bereich">🏅 {specs.length ? specs.map((id) => SKILL_INFO[id].spec).join(', ') : 'Spezialisierung: noch keine'}</Badge>
       <Badge tone="slate" title="Wie viel vom erreichbaren Potenzial schon entfaltet ist">🌱 Entfaltung {real} %</Badge>
       {emp.role && <Badge tone="amber">{ROLE_INFO[emp.role].icon} {ROLE_INFO[emp.role].label.split(' ')[0]}</Badge>}

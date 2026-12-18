@@ -44,8 +44,8 @@ const DOT: Record<Light, { ring: string; bg: string; sym: string; word: string }
 function Lamp({ icon, title, hint, l, onGo, disabled }: { icon: string; title: string; hint: string; l: TrafficLight; onGo: () => void; disabled?: boolean }) {
   const d = DOT[l.tone];
   return (
-    <div role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} onClick={() => { if (!disabled) onGo(); }} onKeyDown={(e) => { if (!disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGo(); } }} aria-label={`${title}: ${d.word}, ${l.value}. ${l.detail}`} className={`flex min-h-[76px] cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left ${d.ring} ${d.bg} ${disabled ? 'cursor-default' : ''}`}>
-      <div className="flex w-full items-center justify-between text-xs text-slate-300"><span>{icon} {title}<Hint title={title} text={hint} /></span><span className="grid h-5 w-5 place-items-center rounded-full bg-black/30 text-[0.6875rem] font-bold">{d.sym}</span></div>
+    <div onClick={() => { if (!disabled) onGo(); }} className={`flex min-h-[76px] cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left ${d.ring} ${d.bg} ${disabled ? 'cursor-default' : ''}`}>
+      <div className="flex w-full items-center justify-between text-xs text-slate-300"><span><span role="button" tabIndex={disabled ? -1 : 0} aria-disabled={disabled} onKeyDown={(e) => { if (!disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onGo(); } }} aria-label={`${title}: ${tr(d.word)}, ${l.value}. ${tr(l.detail)}`}>{icon} {title}</span><Hint title={title} text={hint} /></span><span className="grid h-5 w-5 place-items-center rounded-full bg-black/30 text-[0.6875rem] font-bold">{d.sym}</span></div>
       <div className="text-lg font-bold leading-tight">{l.value.replace(/ Tage$/, " " + tr("Tage")).replace(/^bereit$/, tr("bereit")).replace(/^frei$/, tr("frei")).replace(/ Hinweis\(e\)$/, " " + tr("Hinweis(e)"))}</div>
       <div className="line-clamp-2 text-[0.6875rem] text-slate-400">{tr(l.detail)}</div>
     </div>
