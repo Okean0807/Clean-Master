@@ -23,7 +23,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
 - `CityDiorama.tsx` (12 KB) 
 - `CityMap.tsx` (15 KB) 
-- `ClientExtras.tsx` (2 KB) 
+- `ClientExtras.tsx` (3 KB) 
 - `ClockChip.tsx` (4 KB) v1.39: Spielzeit + Geschwindigkeit in der TopBar (kompakt, Popover mit allen Modi).
 - `ClockDriver.tsx` (2 KB) 
 - `CommsView.tsx` (8 KB) 
@@ -43,7 +43,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `FirmaView.tsx` (11 KB) 
 - `FuhrparkView.tsx` (14 KB) 
 - `GoalsCard.tsx` (1 KB) Mini-Ziele für den Einstieg: kleine Aufgaben mit sichtbarer Belohnung. Verschwindet, wenn alles erledigt ist.
-- `GrossmarktView.tsx` (26 KB) 
+- `GrossmarktView.tsx` (27 KB) 
 - `Hint.tsx` (1 KB) „?“-Knopf mit einzeiligem Klartext. Öffnet eine Karte am unteren Rand (mobil und Desktop gleich, kein Überlauf
 - `InventarView.tsx` (19 KB) 
 - `KundenView.tsx` (10 KB) 
@@ -107,7 +107,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ui.tsx` (10 KB) 
 - `UndoBar.tsx` (1 KB) v1.48: „↩ Rückgängig“ für die letzte Einstellung/den letzten Kauf (nur solange seitdem nichts anderes passiert
 - `V135.tsx` (15 KB) 
-- `V158.tsx` (25 KB) 
+- `V158.tsx` (28 KB) 
 - `VehGearPanel.tsx` (8 KB) 
 - `Visuals.tsx` (16 KB) 
 - `WeiterbildungView.tsx` (9 KB) 
@@ -126,7 +126,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `marketing.ts` (3 KB) v1.57 Marketing & Marke: Kampagnen-Katalog (rein Daten). Wirkung/Logik in `engine/marketing.ts`.
 - `names.ts` (2 KB) v1.36.3: Vornamen-Pools MIT explizitem Geschlecht (Quelle für Generatoren und Porträts).
 - `passports.ts` (12 KB) 
-- `scenarios.ts` (4 KB) 
+- `scenarios.ts` (5 KB) 
 - `services2.ts` (16 KB) 
 - `specializations.ts` (4 KB) 
 - `suppliers.ts` (3 KB) v1.54 Großmarkt – 5 Lieferanten mit eigenen Regeln. (Die Hersteller-Preisindizes liegen weiter in engine/suppl
@@ -145,7 +145,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `backoffice.ts` (3 KB) v1.35: Backoffice-Rollen mit klar benannten Wirkungen (Zahlen kommen aus den echten Engine-Formeln).
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (673 KB) 
+- `botTest.ts` (683 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -159,16 +159,17 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `clone.ts` (0 KB) Tiefe Kopie nur der Spieldaten – ignoriert Funktionen (z. B. Store-Aktionen), die structuredClone sprengen wür
 - `comms.ts` (6 KB) 
 - `commsCore.ts` (4 KB) 
-- `companyExit.ts` (10 KB) 
+- `companyExit.ts` (12 KB) 
 - `competitors.ts` (10 KB) 
 - `concern.ts` (8 KB) 
 - `counterOffers.ts` (10 KB) 
 - `crew.ts` (15 KB) 
 - `crewVisit.ts` (4 KB) 
 - `crises.ts` (12 KB) 
+- `debt.ts` (2 KB) 
 - `dispatch.ts` (22 KB) 
 - `dynamics.ts` (8 KB) 
-- `economyBot.ts` (20 KB) Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu me
+- `economyBot.ts` (22 KB) Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu me
 - `escalation.ts` (2 KB) Was passiert bei Fristablauf? Klartext, damit nichts „still“ bestraft wird (v1.51).
 - `events.ts` (27 KB) 
 - `explain.ts` (11 KB) 
@@ -260,7 +261,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `teamAssign.ts` (3 KB) v1.32: Zuweisung einer ganzen Crew an einen Vertrag. Ausführende/r = bestgeeignetes Mitglied (Teamleiter bevor
 - `teams.ts` (11 KB) 
 - `tenderCounter.ts` (4 KB) 
-- `tenderEngine.ts` (23 KB) 
+- `tenderEngine.ts` (24 KB) 
 - `tenderRenewal.ts` (3 KB) 
 - `torch.ts` (3 KB) 
 - `training.ts` (14 KB) 
@@ -272,16 +273,16 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src/i18n
 
-- `en.ts` (129 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (132 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (3 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (176 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (181 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 
 ## src/store
 
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (41 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (42 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler.
 - `saves.ts` (6 KB) 
 - `undo.ts` (4 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta

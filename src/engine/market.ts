@@ -104,7 +104,7 @@ export function buyMarket(s: GameData, supplierId: MSupplierId, articleId: strin
   const q = quoteMarket(s, supplierId, articleId, packIdx, qty, opts); const sup = SUPPLIER_BY_ID[supplierId]; const a = q.article;
   if (!q.ok) return fail(q.reason ?? 'Nicht möglich.');
   if (q.outage) return fail(`${a.name}: bei ${sup.name} aktuell nicht lieferbar (noch ${q.outage} Tag${q.outage > 1 ? 'e' : ''}).`);
-  if (!q.storage.fits) return fail(`Zu wenig Lagerplatz: ${q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} ${q.storage.unit} frei, benötigt ${q.storage.need}.`);
+  if (!q.storage.fits) return fail(`Zu wenig Lagerplatz: ${q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} ${q.storage.unit} frei, benötigt ${q.storage.need}.${q.storage.unit === 'l' ? ' Tipp: Lager ausbauen (Stadtplan → Ausbau: Regale, Gefahrstoffschrank), größeren Standort mieten oder einen Stützpunkt eröffnen.' : ''}`);
   const credit = !!opts.onCredit && q.canCredit;
   if (opts.onCredit && !credit) return fail('Kauf auf Rechnung nur beim Großhandel und ab 3,5 ★ (Privatreputation).');
   if (!credit) { const e = areaCheck(s, q.total); if (e) return fail(e); }

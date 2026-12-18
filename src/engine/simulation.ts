@@ -797,7 +797,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
     const items: { label: string; amount: number }[] = [];
     const push = (label: string, amount: number) => { if (Math.abs(amount) > 0.5) items.push({ label, amount: Math.round(amount) }); };
     const vatIn = s.vatLiability;
-    push('Umsatzsteuer vereinnahmt (durchlaufend)', vatIn); push('Umsatzsteuer-Zahllast', -vatPay); push('Kredittilgung', -repay); push('Privatentnahme', -drawPaid); push('Privater Notfall', -privateCost);
+    push('Umsatzsteuer vereinnahmt (durchlaufend)', vatIn); push('Umsatzsteuer-Zahllast', -vatPay); push('Kredittilgung', -repay); push('Sondertilgung', -(s.monthSonder ?? 0)); push('Privatentnahme', -drawPaid); push('Privater Notfall', -privateCost);
     push('Prämien & Starthilfe (kein Betriebsergebnis)', bonusIn); push('Investitionen (Geräte, Fahrzeuge, Module, Übernahmen)', -(s.monthCapex ?? 0));
     const known = profit + items.reduce((a, x) => a + x.amount, 0);
     const delta = Math.round(s.cash - startCash);
@@ -808,7 +808,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   addLog(s, profit >= 0 ? 'SUCCESS' : 'DANGER', `Monatsabschluss ${month}: Ergebnis ${profit} €, Kasse ${Math.round(s.cash)} €.`);
   pushHistory(s, report, s.monthRevenue); // v1.8: Entwicklung je Monat
   annualMonth(s, report, s.monthRevenue); // v1.58: Jahresabschluss-Sammler
-  s.monthTourSaveMin = 0; s.monthTourSaveEur = 0; s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.areaSpent = 0; s.monthOne = {}; s.monthCapex = 0; s.monthStartCash = s.cash; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
+  s.monthSonder = 0; s.monthTourSaveMin = 0; s.monthTourSaveEur = 0; s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.areaSpent = 0; s.monthOne = {}; s.monthCapex = 0; s.monthStartCash = s.cash; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
   return report;
 }
 

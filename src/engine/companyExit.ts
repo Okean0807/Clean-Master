@@ -19,7 +19,7 @@ import { outpostsOf } from './outposts';
 import { brandOf } from './marketing';
 import { serviceStageOf } from './serviceReq';
 
-export const EXIT = { minDay: 180, minValue: 50000, minStage: 3, multMin: 2.5, multMax: 4.5, specPerLevel: 2500, ausbildung: 6000, perOutpost: 4000, brandMax: 8000, tax: VALUE.taxRate } as const;
+export const EXIT = { minDay: 180, minValue: 50000, minStage: 3, multMin: 2.5, multMax: 4.5, specPerLevel: 2500, ausbildung: 6000, perOutpost: 4000, brandMax: 8000, premiumFullProfit: 6000, tax: VALUE.taxRate } as const;
 export interface ExitStats { days: number; staff: number; contracts: number; rating: string; specs: string[]; revenue: number }
 export interface ExitState { day: number; price: number; net: number; buyer: string; buyerId: string; value: number; text: string; stats: ExitStats; acknowledged?: boolean; continued?: boolean }
 export interface ExitValuation { parts: ValuePart[]; multiple: number; drivers: { label: string; delta: number }[]; yearProfit: number; basis: 'JAHR' | 'HOCHRECHNUNG' | 'KEINE'; operating: number; equity: number; cash: number; debt: number }
@@ -41,14 +41,16 @@ export function exitValuation(s: GameData): ExitValuation {
   const fleet = Math.round(s.fleet.reduce((a, v) => a + resaleValue(v, s.day), 0));
   const machines = Math.round(s.machines.reduce((a, m) => a + m.price * VALUE.machineFactor * (m.condition / 100), 0));
   const chem = Math.round(s.chemicals.reduce((a, c) => a + c.litersRemaining * VALUE.chemPerLiter, 0));
-  const specLv = SPEC_ORDER.reduce((a, id) => a + specLevel(s, id), 0); const specP = specLv * EXIT.specPerLevel;
-  const ausb = isAusbildungsbetrieb(s) ? EXIT.ausbildung : 0; const out = outpostsOf(s).length * EXIT.perOutpost; const brand = Math.round((brandOf(s) / 100) * EXIT.brandMax);
+  // v1.58.1: Prämien nur für ertragsstarke Firmen – ab Jahresgewinn `EXIT.premiumFullProfit` voll, darunter anteilig, bei Verlust 0.
+  const pf = clamp(yearProfit / EXIT.premiumFullProfit, 0, 1); const sc = (x: number) => Math.round(x * pf);
+  const specLv = SPEC_ORDER.reduce((a, id) => a + specLevel(s, id), 0); const specP = sc(specLv * EXIT.specPerLevel);
+  const ausb = sc(isAusbildungsbetrieb(s) ? EXIT.ausbildung : 0); const out = sc(outpostsOf(s).length * EXIT.perOutpost); const brand = sc((brandOf(s) / 100) * EXIT.brandMax);
   const parts: ValuePart[] = [
     { label: 'Ertragswert', value: earnings, hint: `Jahresgewinn ${yearProfit.toLocaleString('de-DE')} € (${basis === 'JAHR' ? 'letzte 12 Monate' : basis === 'HOCHRECHNUNG' ? `Hochrechnung aus ${h.length} Monat(en)` : 'noch kein Abschluss'}) × ${String(multiple).replace('.', ',')}` },
     { label: 'Fuhrpark', value: fleet, hint: 'Zeitwert gekaufter Fahrzeuge (Leasing = 0)' },
     { label: 'Geräte', value: machines, hint: `${s.machines.length} Gerät(e) nach Zustand` },
     { label: 'Chemie-Lager', value: chem, hint: 'Vorrat zum Einkaufswert' },
-    { label: 'Prämie Spezialisierung', value: specP, hint: `Summe der Stufen: ${specLv} × ${EXIT.specPerLevel.toLocaleString('de-DE')} €` },
+    { label: 'Prämie Spezialisierung', value: specP, hint: `Summe der Stufen: ${specLv} × ${EXIT.specPerLevel.toLocaleString('de-DE')} €${pf < 1 ? ` · nur ${Math.round(pf * 100)} % (Prämien zählen erst bei Gewinn)` : ''}` },
     { label: 'Prämie Ausbildungsbetrieb', value: ausb, hint: 'Anerkannter Ausbildungsbetrieb (Azubi im Team)' },
     { label: 'Prämie Stützpunkte', value: out, hint: `${outpostsOf(s).length} geöffnet` },
     { label: 'Prämie Marke', value: brand, hint: `Markenbekanntheit ${Math.round(brandOf(s))} %` },
@@ -61,6 +63,11 @@ export function exitValuation(s: GameData): ExitValuation {
 export function exitReady(s: GameData, v: ExitValuation = exitValuation(s)): { ok: boolean; why: string; pct: number } {
   if (s.exit) return { ok: false, why: 'Die Firma wurde bereits verkauft.', pct: 100 };
   if (s.boss) return { ok: false, why: 'Als Objektleiter gehört dir die Firma nicht.', pct: 0 };
+  // v1.58.1: Zahlungsfähigkeit gilt in allen Modi (auch „Alles sofort“): kein Verkauf einer insolventen oder verlustreichen Firma.
+  if (s.gameOver) return { ok: false, why: 'Das Spiel ist beendet – eine insolvente Firma lässt sich nicht verkaufen.', pct: 0 };
+  if (s.cash < 0) return { ok: false, why: `Kasse im Minus (${Math.round(s.cash).toLocaleString('de-DE')} €) – erst wieder zahlungsfähig werden.`, pct: 0 };
+  if (v.yearProfit <= 0) return { ok: false, why: v.basis === 'KEINE' ? 'Noch kein Monatsabschluss – ohne Ergebnis kein Käufer.' : `Der Betrieb ist nicht profitabel (Jahresgewinn ${v.yearProfit.toLocaleString('de-DE')} €) – Käufer zahlen nur für Ertrag.`, pct: 0 };
+  if (v.equity <= 0) return { ok: false, why: 'Eigenkapitalwert ≤ 0 – Schulden übersteigen den Wert der Firma.', pct: 0 };
   if (s.guidance === 'VOLL') return { ok: true, why: '', pct: 100 };
   const time = Math.max(s.day / EXIT.minDay, serviceStageOf(s) / EXIT.minStage); const worth = v.operating / EXIT.minValue; const pct = Math.round(Math.min(1, time, worth) * 100);
   if (time < 1) return { ok: false, why: `Verkaufsreife ab Tag ${EXIT.minDay} oder Stufe ${EXIT.minStage} (Tag ${s.day}).`, pct };

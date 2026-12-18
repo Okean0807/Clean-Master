@@ -48,6 +48,7 @@ import { installUndo } from './undo';
 import { PROTOCOLS, CLOTH_REBUY, type ProtocolId } from '../engine/protocol';
 import { answerRenewal as answerRenewalEngine, type RenewalAction, type RenewalCounter } from '../engine/renewals';
 import { doWorksAction, type WorksActionId } from '../engine/betriebsrat';
+import { sondertilgung } from '../engine/debt';
 import { sellCompany as sellCompanyEngine, continueAfterExit, exitValuation } from '../engine/companyExit';
 import { QUESTS, type QuestId } from '../data/scenarios';
 import { startQuest } from '../engine/questEngine';
@@ -107,7 +108,7 @@ import { assignCrew as assignCrewEngine } from '../engine/teamAssign';
 
 export const initialData = (): GameData => ({
   setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
-  vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0, areaSpent: 0, monthStartCash: 0, monthOne: {}, monthCapex: 0,
+  vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0, areaSpent: 0, monthStartCash: 0, monthOne: {}, monthCapex: 0, monthSonder: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
   employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], tax: initialTax(), goals: {}, guidance: 'AUTO',
   marketing: MARKETING_CATALOG.map((m) => ({ ...m })), officeStaff: [], fleet: [], log: [], lastReport: null, gameOver: null, mode: undefined, boss: undefined, germany: undefined, legal: undefined, repPrivOff: 0, repBizOff: 0, gear: initialGear(0), kits: [],
@@ -256,6 +257,7 @@ interface GameActions {
   setCrewVehicle: (crewId: string, vehicleId: string | null) => ActionResult;
   answerTenderCounter: (choice: TenderCounterChoice) => ActionResult;
   sellFirm: (buyerId: string) => ActionResult;
+  repayDebt: (amount: number) => ActionResult;
   setFounderFace: (face: FaceSpec) => void;
   setProtocol: (contractId: string, p: ProtocolId) => ActionResult;
   setRoomOrder: (contractId: string, order: string[] | null) => ActionResult;
@@ -318,7 +320,7 @@ export const useGameStore = create<GameStore>()(
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
         { const d = cloneData(get() as GameData); applyBonuses(d, pickBonuses(setup.legacy, 2)); if (extra?.quest && !modeId) startQuest(d, extra.quest); set(d); } // v1.58: Prestige-Boni + Szenario-Startlage
-        set({ monthStartCash: get().cash, monthOne: {}, monthCapex: 0, areaSpent: 0 }); // v1.30: Start der Monats-Überleitung
+        set({ monthStartCash: get().cash, monthOne: {}, monthCapex: 0, monthSonder: 0, areaSpent: 0 }); // v1.30: Start der Monats-Überleitung
       },
       finishMode: (choice, style) => {
         const before = get() as GameData; const d = cloneData(before); const res = finishModeEngine(d, choice, Math.random, style);
@@ -551,7 +553,7 @@ export const useGameStore = create<GameStore>()(
         if (isShort(s, brandId)) return fail(`${brand.name} ist derzeit nicht lieferbar (Lieferengpass).`);
         const od = chemOrder(s as GameData, brandId, n); const cost = od.total;
         const gb = bossAllows(s as GameData, cost); if (!gb.ok) return fail(gb.message);
-        if (!od.fitsStorage) return fail(`Zu wenig Lagerplatz: ${od.room.toFixed(0)} L frei (Kapazität ${od.cap} L). Bestelle weniger oder baue das Lager aus.`);
+        if (!od.fitsStorage) return fail(`Zu wenig Lagerplatz: ${od.room.toFixed(0)} L frei (Kapazität ${od.cap} L). Bestelle weniger oder baue das Lager aus (Stadtplan → Ausbau: Regale, Gefahrstoffschrank; größerer Standort; Stützpunkt).`);
         if (s.cash < cost) return fail('Nicht genug Geld.');
         const liters = n * 10;
         const has = s.chemicals.some((c) => c.brandId === brandId && c.phGroup === phGroup);
@@ -816,6 +818,7 @@ export const useGameStore = create<GameStore>()(
         set(applyTenderOutcome(s, res.session, res.result));
         return res.result.won ? ok(res.result.message) : fail(res.result.message);
       },
+      repayDebt: (amount) => { const x = cloneData(get() as GameData); const r = sondertilgung(x, amount); if (!r.ok) return fail(r.message); set({ cash: x.cash, debt: x.debt, monthSonder: x.monthSonder, ledger: x.ledger }); return ok(r.message); },
       sellFirm: (buyerId) => {
         const s = get(); if (s.boss) return fail('Als Objektleiter kannst du die Firma nicht verkaufen – sie gehört der Zentrale.'); const res = sellCompanyEngine(s as GameData, buyerId); if (!res.ok) return fail(res.message);
         set(res.state); { const ex = res.state.exit; if (ex) { const sc = Math.min(2000, Math.round(ex.net / 100)); const grade = sc >= 900 ? 'S' : sc >= 650 ? 'A' : sc >= 400 ? 'B' : 'C'; pushHall({ company: res.state.setup?.companyName ?? 'Meine Firma', grade, score: sc, day: ex.day, choice: 'VERKAUF', kind: 'FREI' }); announceHall();

@@ -69,6 +69,7 @@ export interface GameData {
   monthOne?: Record<string, number>;
   /** v1.30: Investitionen des Monats (Käufe positiv, Verkaufserlöse negativ) – nicht Teil des Ergebnisses. */
   monthCapex?: number;
+  /** v1.58.1: Sondertilgungen des laufenden Monats (Überleitung) */ monthSonder?: number;
   founder: FounderLifeState;
   employees: Employee[];
   applicants: Applicant[];

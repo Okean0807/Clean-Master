@@ -27,6 +27,8 @@ export const SPEC_OF: Record<ServiceType, SpecId> = {
   NOTDIENST_BIO: 'SPEZIAL', WINTERDIENST: 'SPEZIAL', MESSIE: 'SPEZIAL', BRAND_WASSER: 'SPEZIAL', EVENT_MESSE: 'SPEZIAL', OEPNV: 'SPEZIAL',
 };
 /** Höchstens 3 Profile; Stufe 1 bei Wahl, Stufe 2/3 durch erledigte Profil-Einsätze mit Qualität ≥ `GOOD_Q`. */
-export const MAX_SPECS = 3; export const GOOD_Q = 70; export const LEVEL_VISITS: [number, number] = [15, 45];
+export const MAX_SPECS = 3; export const GOOD_Q = 75; export const LEVEL_VISITS: [number, number] = [20, 65];
+/** v1.58.1: Daueraufträge ohne Profil-Vorlage zählen nur anteilig (Fachleistungen 50 %, gewöhnliche Unterhaltsreinigung 25 %) – Profil-Aufträge (`tpl`) voll. */
+export const OFF_PROFILE_W = 0.5; export const BASE_SPEC_W = 0.25; // Fach-Dauerauftrag ohne Vorlage 0,5; gewöhnliche Unterhaltsreinigung (Massengeschäft) 0,25
 /** Bonus auf die Zuschlag-Chance (Wahrscheinlichkeit) im Profil: Stufe 1/2/3. */
 export const SPEC_BID = [0, 0.04, 0.08, 0.12]; export const SPEC_DISCOUNT = [0, 0.03, 0.05, 0.08]; export const SPEC_SATISFACTION = [0, 1, 2, 3]; export const SPEC_LEAD = [0, 0.12, 0.2, 0.3];

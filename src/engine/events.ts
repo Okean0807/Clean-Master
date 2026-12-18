@@ -251,7 +251,7 @@ export function resolveEvent(data: GameData, eventId: string, optionId: string, 
   const emp = s.employees.find((e) => e.id === ev.employeeId);
   const c = s.contracts.find((x) => x.id === ev.contractId);
   const parts: string[] = [];
-  const cash = (d: number) => { if (d < 0) spendArea(s, -d, 'EVENTS', ev.title); else { s.cash += d; book(s, 'EVENTS', d, ev.title); } parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
+  const kcat = ev.kind === 'COMPLAINT' ? 'KULANZ' : 'EVENTS'; const cash = (d: number) => { if (d < 0) spendArea(s, -d, kcat, ev.title); else { s.cash += d; book(s, kcat, d, ev.title); } parts.push(`${d >= 0 ? '+' : '−'}${eurS(Math.abs(d))}`); };
   const rep = (d: number) => { s.reputation = clamp(s.reputation + d, 0, 100); if (c) nudgeSeg(s, c.offer.segment, d * 0.6); parts.push(`Ruf ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const climate = (d: number) => { s.teamClimate = clamp(s.teamClimate + d, 0, 100); parts.push(`Klima ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };
   const morale = (d: number, who = emp) => { if (who) who.morale = clamp(who.morale + d, 0, 100); parts.push(`Moral ${d >= 0 ? '+' : '−'}${Math.abs(d)}`); };

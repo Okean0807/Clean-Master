@@ -17,6 +17,8 @@ import { chemStorageCap, chemStock, machineSlots } from '../engine/suppliers';
 import { gearStorageCap } from '../engine/gear';
 import { vehicleCap } from '../engine/loadout';
 import type { GameData } from '../types/state';
+import { SERVICES } from '../data/catalog';
+import { HYGIENE_TYPES } from '../engine/market';
 
 type Tab = 'catalog' | 'deals' | 'used' | 'fleet' | 'hyg' | 'stock';
 const TONE: Record<Tier, Tone> = { BUDGET: 'slate', STANDARD: 'sky', PROFI: 'amber', OEKO: 'green' };
@@ -42,7 +44,7 @@ function Order({ a, onClose, only }: { a: MarketArticle; onClose: () => void; on
       {q.canCredit && <label className="flex items-center gap-2"><input type="checkbox" checked={credit} onChange={(e) => setCredit(e.target.checked)} /> {t('Auf Rechnung (14–30 Tage)')}</label>}
       {S.deposit && a.cat === 'CHEM' && a.unit === 'l' && <label className="flex items-center gap-2"><input type="checkbox" checked={cans} onChange={(e) => setCans(e.target.checked)} /> {t('Pfandkanister zurückgeben (−10 %)')} · {marketOf(g).canisters} {t('im Lager')}</label>}
       {q.outage > 0 && <p className="text-amber-300">⚠ {t('Aktuell nicht lieferbar')} ({q.outage} {t('Tage')})</p>}
-      {!q.storage.fits && <p className="text-rose-300">⚠ {t('Zu wenig Lagerplatz')}: {q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} {q.storage.unit} {t('frei')}</p>}
+      {!q.storage.fits && <p className="text-rose-300">⚠ {t('Zu wenig Lagerplatz')}: {q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} {q.storage.unit} {t('frei')}{q.storage.unit === 'l' && <> · {t('Lager ausbauen: Stadtplan → Ausbau (Regale, Gefahrstoffschrank), größerer Standort oder Stützpunkt.')}</>}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm" data-testid="ord-total">{money(q.total)}</b>{q.shipFee > 0 && <span className="text-slate-400">{t('inkl. Versand')} {money(q.shipFee)}</span>}<Btn size="sm" data-testid={`ord-buy-${a.id}`} disabled={!q.ok || q.outage > 0 || !q.storage.fits} onClick={go}>🛒 {t('Kaufen')}</Btn></div>
     </div>
   );
@@ -189,6 +191,8 @@ function HygieneTab({ g }: { g: GameData }) {
       <Card title={`🧻 ${t('Hygiene-Service')}`} subtitle={t('Du lieferst Papier, Handtücher und Seife ins Objekt und berechnest 25–45 % Aufschlag. Einkauf unter „Katalog → Hygiene-Service“.')}>
         <div className="grid grid-cols-3 gap-2 text-center text-xs"><div className="subcard p-2"><div className="label">{t('Umsatz bisher')}</div><b data-testid="hyg-rev">{money(m.hygRev)}</b></div><div className="subcard p-2"><div className="label">{t('Lieferungen')}</div><b>{m.hygCount}</b></div><div className="subcard p-2"><div className="label">{t('Vorrat (Kartons)')}</div><b>{Math.round(Object.entries(m.stock).filter(([k]) => k.startsWith('hyg_')).reduce((a, [, n]) => a + n, 0) * 10) / 10}</b></div></div>
       </Card>
+      <div className="rounded-lg border border-slate-700/60 p-2 text-xs text-slate-300" data-testid="hyg-types"><b>{t('Verfügbar für diese Objektarten')}:</b> {HYGIENE_TYPES.map((x) => t(SERVICES[x as keyof typeof SERVICES].label)).join(' · ')}<div className="mt-0.5 text-slate-500">{t('Nicht verfügbar für Wohnungen, Haushalte, Treppenhäuser, Baustellen und Sonderleistungen – dort gibt es keine Sanitärräume mit Hygiene-Bedarf.')}</div></div>
+      {g.contracts.length > eligible.length && <div className="text-[0.6875rem] text-slate-500" data-testid="hyg-na">{t('Ohne Hygiene-Service')}: {g.contracts.filter((c) => !hygieneEligible(c)).map((c) => c.offer.clientName).join(', ')}</div>}
       {eligible.length === 0 ? <Empty icon="🏢">{t('Noch kein passender Vertrag (Büro, Praxis, Pflege, Schule, Fitness, Handel).')}</Empty> : eligible.map((c) => (
         <div key={c.id} data-testid={`hyg-${c.id}`} className="subcard flex flex-wrap items-center gap-2 p-2.5 text-xs"><span className="min-w-0 flex-1"><b className="text-sm">{c.offer.clientName}</b><br /><span className="text-slate-400">{t('Aufschlag')} {Math.round(hygieneMarkup(c.id) * 100)} % · {t('Verbrauch')} {hygieneShare(c.offer.areaM2)} {t('Karton/Woche je Sorte')}</span></span><Btn size="sm" tone={m.hygiene[c.id] ? 'danger' : 'primary'} data-testid={`hyg-toggle-${c.id}`} onClick={() => { const r = s.marketHygiene(c.id, !m.hygiene[c.id]); notify(r.message, r.ok); }}>{m.hygiene[c.id] ? t('Beenden') : t('Aktivieren')}</Btn></div>))}
     </div>

@@ -68,6 +68,9 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
       };
     } else delete d.mkt;
   }
+  { // v1.58.1: Sondertilgungs-Zähler des Monats (Überleitung) – nur endlich und ≥ 0
+    const ms = (d as { monthSonder?: unknown }).monthSonder; if (ms !== undefined) d.monthSonder = typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? Math.round(ms * 100) / 100 : 0;
+  }
   { // v1.58: Jahresabschluss/Szenario/Prestige/Exit – alte Stände (v1.57) haben keine Felder; Werte klemmen, Verwaistes verwerfen
     const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
     const an = (d as { annual?: unknown }).annual as Partial<AnnualState> | undefined;

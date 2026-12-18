@@ -7,19 +7,19 @@ export type QuestId = 'SANIERUNG' | 'RKI_PIONIER' | 'GLAS_PROFI' | 'AUSBILDER';
 export type QuestStatus = 'RUNNING' | 'WON' | 'LOST';
 export interface QuestGoalDef { id: string; label: string; target: number; unit: 'eur' | 'stars' | 'pct' | 'n' }
 export interface QuestStart { cash?: number; debt?: number; reputation?: number; carCondition?: number; capitalTier?: 'SPARER' | 'MITTELWEG' | 'KREDIT'; spec?: string; text: string[] }
-export interface QuestDef { id: QuestId; icon: string; title: string; story: string; days: number; start: QuestStart; goals: QuestGoalDef[]; points: number }
+export interface QuestDef { id: QuestId; icon: string; title: string; story: string; days: number; start: QuestStart; goals: QuestGoalDef[]; points: number; /** v1.58.1: Tipps für den Weg zum Ziel (Wizard + Heute-Karte) */ hints?: string[] }
 /** Laufender Zustand (optional im Spielstand). `mq/mn` = gleitender Qualitätsschnitt der Nischen-Einsätze, `niche` = Nischenumsatz. */
 export interface QuestState { id: QuestId; startDay: number; deadline: number; status: QuestStatus; endDay?: number; reason?: string; acknowledged?: boolean; mq?: number; mn?: number; niche?: number; best?: Record<string, number> }
 
 export const QUESTS: Record<QuestId, QuestDef> = {
   SANIERUNG: {
-    id: 'SANIERUNG', icon: '🛠', title: 'Sanierungsfall Familienbetrieb', days: 180, points: 3,
+    id: 'SANIERUNG', icon: '🛠', title: 'Sanierungsfall Familienbetrieb', days: 270, points: 3,
     story: 'Der Familienbetrieb hat Schulden, einen klapprigen Wagen und einen schlechten Ruf. Er sinkt weiter. Rette die Firma.',
-    start: { cash: 2800, debt: 14000, reputation: 38, carCondition: 38, text: ['Darlehen 14.000 €, Kasse 2.800 €', 'Altfahrzeug Zustand 38 %', 'Ruf fällt: Start bei ≈ 2,5 ★ mit Beschwerdelast'] },
+    start: { cash: 2800, debt: 8000, reputation: 38, carCondition: 38, text: ['Darlehen 8.000 €, Kasse 2.800 € (Sondertilgung unter Büro → Finanzen)', 'Altfahrzeug Zustand 38 %', 'Ruf fällt: Start bei ≈ 2,5 ★ mit Beschwerdelast'] },
     goals: [
       { id: 'debt', label: 'Darlehen vollständig getilgt', target: 0, unit: 'eur' },
-      { id: 'stars', label: 'Privat-Ruf mindestens', target: 3.8, unit: 'stars' },
-      { id: 'cash', label: 'Kasse mindestens', target: 25000, unit: 'eur' },
+      { id: 'stars', label: 'Privat-Ruf mindestens', target: 3.5, unit: 'stars' },
+      { id: 'cash', label: 'Kasse mindestens', target: 2000, unit: 'eur' },
     ],
   },
   RKI_PIONIER: {
@@ -29,7 +29,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     goals: [
       { id: 'spec', label: 'Spezialisierung Medizin/RKI auf Stufe', target: 2, unit: 'n' },
       { id: 'contracts', label: 'Aktive Medizin-/RKI-Verträge', target: 4, unit: 'n' },
-      { id: 'quality', label: 'Ø Qualität der Medizin-Einsätze', target: 88, unit: 'pct' },
+      { id: 'quality', label: 'Ø Qualität der Medizin-Einsätze', target: 82, unit: 'pct' },
     ],
   },
   GLAS_PROFI: {
@@ -40,11 +40,12 @@ export const QUESTS: Record<QuestId, QuestDef> = {
       { id: 'spec', label: 'Spezialisierung Glas/Fassade/Solar auf Stufe', target: 2, unit: 'n' },
       { id: 'osmose', label: 'Osmose-System angeschafft', target: 1, unit: 'n' },
       { id: 'cert', label: 'Mitarbeitende mit IPAF/PSAgA', target: 1, unit: 'n' },
-      { id: 'niche', label: 'Umsatz in der Nische', target: 60000, unit: 'eur' },
+      { id: 'niche', label: 'Umsatz in der Nische', target: 38000, unit: 'eur' },
     ],
   },
   AUSBILDER: {
     id: 'AUSBILDER', icon: '🎓', title: 'Vom Einzelkämpfer zum Ausbildungsbetrieb', days: 360, points: 4,
+    hints: ['Stützpunkt: braucht eine Leitung – Meister-Inhaber oder Objektleiter. Weg: Kurs „Vorarbeiter“ (5 Tage) → Kurs „Objektleiter“ (10 Tage) für eine Fachkraft, dann Büro → Verwaltung → Filialen.', 'Azubi: Ausbilder nötig (Meistertitel oder AdA-Schein), Suche unter Mitarbeiter → Ausbildung.'],
     story: 'Du startest allein mit sehr wenig Geld. In einem Jahr soll daraus ein Ausbildungsbetrieb mit Team und Stützpunkt werden.',
     start: { capitalTier: 'SPARER', cash: 4500, text: ['Sehr knappes Startkapital: 4.500 €', 'Keine Schulden', '360 Tage Zeit'] },
     goals: [

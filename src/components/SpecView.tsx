@@ -1,7 +1,7 @@
 import { useGameStore } from '../store/useGameStore';
 import { useT } from '../i18n';
 import type { GameData } from '../types/state';
-import { SPECS, SPEC_ORDER, SPEC_BID, SPEC_DISCOUNT, MAX_SPECS, LEVEL_VISITS, GOOD_Q, type SpecId } from '../data/specializations';
+import { SPECS, SPEC_ORDER, SPEC_BID, SPEC_DISCOUNT, MAX_SPECS, LEVEL_VISITS, GOOD_Q, OFF_PROFILE_W, BASE_SPEC_W, type SpecId } from '../data/specializations';
 import { SERVICE_TPLS } from '../data/catalogServices';
 import { specLevel, specOf, specProgress, specSlots } from '../engine/specialization';
 import { seasonTpls } from '../engine/specializationOffers';
@@ -20,7 +20,7 @@ export default function SpecView() {
     <div className="space-y-3" data-testid="spec-view">
       <Card title={`🎯 ${t('Spezialisierung')}`} subtitle={t('Starte als Allrounder und baue bis zu {n} Profile auf. Stufen wachsen durch erledigte Profil-Einsätze mit Qualität ab {q} %.', { n: MAX_SPECS, q: GOOD_Q })}>
         <div className="flex flex-wrap items-center gap-2 text-xs"><Badge tone={sl.used ? 'green' : 'slate'} title={t('Aktive Spezialisierungen')}><span data-testid="spec-slots">{sl.used}/{sl.max}</span></Badge><span className="text-slate-300">{sl.used ? t('Aktive Profile erhalten mehr Anfragen, Zuschlag-Bonus, Lieferanten-Rabatt und Kundenvertrauen.') : t('Aktuell Allrounder – noch kein Profil gewählt.')}</span></div>
-        <p className="mt-1.5 text-[0.6875rem] text-slate-400">{t('Stufe 2 ab {a} und Stufe 3 ab {b} guten Profil-Einsätzen.', { a: LEVEL_VISITS[0], b: LEVEL_VISITS[1] })} · {se.icon} {t('Saison')}: {t(se.label)}</p>
+        <p className="mt-1.5 text-[0.6875rem] text-slate-400">{t('Stufe 2 ab {a} und Stufe 3 ab {b} guten Profil-Einsätzen.', { a: LEVEL_VISITS[0], b: LEVEL_VISITS[1] })} {t('Daueraufträge ohne Profil-Vorlage zählen nur zu {p} % (gewöhnliche Unterhaltsreinigung {u} %), Profil-Aufträge voll.', { p: Math.round(OFF_PROFILE_W * 100), u: Math.round(BASE_SPEC_W * 100) })} · {se.icon} {t('Saison')}: {t(se.label)}</p>
       </Card>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="spec-grid">
         {SPEC_ORDER.map((id) => {

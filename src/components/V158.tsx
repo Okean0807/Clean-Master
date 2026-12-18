@@ -10,6 +10,8 @@ import { exitOffers, exitReady, exitValuation } from '../engine/companyExit';
 import { BONUS, BONUS_IDS, legacySlots, prestigeReady, readLegacy, resetLegacy, setLegacyEnabled, setLegacyPrefer, type BonusId, type Legacy } from '../engine/prestige';
 import { SPECS } from '../data/specializations';
 import { askConfirm } from './ConfirmModal';
+import { SONDER_STEPS, sondertilgungMax } from '../engine/debt';
+import { CAPITAL_TIERS } from '../data/catalog';
 import { notify } from '../store/notify';
 import { Bar, Badge, Btn, Card, Empty, eur } from './ui';
 
@@ -31,6 +33,7 @@ export function QuestCard() {
             <Bar value={g.pct} tone={g.done ? 'emerald' : 'sky'} />
           </div>
         ))}
+        {d.hints && v.status === 'RUNNING' && <div className="rounded-lg border border-sky-800/60 bg-sky-950/30 p-2 text-[0.6875rem] text-sky-200" data-testid="quest-hints"><b>💡 {tr('So kommst du ans Ziel')}</b><ul className="mt-0.5 list-disc space-y-0.5 pl-4">{d.hints.map((h) => <li key={h}>{tr(h)}</li>)}</ul></div>}
       </div>
     </Card>
   );
@@ -130,7 +133,7 @@ export function ExitCard() {
     <Card title={`🏢 ${tr('Unternehmenswert & Verkauf')}`} subtitle={tr('Jahresgewinn × Multiplikator + Anlagenwert + Prämien. Käufer zahlen den Betriebswert; Darlehen und Steuer werden vom Erlös getilgt.')}>
       <div data-testid="exit-card" className="grid gap-4 md:grid-cols-2">
         <div className="min-w-0">
-          <div className="text-2xl font-semibold text-emerald-300" data-testid="exit-equity">{eur(v.equity)}</div>
+          <div className={`text-2xl font-semibold ${v.equity < 0 ? "text-rose-400" : "text-emerald-300"}`} data-testid="exit-equity">{eur(v.equity)}</div>
           <div className="text-xs text-slate-400">{tr('Eigenkapitalwert')} = {tr('Betriebswert')} {eur(v.operating)} + {tr('Kasse')} {eur(v.cash)} − {tr('Darlehen')} {eur(v.debt)}</div>
           <div className="mt-2 rounded-lg bg-slate-900/60 p-2 text-xs"><b>{tr('Multiplikator')} ×{String(v.multiple).replace('.', ',')}</b> <span className="text-slate-400">(2,5 – 4,5)</span>
             <div className="mt-0.5 flex flex-wrap gap-x-3 text-slate-300">{v.drivers.map((d) => <span key={d.label}>{tr(d.label)} +{String(d.delta).replace('.', ',')}</span>)}</div></div>
@@ -232,6 +235,7 @@ export function WizardQuest({ quest, onQuest }: { quest: QuestId | null; onQuest
           <p className="text-slate-300">{tr(d.story)}</p>
           <div className="font-semibold text-sky-300">{tr('Startlage')}</div><ul className="list-disc pl-4 text-slate-300">{d.start.text.map((x) => <li key={x}>{tr(x)}</li>)}</ul>
           <div className="font-semibold text-emerald-300">{tr('Ziele')} ({d.days} {tr('Tage')})</div><ul className="list-disc pl-4 text-slate-200">{d.goals.map((g) => <li key={g.id}>{tr(g.label)}: <b>{g.id === 'debt' ? '0 €' : fmtV(g.unit, g.target)}</b></li>)}</ul>
+          {d.hints && <><div className="font-semibold text-amber-300">💡 {tr('Tipps')}</div><ul className="list-disc pl-4 text-slate-300">{d.hints.map((h) => <li key={h}>{tr(h)}</li>)}</ul></>}
         </div>}
       </div>
     </Card>
@@ -250,6 +254,31 @@ export function WizardLegacy({ picked, onPick, on, onOn }: { picked: BonusId[]; 
         {on && ready && <div className="grid gap-2 sm:grid-cols-2">{body.map((b) => <button key={b} type="button" aria-pressed={picked.includes(b)} data-testid={`legacy-${b}`} onClick={() => toggle(b)} className={`relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm ${picked.includes(b) ? 'border-amber-500 bg-amber-950/40' : 'border-slate-700'}`}>{picked.includes(b) && <span className="absolute right-2 top-2 text-amber-400" aria-hidden>✓</span>}<div className="pr-5 font-medium">{BONUS[b].icon} {tr(BONUS[b].label)}</div><div className="mt-0.5 text-xs text-slate-400">{tr(BONUS[b].text)}</div></button>)}</div>}
         <div className="flex flex-wrap gap-2"><Btn size="sm" tone="ghost" onClick={() => { setLegacyEnabled(!l.enabled); refresh(); }} data-testid="wiz-legacy-disable">{l.enabled ? tr('Deaktivieren') : tr('Aktivieren')}</Btn><Btn size="sm" tone="ghost" onClick={async () => { if (await askConfirm({ title: tr('Ruhmeshalle zurücksetzen?'), effects: [tr('Alle Einträge und Prestige-Punkte werden gelöscht')], danger: true, okLabel: tr('Zurücksetzen') })) { resetLegacy(); refresh(); } }} data-testid="wiz-legacy-reset">{tr('Zurücksetzen')}</Btn></div>
       </div>
+    </Card>
+  );
+}
+
+/** v1.58.1 Büro → Finanzen: Darlehen & Sondertilgung (Teilbetrag 1.000 / 2.500 € / frei, „Vollständig tilgen“). */
+export function DebtCard() {
+  const s = useGameStore() as unknown as GameData & ReturnType<typeof useGameStore.getState>; const [amt, setAmt] = useState('');
+  if (s.boss || !(s.debt > 0)) return null;
+  const max = sondertilgungMax(s); const q = s.quest?.id === 'SANIERUNG' && s.quest.status === 'RUNNING';
+  const pay = async (a: number, full = false) => {
+    const ok = await askConfirm({ title: full ? tr('Darlehen vollständig tilgen?') : tr('Sondertilgung?'), lines: [`${eur(a)} ${tr('aus der Kasse')}`, `${tr('Restschuld danach')}: ${eur(Math.max(0, s.debt - a))}`], cost: `${eur(a)}`, effects: [tr('Spart Zinsen (0,4 % pro Monat) – die Kasse wird dünner'), tr('Nicht rückgängig zu machen')], okLabel: tr('Jetzt tilgen') });
+    if (!ok) return; const r = s.repayDebt(a); notify(r.message, r.ok); if (r.ok) setAmt('');
+  };
+  const custom = Math.round(Number(amt.replace(',', '.')) || 0);
+  return (
+    <Card title={`🏦 ${tr('Darlehen & Sondertilgung')}`} subtitle={tr('Schulden vorzeitig zurückzahlen – spart Zinsen, kostet aber Liquidität.')} data-testid="debt-card">
+      <div className="text-sm text-slate-300">{tr('Restschuld')}: <b className="text-slate-100" data-testid="debt-left">{eur(s.debt)}</b> · {tr('Kasse')} {eur(s.cash)} · {tr('Rate')} ≈ {eur(Math.min(s.debt, CAPITAL_TIERS[s.setup?.capitalTier ?? 'SPARER'].monthlyDebtService))}/{tr('Monat')}</div>
+      {q && <div className="mt-1 text-xs text-emerald-300">🛠 {tr('Szenario „Sanierungsfall“: Ziel ist ein schuldenfreier Betrieb.')}</div>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {SONDER_STEPS.map((a) => <Btn key={a} size="sm" tone="ghost" disabled={a > max} onClick={() => void pay(a)} data-testid={`debt-pay-${a}`}>{eur(a)}</Btn>)}
+        <input className="field w-28" inputMode="numeric" placeholder={tr('Betrag')} value={amt} onChange={(e) => setAmt(e.target.value)} aria-label={tr('Betrag')} data-testid="debt-amount" />
+        <Btn size="sm" tone="ghost" disabled={custom <= 0 || custom > max} onClick={() => void pay(custom)} data-testid="debt-pay-custom">{tr('Tilgen')}</Btn>
+        <Btn size="sm" tone="primary" disabled={s.cash < s.debt} onClick={() => void pay(Math.round(s.debt), true)} data-testid="debt-pay-full">{tr('Vollständig tilgen')}</Btn>
+      </div>
+      {s.cash < s.debt && <div className="mt-1 text-[0.6875rem] text-slate-500">{tr('Vollständig tilgen ist möglich, sobald die Kasse die Restschuld deckt.')}</div>}
     </Card>
   );
 }

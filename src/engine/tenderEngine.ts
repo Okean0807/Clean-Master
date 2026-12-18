@@ -29,7 +29,7 @@ import { optionLoyalty, optionPriceFactor } from './serviceOptions';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
 /** v1.29: voraussichtlicher Monatsverdienst aus den zugewiesenen Verträgen (Grundlage für Minijob-Prämien-Prüfung). */
-export const plannedMonthlyPay = (s: GameData, emp: import('../types/game').Employee): number => s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + estimateHours(c.offer, emp) * (c.offer.frequencyPerWeek === 0 ? 0.3 : c.offer.frequencyPerWeek * 4.3) * emp.hourlyGross, 0);
+export const plannedMonthlyPay = (s: GameData, emp: import('../types/game').Employee): number => s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + estimateHours(c.offer, emp) * (c.offer.frequencyPerWeek === 0 ? 0.3 : emp.employmentType === 'MINIJOB' ? Math.ceil(c.offer.frequencyPerWeek * 30 / 7) : c.offer.frequencyPerWeek * 4.3) * emp.hourlyGross, 0);
 export const MINIJOB_LIMIT = 603; // Verdienstgrenze Minijob (Annahme, an einer Stelle anpassbar)
 
 export interface TenderInput {
@@ -81,7 +81,7 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
   const clash = s.contracts.some((c) => c.assignedEmployeeId === emp.id && c.offer.requiredShift === offer.requiredShift && c.scheduledDays.some((d) => a.scheduledDays.includes(d)));
   if (clash) return `${emp.name} ist in dieser Schicht bereits verplant.`;
   if (emp.employmentType === 'MINIJOB') {
-    const visitsPerMonth = (o: JobOffer) => (o.frequencyPerWeek === 0 ? 0.3 : o.frequencyPerWeek * 4.3);
+    const visitsPerMonth = (o: JobOffer) => (o.frequencyPerWeek === 0 ? 0.3 : Math.ceil(o.frequencyPerWeek * 30 / 7)); // v1.58.1: Worst-Case im 30-Tage-Monat (z. B. 2×/Woche → bis 9 Einsätze statt 8,6)
     const load = (o: JobOffer) => estimateHours(o, emp) * visitsPerMonth(o) * emp.hourlyGross;
     const projected = s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + load(c.offer), 0) + load(offer) + (emp.monthlyBonus ?? 0); // v1.29: Prämien zählen mit
     if (projected > MINIJOB_LIMIT) return `${emp.name} ist Minijobber (Grenze ${MINIJOB_LIMIT} €/Monat) – geplant wären ca. ${Math.round(projected)} €.`;

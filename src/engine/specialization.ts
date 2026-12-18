@@ -7,7 +7,7 @@ import type { JobOffer } from '../types/game';
 import type { ActiveContract } from '../types/game';
 import type { GameData } from '../types/state';
 import type { MarketTag } from '../data/catalogChemie';
-import { GOOD_Q, LEVEL_VISITS, MAX_SPECS, SPECS, SPEC_BID, SPEC_DISCOUNT, SPEC_OF, SPEC_ORDER, SPEC_SATISFACTION, type SpecId } from '../data/specializations';
+import { BASE_SPEC_W, GOOD_Q, LEVEL_VISITS, OFF_PROFILE_W, MAX_SPECS, SPECS, SPEC_BID, SPEC_DISCOUNT, SPEC_OF, SPEC_ORDER, SPEC_SATISFACTION, type SpecId } from '../data/specializations';
 import { TPL_BY_ID } from '../data/catalogServices';
 
 export interface SpecState {
@@ -29,7 +29,7 @@ export function specLevel(s: { spec?: SpecState }, id: SpecId): 0 | 1 | 2 | 3 {
 export function specProgress(s: { spec?: SpecState }, id: SpecId): { have: number; need: number; pct: number } | null {
   const lv = specLevel(s, id); if (lv === 0 || lv === 3) return null;
   const v = specOf(s).visits[id] ?? 0; const from = lv === 1 ? 0 : LEVEL_VISITS[0]; const to = LEVEL_VISITS[lv - 1];
-  return { have: v, need: to, pct: Math.round(((v - from) / (to - from)) * 100) };
+  return { have: Math.round(v * 10) / 10, need: to, pct: Math.round(((v - from) / (to - from)) * 100) };
 }
 export const specSlots = (s: { spec?: SpecState }): { used: number; max: number } => ({ used: specOf(s).chosen.length, max: MAX_SPECS });
 export function chooseSpec(s: GameData, id: SpecId): Res {
@@ -62,14 +62,14 @@ export function specVisit(s: GameData, c: ActiveContract, quality: number): stri
   const sp = offerSpec(c.offer); const lv = specLevel(s, sp); if (lv === 0) return null;
   c.satisfaction = Math.min(100, Math.round(c.satisfaction + SPEC_SATISFACTION[lv] * 0.5)); // Vertrauen in der Nische
   if (quality < GOOD_Q) return null;
-  const st = (s.spec = { ...specOf(s), visits: { ...specOf(s).visits } }); st.visits[sp] = (st.visits[sp] ?? 0) + 1;
+  const st = (s.spec = { ...specOf(s), visits: { ...specOf(s).visits } }); st.visits[sp] = Math.round(((st.visits[sp] ?? 0) + (c.offer.tpl ? 1 : sp === 'UNTERHALT' ? BASE_SPEC_W : OFF_PROFILE_W)) * 100) / 100;
   const now = specLevel(s, sp); return now > lv ? `🎖 ${SPECS[sp].label}: Stufe ${now}! Mehr Profil-Anfragen, Zuschlag-Bonus +${SPEC_BID[now] * 100} Pkt.` : null;
 }
 /** Bereinigt geladene Daten (Migration): gültige IDs, ≤ 3 Profile, Zahlen ≥ 0. */
 export function normalizeSpec(raw: unknown): SpecState | undefined {
   if (!raw || typeof raw !== 'object') return undefined; const r = raw as Partial<SpecState>;
   const chosen = [...new Set((Array.isArray(r.chosen) ? r.chosen : []).filter((x): x is SpecId => SPEC_ORDER.includes(x as SpecId)))].slice(0, MAX_SPECS);
-  const visits: Partial<Record<SpecId, number>> = {}; for (const id of SPEC_ORDER) { const v = (r.visits as Record<string, unknown> | undefined)?.[id]; if (typeof v === 'number' && Number.isFinite(v) && v > 0) visits[id] = Math.floor(v); }
+  const visits: Partial<Record<SpecId, number>> = {}; for (const id of SPEC_ORDER) { const v = (r.visits as Record<string, unknown> | undefined)?.[id]; if (typeof v === 'number' && Number.isFinite(v) && v > 0) visits[id] = Math.round(v * 100) / 100; }
   const lastUpsell: Record<string, number> = {}; for (const [k, v] of Object.entries(r.lastUpsell ?? {})) if (typeof v === 'number' && Number.isFinite(v)) lastUpsell[k] = v;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   return { chosen, visits, lastUpsell, upsellOffered: n(r.upsellOffered), upsellWon: n(r.upsellWon) };

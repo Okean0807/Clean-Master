@@ -11,7 +11,7 @@ import { Badge, Btn, eur } from './ui';
 /** v1.55: Stammkunden-Karte – Zusatzleistungen (Upsell) und Hygiene-Service (Papier/Handtücher/Seife mit Aufschlag) mit einem Tipp. */
 export default function ClientExtras({ c }: { c: ActiveContract }) {
   const s = useGameStore(); const g = s as unknown as GameData; const t = useT();
-  const hyg = hygieneEligible(c); const on = !!marketOf(g).hygiene[c.id]; const up = upsellEligible(c); if (!hyg && !up) return null;
+  const hyg = hygieneEligible(c); const on = !!marketOf(g).hygiene[c.id]; const up = upsellEligible(c); if (!hyg && !up) return <div className="mt-2 text-[0.6875rem] text-slate-500" data-testid={`hygsvc-na-${c.id}`}>🧻 {t('Hygiene-Service: nur für Büro, Praxis, Pflege, Schule, Fitness und Handel.')}</div>;
   const open = upsellOpen(g, c.id); const left = upsellCooldownLeft(g, c.id); const opts = upsellTpls(c.offer.serviceType);
   return (
     <div className="mt-2 space-y-2 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid={`client-extras-${c.id}`}>
@@ -23,6 +23,7 @@ export default function ClientExtras({ c }: { c: ActiveContract }) {
             : <Btn size="sm" tone="ghost" disabled={left > 0} data-testid={`upsell-ask-${c.id}`} onClick={() => { const r = s.askUpsell(c.id); useUiStore.getState().flash?.(r.message); }}>{left > 0 ? t('Wieder in {n} Tagen', { n: left }) : t('Zusatzleistung anfragen')}</Btn>}
         </div>
       )}
+      {!hyg && <div className="text-[0.6875rem] text-slate-500" data-testid={`hygsvc-na-${c.id}`}>🧻 {t('Hygiene-Service: nur für Büro, Praxis, Pflege, Schule, Fitness und Handel.')}</div>}
       {hyg && (
         <div data-testid={`hygsvc-${c.id}`} className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1">🧻 <b>{t('Hygiene-Service')}</b> · {t('Papier, Handtücher, Seife liefern')} (+{Math.round(hygieneMarkup(c.id) * 100)} %)</span>

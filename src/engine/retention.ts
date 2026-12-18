@@ -24,7 +24,7 @@ export const churnDaysLeft = (s: GameData, c: ActiveContract) => Math.max(0, (c.
 export function rescueContract(s: GameData, contractId: string, id: RescueId): { ok: boolean; message: string } {
   const c = s.contracts.find((x) => x.id === contractId); if (!c?.churn) return { ok: false, message: 'Hier droht keine Kündigung.' };
   const o = rescueOptions(s, c).find((x) => x.id === id)!; if (c.churn.tries >= 2) return { ok: false, message: 'Mehr als zwei Rettungsversuche bringen nichts.' };
-  if (o.cost > 0) { const g = areaCheck(s, o.cost); if (g) return { ok: false, message: g }; spendArea(s, o.cost, 'EVENTS', `Kundenrettung ${c.offer.clientName}: ${o.label}`); }
+  if (o.cost > 0) { const g = areaCheck(s, o.cost); if (g) return { ok: false, message: g }; spendArea(s, o.cost, 'KULANZ', `Kundenrettung ${c.offer.clientName}: ${o.label}`); }
   else { const f = s.employees.find((e) => e.employmentType === 'INHABER'); if (f) f.exhaustion = clamp(f.exhaustion + 10, 0, 100); }
   c.churn.tries += 1; const win = iso(`rescue|${c.id}|${s.day}|${c.churn.tries}`) < o.chance;
   if (win) { c.satisfaction = clamp(c.satisfaction + o.gain, 0, 100); c.clientLoyalty = clamp(c.clientLoyalty + (id === 'GESTURE' ? 8 : 3), 0, 100); } else c.satisfaction = clamp(c.satisfaction + 2, 0, 100);

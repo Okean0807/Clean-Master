@@ -12,7 +12,7 @@ import { runway } from '../engine/insights';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, Stat, eur } from './ui';
 import { useT } from '../i18n';
 import { DevelopmentCard } from './FinanzExtras';
-import { AnnualArchiveCard, ExitCard } from './V158';
+import { AnnualArchiveCard, DebtCard, ExitCard } from './V158';
 
 const PERIODS: LedgerPeriod[] = ['DAY', 'WEEK', 'MONTH', 'LAST_MONTH', 'ALL'];
 const money = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
@@ -57,6 +57,7 @@ export default function BuchhaltungView() {
       <FraudCard />
       <DevelopmentCard />
       <AnnualArchiveCard />
+      <DebtCard />
       <ExitCard />
       <Card title="Zeitraum" right={<Badge tone="slate">{entries.length} Buchungen</Badge>}>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Zeitraum">

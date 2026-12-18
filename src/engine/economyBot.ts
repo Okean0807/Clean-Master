@@ -15,7 +15,7 @@ import { generateCity } from './cityGenerator';
 import { defaultScheduleDays, generateOffer } from './jobGenerator';
 import { mustMissing } from './serviceReq';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from './applicantGenerator';
-import { advanceShift, chemLitersNeeded, ECON } from './simulation';
+import { advanceShift, chemLitersNeeded, ECON, estimateHours } from './simulation';
 import { monthlyCosts, runway } from './insights';
 import { book, supplyNote } from './ledger';
 import { buyGear, initialGear, stockKey, CLOTH_COLORS, type GearCat } from './gear';
@@ -83,8 +83,16 @@ export function newEconomyState(seed: number): { s: GameData; r: Rng } {
 const avgStat = (a: Applicant) => Object.values(a.hiddenStats).reduce((x, y) => x + y, 0) / 8;
 
 /** Eine "Tagesentscheidung" des Bots (vor der Frühschicht). */
-function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number }) {
+function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number; lastHireDay?: number; lastBreak?: number }) {
   const premiseMax = HQ_PREMISES[s.hq!.premiseType].maxContracts;
+  // v1.58.1: Liquiditäts-Disziplin wie ein vorsichtiger Spieler – Privatentnahme auf das Minimum, solange die Kasse dünn ist (Hysterese), sonst Standard.
+  if (!s.boss) {
+    const lp = s.lastReport ? s.lastReport.profit : 0;
+    const want = s.cash < -1500 ? 0 : s.cash < 800 ? 500 : s.cash > 6500 ? 1800 : s.cash < 3000 ? 1100 : Math.max(900, Math.min(1800, Math.round((lp + 900) / 100) * 100));
+    s.founder.monthlyPersonalDraw = want;
+  }
+  // v1.58.1: Auszeit bei hohem Stress (wie der Hinweis im Spiel empfiehlt): −15 % Stress, +5 Familie, höchstens alle 10 Tage (Ausfalltag nicht modelliert)
+  if (!s.boss && s.founder.stressLevel > 70 && s.day - (state.lastBreak ?? -99) >= 10) { s.founder.stressLevel = Math.max(0, s.founder.stressLevel - 15); s.founder.familyHappiness = Math.min(100, s.founder.familyHappiness + 5); state.lastBreak = s.day; }
   // Ereignisse: Standard-Strategie des Bots (Beschwerde → Entgegenkommen, Kontrolle → kooperieren)
   for (const e of [...s.events]) Object.assign(s, resolveEvent(s, e.id, autoPolicy(e), r).state);
   // v1.39: Vertretung für heute/morgen (wie ein Spieler im Kalender): beste verfügbare Person ohne Regelverstoß
@@ -144,7 +152,12 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
     if (o.seasonal || o.tpl) continue; // v1.53: der Bot nutzt Saison-Anfragen nicht (Balance unberührt)
     if (mustMissing(s, o.serviceType).length) continue; // v1.41: ohne Pflichtausstattung kein Angebot (wie ein vorsichtiger Spieler)
     const days = o.frequencyPerWeek === 0 ? [] : defaultScheduleDays(o.frequencyPerWeek);
-    const free = s.employees.filter((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))) && (!o.requiresRki || e.certificates.includes('RKI')));
+    const freeAll = s.employees.filter((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))) && (!o.requiresRki || e.certificates.includes('RKI')));
+    // v1.58.1: Wochenstunden je Person begrenzen (wie ein vorsichtiger Disponent): Inhaber/Vollzeit 45, Teilzeit 25, Minijob 11 h – sonst Lohn-Spitze vor dem Zahlungsziel
+    const WK_CAP: Record<string, number> = { INHABER: 45, VOLLZEIT: 45, VORARBEITER: 45, TEILZEIT: 25, MINIJOB: 11 };
+    const weekH = (id: string) => s.contracts.filter((c) => c.assignedEmployeeId === id).reduce((a, c) => a + c.estimatedHoursPerVisit * c.scheduledDays.length, 0);
+    const newH = estimateHours(o, undefined) * days.length;
+    const free = freeAll.filter((e) => weekH(e.id) + newH <= (WK_CAP[e.employmentType] ?? 25));
     if (free.length === 0) { state.missedForCapacity++; continue; }
     const emp = [...free].sort((a, b) => b.stats.sorgfalt - a.stats.sorgfalt)[0];
     const brandId: ChemicalBrandId = o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER';
@@ -159,7 +172,8 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number })
   const monthFrac = Math.max(1, (s.day % 30) + 1) / 30;
   const crew = s.employees;
   const projectedHours = crew.reduce((a, e) => a + e.monthlyHoursWorked, 0) / monthFrac / crew.length;
-  if (state.missedForCapacity >= 2 && s.applicants.length && botShouldHire(s, state.missedForCapacity)) {
+  if (state.missedForCapacity >= 2 && s.applicants.length && s.day - (state.lastHireDay ?? -99) >= 27 && botShouldHire(s, state.missedForCapacity)) { // v1.58.1: höchstens eine Einstellung je 30 Tage – erst die Wirkung abwarten (Garantiestunden, Zahlungsziele)
+    state.lastHireDay = s.day;
     const best = [...s.applicants].sort((a, b) => avgStat(b) / b.desiredHourlyGross - avgStat(a) / a.desiredHourlyGross)[0];
     const hired = applicantToEmployee(best, 'TEILZEIT');
     hired.id = `emp_bot${s.employees.length}_${s.day}_${Math.floor(r() * 1e6)}`;
@@ -201,7 +215,7 @@ export function botShouldHire(s: GameData, missed: number): boolean {
   const lastProfit = s.lastReport?.profit ?? 0;
   const perHead = costs / Math.max(1, s.employees.length);
   const revPerHead = (s.contracts.reduce((a, c) => a + c.agreedHourlyRateNet * c.estimatedHoursPerVisit * c.scheduledDays.length * 4.3, 0)) / Math.max(1, s.employees.length);
-  return missed >= 2 && util >= 0.5 && underused <= 2 && rw.level !== 'KRITISCH' && s.cash > Math.max(5000, costs * 0.9) && (!s.lastReport || lastProfit > 0) && revPerHead > perHead * 0.9; // v1.28: vorsichtiger – nur bei positivem Vormonat
+  return missed >= 2 && util >= 0.5 && underused <= 2 && rw.level !== 'KRITISCH' && s.cash > Math.max(5500, costs * 1.5) && (!!s.lastReport && lastProfit > (crew.length === 0 ? -500 : 0)) && (crew.length === 0 || revPerHead > perHead * 0.9); // v1.28: vorsichtiger – nur bei positivem Vormonat
 }
 
 /** v1.28: Der Bot ist je Seed reproduzierbar – auch Stellen mit `Math.random`-Vorgabe (uid, Standard-Rng) ziehen aus dem Seed-Strom. */
@@ -255,5 +269,7 @@ export function summarize(rs: EconomyResult[]) {
     shareBankrupt: rs.filter((x) => x.gameOver).length / n,
     margin: rev ? profit / rev : 0, medianRevenueMonth: median(rs.map((x) => x.revenue / (x.days / 30))), medianProfitMonth: median(rs.map((x) => x.profit / (x.days / 30))),
     medianRep: median(rs.map((x) => x.reputation)),
+    // v1.58.1: Median je Seed über den eingeschwungenen Betrieb (ab Monat 2, ohne Anlaufverlust) – ergänzt `medianProfitMonth` (Gesamtlauf inkl. Anlaufmonat)
+    medianProfitSteady: median(rs.map((x) => { const m = x.months.slice(1); return m.length ? m.reduce((a, y) => a + y.profit, 0) / m.length : 0; })),
   };
 }
