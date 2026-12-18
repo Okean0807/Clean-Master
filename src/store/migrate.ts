@@ -17,6 +17,7 @@ import { initialSuppliers } from '../engine/suppliers';
 import { initialWorks } from '../engine/betriebsrat';
 import { plateOf } from '../engine/fleetOps';
 import type { GameData } from '../types/state';
+import type { LoadItem, Loadout } from '../engine/loadout';
 import { initialWorld } from '../engine/worldTypes';
 import { initialComms } from '../engine/commsCore';
 import { initialUnion } from '../engine/union';
@@ -154,6 +155,22 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   if (!Array.isArray(d.routeOrder)) d.routeOrder = [];
   if (d.packMode !== 'MANUAL') d.packMode = 'AUTO';
   if (!d.loadouts || typeof d.loadouts !== 'object') d.loadouts = {};
+  { // v1.61: Beladung normalisieren (Altstände: Kombi-Leitern, doppelte Geräte, Dach ohne Träger, unbekannte Arten)
+    const KINDS = new Set(['CHEM', 'CLOTH', 'PSA', 'KEY', 'TOOL', 'MACHINE', 'CART', 'GEAR', 'SUP']); const out: Record<string, Loadout> = {}; const seenUniq = new Set<string>();
+    const rackOf = (id: string) => { const v = d.fleet.find((x) => x.id === id); return v && (v.upgrades ?? []).includes('DACHTRAEGER') ? v : undefined; };
+    const clean = (l: unknown): Loadout => (Array.isArray(l) ? l : []).filter((x): x is LoadItem => !!x && typeof x === 'object' && KINDS.has((x as LoadItem).kind) && typeof (x as LoadItem).ref === 'string' && Number.isFinite((x as LoadItem).qty) && (x as LoadItem).qty > 0 && !((x as LoadItem).kind === 'SUP' && !SUP_BY_ID[(x as LoadItem).ref])).map((x) => ({ kind: x.kind, ref: x.ref, qty: Math.round(Math.min(x.qty, 9999) * 100) / 100 }));
+    for (const [k, raw0] of Object.entries(d.loadouts as Record<string, unknown>)) {
+      const i = k.indexOf(':'); const kind = k.slice(0, i); const id = k.slice(i + 1); let l = clean(raw0);
+      if (kind === 'emp') { if (!d.employees.some((e) => e.id === id)) continue; }
+      else if (kind === 'veh') {
+        const v = d.fleet.find((x) => x.id === id); if (!v) continue;
+        if (v.vehicleClass === 'KOMBI') { const longs = l.filter((x) => x.kind === 'GEAR' && (x.ref === 'LADDER' || x.ref === 'GUTTER')); l = l.filter((x) => !longs.includes(x)); if (rackOf(id) && longs.length) { const rk = `roof:${id}`; out[rk] = [...(out[rk] ?? []), ...longs.slice(0, 1)]; } }
+      } else if (kind === 'roof') { if (!rackOf(id)) continue; l = l.filter((x) => x.kind === 'GEAR' && (x.ref === 'LADDER' || x.ref === 'GUTTER')); }
+      else continue;
+      out[k] = [...(out[k] ?? []), ...l].filter((x) => { if (x.kind !== 'MACHINE' && x.kind !== 'KEY') return true; const u = `${x.kind}|${x.ref}`; if (seenUniq.has(u)) return false; seenUniq.add(u); return true; });
+    }
+    d.loadouts = out;
+  }
   if (typeof d.monthRouteMin !== 'number') d.monthRouteMin = 0;
   if (typeof d.teamClimate !== 'number') d.teamClimate = 60;
   d.world = { ...initialWorld(), ...(raw.world ?? {}) }; if (!Array.isArray(d.world.firms)) d.world.firms = []; if (!d.world.rel || typeof d.world.rel !== 'object') d.world.rel = {};

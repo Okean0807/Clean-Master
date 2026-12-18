@@ -12,6 +12,7 @@ import { fmtShort } from './realCalendar';
 import { vehBaseCar, hasVehGear } from './vehGear';
 import { groupTours } from './routing';
 import { assignVehicles } from './fleetOps';
+import { manualCar } from './carLoad';
 import { vehicleCap, autoPack, backpackCap, checkGear, holderKey, missingItems, type GearCheck, type LoadItem, type Loadout, type VisitNeeds } from './loadout';
 import { nextActions, runway, type NextAction } from './insights';
 
@@ -33,7 +34,7 @@ export function shiftGear(s: GameData): StopGear[] {
     const machineId = c.assignedMachineId && s.machines.find((m) => m.id === c.assignedMachineId && !m.brokenDown) ? c.assignedMachineId : null;
     const needs = buildNeeds(s, c, emp, machineId);
     let body: Loadout, car: Loadout;
-    if (s.packMode === 'MANUAL') { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
+    if (s.packMode === 'MANUAL') { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = manualCar(s, veh); }
     else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines, [], vehBaseCar(s, veh?.id)); body = pk.body; car = pk.car; }
     return { contract: c, emp, needs, check: checkGear(needs, body, car), missing: missingItems(needs, body, car, s.machines), body, car, vehicleId: veh?.id ?? null };
   });

@@ -1,7 +1,8 @@
 import type { ActiveContract, ClothColor, Employee, FleetVehicle, MachineItem } from '../types/game';
+import { SUP_BY_ID } from '../data/suppliesCatalog';
 
 /** v1.5 Rucksack & Fahrzeug-Beladung (RPG-Slots). Rein: Kapazitäten, Auto-Packen, Prüfung pro Einsatz. */
-export type LoadKind = 'CHEM' | 'CLOTH' | 'PSA' | 'KEY' | 'TOOL' | 'MACHINE' | 'CART' | 'GEAR';
+export type LoadKind = 'CHEM' | 'CLOTH' | 'PSA' | 'KEY' | 'TOOL' | 'MACHINE' | 'CART' | 'GEAR' | 'SUP';
 /** v1.16: Inventar (Mopp, Eimer, Besen, Abzieher, Wagen) im Rucksack-Modell: Slots/Gewicht je Kategorie; sperriges kommt ins Fahrzeug. */
 export const GEAR_LOAD: Record<string, { label: string; icon: string; slots: number; kg: number; where: 'BODY' | 'CAR' }> = {
   MOP: { label: 'Mopp-System', icon: '🧹', slots: 1, kg: 1.2, where: 'BODY' }, BUCKET: { label: 'Doppeleimer', icon: '🪣', slots: 2, kg: 3, where: 'BODY' },
@@ -18,7 +19,7 @@ export interface Capacity { slots: number; kg: number }
 
 export const KIND_LABEL: Record<LoadKind, { label: string; icon: string }> = {
   CHEM: { label: 'Chemie-Kanister', icon: '🧴' }, CLOTH: { label: 'Tücher', icon: '🧽' }, PSA: { label: 'PSA-Set', icon: '🦺' },
-  KEY: { label: 'Schlüssel', icon: '🔑' }, TOOL: { label: 'Kleinwerkzeug', icon: '🧰' }, MACHINE: { label: 'Gerät', icon: '⚙️' }, CART: { label: 'Reinigungswagen', icon: '🛒' }, GEAR: { label: 'Inventar', icon: '🧹' },
+  KEY: { label: 'Schlüssel', icon: '🔑' }, TOOL: { label: 'Kleinwerkzeug', icon: '🧰' }, MACHINE: { label: 'Gerät', icon: '⚙️' }, CART: { label: 'Reinigungswagen', icon: '🛒' }, GEAR: { label: 'Inventar', icon: '🧹' }, SUP: { label: 'Kleinteile', icon: '🧩' },
 };
 export const CLOTH_ICON: Record<ClothColor, string> = { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' };
 export const CLASS_LABEL: Record<FleetVehicle['vehicleClass'], string> = { KOMBI: 'Kombi', KASTENWAGEN: 'Kastenwagen (Caddy)', TRANSPORTER_RAMPE: 'Transporter mit Rampe' };
@@ -27,7 +28,7 @@ export const VEHICLE_CAP: Record<FleetVehicle['vehicleClass'], Capacity> = { KOM
 export const backpackCap = (e: Pick<Employee, 'employmentType'>): Capacity => ({ slots: e.employmentType === 'INHABER' ? 12 : 10, kg: e.employmentType === 'INHABER' ? 16 : 14 });
 export const COMPACT_KG = 8; // so leicht, dass das Gerät in den Rucksack/die Hand passt
 
-export const holderKey = (kind: 'emp' | 'veh', id: string) => `${kind}:${id}`;
+export const holderKey = (kind: 'emp' | 'veh' | 'roof', id: string) => `${kind}:${id}`;
 const machineOf = (ms: MachineItem[], ref: string) => ms.find((m) => m.id === ref);
 export const slotsOf = (it: LoadItem, ms: MachineItem[]): number => {
   switch (it.kind) {
@@ -36,7 +37,8 @@ export const slotsOf = (it: LoadItem, ms: MachineItem[]): number => {
     case 'KEY': return Math.ceil(it.qty / 4);
     case 'MACHINE': return Math.max(2, Math.ceil((machineOf(ms, it.ref)?.weightKg ?? 10) / 6));
     case 'CART': return 6;
-    case 'GEAR': return GEAR_LOAD[it.ref]?.slots ?? 1;
+    case 'GEAR': return (GEAR_LOAD[it.ref]?.slots ?? 1) * Math.max(1, Math.round(it.qty));
+    case 'SUP': return Math.max(1, Math.ceil(it.qty * (SUP_BY_ID[it.ref]?.vol ?? 0.1) * 2));
     default: return 1;
   }
 };
@@ -47,7 +49,8 @@ export const kgOf = (it: LoadItem, ms: MachineItem[]): number => {
     case 'PSA': return 1.2;
     case 'KEY': return 0.1 * it.qty;
     case 'TOOL': return 3;
-    case 'GEAR': return GEAR_LOAD[it.ref]?.kg ?? 1;
+    case 'GEAR': return (GEAR_LOAD[it.ref]?.kg ?? 1) * Math.max(1, Math.round(it.qty));
+    case 'SUP': return Math.max(0.05, Math.round(it.qty * (SUP_BY_ID[it.ref]?.vol ?? 0.1) * 0.6 * 100) / 100);
     case 'MACHINE': return (machineOf(ms, it.ref)?.weightKg ?? 10) + (machineOf(ms, it.ref)?.tankLiters ?? 0);
     default: return 12;
   }

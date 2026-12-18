@@ -45,7 +45,8 @@ import { initialSuppliers, chemOrder, machineOrder, chemPrice10L, isShort, machi
 import { addSale, dealerOpen } from '../engine/livingSuppliers';
 import { switchTax as switchTaxEngine } from '../engine/tax';
 import { initialTax } from '../engine/tax';
-import { UPGRADES, soldKey, weekOf, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
+import { loadItem as loadItemEngine, unloadItem as unloadItemEngine, moveItem as moveItemEngine, autoLoadVehicle, autoLoadEmployee, autoLoadCrew } from '../engine/beladung';
+import { UPGRADES, upgradeCost, soldKey, weekOf, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
 import { worksOnFire } from '../engine/betriebsrat';
 import { cloneData } from '../engine/clone';
 import { installUndo } from './undo';
@@ -94,7 +95,7 @@ import { QUALS, qualOf } from '../engine/qualification';
 import { advanceShift, buildNeeds, firmSubCut, SHIFTS, chemLitersNeeded } from '../engine/simulation';
 import { planTour } from '../engine/routing';
 import { shiftGear } from '../engine/guide';
-import { autoPack, backpackCap, fits, holderKey, missingItems, VEHICLE_CAP, type LoadItem, type Loadout } from '../engine/loadout';
+import { autoPack, backpackCap, holderKey, missingItems, vehicleCap, type LoadItem, type Loadout } from '../engine/loadout';
 import { pushLedger, areaNote, supplyNote, capexNote } from '../engine/ledger';
 import { maybeCounter, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
@@ -203,6 +204,9 @@ interface GameActions {
   setPackMode: (m: 'AUTO' | 'MANUAL') => void;
   packAuto: () => ActionResult;
   addLoad: (holder: string, item: LoadItem) => ActionResult;
+  unloadItem: (holder: string, kind: LoadItem['kind'], ref: string, qty?: number) => ActionResult;
+  moveLoad: (from: string, kind: LoadItem['kind'], ref: string, qty: number, to: string) => ActionResult;
+  autoLoad: (scope: 'veh' | 'emp' | 'crew', id: string) => ActionResult;
   removeLoad: (holder: string, index: number) => void;
   clearLoad: (holder: string) => void;
   serviceVehicle: (id: string) => ActionResult;
@@ -670,27 +674,17 @@ export const useGameStore = create<GameStore>()(
       }),
       setPackMode: (packMode) => set({ packMode }),
       packAuto: () => {
-        const s = get(); if (!s.employees.length) return fail('Keine Mitarbeiter.');
-        const loads: Record<string, Loadout> = { ...s.loadouts }; const veh = s.fleet[0] ?? null;
-        let car: Loadout = []; let missing = 0;
-        for (const e of s.employees) {
-          const cs = s.contracts.filter((c) => c.assignedEmployeeId === e.id && !c.subcontractedToPartner).sort((a, b) => SHIFTS.indexOf(a.offer.requiredShift) - SHIFTS.indexOf(b.offer.requiredShift));
-          const pk = autoPack(cs.map((c) => buildNeeds(s, c, e, c.assignedMachineId)), backpackCap(e), veh ? VEHICLE_CAP[veh.vehicleClass] : null, s.machines, [], car);
-          loads[holderKey('emp', e.id)] = pk.body; car = pk.car; missing += pk.unpacked.length;
-        }
-        if (veh) loads[holderKey('veh', veh.id)] = car;
-        set({ loadouts: loads });
-        return missing ? ok(`Gepackt – ${missing} Teil(e) passen nicht mehr hinein (Kapazität!).`) : ok('Alles gepackt.');
+        const d = cloneData(get() as GameData); if (!d.employees.length) return fail('Keine Mitarbeiter.');
+        let loaded = 0, open = 0; d.loadouts = {};
+        for (const v of d.fleet) { const r = autoLoadVehicle(d, v.id); loaded += r.report?.loaded ?? 0; open += r.report?.missing.length ?? 0; }
+        for (const e of d.employees) { const r = autoLoadEmployee(d, e.id); loaded += r.report?.loaded ?? 0; open += r.report?.missing.length ?? 0; }
+        set({ loadouts: d.loadouts });
+        return open ? ok(`Gepackt (${loaded} Position(en)) – ${open} Teil(e) fehlen oder passen nicht (Lager/Kapazität).`) : ok(`Alles gepackt (${loaded} Position(en)).`);
       },
-      addLoad: (holder, item) => {
-        const s = get(); const cur = s.loadouts[holder] ?? [];
-        const cap = holder.startsWith('emp:') ? (() => { const e = s.employees.find((x) => x.id === holder.slice(4)); return e ? backpackCap(e) : null; })() : (() => { const v = s.fleet.find((x) => x.id === holder.slice(4)); return v ? VEHICLE_CAP[v.vehicleClass] : null; })();
-        if (!cap) return fail('Unbekannter Träger.');
-        if (!fits(cur, item, cap, s.machines)) return fail('Kein Platz mehr (Slots oder Gewicht).');
-        const next = cur.map((x) => ({ ...x })); const ex = next.find((x) => x.kind === item.kind && x.ref === item.ref);
-        if (ex && (item.kind === 'CHEM' || item.kind === 'CLOTH')) ex.qty += item.qty; else if (!ex) next.push({ ...item });
-        set({ loadouts: { ...s.loadouts, [holder]: next } }); return ok('Eingepackt.');
-      },
+      addLoad: (holder, item) => { const d = cloneData(get() as GameData); const r = loadItemEngine(d, holder, item); if (!r.ok) return fail(r.message); set({ loadouts: d.loadouts }); return ok(r.message); },
+      unloadItem: (holder, kind, ref, qty) => { const d = cloneData(get() as GameData); const r = unloadItemEngine(d, holder, kind, ref, qty); if (!r.ok) return fail(r.message); set({ loadouts: d.loadouts }); return ok(r.message); },
+      moveLoad: (from, kind, ref, qty, to) => { const d = cloneData(get() as GameData); const r = moveItemEngine(d, from, kind, ref, qty, to); if (!r.ok) return fail(r.message); set({ loadouts: d.loadouts }); return ok(r.message); },
+      autoLoad: (scope, id) => { const d = cloneData(get() as GameData); const r = scope === 'veh' ? autoLoadVehicle(d, id) : scope === 'emp' ? autoLoadEmployee(d, id) : autoLoadCrew(d, id); if (!r.ok) return fail(r.message); set({ loadouts: d.loadouts }); return ok(r.message); },
       removeLoad: (holder, index) => set((s) => ({ loadouts: { ...s.loadouts, [holder]: (s.loadouts[holder] ?? []).filter((_, i) => i !== index) } })),
       clearLoad: (holder) => set((s) => ({ loadouts: { ...s.loadouts, [holder]: [] } })),
       topUpLoad: () => {
@@ -700,7 +694,7 @@ export const useGameStore = create<GameStore>()(
         for (const g of stops) {
           if (!g.emp || !g.needs) continue;
           const bk = holderKey('emp', g.emp.id); const veh = g.vehicleId ? s.fleet.find((v) => v.id === g.vehicleId) ?? null : null; const ck = veh ? holderKey('veh', veh.id) : null;
-          const pk = autoPack([g.needs], backpackCap(g.emp), veh ? VEHICLE_CAP[veh.vehicleClass] : null, s.machines, loads[bk] ?? [], ck ? loads[ck] ?? [] : []);
+          const pk = autoPack([g.needs], backpackCap(g.emp), veh ? vehicleCap(veh) : null, s.machines, loads[bk] ?? [], ck ? loads[ck] ?? [] : []);
           const before = missingItems(g.needs, loads[bk] ?? [], ck ? loads[ck] ?? [] : [], s.machines).length;
           loads[bk] = pk.body; if (ck) loads[ck] = pk.car;
           const after = missingItems(g.needs, pk.body, pk.car, s.machines).length; added += before - after; left += after;
@@ -731,9 +725,9 @@ export const useGameStore = create<GameStore>()(
 
       upgradeVehicle: (id, up) => {
         const s = get(); const v = s.fleet.find((x) => x.id === id); if (!v) return fail('Fahrzeug nicht gefunden.');
-        const def = UPGRADES[up]; if ((v.upgrades ?? []).includes(up)) return fail('Bereits eingebaut.');
-        { const ae = areaCheck(s as GameData, def.cost); if (ae) return fail(ae); }
-        set({ cash: s.cash - def.cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + def.cost : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + def.cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -def.cost, `${def.label} (${v.modelName})`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, upgrades: [...(x.upgrades ?? []), up] } : x)) });
+        const def = UPGRADES[up]; if ((v.upgrades ?? []).includes(up)) return fail('Bereits eingebaut.'); const cost = upgradeCost(v, up);
+        { const ae = areaCheck(s as GameData, cost); if (ae) return fail(ae); }
+        set({ cash: s.cash - cost, areaSpent: s.boss ? (s.areaSpent ?? 0) + cost : s.areaSpent, monthCapex: (s.monthCapex ?? 0) + cost, ledger: pushLedger(s.ledger, s.day, s.shift, 'VEHICLES', -cost, `${def.label} (${v.modelName})`), fleet: s.fleet.map((x) => (x.id === id ? { ...x, upgrades: [...(x.upgrades ?? []), up] } : x)) });
         return ok(`${def.icon} ${def.label} in ${v.modelName} eingebaut: ${def.desc}.`);
       },
       buyGear: (productId, packs, color) => {

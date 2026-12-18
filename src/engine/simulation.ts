@@ -5,6 +5,7 @@ import { restockTick } from './restock';
 import { marketTick } from './market';
 import { compatFx } from './chemCompat';
 import { supFx, consumeSup } from './suppliesCompat';
+import { manualCar, smallManual, carryView, consumeCarriedSup, roofKey } from './carLoad';
 import { deliverSup } from './suppliesOrder';
 import { deliverChem } from './chemOrder';
 import { plannedId } from './rotationCore';
@@ -356,7 +357,7 @@ export function visitInputs(s: GameData, c: ActiveContract, emp: Employee, env: 
   const needs = buildNeeds(s, c, emp, machineSel?.id ?? null);
   const manual = s.packMode === 'MANUAL'; const veh = env.veh;
   let body: Loadout; let car: Loadout;
-  if (manual) { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = veh ? s.loadouts[holderKey('veh', veh.id)] ?? [] : []; }
+  if (manual) { body = s.loadouts[holderKey('emp', emp.id)] ?? []; car = manualCar(s, veh); }
   else { const pk = autoPack([needs], backpackCap(emp), veh ? vehicleCap(veh) : null, s.machines, [], vehBaseCar(s, veh?.id)); body = pk.body; car = pk.car; }
   let keyForgot = false;
   if (needs.key && emp.traits.includes('SCHLUESSEL_SCHUSSEL') && env.forgetKey?.()) { keyForgot = true; body = body.filter((x) => !(x.kind === 'KEY' && x.ref === c.id)); }
@@ -369,7 +370,7 @@ export function visitInputs(s: GameData, c: ActiveContract, emp: Employee, env: 
   const machine = gear.machineMissing ? undefined : machineSel;
   const gearShare = needs.gear?.length ? gear.gearMissing.length / needs.gear.length : 0;
   const compat = compatFx(s, c, machine ?? undefined); gearHours += compat.hoursAdd; gearDamage += compat.damage; // v1.59: Produktwahl (neutral ohne Wahl)
-  const sup = supFx(s, c, machine ?? undefined, compat.q); gearHours += sup.hoursAdd; gearDamage += sup.damage; const need = need0 * sup.chem; // v1.60: Kleinteile (neutral ohne Kauf)
+  const sup = supFx(manual && smallManual(s) ? carryView(s, body, car) : s, c, machine ?? undefined, compat.q); gearHours += sup.hoursAdd; gearDamage += sup.damage; const need = need0 * sup.chem; // v1.60: Kleinteile (neutral ohne Kauf)
   return { compat, sup, manual, body, car, machineSel, machine, machineNote, fx, need, stock, have, needs, gear0, gear, extra, clothN, gearHours, gearDamage, gearShare, keyForgot, brand };
 }
 
@@ -452,6 +453,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   if (gear.clothsMissing.length) addLog(s, 'WARNING', `🎒 ${o.title}: Tücher fehlen (${gear.clothsMissing.join(', ')}) – Kreuzkontaminationsgefahr.`);
 
   consumeSup(s, inp.sup.use); // v1.60: Kleinteile-Verbrauch (nur Artikel im Regal)
+  if (manual && smallManual(s)) consumeCarriedSup(s, holderKey('emp', emp.id), veh ? [holderKey('veh', veh.id), roofKey(veh.id)] : [], inp.sup.use); // v1.61: auch aus dem Verladenen
   // ---- Geräte-Verschleiß & Risiken ----
   if (machine) {
     const careful = (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * inp.compat.wear;
@@ -520,7 +522,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     // Verbrauch aus dem gepackten Gepäck (Rucksack zuerst, dann Fahrzeug) – nachpacken nötig!
     const used = Math.min(need, avail); const fromBody = Math.min(used, body.filter((x) => x.kind === 'CHEM' && x.ref === needs.chemRef).reduce((a, x) => a + x.qty, 0));
     s.loadouts[holderKey('emp', emp.id)] = consume(body, needs, { chem: fromBody });
-    if (veh) s.loadouts[holderKey('veh', veh.id)] = consume(car, { ...needs, colors: [] }, { chem: used - fromBody });
+    if (veh) s.loadouts[holderKey('veh', veh.id)] = consume(s.loadouts[holderKey('veh', veh.id)] ?? [], { ...needs, colors: [] }, { chem: used - fromBody });
   }
   addLog(s, quality < 45 ? 'WARNING' : 'INFO', `${o.title}: Qualität ${quality}%, ${workedHours.toFixed(1)} h${machine ? ` (${machine.name})` : ''}, Rechnung ${amount.toFixed(0)} € netto${deduction ? ` (−${deduction * 100}% Beanstandung)` : ''}.`);
   if (hygieneIncident) { c.satisfaction = Math.round(clamp(c.satisfaction - 6, 0, 100)); c.clientLoyalty = clamp(c.clientLoyalty - 4, 0, 100); if (chance(r, 0.35 * sensitivity(o))) createComplaint(s, c, quality, r, (tt, x) => addLog(s, tt, x), 'Hygiene-Mängel (verkürzte Tuch-/Zonenwechsel)'); }

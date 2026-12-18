@@ -4806,4 +4806,68 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Kleinteile & Zubehör v1.60 (4aq) bestanden');
 }
 
+// ---------- 4ar ----------
+{
+  console.log('4ar) v1.61.0: Beladung – Dachträger, Laderaum, Rucksäcke, Crew-Autobeladung, Prognose = Einsatz, Migration');
+  const BL = await import('./beladung'); const CL = await import('./carLoad'); const LO = await import('./loadout'); const { migrateCore } = await import('../store/migrate'); const { initialGear: iG } = await import('./gear'); const cd = <T,>(v: T): T => structuredClone(v);
+  const mkB = (): GameData => { const x = freshState(); x.boss = undefined; x.mode = undefined; x.cash = 20000; x.gear = iG(0); x.kits = []; x.vehGear = undefined; x.loadouts = {}; x.packMode = 'MANUAL';
+    x.fleet = [{ id: 'v1', modelName: 'Kombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never, { id: 'v2', modelName: 'Caddy', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never];
+    const lad = x.gear.products.find((p) => p.cat === 'LADDER'); if (lad) x.gear.stock[lad.id] = 2; const sq = x.gear.products.find((p) => p.cat === 'SQUEEGEE'); if (sq) x.gear.stock[sq.id] = 3; return x; };
+  // 1) Dachträger: klassenabhängige Preise/Slots, Kasse = Journal
+  assert(CL.ROOF_RACK.KOMBI.cost === 280 && CL.ROOF_RACK.KASTENWAGEN.cost === 350 && CL.ROOF_RACK.TRANSPORTER_RAMPE.cost === 450 && CL.ROOF_RACK.KOMBI.slots === 1 && CL.ROOF_RACK.KASTENWAGEN.slots === 2 && CL.ROOF_RACK.TRANSPORTER_RAMPE.slots === 3, 'Dachträger 280/350/450 € · 1/2/3 Slots');
+  { const x = mkB(); useGameStore.setState(x as never); const c0 = useGameStore.getState().cash; const l0 = useGameStore.getState().ledger.length; const r = useGameStore.getState().upgradeVehicle('v1', 'DACHTRAEGER'); const g = useGameStore.getState();
+    assert(r.ok && Math.abs(c0 - g.cash - 280) < 0.01 && g.ledger.length === l0 + 1 && g.ledger[g.ledger.length - 1].amount === -280 && CL.hasRoofRack(g.fleet[0]), 'Dachträger kaufen: −280 € Kasse = −280 € Journal');
+    assert(!g.upgradeVehicle('v1', 'DACHTRAEGER').ok, 'Doppelkauf abgelehnt'); }
+  // 2) Leiter: Dach ja, Kombi-Laderaum nein, Rucksack nein
+  { const x = mkB(); const lad = { kind: 'GEAR' as const, ref: 'LADDER', qty: 1 };
+    assert(BL.freeOf(x, 'GEAR', 'LADDER') >= 1, 'Leiter im Lager');
+    assert(!BL.checkLoad(x, 'veh:v1', lad).ok && /Dachträger/.test(BL.checkLoad(x, 'veh:v1', lad).message), 'Leiter nicht in den Kombi-Laderaum');
+    assert(!BL.checkLoad(x, 'roof:v1', lad).ok, 'Ohne Dachträger kein Dach');
+    assert(!BL.checkLoad(x, 'emp:' + x.employees[0].id, lad).ok, 'Leiter nicht in den Rucksack (zu sperrig)');
+    x.fleet[0].upgrades = ['DACHTRAEGER'] as never; assert(BL.loadItem(x, 'roof:v1', lad).ok, 'Leiter aufs Dach (Kombi, 1 Slot)');
+    assert(!BL.checkLoad(x, 'roof:v1', { ...lad }).ok, 'Dach voll / schon eingeladen (1 Slot)');
+    assert(BL.freeOf(x, 'GEAR', 'LADDER') === BL.totalOf(x, 'GEAR', 'LADDER') - 1, 'Lagerbestand sinkt um 1 (keine Doppelnutzung)');
+    assert(BL.checkLoad(x, 'veh:v2', lad).ok, 'Kastenwagen: Leiter im Laderaum erlaubt'); }
+  // 3) Laden/Entladen: Technik, Chemie (v1.59), Kleinteile (v1.60); Slots/Gewicht; keine Dopplung
+  { const x = mkB(); const em = x.employees[0]; const mach = x.machines.find((m) => !m.brokenDown); x.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: 20 } as never]; x.supx = { stock: { kappe: 6 } } as never;
+    if (mach) { assert(BL.loadItem(x, 'veh:v2', { kind: 'MACHINE', ref: mach.id, qty: 1 }).ok, 'Gerät in den Caddy'); assert(!BL.checkLoad(x, 'veh:v1', { kind: 'MACHINE', ref: mach.id, qty: 1 }).ok, 'Gerät nicht gleichzeitig in zweitem Fahrzeug'); assert(BL.unloadItem(x, 'veh:v2', 'MACHINE', mach.id).ok && BL.freeOf(x, 'MACHINE', mach.id) === 1, 'Gerät wieder im Lager'); }
+    assert(BL.loadItem(x, 'veh:v2', { kind: 'CHEM', ref: 'KIEFER|NEUTRAL', qty: 15 }).ok && BL.freeOf(x, 'CHEM', 'KIEFER|NEUTRAL') === 5, 'Chemie 15 L verladen → 5 L frei');
+    assert(!BL.checkLoad(x, 'veh:v1', { kind: 'CHEM', ref: 'KIEFER|NEUTRAL', qty: 10 }).ok, 'Chemie nicht über Bestand (kein Klonen)');
+    assert(BL.loadItem(x, 'emp:' + em.id, { kind: 'SUP', ref: 'kappe', qty: 4 }).ok && BL.freeOf(x, 'SUP', 'kappe') === 2 && !BL.checkLoad(x, 'veh:v1', { kind: 'SUP', ref: 'kappe', qty: 3 }).ok, 'Kleinteile: 4 von 6 im Rucksack, nur 2 frei');
+    const u = LO.usage(x.loadouts['veh:v2'], x.machines); assert(u.slots === 3 && Math.abs(u.kg - 15.75) < 0.01, `Chemie: 15 L = 3 Slots / 15,75 kg (${u.slots}/${u.kg})`);
+    assert(BL.moveItem(x, 'emp:' + em.id, 'SUP', 'kappe', 4, 'veh:v1').ok && BL.totalOf(x, 'SUP', 'kappe') === 6 && BL.loadedTotal(x, 'SUP', 'kappe') === 4, 'Umladen Rucksack → Fahrzeug ohne Verlust');
+    assert(BL.unloadItem(x, 'veh:v2', 'CHEM', 'KIEFER|NEUTRAL', 5).ok && (x.loadouts['veh:v2'] ?? []).find((i) => i.kind === 'CHEM')!.qty === 10, 'Teilweise entladen (−5 L)');
+    assert(BL.clearHolder(x, 'veh:v2').ok && BL.freeOf(x, 'CHEM', 'KIEFER|NEUTRAL') === 20, 'Alles ausladen → Lager komplett'); }
+  // 4) Persönlicher Rucksack: ausgeben/zurück, schwere Dinge verboten, Gründer
+  { const x = mkB(); const em = x.employees[0]; const hk = 'emp:' + em.id; const cap = LO.backpackCap(em);
+    assert(BL.loadItem(x, hk, { kind: 'PSA', ref: 'set', qty: 1 }).ok || BL.freeOf(x, 'PSA', 'set') === 0, 'PSA in den Rucksack (falls im Lager)');
+    assert(BL.loadItem(x, hk, { kind: 'CLOTH', ref: 'BLAU', qty: 2 }).ok || BL.freeOf(x, 'CLOTH', 'BLAU') < 2, 'Tücher in den Rucksack (falls im Lager)');
+    assert(!BL.checkLoad(x, hk, { kind: 'GEAR', ref: 'CART', qty: 1 }).ok, 'Reinigungswagen nicht in den Rucksack');
+    const heavy = x.machines.find((m) => m.weightKg > LO.COMPACT_KG); if (heavy) assert(!BL.checkLoad(x, hk, { kind: 'MACHINE', ref: heavy.id, qty: 1 }).ok && /sperrig/.test(BL.checkLoad(x, hk, { kind: 'MACHINE', ref: heavy.id, qty: 1 }).message), 'Schweres Gerät: „Zu sperrig für den Rucksack“');
+    assert(cap.slots > 0 && LO.usage(x.loadouts[hk] ?? [], x.machines).slots <= cap.slots, 'Rucksack-Kapazität eingehalten'); }
+  // 5) Auto-Beladung der ganzen Crew + Prognose = Einsatz
+  { const x = mkB(); x.fleet[1].upgrades = ['DACHTRAEGER'] as never; const em = x.employees[0]; const rep = BL.autoLoadVehicle(x, 'v2'); const rep2 = BL.autoLoadEmployee(x, em.id);
+    assert(rep.ok && rep2.ok, 'autoLoadVehicle/Employee liefern ehrlichen Bericht');
+    const dup = new Set<string>(); let dupes = 0; for (const [k, l] of Object.entries(x.loadouts)) for (const i of l) { if (i.kind === 'MACHINE' || i.kind === 'KEY') { const id = `${i.kind}|${i.ref}`; if (dup.has(id)) dupes++; dup.add(id); } assert(BL.loadedTotal(x, i.kind, i.ref) <= BL.totalOf(x, i.kind, i.ref) + 1e-9 || i.kind === 'TOOL', `Kein Klonen: ${k} ${i.kind} ${i.ref}`); }
+    assert(dupes === 0, 'Keine Geräte/Schlüssel doppelt'); }
+  // 5b) Prognose = Einsatz: Leiter auf dem Dach zählt in loadStatus (Planer) und visitInputs (Einsatz/Prognose) gleich
+  { const { visitInputs: vi, buildNeeds: bn } = await import('./simulation'); const x = mkB(); x.fleet[0].upgrades = ['DACHTRAEGER'] as never; x.cash = 50000;
+    const o = { ...generateOffer(mulberry32(77), city.districts), serviceType: 'GLAS' as const, isUrgentNotdienst: false, requiresRki: false, requiresHeightCert: false, requiresEco: false, requiresKey: false, frequencyPerWeek: 3, areaM2: 120 } as import('../types/game').JobOffer;
+    const emp = x.employees[0]; const c = makeContract(x, o, { pricingPackage: 'BASIS', brandId: 'KIEFER' as ChemicalBrandId, phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [0, 2, 4] } as never); x.contracts = [c];
+    if ((bn(x, c, emp, null).gear ?? []).includes('LADDER')) {
+      const gm = (st: GameData) => { const inp = vi(st, st.contracts[0], st.employees[0], { busy: new Set(), veh: st.fleet[0] }); return { run: inp.gear.gearMissing.includes('LADDER'), plan: !!BL.loadStatus(st, st.contracts[0].id)?.check?.gearMissing.includes('LADDER') }; };
+      const a = gm(x); assert(a.run && a.plan, 'Ohne Leiter auf dem Dach: Einsatz und Planer melden „Leiter fehlt“');
+      BL.loadItem(x, 'roof:v1', { kind: 'GEAR', ref: 'LADDER', qty: 1 }); const b = gm(x); assert(!b.run && !b.plan, 'Leiter auf dem Dach: Einsatz und Planer sind beide zufrieden (Parität)');
+      const auto = cd(x); auto.packMode = 'AUTO'; auto.loadouts = {}; assert(!vi(auto, auto.contracts[0], auto.employees[0], { busy: new Set(), veh: auto.fleet[0] }).gear.gearMissing.length, 'AUTO-Modus unverändert: packt selbst vollständig (bot-neutral)');
+    } else assert(false, 'Test-Auftrag braucht eine Leiter'); }
+  // 6) Migration v1.60.1: Dach nur mit Dachträger, lange Leiter im Kombi-Laderaum → Dach/entfernt, Unsinn geklemmt
+  { const x = mkB(); x.loadouts = { 'veh:v1': [{ kind: 'GEAR', ref: 'LADDER', qty: 1 }, { kind: 'GEAR', ref: 'MOP', qty: 1 }], 'roof:v2': [{ kind: 'GEAR', ref: 'LADDER', qty: 1 }], ['emp:' + x.employees[0].id]: [{ kind: 'CHEM', ref: 'KIEFER|NEUTRAL', qty: Number.NaN }, { kind: 'SUP', ref: 'gibtsnicht', qty: 1 }] } as never;
+    const m = migrateCore(cd(x) as never, cd(freshState()));
+    assert(!(m.loadouts['veh:v1'] ?? []).some((i) => i.ref === 'LADDER') && (m.loadouts['veh:v1'] ?? []).some((i) => i.ref === 'MOP'), 'Migration: Leiter fliegt aus dem Kombi-Laderaum (ohne Dachträger), Mopp bleibt');
+    assert(!(m.loadouts['roof:v2'] ?? []).length, 'Migration: Dach ohne Dachträger geleert');
+    assert((m.loadouts['emp:' + x.employees[0].id] ?? []).every((i) => Number.isFinite(i.qty) && i.ref !== 'gibtsnicht'), 'Migration: NaN/Unbekanntes bereinigt');
+    const old = cd(x); delete (old as Partial<GameData>).loadouts; assert(!!migrateCore(old as never, cd(freshState())).loadouts, 'Migration: fehlende Loadouts → {}'); }
+  ok('Beladung v1.61 (4ar) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

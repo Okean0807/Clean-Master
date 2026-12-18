@@ -2,6 +2,7 @@ import { TourSavingChip } from './TourSaving';
 import TplReqs from './TplReqs';
 import ChemPick, { txWarn } from './ChemPick';
 import SupPick from './SupPick';
+import PlanLoad from './PlanLoad';
 import { tplLines, tplOf } from '../engine/specializationReady';
 import PayInfo from './PayInfo';
 import { SKILLS, EXTRAS } from '../engine/bidPlan';
@@ -107,6 +108,7 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
             {eq.chem.buy && <div className="mt-1 flex flex-wrap items-center gap-2"><Btn size="sm" tone="warn" disabled={!eq.chem.buy.canBuy} data-testid="pl-buy-chem" onClick={() => { const b = eq.chem.buy!; const r = s.buyChemDirect(b.brandId, b.ph, b.packs); notify(r.message, r.ok); }}>🛒 {t('Direkt nachkaufen')} ({eur(eq.chem.buy.cost)})</Btn><span className="text-[0.6875rem] text-slate-400">{eq.chem.buy.packs}×10 L{eq.chem.buy.why ? ` · ${t(eq.chem.buy.why)}` : ''}</span></div>}</div>
           <ChemPick c={c} issues={eq.chemIssues ?? []} sel={eq.chemSel} onClose={onClose} />
           <SupPick c={c} onClose={onClose} />
+          <PlanLoad c={c} onClose={onClose} />
           <TplReqs offer={c.offer} extra={merged ? eq.reqs : []} onBuyExtra={(l) => { onClose(); useUiStore.getState().goBuy(l.buy, l.buyId); }} />
           <PayInfo offer={c.offer} sel={sel} hours={hrs} day={refDay} slot={slot} />
           {!merged && eq.reqs.length > 0 && <div className="mt-2 rounded-lg bg-slate-800/60 p-2 ring-1 ring-slate-700" data-testid="pl-reqs"><div className="label mb-1">{t('Pflicht & Empfohlen für diese Auftragsart')}</div>

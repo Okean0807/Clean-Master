@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useUiStore } from '../store/useUiStore';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { CLASS_LABEL, VEHICLE_CAP, vehicleCap } from '../engine/loadout';
-import { UPGRADES, crewList, crewOfVehicle, dealerStock, leaseExitFee, loadPlan, resaleValue, weekOf, type UpgradeId } from '../engine/fleetOps';
+import { UPGRADES, upgradeCost, crewList, crewOfVehicle, dealerStock, leaseExitFee, loadPlan, resaleValue, weekOf, type UpgradeId } from '../engine/fleetOps';
 import { groupTours } from '../engine/routing';
 import { buildNeeds } from '../engine/simulation';
 import { KIT, canAssignKit, kitsOf, vehicleKits } from '../engine/kits';
@@ -109,7 +109,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                     {pl && <div className="my-1.5"><Bar value={Math.min(100, (pl.usedKg / pl.cap.kg) * 100)} tone={pl.overloaded ? 'red' : 'sky'} label={tr("Beladung nächster Tag")} right={`${pl.usedKg}/${pl.cap.kg} kg · ${pl.usedSlots}/${pl.cap.slots} Slots`} /></div>}
                     <MaintRow kind="V" item={v} />
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {(Object.keys(UPGRADES) as UpgradeId[]).map((u) => { const has = (v.upgrades ?? []).includes(u); return <Btn key={u} size="sm" tone="ghost" disabled={has} title={UPGRADES[u].desc} onClick={() => say(s.upgradeVehicle(v.id, u))}>{UPGRADES[u].icon} {UPGRADES[u].label}{has ? ' ✓' : ` · ${eur(UPGRADES[u].cost)}`}</Btn>; })}
+                      {(Object.keys(UPGRADES) as UpgradeId[]).map((u) => { const has = (v.upgrades ?? []).includes(u); return <Btn key={u} size="sm" tone="ghost" disabled={has} title={UPGRADES[u].desc} onClick={() => say(s.upgradeVehicle(v.id, u))}>{UPGRADES[u].icon} {UPGRADES[u].label}{has ? ' ✓' : ` · ${eur(upgradeCost(v, u))}`}</Btn>; })}
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       <Btn size="sm" tone="ghost" onClick={() => { confirmThen(v.acquisitionType === 'LEASE' ? { title: 'Leasing vorzeitig beenden?', cost: `Gebühr ${eur(leaseExitFee(v))}`, effects: ['Fahrzeug wird zurückgegeben', 'Crew-Zuordnung und Kits werden gelöst'], danger: true } : { title: `${v.modelName} verkaufen?`, cost: `Erlös ${eur(resaleValue(v, s.day))}`, effects: ['Crew-Zuordnung und Kits werden gelöst'], danger: true }, () => say(s.sellVehicle(v.id))); }}>{v.acquisitionType === 'LEASE' ? `Rückgabe · ${eur(leaseExitFee(v))}` : `Verkaufen · ${eur(resaleValue(v, s.day))}`}</Btn>

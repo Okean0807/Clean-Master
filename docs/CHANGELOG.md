@@ -610,3 +610,12 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Alle 55 nativen `<select>` ersetzt** (24 Komponenten, u. a. Einsatz-Planer, Chemie-/Kleinteile-Shop, Weiterbildung, Teams, Kunden/Angebote, Verwaltung, StartWizard); `grep "<select" src` → → 0.
 - Tabellen: einzige `<table>` (StartWizard Wegezeiten-Matrix) im Subcard-Stil (Zebra, `tabular-nums`, scrollbar); Tarif/Finanzen sind bereits Karten.
 - RU-Mehrzahl der Packungseinheiten (`25 лезвий`, `100 пар`, EN `-s`) in `SuppliesShopView.packLbl`; +16 i18n-Schlüssel (aria-Labels).
+
+## v1.61.0 – Beladung (Dachträger, Rucksäcke, Crew)
+- **Beladungs-Zentrale** (`components/BeladungCenter.tsx`, Lager → Beladung): 3 Reiter 🚐 Fahrzeuge / 🎒 Mitarbeiter / 👥 Teams, Auswahl per `AppSelect`; Fahrzeugkarte mit Zonen **Dach** (`roof:<id>`) und **Laderaum**, Mitarbeiterkarte (Rucksack, auch Gründer), Crew-Karte (Fahrzeug, Rucksäcke, Aufträge, ⚡ „Ganze Crew bestücken“).
+- **Dachträger** (`engine/carLoad.ts`, Upgrade `DACHTRAEGER`): Kombi 280 €/1 Slot, Kastenwagen 350 €/2, Transporter 450 €/3; lange Leitern/Dachrinnen-Sets nur aufs Dach (Kombi-Laderaum verboten), Journal = Kasse (`capexNote`/VEHICLES).
+- **Ehrliches Inventar** (`engine/beladung.ts`): jeder Gegenstand liegt im Lager oder bei genau einem Träger (`checkLoad`/`loadItem`/`unloadItem`/`moveItem`, Bestandsprüfung inkl. Chemie v1.59 und Kleinteile v1.60 `SUP`); sperrige Dinge nicht in den Rucksack; Kapazität mit Upgrades (`vehicleCap`). Ohne Inventar-Bestand (Gear nie benutzt) gilt Zubehör als unbegrenzt (altes Verhalten).
+- **Auto-Beladung** (`autoLoadVehicle/Employee/Crew`, `packAuto`): ehrlicher Bericht (geladen/fehlend), alle Fahrzeuge + Mitarbeiter statt nur `fleet[0]`.
+- **Einsatz-Planer:** Block „Beladung für den Einsatz“ (`PlanLoad`) mit Fahrzeug-/Dach-/Leiter-Status, Warnungen, ⚡ Auto-Laden, Sprung in die Beladung. Prognose = Einsatz (`manualCar` in `visitInputs`/`shiftGear`/Visualizer); Verbrauch von Kleinteilen aus dem Gepäck.
+- **Bot-neutral:** AUTO-Pfad unverändert; Wirkung nur bei `packMode: 'MANUAL'`. Migration: Dach nur mit Dachträger, lange Leiter im Kombi-Laderaum → Dach/entfernt, Geräte/Schlüssel dedupliziert, NaN geklemmt. `SAVE_VERSION` bleibt '1.37'.
+- i18n: ca. 190 RU/EN-Schlüssel; botTest `4ar`.

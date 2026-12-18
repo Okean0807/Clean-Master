@@ -11,18 +11,22 @@ import { CAR_DEALER_OFFERS } from '../data/catalog';
 import { mulberry32 } from './rng';
 import { vehLoadInfo } from './vehGear';
 import { vehicleCap, backpackCap, usage, kgOf, type Capacity } from './loadout';
+import { ROOF_RACK } from './carLoad';
 
 /** v1.32: `leaderId` Teamleiter, `sync` Eingespieltheit 0–100, `sig`/`lead` Besetzungs-Signatur für Umbesetzungs-Abzug. */
 export interface FleetCrew { id: string; name: string; vehicleId: string | null; driverId: string | null; memberIds: string[]; leaderId?: string | null; sync?: number; sig?: string; lead?: string }
 export const MAX_CREW_SIZE = 4;
 
-export type UpgradeId = 'REGALE' | 'LADEBODEN' | 'WARTUNG' | 'SPARPAKET';
+export type UpgradeId = 'REGALE' | 'LADEBODEN' | 'WARTUNG' | 'SPARPAKET' | 'DACHTRAEGER';
 export const UPGRADES: Record<UpgradeId, { label: string; icon: string; cost: number; desc: string }> = {
   REGALE: { label: 'Regalsystem', icon: '🗄', cost: 650, desc: '+8 Slots im Laderaum' },
   LADEBODEN: { label: 'Verstärkter Ladeboden', icon: '🏋', cost: 900, desc: '+150 kg Nutzlast' },
   WARTUNG: { label: 'Wartungsvertrag', icon: '🔧', cost: 480, desc: '−30 % Verschleiß je Fahrminute' },
   SPARPAKET: { label: 'Spritspar-Paket', icon: '⛽', cost: 800, desc: '−12 % Kraftstoff' },
+  DACHTRAEGER: { label: 'Dachträger', icon: '🪜', cost: 350, desc: 'Dach-Slots für lange Leitern und Stangen (Kombi 1 · Caddy 2 · Transporter 3)' },
 };
+/** v1.61: Preis je Fahrzeugklasse (Dachträger 280/350/450 €), sonst Listenpreis. */
+export const upgradeCost = (v: Pick<FleetVehicle, 'vehicleClass'>, u: UpgradeId): number => (u === 'DACHTRAEGER' ? ROOF_RACK[v.vehicleClass].cost : UPGRADES[u].cost);
 export const hasUpgrade = (v: Pick<FleetVehicle, 'upgrades'>, u: UpgradeId) => (v.upgrades ?? []).includes(u);
 export const wearFactor = (v: FleetVehicle) => (hasUpgrade(v, 'WARTUNG') ? 0.7 : 1);
 export const fuelFactor = (v: FleetVehicle) => (hasUpgrade(v, 'SPARPAKET') ? 0.88 : 1);

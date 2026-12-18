@@ -9,6 +9,7 @@ import { activeSwap } from './crew';
 import { oneOffReady } from './planDue';
 import { gearProfile, gearLackFor, withGearLack, wearGear, wornCats } from './gear';
 import { needsPsa, holderKey, consume } from './loadout';
+import { smallManual, consumeCarriedSup, roofKey } from './carLoad';
 import { hasCert, trainingOf } from './training';
 import { absentOf, ABSENCE_LABEL } from './absence';
 import { cloneData } from './clone';
@@ -111,7 +112,8 @@ export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false
     }
     if (machine) { const m = s.machines.find((x) => x.id === machine.id); if (m) m.condition = Math.max(0, Math.round((m.condition - 2.25 * (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * kitW) * 10) / 10); }
     wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack], tourVeh0?.id, o.serviceType);
-    if (inp.manual) { const fromBody = Math.min(used, inp.body.filter((x) => x.kind === 'CHEM' && x.ref === inp.needs.chemRef).reduce((a, x) => a + x.qty, 0)); s.loadouts[holderKey('emp', emp.id)] = consume(inp.body, inp.needs, { chem: fromBody }); if (tv) s.loadouts[holderKey('veh', tv.id)] = consume(inp.car, { ...inp.needs, colors: [] }, { chem: used - fromBody }); }
+    if (inp.manual) { const fromBody = Math.min(used, inp.body.filter((x) => x.kind === 'CHEM' && x.ref === inp.needs.chemRef).reduce((a, x) => a + x.qty, 0)); s.loadouts[holderKey('emp', emp.id)] = consume(inp.body, inp.needs, { chem: fromBody }); if (tv) s.loadouts[holderKey('veh', tv.id)] = consume(s.loadouts[holderKey('veh', tv.id)] ?? [], { ...inp.needs, colors: [] }, { chem: used - fromBody }); }
+    if (inp.manual && smallManual(s)) consumeCarriedSup(s, holderKey('emp', emp.id), tv ? [holderKey('veh', tv.id), roofKey(tv.id)] : [], inp.sup.use);
   }
   return {
     crew: team ? { members: team.members.map((m) => { const w = Math.round((hours - plan.missedMinutes / 60) * 10) / 10; return { name: m.name, hours: w, wage: m.employmentType === 'INHABER' ? 0 : Math.round((w + legH(c) + ECON.setupHoursPerVisit) * m.hourlyGross * 100) / 100 }; }), coord: team.coord, excluded: team.excluded.map((x) => ({ name: x.emp.name, why: x.why })) } : undefined,
