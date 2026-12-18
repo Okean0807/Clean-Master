@@ -48,7 +48,12 @@ import { installUndo } from './undo';
 import { PROTOCOLS, CLOTH_REBUY, type ProtocolId } from '../engine/protocol';
 import { answerRenewal as answerRenewalEngine, type RenewalAction, type RenewalCounter } from '../engine/renewals';
 import { doWorksAction, type WorksActionId } from '../engine/betriebsrat';
-import { sellFirm as sellFirmEngine } from '../engine/valuation';
+import { sellCompany as sellCompanyEngine, continueAfterExit, exitValuation } from '../engine/companyExit';
+import { QUESTS, type QuestId } from '../data/scenarios';
+import { startQuest } from '../engine/questEngine';
+import { addLegacyRun, applyBonuses, exitPoints, pickBonuses } from '../engine/prestige';
+import { SPEC_ORDER, SPECS } from '../data/specializations';
+import { specLevel } from '../engine/specialization';
 import { answerTenderCounter, type TenderCounterChoice } from '../engine/tenderCounter';
 import { optionLoyalty, optionPriceFactor, withOptions } from '../engine/serviceOptions';
 import { quote as quoteOffer, rivalRates } from '../engine/angebot';
@@ -127,7 +132,8 @@ const ok = (message: string): ActionResult => ({ ok: true, message });
 const fail = (message: string): ActionResult => ({ ok: false, message });
 
 interface GameActions {
-  startGame: (setup: FounderSetup, modeId?: ModeId) => void;
+  startGame: (setup: FounderSetup, modeId?: ModeId, extra?: { quest?: QuestId }) => void;
+  continueExit: () => void; ackQuest: () => void; seenAnnual: () => void; ackExit: () => void;
   finishMode: (choice: FinishChoice, style?: StyleId) => ActionResult;
   acceptChallenge: () => ActionResult; skipChallenge: () => ActionResult; askPeer: (peerId: string) => ActionResult; // v1.26
   buyBundle: (id: string) => ActionResult;
@@ -277,7 +283,8 @@ export const useGameStore = create<GameStore>()(
     (set, get) => ({
       ...initialData(),
 
-      startGame: (setup, modeId) => {
+      startGame: (setup, modeId, extra) => {
+        setup = { ...setup, legacy: pickBonuses(setup.legacy, 2) }; // v1.58: Prestige-Boni (leer = Klassik)
         const lf = legalOf(setup); setup = { ...setup, legalForm: lf, taxStatus: taxOfLegal(lf) }; // v1.37: Rechtsform bestimmt die Besteuerung
         const tier = CAPITAL_TIERS[setup.capitalTier];
         const sc = SCENARIOS[setup.scenarioId];
@@ -310,6 +317,7 @@ export const useGameStore = create<GameStore>()(
           log: [{ day: 0, type: 'INFO', text: `${setup.companyName} startet in ${setup.cityName}. Viel Erfolg, ${setup.founderName}!` }],
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
+        { const d = cloneData(get() as GameData); applyBonuses(d, pickBonuses(setup.legacy, 2)); if (extra?.quest && !modeId) startQuest(d, extra.quest); set(d); } // v1.58: Prestige-Boni + Szenario-Startlage
         set({ monthStartCash: get().cash, monthOne: {}, monthCapex: 0, areaSpent: 0 }); // v1.30: Start der Monats-Überleitung
       },
       finishMode: (choice, style) => {
@@ -809,8 +817,19 @@ export const useGameStore = create<GameStore>()(
         return res.result.won ? ok(res.result.message) : fail(res.result.message);
       },
       sellFirm: (buyerId) => {
-        const s = get(); if (s.boss) return fail('Als Objektleiter kannst du die Firma nicht verkaufen – sie gehört der Zentrale.'); const res = sellFirmEngine(s as GameData, buyerId); if (!res.ok) return fail(res.message);
-        set(res.state); { const so = res.state.sold; if (so) { const sc = Math.min(2000, Math.round(so.net / 100)); pushHall({ company: res.state.setup?.companyName ?? 'Meine Firma', grade: sc >= 900 ? 'S' : sc >= 650 ? 'A' : sc >= 400 ? 'B' : 'C', score: sc, day: so.day, choice: 'VERKAUF', kind: 'FREI' }); announceHall(); } } return ok(res.message);
+        const s = get(); if (s.boss) return fail('Als Objektleiter kannst du die Firma nicht verkaufen – sie gehört der Zentrale.'); const res = sellCompanyEngine(s as GameData, buyerId); if (!res.ok) return fail(res.message);
+        set(res.state); { const ex = res.state.exit; if (ex) { const sc = Math.min(2000, Math.round(ex.net / 100)); const grade = sc >= 900 ? 'S' : sc >= 650 ? 'A' : sc >= 400 ? 'B' : 'C'; pushHall({ company: res.state.setup?.companyName ?? 'Meine Firma', grade, score: sc, day: ex.day, choice: 'VERKAUF', kind: 'FREI' }); announceHall();
+          addLegacyRun({ company: res.state.setup?.companyName ?? 'Meine Firma', city: res.state.setup?.cityName ?? '', specs: ex.stats.specs, days: ex.day, value: ex.price, grade, kind: 'EXIT', label: ex.buyer, won: true, points: exitPoints(ex.price) }); } } return ok(res.message);
+      },
+      continueExit: () => { const d = continueAfterExit(get() as GameData); set(d); },
+      ackExit: () => { const e = (get() as GameData).exit; if (e && !e.acknowledged) set({ exit: { ...e, acknowledged: true } }); },
+      seenAnnual: () => { const a = (get() as GameData).annual; if (a) set({ annual: { ...a, seen: a.reports.length ? a.reports[a.reports.length - 1].year : a.seen } }); },
+      ackQuest: () => {
+        const s = get() as GameData; const q = s.quest; if (!q || q.acknowledged) return; const lost = q.status === 'LOST' || (q.status === 'RUNNING' && !!s.gameOver && !s.exit); if (q.status === 'RUNNING' && !lost) return;
+        const def = QUESTS[q.id]; const won = q.status === 'WON'; const ev = exitValuation(s);
+        addLegacyRun({ company: s.setup?.companyName ?? 'Meine Firma', city: s.setup?.cityName ?? '', specs: SPEC_ORDER.filter((x) => specLevel(s, x) > 0).map((x) => SPECS[x].label).slice(0, 3), days: s.day - q.startDay, value: Math.max(0, ev.equity), grade: won ? 'A' : 'D', kind: 'SZENARIO', label: def.title, won, points: won ? def.points : 0 });
+        if (won) { pushHall({ company: s.setup?.companyName ?? 'Meine Firma', grade: 'A', score: Math.min(2000, 600 + Math.round(Math.max(0, s.cash) / 100)), day: s.day, choice: 'HALL', kind: 'FREI' }); announceHall(); }
+        set({ quest: { ...q, status: won ? 'WON' : 'LOST', endDay: q.endDay ?? s.day, acknowledged: true } });
       },
       setFounderFace: (face) => set({ founderFace: face }),
       liveReorder: (contractId, done, remaining) => {

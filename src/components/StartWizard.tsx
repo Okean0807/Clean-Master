@@ -14,6 +14,9 @@ import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { MODE_INFO, BOSS_COMPANIES, BOSS_START, bossChief, type ModeId } from '../engine/hardcore';
 import { Badge, Btn, Card, Field, Term, eur } from './ui';
+import { WizardLegacy, WizardQuest } from './V158';
+import { QUESTS, type QuestId } from '../data/scenarios';
+import { readLegacy, prestigeReady, setLegacyPrefer, type BonusId } from '../engine/prestige';
 import { useSettingsStore, GUIDANCE_LABEL, type GuidanceId } from '../store/useSettingsStore';
 
 const STEPS = ['Start & Hilfe', 'Gründer', 'Stadt', 'Sitz & Fuhrpark', 'Module'];
@@ -43,6 +46,9 @@ export default function StartWizard() { useLang();
   const [scenarioId, setScenarioId] = useState<ScenarioId>('FREIES_SPIEL');
   const [hard, setHard] = useState<boolean>(false);
   const [modeId, setModeId] = useState<ModeId>('KALTSTART');
+  const [quest, setQuest] = useState<QuestId | null>(null); // v1.58: Szenario (null = Klassik/Endlos)
+  const [legOn, setLegOn] = useState<boolean>(() => { const l = readLegacy(); return !!l.prefer && prestigeReady(l); }); const [legPick, setLegPick] = useState<BonusId[]>([]);
+  const pickQuest = (q: QuestId | null) => { setQuest(q); const st = q ? QUESTS[q].start : null; if (st?.capitalTier) setCap(st.capitalTier); };
   const boss = hard && modeId === 'OBJEKTLEITER';
   const [companyName, setCompanyName] = useState('Glanz & Gloria Gebäudeservice');
   const [bossCompany, setBossCompany] = useState(BOSS_COMPANIES[0]);
@@ -61,7 +67,8 @@ export default function StartWizard() { useLang();
 
   const neutralD = [...city.districts].sort((a, b) => Math.abs(a.priceMultiplier - 1) - Math.abs(b.priceMultiplier - 1))[0]; // v1.49: Standard = neutralster Stadtteil (≈ ×1,0), kein versteckter Preisabschlag
   const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : neutralD.id;
-  const cashLeft = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods, legalForm: boss ? undefined : legalForm });
+  const cashBase = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods, legalForm: boss ? undefined : legalForm });
+  const cashLeft = !hard && quest && QUESTS[quest].start.cash !== undefined ? QUESTS[quest].start.cash! : cashBase; // v1.58: Szenario überschreibt die Startkasse
   const trust = trustOffsets({ germanLevel, qualification: qual, legalForm }); const fmtOff = (n: number) => `${n > 0 ? '+' : ''}${n}`;
   const steps = boss ? BOSS_STEPS : STEPS; const last = steps.length - 1; const showAdv = expert || boss; const st = Math.min(step, last);
   const setExpertMode = (on: boolean) => { setExpert(on); if (!on) { setScenarioId('FREIES_SPIEL'); setHard(false); setCap('MITTELWEG'); setLegal('EU_KU'); setGerMode(false); setPrem('GEWERBE_BOX'); setTransport('PRIVAT_KOMBI'); setMods([]); setExp(false); setGer('B2_C1'); } };
@@ -71,12 +78,14 @@ export default function StartWizard() { useLang();
   const nearName = city.districts.filter((d) => d.id !== districtId).sort((a, c) => city.travelMatrix[districtId][a.id] - city.travelMatrix[districtId][c.id])[0]?.name ?? '';
   const toggleMod = (m: HqUpgradeId) => setMods((x) => (x.includes(m) ? x.filter((y) => y !== m) : [...x, m]));
 
-  const submit = () =>
+  const submit = () => {
+    if (legOn) setLegacyPrefer(false);
     startGame({
       scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, qualification: qual, hasExperience,
       capitalTier, germanLevel, taxStatus, legalForm, germanyMode, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
-      cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix,
-    }, hard ? modeId : undefined);
+      cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix, legacy: legOn ? legPick : [],
+    }, hard ? modeId : undefined, { quest: !hard && quest ? quest : undefined });
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3 pb-36 pt-4 sm:px-4">
@@ -90,6 +99,8 @@ export default function StartWizard() { useLang();
         <div className="grid gap-2 sm:grid-cols-3" data-testid="wiz-guidance">{(Object.keys(GUIDANCE_LABEL) as GuidanceId[]).map((k) => <button key={k} type="button" role="radio" aria-checked={guidance === k} data-testid={`wiz-guid-${k}`} onClick={() => setSettings({ guidance: k })} className={`sel-card relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm transition ${guidance === k ? 'is-on border-emerald-500 bg-emerald-950/70 ring-1 ring-accent-500' : 'border-slate-700 bg-slate-900 hover:border-slate-500'}`}>{guidance === k && <span className="absolute right-2 top-2" aria-hidden>✓</span>}<div className="pr-5 font-medium">{tw(GUIDANCE_LABEL[k].label)}</div><div className="mt-0.5 text-xs opacity-80">{tw(GUIDANCE_LABEL[k].hint)}</div></button>)}</div>
         <label className="mt-3 flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg border border-slate-700 p-2.5 text-sm"><input type="checkbox" data-testid="wiz-expert" className="mt-1 h-4 w-4 accent-emerald-500" checked={expert} onChange={(e) => setExpertMode(e.target.checked)} /><span><b>{tw('Experten-Modus / Erweitert')}</b><div className="text-xs text-slate-400">{!expert && <b className="text-emerald-600">✅ {tw('Empfohlen für Einsteiger')} · </b>}{expert ? tw('Alle Optionen: Szenarien, Hardcore, Rechtsform, Kapital, Sitz, Fuhrpark, Module.') : tw('Wenige Entscheidungen, sinnvolle Standardwerte (Geselle, Kleinunternehmer, Gewerbe-Box, Privat-Kombi). Häkchen setzen für alle Optionen.')}</div></span></label>
       </Card>}
+      {st === 0 && !hard && !boss && <WizardQuest quest={quest} onQuest={pickQuest} />}
+      {st === 0 && !boss && <WizardLegacy picked={legPick} onPick={setLegPick} on={legOn} onOn={setLegOn} />}
       {st === 0 && showAdv && <Card title={tr(`0 · Spielmodus`)} subtitle={tr(`Freie Wahl: du bestimmst Szenario und Tempo. Hardcore: fester Ablauf mit klarer Siegbedingung und Niederlage.`)}>
         <Choice value={hard ? 'H' : 'F'} onChange={(v) => setHard(v === 'H')} options={[{ v: 'F', label: tr(`🌱 Freie Wahl`), hint: tr(`Klassisches Spiel mit frei wählbarem Szenario`) }, { v: 'H', label: tr(`🔥 Hardcore-Szenarien`), hint: tr(`Vier Herausforderungen plus Objektleiter (Angestellten-Karriere)`) }]} />
         {hard && (<div className="mt-3 space-y-3" data-testid="hardcore-picker">

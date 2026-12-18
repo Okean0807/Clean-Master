@@ -1,3 +1,4 @@
+import { LegacyHallButton } from './V158';
 import { useT } from '../i18n';
 import { tr } from '../i18n';
 import { LangSwitch } from './V135';
@@ -94,6 +95,7 @@ export default function TitleScreen() {
           )}
           <Btn size="lg" tone={last ? 'ghost' : 'primary'} onClick={fresh} className="w-full" data-testid="title-new">✨ {t('Neues Spiel')}</Btn>
           <Btn size="lg" tone="ghost" onClick={() => setDialog('saves')} className="w-full" data-testid="title-saves">💾 {t('Laden / Spielstände')}</Btn>
+          <LegacyHallButton className="w-full !min-h-[48px] !text-base" />
           <Btn size="lg" tone="ghost" onClick={() => setDialog('settings')} className="w-full" data-testid="title-settings">⚙️ {t('Einstellungen')}</Btn>
           <Btn size="lg" tone="ghost" onClick={() => setDialog('help')} className="w-full" data-testid="title-help">❓ {t('Hilfe & Info')}</Btn>
           <LangSwitch compact />

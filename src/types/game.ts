@@ -551,6 +551,7 @@ export interface CompetitorFirm {
 }
 
 export interface FounderSetup {
+  /** v1.58: gewählte Prestige-Boni (nur Bankvertrauen wirkt auf die Startkasse) */ legacy?: string[];
   scenarioId: ScenarioId;
   companyName: string;
   founderName: string;

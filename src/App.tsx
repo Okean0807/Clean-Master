@@ -1,5 +1,6 @@
 import GrossmarktView from './components/GrossmarktView';
 import RunEndDialog from './components/RunEndDialog';
+import { AnnualDialog, ExitDialog, QuestEndDialog } from './components/V158';
 import ClockChip from './components/ClockChip';
 import ClockDriver from './components/ClockDriver';
 import DaySummaryModal from './components/DaySummaryModal';
@@ -113,7 +114,7 @@ export default function App() {
   const subTabs = SECTIONS.find((x) => x.id === curSection)!.subs.filter(visible);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <RunEndDialog />}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-[66] flex flex-col items-center gap-2 px-3 sm:bottom-4" data-testid="notice-stack"><Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</div></>;
+  const dialogs = <><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <><RunEndDialog /><ExitDialog /><QuestEndDialog /><AnnualDialog /></>}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-[66] flex flex-col items-center gap-2 px-3 sm:bottom-4" data-testid="notice-stack"><Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</div></>;
   if (screen === 'title') return <><TitleScreen />{dialogs}</>;
   if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← {tr('Hauptmenü')}</Btn></div><StartWizard />{dialogs}</>;
   const hqDistrictName = setup.districts.find((d) => d.id === hqId)?.name ?? '';

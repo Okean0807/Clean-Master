@@ -139,6 +139,10 @@ export interface GameData {
   /** v1.55: Spezialisierungen der Firma (bis 3), Profil-Einsätze, Upsell-Verlauf */ spec?: import('../engine/specialization').SpecState;
   /** v1.57: Stützpunkte/Filialen im Stadtgebiet (max. 2) */ outposts?: import('../engine/outposts').Outpost[];
   /** v1.57: Marketing & Marke */ mkt?: import('../engine/marketing').MktState;
+  /** v1.58: Jahresabschlüsse (Sammler + Archiv) */ annual?: import('../engine/annualReport').AnnualState;
+  /** v1.58: laufendes Szenario (Quest); ohne = Klassik/Endlos */ quest?: import('../data/scenarios').QuestState;
+  /** v1.58: Prestige-Boni dieses Laufs */ legacy?: string[];
+  /** v1.58: Exit (Verkauf mit Abschlussbilanz) */ exit?: import('../engine/companyExit').ExitState;
   /** v1.56: Arbeitsmarkt (Suchaufträge), Tarif (Differenzlohn, Phantomlohn-Zähler), Ausbildung */ labor?: import('../engine/laborMarket').LaborState;
   /** v1.53: Wartungs-Vorwarnungen (Frist), Tour-Ersparnis des Monats, operative Krisen */ maint?: import('../engine/maintenance').MaintState; /** v1.54 */ bazaar?: import('../engine/marketFx').MarketState; monthTourSaveMin?: number; monthTourSaveEur?: number; crisis?: import('../engine/crises').CrisisState;
   /** v1.52: Mindestbestände & Auto-Nachkauf */ stockRules?: import('../engine/restock').StockRules;

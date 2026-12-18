@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 import { repBiz, repPrivate, starsOf } from '../engine/reputation2';
 import { WEATHER_HELP } from '../engine/explain';
 import { ModeCard } from './ModeCard';
+import { QuestCard } from './V158';
 import { notify } from '../store/notify';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { requestAdvance } from './StartGuard';
@@ -53,6 +54,7 @@ export default function DashboardView() {
       {s.gameOver && <div className={`rounded-xl border p-4 ${s.sold ? 'border-emerald-700 bg-emerald-950 text-emerald-200' : 'border-rose-700 bg-rose-950 text-rose-200'}`}>{s.sold ? 'Verkauft' : 'Game Over'} – {s.gameOver} <Btn tone="danger" className="ml-3" onClick={s.resetGame}>Neu starten</Btn></div>}
 
       <ModeCard />
+      <QuestCard />
       <NextActionBanner />
       <div data-tour="lights"><TrafficLights /></div>
       <div data-tour="goals"><GoalsCard /></div>

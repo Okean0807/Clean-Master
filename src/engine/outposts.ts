@@ -47,7 +47,7 @@ export function outpostLocked(s: GameData): string | null {
   return `Stützpunkte werden mit wachsender Firma frei (Stufe ${OUTPOST.stage}) – oder wähle „Alles sofort“.`;
 }
 export const outpostRentFor = (s: GameData, districtId: string): number => Math.round(OUTPOST.rentBase * (s.setup?.districts.find((d) => d.id === districtId)?.priceMultiplier ?? 1));
-export const outpostCosts = (s: GameData, districtId: string) => { const rent = outpostRentFor(s, districtId); const deposit = rent * OUTPOST.depositMonths; return { rent, deposit, setup: OUTPOST.setup, total: deposit + OUTPOST.setup }; };
+export const outpostCosts = (s: GameData, districtId: string) => { const rent = outpostRentFor(s, districtId); const deposit = Math.round(rent * OUTPOST.depositMonths * (s.legacy?.includes('BANKVERTRAUEN') ? 0.8 : 1)); /* v1.58 */ return { rent, deposit, setup: OUTPOST.setup, total: deposit + OUTPOST.setup }; };
 
 export function canOpenOutpost(s: GameData, districtId: string, managerId: string): string | null {
   const lock = outpostLocked(s); if (lock) return lock;

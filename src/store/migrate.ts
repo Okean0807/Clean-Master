@@ -23,6 +23,10 @@ import { normalizeSpec } from '../engine/specialization';
 import { TPL_BY_ID } from '../data/catalogServices';
 import { CHANNELS, type LaborState } from '../engine/laborMarket';
 import { OUTPOST, type Outpost } from '../engine/outposts';
+import { ANNUAL_KEEP, COST_KEYS, newAcc, type AnnualAcc, type AnnualReport, type AnnualState } from '../engine/annualReport';
+import { QUESTS, type QuestId, type QuestState } from '../data/scenarios';
+import { pickBonuses } from '../engine/prestige';
+import type { ExitState } from '../engine/companyExit';
 import type { MktState, MktStat } from '../engine/marketing';
 import { MKT, type MktId } from '../data/marketing';
 import { clampLg } from '../data/tarifRtv';
@@ -63,6 +67,30 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
         counted: Array.isArray(mk.counted) ? mk.counted.filter((x) => typeof x === 'string').slice(-200) : [], siegel: mk.siegel === true ? true : undefined, seq: ok(mk.seq) ? mk.seq : 0,
       };
     } else delete d.mkt;
+  }
+  { // v1.58: Jahresabschluss/Szenario/Prestige/Exit – alte Stände (v1.57) haben keine Felder; Werte klemmen, Verwaistes verwerfen
+    const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const an = (d as { annual?: unknown }).annual as Partial<AnnualState> | undefined;
+    if (an && typeof an === 'object' && an.acc && typeof an.acc === 'object') {
+      const a = an.acc as Partial<AnnualAcc>; const costs = { ...newAcc(d).costs }; for (const k of COST_KEYS) { const v = a.costs?.[k]; costs[k] = ok(v) ? Math.max(0, v) : 0; }
+      const reports = (Array.isArray(an.reports) ? an.reports : []).filter((r): r is AnnualReport => !!r && typeof r === 'object' && ok((r as AnnualReport).year) && ok((r as AnnualReport).revenue) && ok((r as AnnualReport).profit) && /^[SABCD]$/.test(String((r as AnnualReport).rating))).slice(-ANNUAL_KEEP)
+        .map((r) => ({ ...r, strong: Array.isArray(r.strong) ? r.strong : [], potential: Array.isArray(r.potential) ? r.potential : [], specs: Array.isArray(r.specs) ? r.specs : [], costs: { ...newAcc(d).costs, ...r.costs } }));
+      d.annual = { acc: { startDay: ok(a.startDay) ? a.startDay : d.day, startCash: ok(a.startCash) ? a.startCash : Math.round(d.cash), months: ok(a.months) ? Math.max(0, Math.floor(a.months)) : 0, revenue: ok(a.revenue) ? Math.max(0, a.revenue) : 0, profit: ok(a.profit) ? a.profit : 0, costs,
+        visits: ok(a.visits) ? Math.max(0, Math.floor(a.visits)) : 0, qSum: ok(a.qSum) ? Math.max(0, a.qSum) : 0, cashLow: ok(a.cashLow) ? a.cashLow : d.cash, cashHigh: ok(a.cashHigh) ? a.cashHigh : d.cash }, reports, seen: ok(an.seen) ? an.seen : undefined };
+    } else delete d.annual;
+    const qq = (d as { quest?: unknown }).quest as Partial<QuestState> | undefined;
+    if (qq && typeof qq === 'object' && typeof qq.id === 'string' && qq.id in QUESTS && ok(qq.startDay) && ok(qq.deadline)) {
+      d.quest = { id: qq.id as QuestId, startDay: qq.startDay, deadline: qq.deadline, status: qq.status === 'WON' || qq.status === 'LOST' ? qq.status : 'RUNNING', endDay: ok(qq.endDay) ? qq.endDay : undefined, reason: typeof qq.reason === 'string' ? qq.reason.slice(0, 80) : undefined,
+        acknowledged: qq.acknowledged === true ? true : undefined, mq: ok(qq.mq) ? Math.min(100, Math.max(0, qq.mq)) : 0, mn: ok(qq.mn) ? Math.max(0, Math.floor(qq.mn)) : 0, niche: ok(qq.niche) ? Math.max(0, qq.niche) : 0 };
+    } else delete d.quest;
+    const lg = (d as { legacy?: unknown }).legacy; const lids = pickBonuses(lg, 2); if (lids.length) d.legacy = lids; else delete d.legacy;
+    const ex = (d as { exit?: unknown }).exit as Partial<ExitState> | undefined;
+    if (ex && typeof ex === 'object' && ok(ex.price) && ok(ex.day) && typeof ex.buyer === 'string') {
+      const st = (ex.stats ?? {}) as Partial<ExitState['stats']>;
+      d.exit = { day: ex.day, price: ex.price, net: ok(ex.net) ? ex.net : 0, buyer: ex.buyer.slice(0, 60), buyerId: typeof ex.buyerId === 'string' ? ex.buyerId.slice(0, 20) : 'markt', value: ok(ex.value) ? ex.value : ex.price, text: typeof ex.text === 'string' ? ex.text.slice(0, 300) : '',
+        stats: { days: ok(st.days) ? st.days : d.day, staff: ok(st.staff) ? st.staff : 0, contracts: ok(st.contracts) ? st.contracts : 0, rating: typeof st.rating === 'string' ? st.rating.slice(0, 2) : '–', specs: Array.isArray(st.specs) ? st.specs.filter((x) => typeof x === 'string').slice(0, 3) : [], revenue: ok(st.revenue) ? st.revenue : 0 },
+        acknowledged: ex.acknowledged === true ? true : undefined, continued: ex.continued === true ? true : undefined };
+    } else delete d.exit;
   }
   { // v1.56: Arbeitsmarkt/Ausbildung/RTV – alte Stände (v1.55) haben keine neuen Felder; fehlerhafte Werte werden verworfen
     const num = (v: unknown, lo: number, hi: number): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);

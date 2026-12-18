@@ -10,9 +10,9 @@ export const TRANSPORT_OPTIONS = {
 } as const;
 
 /** Startkasse nach Kaution, Fahrzeug und Modulen. Gleiche Formel im Wizard und im Store. */
-export function startingCash(setup: Pick<FounderSetup, 'scenarioId' | 'capitalTier' | 'hqPremiseType' | 'transport' | 'hqUpgrades'> & { legalForm?: LegalForm }): number {
+export function startingCash(setup: Pick<FounderSetup, 'scenarioId' | 'capitalTier' | 'hqPremiseType' | 'transport' | 'hqUpgrades' | 'legacy'> & { legalForm?: LegalForm }): number {
   const base = SCENARIOS[setup.scenarioId].cashOverride ?? CAPITAL_TIERS[setup.capitalTier].cash;
-  const deposit = HQ_PREMISES[setup.hqPremiseType].baseRent * 2;
+  const deposit = HQ_PREMISES[setup.hqPremiseType].baseRent * 2 * (setup.legacy?.includes('BANKVERTRAUEN') ? 0.8 : 1); // v1.58: Bankvertrauen −20 % Kaution
   const car = TRANSPORT_OPTIONS[setup.transport ?? 'PRIVAT_KOMBI'].cost;
   const modules = (setup.hqUpgrades ?? []).reduce((a, u) => a + HQ_UPGRADES[u].cost, 0);
   const legal = setup.legalForm ? LEGAL[setup.legalForm].startCost : 0; // v1.37: Gründungskosten (UG/GmbH)

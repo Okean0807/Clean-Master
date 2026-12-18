@@ -5,6 +5,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { Btn, Card, PageHeader } from './ui';
 import { LegalLinks } from './LegalModal';
+import { LegacyHallButton } from './V158';
 
 /** v1.26 (ClMa_030): einziger Ort für Einstellungen, Spielstände, Hauptmenü und Neustart. */
 export default function MenuView() {
@@ -26,6 +27,7 @@ export default function MenuView() {
         <Card title={`🏠 ${t('Hauptmenü')}`} subtitle="Zurück zum Titelbildschirm. Das laufende Spiel bleibt zum Weiterspielen erhalten.">
           <Btn tone="ghost" onClick={toMenu} data-testid="menu-title">{t('Zum Hauptmenü')}</Btn>
         </Card>
+        <Card title={`🏛 ${t('Ruhmeshalle')}`} subtitle="Frühere Firmen, Exits, Szenario-Siege und Prestige-Punkte."><LegacyHallButton /></Card>
         <Card title={`⚖️ ${t('Feedback & Rechtliches')}`} subtitle="Feedback, Impressum, Datenschutzerklärung, Hinweis & Haftungsausschluss.">
           <LegalLinks className="!justify-start text-sm" />
         </Card>

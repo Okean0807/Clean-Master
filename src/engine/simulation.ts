@@ -29,6 +29,8 @@ import { visitPay, notePhantom, guaranteedHours } from './laborMarket';
 import { azubiSpeed, azubiPayOf } from './ausbildung';
 import { outpostRent } from './outposts';
 import { mktRevenue } from './marketing';
+import { annualMonth, annualVisit, annualDay } from './annualReport';
+import { questDaily, questRevenue, questVisit } from './questEngine';
 import { WERKSTUDENT, MIDIJOB } from '../data/tarifRtv';
 import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
 import { ROUTE, legMinutes, planTour, dueContracts, groupTours, tourSaving } from './routing';
@@ -240,6 +242,7 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   const o = c.offer;
   const deduction = quality < 45 ? (quality < 30 ? 0.5 : 0.25) : 0;
   const amount = Math.round((Math.round(amountGross * (1 - deduction) * challengeMods(s).pay * 100) / 100 + extraSum) * 100) / 100; // v1.26: Prüfwelle/Kadermangel/Materialwoche zahlen mehr
+  questRevenue(s, c, amount); // v1.58
   if (o.mktSrc) mktRevenue(s, o.mktSrc, amount); // v1.57: Marketing-ROI
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
   let term = PRICING_PACKAGES[c.pricingPackage].termDays;
@@ -259,6 +262,7 @@ function afterVisit(s: GameData, c: ActiveContract, quality: number, r: Rng, tim
   const pkg = PRICING_PACKAGES[c.pricingPackage];
   const service = hasCert(emp, 'KUNDEN'); // v1.7: Kundenservice-Kurs
   c.satisfaction = Math.round(clamp(c.satisfaction * 0.7 + quality * 0.3 + (service ? 1.5 : 0), 0, 100));
+  annualVisit(s, quality); questVisit(s, c, quality); // v1.58
   { const lv = specVisit(s, c, quality); if (lv) addLog(s, 'INFO', lv); } // v1.55: Profil-Fortschritt + Vertrauen in der Nische
   c.clientLoyalty = clamp(c.clientLoyalty + (quality >= 70 ? 2 + pkg.loyaltyBonus : quality < 45 ? -10 : 0), 0, 100);
   c.cleanVisitsStreak = quality >= 60 ? c.cleanVisitsStreak + 1 : 0;
@@ -803,6 +807,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   s.lastReport = report;
   addLog(s, profit >= 0 ? 'SUCCESS' : 'DANGER', `Monatsabschluss ${month}: Ergebnis ${profit} €, Kasse ${Math.round(s.cash)} €.`);
   pushHistory(s, report, s.monthRevenue); // v1.8: Entwicklung je Monat
+  annualMonth(s, report, s.monthRevenue); // v1.58: Jahresabschluss-Sammler
   s.monthTourSaveMin = 0; s.monthTourSaveEur = 0; s.monthRevenue = 0; s.monthMarketing = 0; s.monthSupplies = 0; s.areaSpent = 0; s.monthOne = {}; s.monthCapex = 0; s.monthStartCash = s.cash; s.vatLiability = 0; s.monthTravelWages = 0; s.monthRouteMin = 0;
   return report;
 }

@@ -11,6 +11,7 @@ export default function RunEndDialog() {
   const s = useGameStore() as unknown as GameData & ReturnType<typeof useGameStore.getState>; const setScreen = useUiStore((u) => u.setScreen);
   const [closed, setClosed] = useState<string | null>(null);
   const modeOpen = !!s.mode && (s.mode.status === 'WON' || s.mode.status === 'LOST') && !s.mode.acknowledged;
+  if (s.exit && !s.exit.acknowledged) return null; // v1.58: „Erfolgreicher Exit“ hat Vorrang
   const ended = !!s.sold || !!s.gameOver || !!s.career?.final; if (!ended || modeOpen) return null;
   const sig = `${s.sold ? 'S' : ''}${s.gameOver ?? ''}${s.career?.final ? 'F' : ''}`; if (closed === sig) return null;
   const r = buildRetro(s); const good = r.kind === 'ERFOLG';

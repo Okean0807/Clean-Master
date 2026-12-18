@@ -20,10 +20,10 @@ export const azubis = (s: Pick<GameData, 'employees'>): Employee[] => s.employee
 export const traineesOf = (s: Pick<GameData, 'employees'>): Employee[] => s.employees.filter(isTrainee);
 
 /** Wer darf ausbilden? Inhaber-Meister oder Person mit AdA-/Meister-Zertifikat. */
-export function trainerOf(s: Pick<GameData, 'employees' | 'setup'>): Employee | undefined {
+export function trainerOf(s: Pick<GameData, 'employees' | 'setup'> & { legacy?: string[] }): Employee | undefined {
   const t = s.employees.find((e) => !isTrainee(e) && e.form !== 'ZEITARBEIT' && e.id !== 'founder' && (e.certificates.includes('ADA') || e.certificates.includes('MEISTER')));
   if (t) return t;
-  return qualOf(s.setup) === 'MEISTER' ? s.employees.find((e) => e.id === 'founder') : undefined;
+  return qualOf(s.setup) === 'MEISTER' || s.legacy?.includes('MEISTERBRIEF') ? s.employees.find((e) => e.id === 'founder') : undefined;
 }
 export const maxTrainees = (s: Pick<GameData, 'employees' | 'setup'>): number => (trainerOf(s) ? 3 : 0);
 export function ausbildungLocked(s: Pick<GameData, 'guidance' | 'day' | 'reputation' | 'employees' | 'crews'>): string | null {

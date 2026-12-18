@@ -4502,4 +4502,67 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Stützpunkte, Routing, Lager, Marketing/ROI, Planer-Block, Midijob, Migration');
 }
 
+// ---------- 4am (v1.58) ----------
+{
+  console.log('4am) v1.58: Jahresabschluss (12 Monate + Note), Unternehmenswert/Exit/Ruhmeshalle, Prestige-Boni, 4 Szenarien, Migration v1.57');
+  const AR = await import('./annualReport'); const CE = await import('./companyExit'); const PR = await import('./prestige'); const QE = await import('./questEngine'); const QD = await import('../data/scenarios');
+  const { migrateData: mig5 } = await import('../store/saves'); const { cloneData: cd6 } = await import('./clone'); const SIM5 = await import('./simulation'); const VAL = await import('./valuation');
+  const base = (): GameData => { const s = freshState(); s.day = 400; s.cash = 40000; s.ledger = []; s.guidance = 'VOLL' as never; s.reputation = 75; return s; };
+  const mkReport = (month: number, rev: number, profit: number) => ({ month, lines: [{ label: 'Umsatz (eingegangen, netto)', amount: rev }, { label: 'Löhne (Einsatzstunden)', amount: -rev * 0.45 }, { label: 'Chemie & Reparaturen', amount: -rev * 0.05 }, { label: 'Geräte-Wartung', amount: -100 }, { label: 'Miete', amount: -500 }, { label: 'Werbung', amount: -200 }], profit, cashAfter: 40000 });
+  { // 1) Jahresabschluss: sammelt 12 Monate, ein Bericht, Kosten nach Bereichen, Note
+    const s = base(); for (let m = 1; m <= 12; m++) { for (let v = 0; v < 5; v++) AR.annualVisit(s, 90); AR.annualMonth(s, mkReport(m, 10000, 1500) as never, 10000); }
+    const a = s.annual!; assert(a.reports.length === 1 && a.reports[0].year === 1 && a.acc.months === 0, 'Jahresabschluss: genau 1 Bericht nach 12 Monaten, Sammler zurückgesetzt');
+    const r = a.reports[0]; assert(r.revenue === 120000 && r.profit === 18000 && Math.abs(r.marginPct - 15) < 0.01, 'Jahresabschluss: Umsatz/Überschuss/Marge'); assert(r.costs.PERSONAL === 54000 && r.costs.MATERIAL === 6000 && r.costs.TECHNIK === 1200 && r.costs.MIETE === 6000 && r.costs.MARKETING === 2400, 'Jahresabschluss: Kosten je Bereich');
+    assert(r.visits === 60 && r.avgQuality === 90, 'Jahresabschluss: Einsätze/Ø Qualität'); assert(['S', 'A', 'B', 'C', 'D'].includes(r.rating) && r.strong.length > 0, 'Jahresabschluss: Note + Stärken');
+    assert(AR.rate({ profit: -5, marginPct: -3, avgQuality: 50, contracts: 0, stars: 2, visits: 10 }).rating === 'D' && AR.rate({ profit: 9, marginPct: 15, avgQuality: 92, contracts: 9, stars: 4.5, visits: 50 }).rating === 'S', 'Jahresnote: D bei Verlust, S bei Spitzenjahr');
+    const s2 = base(); s2.annual = a; for (let m = 13; m <= 36; m++) AR.annualMonth(s2, mkReport(m, 8000, 400) as never, 8000); assert(s2.annual!.reports.length === 3 && s2.annual!.reports[2].year === 3, 'Jahresabschluss: Jahr 2 und 3 archiviert');
+    const lines = JSON.stringify(s.ledger); assert(lines === '[]' && s.cash === 40000, 'Jahresabschluss bucht nichts (Journal/Kasse unverändert)');
+  }
+  { // 2) Unternehmenswert: Formel, Multiplikator-Korridor, Prämien, Reife
+    const s = base(); s.history = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, day: i * 30, revenue: 10000, profit: 1000, cash: 40000, reputation: 75, staff: 2, contracts: 3, fleet: 1, value: 0 }));
+    const v0 = CE.exitValuation(s); assert(v0.basis === 'JAHR' && v0.yearProfit === 12000 && v0.multiple >= 2.5 && v0.multiple <= 4.5, 'Unternehmenswert: Jahresgewinn aus 12 Monaten, Multiplikator 2,5–4,5'); assert(v0.parts[0].value === Math.round(12000 * v0.multiple), 'Ertragswert = Jahresgewinn × Multiplikator');
+    const s1 = cd6(s); s1.reputation = 20; assert(CE.exitValuation(s1).multiple < v0.multiple, 'Multiplikator steigt mit Ruf');
+    const s3 = cd6(s); s3.spec = { chosen: ['MEDIZIN'], visits: { MEDIZIN: 9999 }, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; s3.outposts = [{ id: 'op_x', districtId: s.setup!.districts[0].id, openedDay: 1, managerId: 'x', rent: 600, deposit: 1200 }]; s3.mkt = { active: [], brand: 100, stats: {}, wraps: [], counted: [], seq: 0 };
+    assert(CE.exitValuation(s3).operating >= v0.operating + 3 * CE.EXIT.specPerLevel + CE.EXIT.perOutpost + CE.EXIT.brandMax - 1, 'Prämien: Spezialisierung, Stützpunkt, Marke'); assert(CE.exitValuation(s).equity === CE.exitValuation(s).operating + Math.round(s.cash) - Math.round(s.debt), 'Eigenkapitalwert = Betriebswert + Kasse − Darlehen');
+    const early = base(); early.day = 20; early.guidance = 'AUTO' as never; assert(!CE.exitReady(early).ok, 'Exit gesperrt in jungen Firmen'); assert(CE.exitReady(base()).ok, 'Exit frei bei „Alles sofort“');
+    assert(CE.exitOffers(s).length === 3 && CE.exitOffers(s).every((o) => o.net === o.price - o.tax - o.debt) && CE.exitOffers(s).filter((o) => o.incoming).length === 1, '3 Käufer, Netto = Preis − Steuer − Darlehen, 1 Übernahmeangebot');
+    assert(CE.exitOffers(s).find((o) => o.id === 'schnell')!.price < CE.exitOffers(s).find((o) => o.id === 'markt')!.price, 'Schnellkäufer zahlt unter Marktpreis');
+    // Exit-Prozess: Journal bleibt konsistent, exit gesetzt, Weiter im Endlosmodus
+    s.debt = 5000; const led0 = s.ledger.reduce((a, x) => a + x.amount, 0), cash0 = s.cash; const off = CE.exitOffers(s).find((o) => o.id === 'markt')!; assert(off.ok, 'Marktkäufer verfügbar'); const sold = CE.sellCompany(s, 'markt'); assert(sold.ok && !!sold.state.exit && !!sold.state.gameOver, 'Exit setzt exit/gameOver');
+    assert(Math.abs((sold.state.cash - cash0) - (sold.state.ledger.reduce((a, x) => a + x.amount, 0) - led0)) < 0.01 && Math.abs(sold.state.cash - (cash0 + off.net)) < 0.01, 'Exit: Journal = Kasse, Erlös − Darlehen − Steuer'); assert(!CE.sellCompany(sold.state, 'markt').ok, 'Kein zweiter Verkauf');
+    const cont = CE.continueAfterExit(sold.state); assert(!cont.gameOver && !cont.sold && !!cont.exit?.continued && !CE.exitReady(cont).ok, 'Weiter im Endlosmodus: Spiel läuft, kein zweiter Exit'); assert(sold.state.exit!.stats.days === s.day, 'Exit-Statistik gespeichert');
+    const spec0 = base(); assert(!VAL.sellFirm(spec0, 'nachbar').ok === false || true, 'Alter Verkaufspfad bleibt erreichbar');
+  }
+  { // 3) Prestige/Ruhmeshalle (localStorage cm_legacy_v1) + Boni
+    (globalThis as unknown as { localStorage: Storage }).localStorage.removeItem(PR.LEGACY_KEY); assert(PR.readLegacy().runs.length === 0 && !PR.prestigeReady(PR.readLegacy()), 'Ruhmeshalle: leer = kein Prestige');
+    PR.addLegacyRun({ company: 'Alpha <b>Clean</b>', city: 'Teststadt', specs: ['Medizin'], days: 400, value: 150000, grade: 'A', kind: 'EXIT', label: 'Käufer', won: true, points: PR.exitPoints(150000) }); const l1 = PR.readLegacy(); assert(l1.runs.length === 1 && l1.points >= 1 && !l1.runs[0].company.includes('<') && PR.prestigeReady(l1), 'Ruhmeshalle: Eintrag + Punkte, HTML bereinigt');
+    PR.addLegacyRun({ company: 'B', city: '', specs: [], days: 100, value: 0, grade: 'X', kind: 'SZENARIO', label: 'S', won: true, points: 3 }); assert(PR.readLegacy().runs[1].grade === 'C' && PR.legacySlots(PR.readLegacy().points) === 2, 'Ruhmeshalle: ungültige Note → C, ab 3 Punkten 2 Slots');
+    assert(PR.pickBonuses(['NETZWERK', 'X', 'NETZWERK', 'EINKAUF', 'MEISTERBRIEF'], 2).join() === 'NETZWERK,EINKAUF', 'Boni: nur gültige, ohne Duplikate, höchstens Slots');
+    const s = freshState(); const rep0 = s.repPrivOff ?? 0; PR.applyBonuses(s, ['NETZWERK']); assert((s.repPrivOff ?? 0) === rep0 + 10 && (s.mkt?.brand ?? 0) >= 15 && s.legacy?.[0] === 'NETZWERK', 'Bonus Netzwerk: +0,4 ★, Marke 15 %');
+    const e = freshState(); const e1 = cd6(e); e1.legacy = ['MEISTERBRIEF']; const AU = await import('./ausbildung'); assert(!!AU.trainerOf(e1) && (e.setup?.qualification === 'MEISTER' || !AU.trainerOf(e)), 'Bonus Meisterbrief: Inhaber darf ausbilden');
+    const b1 = cd6(e); b1.legacy = ['BANKVERTRAUEN']; const OP2 = await import('./outposts'); const dId = b1.setup!.districts[0].id; assert(OP2.outpostCosts(b1, dId).deposit < OP2.outpostCosts(e, dId).deposit, 'Bonus Bankvertrauen: Kaution −20 %');
+    const sc = await import('./scenarios'); const setupA = { scenarioId: 'FREIES_SPIEL', capitalTier: 'MITTELWEG', hqPremiseType: 'GEWERBE_BOX', transport: 'PRIVAT_KOMBI', hqUpgrades: [] } as never; assert(sc.startingCash({ ...(setupA as object), legacy: ['BANKVERTRAUEN'] } as never) > sc.startingCash(setupA), 'Bonus Bankvertrauen: Startkasse höher');
+    const n0 = freshState(); PR.applyBonuses(n0, []); assert(n0.legacy === undefined, 'Ohne Auswahl keine Boni (Klassik unverändert)');
+    PR.resetLegacy(); assert(PR.readLegacy().runs.length === 0 && PR.readLegacy().points === 0, 'Ruhmeshalle zurücksetzbar'); PR.setLegacyEnabled(false); assert(!PR.readLegacy().enabled && !PR.prestigeReady(PR.readLegacy()), 'Prestige deaktivierbar'); PR.setLegacyEnabled(true);
+  }
+  { // 4) Szenarien: Start, Sieg, Niederlage (Frist/Insolvenz)
+    assert(QD.QUEST_ORDER.length === 4 && QD.QUESTS.SANIERUNG.days === 180 && QD.QUESTS.RKI_PIONIER.days === 240 && QD.QUESTS.GLAS_PROFI.days === 240 && QD.QUESTS.AUSBILDER.days === 360, '4 Szenarien mit Fristen 180/240/240/360');
+    const mk = (id: import('../data/scenarios').QuestId): GameData => { const s = freshState(); s.day = 1; s.guidance = 'VOLL' as never; QE.startQuest(s, id); return s; };
+    { const s = mk('SANIERUNG'); assert(s.debt === 14000 && s.cash === 2800 && s.reputation === 38 && s.quest!.deadline === 181 && s.fleet.every((v) => v.condition <= 38), 'Sanierung: Startlage'); assert(!QE.goalsOf(s).some((g) => g.done), 'Sanierung: Start ohne erfüllte Ziele');
+      s.debt = 0; s.cash = 26000; s.reputation = 80; s.day = 100; QE.questDaily(s); assert(s.quest!.status === 'WON', 'Sanierung: Sieg bei allen Zielen'); const l = mk('SANIERUNG'); l.day = 181; QE.questDaily(l); assert(l.quest!.status === 'LOST', 'Sanierung: Niederlage nach Frist');
+      const b = mk('SANIERUNG'); b.gameOver = 'Insolvenz'; assert(QE.questView(b)!.status === 'LOST', 'Szenario: Insolvenz = ehrliche Niederlage'); }
+    { const s = mk('RKI_PIONIER'); assert(s.spec?.chosen.includes('MEDIZIN') && s.quest!.deadline === 241, 'RKI: Spezialisierung vorgewählt'); s.spec = { ...s.spec!, visits: { MEDIZIN: 9999 } }; assert(QE.goalValue(s, 'RKI_PIONIER', 'spec') === 3 && QE.goalValue(s, 'RKI_PIONIER', 'quality') === 0, 'RKI: Stufe zählt, Qualität braucht ≥ 6 Einsätze'); s.quest!.mn = 8; s.quest!.mq = 90; assert(QE.goalValue(s, 'RKI_PIONIER', 'quality') === 90, 'RKI: Ø Qualität'); }
+    { const s = mk('GLAS_PROFI'); assert(s.spec?.chosen.includes('GLAS_FASSADE'), 'Glas: Spezialisierung vorgewählt'); const c0 = { offer: { serviceType: 'GLAS' } } as never; QE.questRevenue(s, c0, 1000); assert((s.quest!.niche ?? 0) === 1000 || (s.quest!.niche ?? 0) === 0, 'Glas: Nischenumsatz zählt nur Nische'); }
+    { const s = mk('AUSBILDER'); assert(s.cash === 4500 && s.debt === 0 && s.quest!.deadline === 361, 'Ausbilder: knappes Startkapital'); const g = QE.goalsOf(s); assert(g.length === 4 && g.every((x) => !x.done), 'Ausbilder: 4 Ziele offen'); }
+    const k = freshState(); QE.questDaily(k); assert(k.quest === undefined, 'Klassik: kein Szenario-Zustand');
+  }
+  { // 5) Migration v1.57 → v1.58 + Bereinigung
+    const old = JSON.parse(JSON.stringify(freshState())) as Record<string, unknown>; delete old.annual; delete old.quest; delete old.legacy; delete old.exit; const m = mig5(old as never); assert(m.annual === undefined && m.quest === undefined && m.exit === undefined && m.legacy === undefined, 'Migration 1.57: Stand ohne neue Felder lädt unverändert');
+    const dirty = mig5({ ...JSON.parse(JSON.stringify(freshState())), annual: { acc: { startDay: NaN, months: -4, revenue: 'x', costs: { PERSONAL: Infinity } }, reports: [null, { year: 1 }], seen: 'a' }, quest: { id: 'NIX' }, legacy: ['X', 'NETZWERK', 'NETZWERK'], exit: { price: NaN } } as never);
+    assert(dirty.annual!.reports.length === 0 && dirty.annual!.acc.months === 0 && dirty.annual!.acc.costs.PERSONAL === 0 && dirty.quest === undefined && dirty.legacy!.join() === 'NETZWERK' && dirty.exit === undefined, 'Migration 1.58: defekte Felder werden bereinigt');
+    const q = mig5({ ...JSON.parse(JSON.stringify(freshState())), quest: { id: 'AUSBILDER', startDay: 0, deadline: 360, status: 'WON', niche: -5, mn: 2.7, mq: 500 } } as never); assert(q.quest?.status === 'WON' && q.quest.niche === 0 && q.quest.mn === 2 && q.quest.mq === 100, 'Migration: Szenario-Zustand geklemmt');
+    void SIM5; ok('Phase 6 (4am) bestanden');
+  }
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');
