@@ -1,6 +1,6 @@
 # STATE (Kurzstand für neue Sessions; Details in CLAUDE.md)
-- Version: v1.61.1 (`src/data/appVersion.ts`), Spielstandformat `SAVE_VERSION` 1.37.
-- Zuletzt: v1.61.1 (Hotfix): Weißbildschirm in Produktion (`Cannot access 'Mo' before initialization`, zyklische Chunks engine-core↔engine-world) behoben – `manualChunks` packt Kern-Module topologisch (`vite.config.ts: coreChunkOf`), `ErrorBoundary`, `vite:preloadError`-Reload, abgesicherter Spielstand-Merge. Vorher v1.61.0: Beladung (Dachträger, Rucksäcke, Crew). Nächstes: nicht beauftragt.
+- Version: v1.62.0 (`src/data/appVersion.ts`), Spielstandformat `SAVE_VERSION` 1.37.
+- Zuletzt: v1.62.0 (Sprint A): sauberer Neustart (`wipeGame`), Autosave bei jeder Änderung + `SaveBadge`, Finanz-Brücke/Eröffnungsbuchungen/„Alle anzeigen“, StartWizard-Rechner `startPlan` + Bestätigung. Offen → v1.62.1.
 - Prüfen: `npx tsc --noEmit` → `npm run verify` (Marge 8–13 %, Pleiten 0 %) → `npm run test:fuzz`.
 - Deploy: Branch `ccr-d192f9ef-7daf0k` → fast-forward `main` (Vercel); nur nach ausdrücklichem OK.
 - Offen: Roadmap-Ende `CLAUDE.md`; Audit P2 (`Clean-Master-Audit-2026-12-17.md`) offen; restliche Ansichten nur teils übersetzt.

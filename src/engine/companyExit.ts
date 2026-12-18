@@ -22,7 +22,7 @@ import { serviceStageOf } from './serviceReq';
 export const EXIT = { minDay: 180, minValue: 50000, minStage: 3, multMin: 2.5, multMax: 4.5, specPerLevel: 2500, ausbildung: 6000, perOutpost: 4000, brandMax: 8000, premiumFullProfit: 6000, tax: VALUE.taxRate } as const;
 export interface ExitStats { days: number; staff: number; contracts: number; rating: string; specs: string[]; revenue: number }
 export interface ExitState { day: number; price: number; net: number; buyer: string; buyerId: string; value: number; text: string; stats: ExitStats; acknowledged?: boolean; continued?: boolean }
-export interface ExitValuation { parts: ValuePart[]; multiple: number; drivers: { label: string; delta: number }[]; yearProfit: number; basis: 'JAHR' | 'HOCHRECHNUNG' | 'KEINE'; operating: number; equity: number; cash: number; debt: number }
+export interface ExitValuation { parts: ValuePart[]; multiple: number; drivers: { label: string; delta: number }[]; yearProfit: number; basis: 'JAHR' | 'HOCHRECHNUNG' | 'KEINE'; operating: number; equity: number; cash: number; debt: number; months?: number[] }
 
 export function exitValuation(s: GameData): ExitValuation {
   const h = histOf(s).slice(-12);
@@ -56,7 +56,7 @@ export function exitValuation(s: GameData): ExitValuation {
     { label: 'Prämie Marke', value: brand, hint: `Markenbekanntheit ${Math.round(brandOf(s))} %` },
   ];
   const operating = parts.reduce((a, p) => a + p.value, 0);
-  return { parts, multiple, drivers, yearProfit, basis, operating, equity: Math.round(operating + s.cash - s.debt), cash: Math.round(s.cash), debt: Math.round(s.debt) };
+  return { parts, multiple, drivers, yearProfit, basis, operating, equity: Math.round(operating + s.cash - s.debt), cash: Math.round(s.cash), debt: Math.round(s.debt), months: h.map((x) => Math.round(x.profit)) };
 }
 
 /** Reife: ab Firmenstufe 3 (höchste) oder 180 Tagen UND Betriebswert ≥ 50.000 €; bei „Alles sofort“ immer. */

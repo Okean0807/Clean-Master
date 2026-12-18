@@ -8,7 +8,11 @@ import { QUALS, type QualId } from '../engine/qualification';
 import { useMemo, useState } from 'react';
 import type { FounderSetup, HqPremiseType, HqUpgradeId, ScenarioId } from '../types/game';
 import { CAPITAL_TIERS, HQ_PREMISES, HQ_UPGRADES, SCENARIOS } from '../data/catalog';
-import { startingCash, TRANSPORT_OPTIONS } from '../engine/scenarios';
+import { TRANSPORT_OPTIONS } from '../engine/scenarios';
+import { startPlan } from '../engine/startPlan';
+import { resetTransientState } from '../store/freshGame';
+import { readSlots } from '../store/saves';
+import { SlotSaveRow } from './NewGameModal';
 import { generateCity, DISTRICT_LABEL } from '../engine/cityGenerator';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -49,7 +53,10 @@ export default function StartWizard() { useLang();
   const [modeId, setModeId] = useState<ModeId>('KALTSTART');
   const [quest, setQuest] = useState<QuestId | null>(null); // v1.58: Szenario (null = Klassik/Endlos)
   const [legOn, setLegOn] = useState<boolean>(() => { const l = readLegacy(); return !!l.prefer && prestigeReady(l); }); const [legPick, setLegPick] = useState<BonusId[]>([]);
-  const pickQuest = (q: QuestId | null) => { setQuest(q); const st = q ? QUESTS[q].start : null; if (st?.capitalTier) setCap(st.capitalTier); };
+  const pickQuest = (q: QuestId | null) => { setQuest(q); if (q) { setScenarioId('FREIES_SPIEL'); setHard(false); } const st = q ? QUESTS[q].start : null; if (st?.capitalTier) setCap(st.capitalTier); }; // v1.62: genau ein aktiver Modus
+  const pickScenario = (v: ScenarioId) => { setScenarioId(v); if (v !== 'FREIES_SPIEL') setQuest(null); };
+  const pickHard = (on: boolean) => { setHard(on); if (on) { setQuest(null); setScenarioId('FREIES_SPIEL'); } };
+  const [confirming, setConfirming] = useState(false);
   const boss = hard && modeId === 'OBJEKTLEITER';
   const [companyName, setCompanyName] = useState('Glanz & Gloria Gebäudeservice');
   const [bossCompany, setBossCompany] = useState(BOSS_COMPANIES[0]);
@@ -68,8 +75,8 @@ export default function StartWizard() { useLang();
 
   const neutralD = [...city.districts].sort((a, b) => Math.abs(a.priceMultiplier - 1) - Math.abs(b.priceMultiplier - 1))[0]; // v1.49: Standard = neutralster Stadtteil (≈ ×1,0), kein versteckter Preisabschlag
   const districtId = city.districts.some((d) => d.id === hqDistrictId) ? hqDistrictId : neutralD.id;
-  const cashBase = startingCash({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods, legalForm: boss ? undefined : legalForm });
-  const cashLeft = !hard && quest && QUESTS[quest].start.cash !== undefined ? QUESTS[quest].start.cash! : cashBase; // v1.58: Szenario überschreibt die Startkasse
+  const plan = startPlan({ scenarioId, capitalTier, hqPremiseType, transport, hqUpgrades: mods, legalForm: boss ? undefined : legalForm, hard, modeId, quest }); // v1.62: eine Quelle für Fußzeile + Bestätigung
+  const cashLeft = plan.cash;
   const trust = trustOffsets({ germanLevel, qualification: qual, legalForm }); const fmtOff = (n: number) => `${n > 0 ? '+' : ''}${n}`;
   const steps = boss ? BOSS_STEPS : STEPS; const last = steps.length - 1; const showAdv = expert || boss; const st = Math.min(step, last);
   const setExpertMode = (on: boolean) => { setExpert(on); if (!on) { setScenarioId('FREIES_SPIEL'); setHard(false); setCap('MITTELWEG'); setLegal('EU_KU'); setGerMode(false); setPrem('GEWERBE_BOX'); setTransport('PRIVAT_KOMBI'); setMods([]); setExp(false); setGer('B2_C1'); } };
@@ -81,8 +88,9 @@ export default function StartWizard() { useLang();
 
   const submit = () => {
     if (legOn) setLegacyPrefer(false);
+    resetTransientState();
     startGame({
-      scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, qualification: qual, hasExperience,
+      scenarioId: hard || quest ? 'FREIES_SPIEL' : scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, qualification: qual, hasExperience,
       capitalTier, germanLevel, taxStatus, legalForm, germanyMode, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
       cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix, legacy: legOn ? legPick : [],
     }, hard ? modeId : undefined, { quest: !hard && quest ? quest : undefined });
@@ -103,7 +111,7 @@ export default function StartWizard() { useLang();
       {st === 0 && !hard && !boss && <WizardQuest quest={quest} onQuest={pickQuest} />}
       {st === 0 && !boss && <WizardLegacy picked={legPick} onPick={setLegPick} on={legOn} onOn={setLegOn} />}
       {st === 0 && showAdv && <Card title={tr(`0 · Spielmodus`)} subtitle={tr(`Freie Wahl: du bestimmst Szenario und Tempo. Hardcore: fester Ablauf mit klarer Siegbedingung und Niederlage.`)}>
-        <Choice value={hard ? 'H' : 'F'} onChange={(v) => setHard(v === 'H')} options={[{ v: 'F', label: tr(`🌱 Freie Wahl`), hint: tr(`Klassisches Spiel mit frei wählbarem Szenario`) }, { v: 'H', label: tr(`🔥 Hardcore-Szenarien`), hint: tr(`Vier Herausforderungen plus Objektleiter (Angestellten-Karriere)`) }]} />
+        <Choice value={hard ? 'H' : 'F'} onChange={(v) => pickHard(v === 'H')} options={[{ v: 'F', label: tr(`🌱 Freie Wahl`), hint: tr(`Klassisches Spiel mit frei wählbarem Szenario`) }, { v: 'H', label: tr(`🔥 Hardcore-Szenarien`), hint: tr(`Vier Herausforderungen plus Objektleiter (Angestellten-Karriere)`) }]} />
         {hard && (<div className="mt-3 space-y-3" data-testid="hardcore-picker">
           <Choice value={modeId} onChange={setModeId} options={(Object.keys(MODE_INFO) as ModeId[]).map((k) => ({ v: k, label: `${MODE_INFO[k].icon} ${tr(MODE_INFO[k].label)}`, hint: tr(MODE_INFO[k].short) }))} />
           <div className="subcard space-y-1 p-2.5 text-xs" data-testid="mode-detail">
@@ -114,7 +122,7 @@ export default function StartWizard() { useLang();
         </div>)}
       </Card>}
       {st === 0 && showAdv && !hard && <Card title={tr(`1 · Szenario`)} subtitle={tr(`Bestimmt Startkapital und Ziel.`)}>
-        <Choice value={scenarioId} onChange={setScenarioId} options={(Object.keys(SCENARIOS) as ScenarioId[]).map((k) => ({ v: k, label: tr(SCENARIOS[k].label), hint: tr(SCENARIOS[k].description) }))} />
+        <Choice value={(quest ? '' : scenarioId) as ScenarioId} onChange={pickScenario} options={(Object.keys(SCENARIOS) as ScenarioId[]).map((k) => ({ v: k, label: tr(SCENARIOS[k].label), hint: tr(SCENARIOS[k].description) }))} />
       </Card>}
       {st === 1 && <Card title={boss ? '2 · Dein Profil' : '2 · Gründer'} subtitle={tr(`Dein Profil bestimmt Fachwissen, Tempo und Kundenumgang.`)}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -197,14 +205,36 @@ export default function StartWizard() { useLang();
         </div>
       </Card>}
       <LegalLinks className="pt-2" />
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 py-2.5 pb-[calc(env(safe-area-inset-bottom)+0.625rem)] backdrop-blur">
-        <div className="mx-auto flex max-w-4xl items-center gap-3">
-          <div className="min-w-0 flex-1"><div className="text-[0.6875rem] uppercase tracking-wide text-slate-400">{boss ? `Bereichskasse · Zentrale ${bossCompany}` : tr(`Startkasse nach Kaution, Fahrzeug & Modulen`)}</div>{boss ? <div className="text-xl font-bold text-emerald-400" data-testid="boss-cash">{eur(BOSS_START.cash)} <span className="text-xs font-normal text-slate-400">{tr(`· Material`)} {eur(BOSS_START.budget)}{tr(`/Monat`)}</span></div> : <><div className={`text-xl font-bold ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`}>{eur(cashLeft)}</div>{cashLeft < 0 && <div className="text-xs text-rose-400">{tr(`zu teuer – wähle weniger aus`)}</div>}</>}</div>
-          {st > 0 && <Btn tone="ghost" size="lg" data-testid="wiz-back" className="shrink-0" onClick={() => setStep(st - 1)}>← {tw('Zurück')}</Btn>}
-          {st < last ? <Btn size="lg" data-testid="wiz-next" className="shrink-0" onClick={() => setStep(st + 1)}>{tw('Weiter')} →</Btn>
-            : <Btn onClick={submit} disabled={!valid} size="lg" data-testid="wiz-submit" className="shrink-0">{boss ? tr(`🧑‍💼 Stelle antreten`) : tr(`🚀 Firma gründen`)}</Btn>}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800 bg-slate-950/95 px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur" data-testid="wiz-footer">
+        <div className="mx-auto max-w-4xl space-y-1.5">
+          <div className="flex items-end justify-between gap-2" data-testid="wiz-plan">
+            <div className="min-w-0"><div className="truncate text-[0.6875rem] uppercase tracking-wide text-slate-400" data-testid="wiz-plan-label">{tr(plan.label)}</div>
+              <div className={`text-xl font-bold leading-tight ${cashLeft < 0 ? 'text-rose-400' : cashLeft < 3000 ? 'text-amber-400' : 'text-emerald-400'}`} data-testid="wiz-plan-cash">{eur(cashLeft)}</div></div>
+            <div className="shrink-0 text-right text-[0.6875rem] leading-tight text-slate-400">{boss ? <div>{tr(`· Material`)} {eur(BOSS_START.budget)}{tr(`/Monat`)}</div> : <><div>{tr(`Schulden`)} <b className="text-slate-200" data-testid="wiz-plan-debt">{eur(plan.debt)}</b></div><div>{tr(`Fixkosten/Monat`)} <b className="text-slate-200" data-testid="wiz-plan-fixed">{eur(plan.monthlyFixed)}</b></div></>}</div>
+          </div>
+          {cashLeft < 0 && <div className="text-xs text-rose-400">{tr(`zu teuer – wähle weniger aus`)}</div>}
+          <div className="flex gap-2">
+            {st > 0 && <Btn tone="ghost" size="lg" data-testid="wiz-back" className="shrink-0" onClick={() => setStep(st - 1)}>← {tw('Zurück')}</Btn>}
+            {st < last ? <Btn size="lg" data-testid="wiz-next" className="min-w-0 flex-1" onClick={() => setStep(st + 1)}>{tw('Weiter')} →</Btn>
+              : <Btn onClick={() => setConfirming(true)} disabled={!valid} size="lg" data-testid="wiz-submit" className="min-w-0 flex-1">{boss ? tr(`🧑‍💼 Stelle antreten`) : tr(`🚀 Firma gründen`)}</Btn>}
+          </div>
         </div>
       </div>
+      {confirming && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={tw('Gründung bestätigen')} data-testid="wiz-confirm" onClick={() => setConfirming(false)}>
+        <div className="card max-h-[88vh] w-full max-w-md overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
+          <h2 className="text-base font-semibold text-slate-100">{tw('Gründung bestätigen')}</h2>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm" data-testid="wiz-confirm-sum">
+            <dt className="text-slate-400">{tw('Modus')}</dt><dd className="text-right font-medium">{tr(plan.label)}</dd>
+            <dt className="text-slate-400">{tw('Firma')}</dt><dd className="truncate text-right font-medium">{effCompany}</dd>
+            <dt className="text-slate-400">{tw('Gründer')}</dt><dd className="truncate text-right font-medium">{founderName}</dd>
+            <dt className="text-slate-400">{tw('Startkapital')}</dt><dd className="text-right font-bold text-emerald-400">{eur(plan.cash)}</dd>
+            <dt className="text-slate-400">{tw('Schulden')}</dt><dd className="text-right font-medium">{eur(plan.debt)}</dd>
+            <dt className="text-slate-400">{tw('Fixkosten/Monat')}</dt><dd className="text-right font-medium">{eur(plan.monthlyFixed)}</dd>
+          </dl>
+          {(() => { const old = readSlots().auto?.data ?? null; return old?.setup ? <div className="mt-2 text-xs text-amber-300" data-testid="wiz-confirm-old">⚠ {tw('Der Autosave-Slot enthält noch deine alte Partie – sie wird mit der neuen überschrieben.')}<SlotSaveRow source={old} testid="wzs" /></div> : null; })()}
+          <div className="mt-3 flex gap-2"><Btn data-testid="wiz-confirm-ok" className="flex-1" onClick={() => { setConfirming(false); submit(); }}>{boss ? tr(`🧑‍💼 Stelle antreten`) : tr(`🚀 Firma gründen`)}</Btn><Btn tone="ghost" data-testid="wiz-confirm-back" onClick={() => setConfirming(false)}>{tw('Zurück')}</Btn></div>
+        </div>
+      </div>}
     </div>
   );
 }

@@ -48,7 +48,7 @@ export function summarize(before: GameData, after: GameData, shifts = 1): ShiftS
   if (after.cash < 0) signals.push(`💸 Kasse im Minus (${eur(after.cash)})`);
   const shiftsLabel = shifts > 1 ? (shifts >= 21 ? 'Wochenbilanz' : shifts >= 3 ? 'Tagesbilanz' : 'Bilanz') : 'Schichtbilanz';
   return {
-    fromDay: before.day, toDay: after.day, shifts, title: `${shiftsLabel} · Tag ${before.day}${after.day - before.day > 1 ? `–${after.day - 1}` : ''}`,
+    fromDay: before.day, toDay: after.day, shifts, title: `${shiftsLabel} · Tag ${before.day + 1}${after.day - before.day > 1 ? `–${after.day}` : ''}`,
     cash: Math.round(income) - Math.round(expense), income: Math.round(income), expense: Math.round(expense), billed: Math.round(billed), paid: Math.round(paid), open: Math.round(openSum), openCount: after.invoices.length, topIn: top(inc), topOut: top(out),
     visits: (after.shiftResults ?? []).map((v) => ({ title: v.title, quality: Math.round(v.quality), employee: v.employeeName, missed: Math.round(v.missedMinutes ?? 0) })).slice(0, 6),
     xp: xpRows.sort((a, b) => b.sum - a.sum).slice(0, 4).map(({ name, text }) => ({ name, text })), levelUps: levelUps.slice(0, 4), revealed: revealed.slice(0, 4), objects, signals: signals.slice(0, 6),

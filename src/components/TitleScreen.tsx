@@ -2,9 +2,10 @@ import { LegacyHallButton } from './V158';
 import { useT } from '../i18n';
 import { tr } from '../i18n';
 import { LangSwitch } from './V135';
-import { askConfirm } from './ConfirmModal';
+import NewGameModal from './NewGameModal';
+import { resetTransientState } from '../store/freshGame';
 import { HallOfFame } from './ModeCard';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { APP_VERSION } from '../data/appVersion';
@@ -71,14 +72,13 @@ export default function TitleScreen() {
     if (!last) return;
     if (!hasGame) { const r = loadData(last.data); if (!r.ok) return; } else setScreen('game');
   };
-  const fresh = async () => {
-    if (hasGame && !(await askConfirm({ title: tr(`Laufendes Spiel verwerfen?`), effects: ['Nicht gespeicherter Fortschritt geht verloren'], danger: true, okLabel: 'Neu beginnen' }))) return;
-    if (hasGame) resetGame();
-    setScreen('game');
-  };
+  const [askNew, setAskNew] = useState(false);
+  const begin = () => { setAskNew(false); if (hasGame) resetGame(); resetTransientState(); setScreen('game'); };
+  const fresh = () => { if (hasGame) setAskNew(true); else begin(); };
   const modeLabel = last?.data.mode ? `${MODE_INFO[last.data.mode.id].icon} ${MODE_INFO[last.data.mode.id].label}` : '🌱 Freie Wahl';
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 pb-safe">
+      {askNew && <NewGameModal game={dataOf(useGameStore.getState())} onProceed={begin} onCancel={() => setAskNew(false)} />}
       <Scene />
       <main className="relative z-10 w-full max-w-sm text-center">
         <div className="text-6xl" aria-hidden>🧹</div>

@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 /**
  * Spielstände (v1.5): Autosave + 4 manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
  * Alte Spielstände werden beim Laden mit Standardwerten für neue Felder ergänzt (`migrateData`).
@@ -95,15 +96,27 @@ export function parseImport(text: string): { ok: true; slot: SaveSlot } | { ok: 
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-/** Autosave: schreibt nach jeder Schicht (entprellt) in den Autosave-Slot. Gibt die Abmelde-Funktion zurück. */
+/** v1.62: Status des Autosaves für die Kopfzeile. */
+export const useSaveStatus = create<{ state: 'idle' | 'saving' | 'saved' | 'error'; at: number | null; error?: string }>(() => ({ state: 'idle', at: null }));
+let dirty = false;
+/** Schreibt den aktuellen Zustand sofort in den Autosave-Slot (auch ohne Änderung, wenn `force`). */
+export function flushAutosave(force = false): boolean {
+  clearTimeout(timer);
+  if (!dirty && !force) return true;
+  const s = useGameStore.getState(); if (!s.setup) { dirty = false; return true; }
+  const r = saveToSlot('auto', dataOf(s)); dirty = !r.ok;
+  useSaveStatus.setState(r.ok ? { state: 'saved', at: Date.now(), error: undefined } : { state: 'error', at: Date.now(), error: r.error });
+  return r.ok;
+}
+/** Autosave nach JEDER Zustandsänderung der Partie (entprellt 300 ms) + sofortiges Schreiben beim Verlassen/Ausblenden der Seite. */
 export function startAutosave(): () => void {
-  let last = '';
-  return useGameStore.subscribe((s) => {
-    if (!s.setup) return;
-    const key = `${s.day}-${s.shift}`;
-    if (key === last) return;
-    last = key;
-    clearTimeout(timer);
-    timer = setTimeout(() => saveToSlot('auto', dataOf(useGameStore.getState())), 600);
+  const unsub = useGameStore.subscribe((s, prev) => {
+    if (!s.setup || s === prev) return;
+    dirty = true; if (useSaveStatus.getState().state !== 'saving') useSaveStatus.setState({ state: 'saving' });
+    clearTimeout(timer); timer = setTimeout(() => flushAutosave(), 300);
   });
+  const onHide = () => { if (document.visibilityState === 'hidden') flushAutosave(); };
+  const onLeave = () => { flushAutosave(); };
+  if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', onHide); window.addEventListener('pagehide', onLeave); window.addEventListener('beforeunload', onLeave); }
+  return () => { unsub(); clearTimeout(timer); if (typeof document !== 'undefined') { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); window.removeEventListener('beforeunload', onLeave); } };
 }

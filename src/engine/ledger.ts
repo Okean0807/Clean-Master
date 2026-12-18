@@ -11,7 +11,7 @@ export type LedgerCat =
   // Ausgaben
   | 'WAGES' | 'SOCIAL' | 'IDLE' | 'TRAVEL' | 'CHEMICALS' | 'MACHINES' | 'GEAR' | 'FRAUD' | 'RENT' | 'MODULES' | 'LEASING' | 'FUEL' | 'VEHICLES'
   | 'MARKETING' | 'OVERHEAD' | 'ACCOUNTANT' | 'INSURANCE' | 'OFFICE_STAFF' | 'DRAW' | 'TAX' | 'VAT_PAY' | 'DEBT' | 'INTEREST'
-  | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'KULANZ' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE' | 'HR' | 'BRANCH_COST' | 'SICK_PAY';
+  | 'TRAINING' | 'WORKS' | 'B2B_COST' | 'UNION' | 'EVENTS' | 'KULANZ' | 'CONCESSIONS' | 'ACQUISITIONS' | 'PRIVATE' | 'HR' | 'BRANCH_COST' | 'SICK_PAY' | 'OPENING';
 
 export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; icon: string }> = {
   REV_INVOICE: { label: 'Bezahlte Rechnungen', income: true, icon: '🧾' },
@@ -63,6 +63,7 @@ export const LEDGER_CATS: Record<LedgerCat, { label: string; income: boolean; ic
   PRIVATE: { label: 'Privater Notfall', income: false, icon: '🚑' },
   SICK_PAY: { label: 'Entgeltfortzahlung (Krankheit/Unfall)', income: false, icon: '🩺' },
   U1_REFUND: { label: 'U1-Erstattung (Krankenkasse)', income: true, icon: '🏥' },
+  OPENING: { label: 'Eröffnungsbilanz (Gründung)', income: true, icon: '🏁' },
 };
 
 export interface LedgerEntry { tick: number; day: number; shift: ShiftType; m: number; cat: LedgerCat; label: string; amount: number }

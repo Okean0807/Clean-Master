@@ -48,6 +48,7 @@ import { initialTax } from '../engine/tax';
 import { loadItem as loadItemEngine, unloadItem as unloadItemEngine, moveItem as moveItemEngine, autoLoadVehicle, autoLoadEmployee, autoLoadCrew } from '../engine/beladung';
 import { UPGRADES, upgradeCost, soldKey, weekOf, crewList, dealerStock, leaseExitFee, plateOf, resaleValue, setCrewVehicleError, validateCrewMember, type UpgradeId } from '../engine/fleetOps';
 import { worksOnFire } from '../engine/betriebsrat';
+import { openingLines } from '../engine/opening';
 import { cloneData } from '../engine/clone';
 import { installUndo } from './undo';
 import { PROTOCOLS, CLOTH_REBUY, type ProtocolId } from '../engine/protocol';
@@ -293,6 +294,13 @@ const newLogs = (log: GameData['log'], topKey: string | null) => { if (!topKey) 
 
 const hasPc = (s: GameData) => !!s.hq?.installedUpgrades.includes('BESPRECHUNG_PC');
 
+/** v1.62: Ersetzt den kompletten Spielzustand (replace statt merge) – Funktionen/Aktionen bleiben, jedes Daten-Feld (auch optionale) wird auf den Neustart-Zustand gesetzt. */
+function wipeGame(): void {
+  const st = useGameStore.getState() as unknown as Record<string, unknown>;
+  const fns = Object.fromEntries(Object.entries(st).filter(([, v]) => typeof v === 'function'));
+  useGameStore.setState({ ...fns, ...initialData() } as unknown as GameStore, true);
+}
+
 export const useGameStore = create<GameStore>()(
   persist(
     (set, get) => ({
@@ -303,6 +311,7 @@ export const useGameStore = create<GameStore>()(
         const lf = legalOf(setup); setup = { ...setup, legalForm: lf, taxStatus: taxOfLegal(lf) }; // v1.37: Rechtsform bestimmt die Besteuerung
         const tier = CAPITAL_TIERS[setup.capitalTier];
         const sc = SCENARIOS[setup.scenarioId];
+        wipeGame(); // v1.62: Neue Partie startet auf völlig leerem Spielzustand (kein Merge mit der alten)
         const base = initialData();
         const founder = founderAsEmployee(setup.founderName, setup.hasAusbildung, setup.hasExperience, setup.germanLevel !== 'A2_B1', qualOf(setup), setup.germanLevel === 'NATIVE');
         const upgrades = (setup.hqUpgrades ?? []) as HqUpgradeId[];
@@ -333,6 +342,7 @@ export const useGameStore = create<GameStore>()(
         });
         if (modeId) { const d = cloneData(get() as GameData); initMode(d, modeId, Math.random); set(d); } // v1.14: Hardcore-Szenario / Objektleiter
         { const d = cloneData(get() as GameData); applyBonuses(d, pickBonuses(setup.legacy, 2)); if (extra?.quest && !modeId) startQuest(d, extra.quest); set(d); } // v1.58: Prestige-Boni + Szenario-Startlage
+        { const d = get() as GameData; if (d.setup) { let lg = [] as GameData['ledger']; for (const o of openingLines(d.setup, d.cash)) lg = pushLedger(lg, 0, 'FRUEH', 'OPENING', o.amount, o.label); set({ ledger: lg }); } } // v1.62: Journal = Startkapital
         set({ monthStartCash: get().cash, monthOne: {}, monthCapex: 0, monthSonder: 0, areaSpent: 0 }); // v1.30: Start der Monats-Überleitung
       },
       finishMode: (choice, style) => {
@@ -367,7 +377,7 @@ export const useGameStore = create<GameStore>()(
       setGermanyMode: (mode) => { const d = cloneData(get() as GameData); germanyOf(d).mode = mode; set({ germany: d.germany }); },
       answerDirect: (id, takeIt) => { const d = cloneData(get() as GameData); const r = answerDirectE(d, id, takeIt); if (r.ok) set(d); return r.ok ? ok(r.message) : fail(r.message); },
       acquireFirm: (id) => { const res = acquireWorldFirm(get() as GameData, id, Math.random); if (res.ok) set(res.state); return res.ok ? ok(res.message) : fail(res.message); },
-      resetGame: () => set({ ...initialData() }),
+      resetGame: () => wipeGame(), // v1.62: Ersetzen statt Mischen – keine Reste der alten Partie
 
       advanceShifts: (n) => {
         let s = { ...(get() as GameData), guidance: useSettingsStore.getState().guidance }; // Einsteiger-Stufe in den Zustand spiegeln (steuert Nachrichten)

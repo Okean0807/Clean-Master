@@ -24,6 +24,7 @@ import PlanHintHost from './components/PlanHintHost';
 import { UndoBar } from './components/UndoBar';
 import TutorialOverlay from './components/TutorialOverlay';
 import { startAutosave } from './store/saves';
+import SaveBadge from './components/SaveBadge';
 import { DAYS_PER_MONTH } from './engine/simulation';
 import { requestAdvance } from './components/StartGuard';
 import { Btn, eur } from './components/ui';
@@ -129,7 +130,7 @@ export default function App() {
       <header className="topbar sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="min-w-0 basis-full min-[430px]:basis-auto">
-            <h1 className="truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1>
+            <div className="flex items-center gap-1.5"><h1 className="min-w-0 truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1><SaveBadge /></div>
             <div className="truncate text-[0.6875rem] text-slate-400"><span data-testid="topbar-place" title={tr("Firmensitz: Stadtteil, Stadt")}>{hqDistrictName ? `${hqDistrictName}, ` : ''}{setup.cityName}</span> · <span data-testid="topbar-date">{fmtDate(day)}</span> · {tr('Tag {n} · Abschluss in {d} T', { n: day + 1, d: DAYS_PER_MONTH - (day % DAYS_PER_MONTH) })}</div>
           </div>
           <div className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</div>

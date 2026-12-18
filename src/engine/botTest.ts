@@ -4870,4 +4870,44 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Beladung v1.61 (4ar) bestanden');
 }
 
+// ---------- 4as ----------
+{
+  console.log('4as) v1.62.0: sauberer Neustart (wipeGame), Eröffnungsbuchungen, Cashflow-Brücke, Start-Rechner (exklusive Modi)');
+  const SP = await import('./startPlan'); const OP = await import('./opening'); const { resetTransientState } = await import('../store/freshGame'); const { migrateCore: mc } = await import('../store/migrate'); void mc;
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
+  // 1) Verschmutzter Tag-61-Stand → Neustart: alles sauber
+  stt().startGame(wz as never);
+  { const dirty = { ...(stt() as unknown as GameData), day: 61, cash: 55555, rejectedOffers: ['x1', 'x2'], removedRequests: ['r1'], news: [{ id: 'n1', day: 400, text: 'Zukunft' }], skippedEvents: ['e1'], districtRep: { d0: 77 }, fraud: { cases: [{ id: 'f1', status: 'DONE' }], trained: true }, progress: { a: 1 }, unlocks: ['u'], chemx: { orders: [1] }, supx: { x: 1 }, loadouts: { z: { a: 1 } }, crews: [{ id: 'c1' }], bazaar: { seen: [1] }, zzLeak: 42 };
+    useGameStore.setState(dirty as never); stt().resetGame(); resetTransientState(); stt().startGame(wz as never);
+    const g = stt() as unknown as Record<string, unknown> & GameData;
+    assert(g.day === 0 && g.cash > 5000 && g.cash < 30000, 'Neustart: Tag 0 und Startkasse');
+    const arr = (k: string) => { const v = g[k]; return v === undefined || (Array.isArray(v) && v.length === 0) || (typeof v === 'object' && v !== null && Object.keys(v).length === 0); };
+    for (const k of ['rejectedOffers', 'removedRequests', 'news', 'skippedEvents', 'districtRep', 'progress', 'unlocks', 'chemx', 'supx', 'loadouts', 'bazaar']) assert(arr(k), `Neustart: ${k} sauber`);
+    assert(g.zzLeak === undefined, 'Neustart: keine unbekannten Reste (replace statt merge)');
+    assert(g.crews.length === 0 || g.crews.every((c: { id: string }) => c.id !== 'c1'), 'Neustart: keine alte Crew');
+    const fr = g.fraud as { cases?: unknown[]; trained?: boolean } | undefined; assert(!fr || ((fr.cases ?? []).length === 0 && !fr.trained), 'Neustart: Betrugshistorie sauber');
+    assert(g.employees.length === 1 && g.ledger.length >= 1, 'Neustart: nur Gründer, Journal mit Eröffnungsbuchungen'); }
+  // 2) Journal = Kasse an Tag 1 (auch bei Modi)
+  for (const [mode, label] of [[undefined, 'frei'], ['KALTSTART', 'Kaltstart'], ['OBJEKTLEITER', 'Objektleiter']] as const) {
+    stt().resetGame(); stt().startGame(wz as never, mode as never); const g = stt() as unknown as GameData;
+    const sum = g.ledger.reduce((a, e) => a + e.amount, 0); assert(Math.abs(sum - g.cash) <= 1, `Journal = Kasse an Tag 1 (${label}): ${Math.round(sum)} vs ${Math.round(g.cash)}`); assert(g.ledger.every((e) => e.cat === 'OPENING'), `Nur Eröffnungsbuchungen (${label})`); }
+  { const rows = OP.openingLines({ ...wz, legalForm: 'EU_KU' } as never, 12345); assert(Math.abs(rows.reduce((a, x) => a + x.amount, 0) - 12345) < 0.01, 'openingLines: Summe = Endkasse'); }
+  // 3) Cashflow-Brücke: Betriebsergebnis − Tilgung − Entnahme ± Sonstiges = ΔKasse (Tilgung/Entnahme genau einmal)
+  { stt().resetGame(); stt().startGame({ ...wz, capitalTier: 'KREDIT' } as never); const c0 = stt().cash; let s = stt() as unknown as GameData; const rr = mulberry32(5); let safe = 0;
+    while (!s.lastReport && safe++ < 120) s = advanceShift(s, rr); const rc = s.lastReport?.recon;
+    if (rc) { const it = (re: RegExp) => rc.items.filter((x) => re.test(x.label)); assert(it(/Kredittilgung/).length <= 1 && it(/Privatentnahme/).length <= 1, 'Brücke: Tilgung/Entnahme höchstens einmal');
+      assert(Math.abs(rc.startCash + s.lastReport!.profit + rc.items.reduce((a, x) => a + x.amount, 0) - rc.endCash) <= 1, 'Brücke: Anfangskasse + Ergebnis + Posten = Endkasse (≤ 1 €)'); }
+    assert(Math.abs(s.ledger.reduce((a, e) => a + e.amount, 0) - s.cash) <= 5, 'Journal = Kasse nach dem 1. Monatsabschluss'); void c0; }
+  // 4) Start-Rechner: Modi schließen sich aus
+  { const base = { scenarioId: 'FREIES_SPIEL' as const, capitalTier: 'KREDIT' as const, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [] as never[], hard: false, modeId: 'KALTSTART' as const, quest: null };
+    const kalt = SP.startPlan({ ...base, hard: true } as never); assert(kalt.kind === 'HARDCORE' && kalt.cash <= 1700 && kalt.debt === 0, `Kaltstart ≤ 1.700 € (${kalt.cash})`);
+    const san = SP.startPlan({ ...base, quest: 'SANIERUNG' } as never); assert(san.kind === 'QUEST' && san.cash !== kalt.cash && san.debt > 0, `Sanierungsfall: eigene Zahlen (${san.cash} €, Schulden ${san.debt} €)`);
+    const both = SP.startPlan({ ...base, hard: true, quest: 'SANIERUNG' } as never); assert(both.kind === 'HARDCORE', 'Hardcore schlägt Quest – nie beides');
+    const frei = SP.startPlan({ ...base, scenarioId: 'CASHFLOW_KRISE' } as never); assert(frei.kind === 'SCENARIO', 'Szenario ohne Hardcore/Quest');
+    const boss = SP.startPlan({ ...base, hard: true, modeId: 'OBJEKTLEITER' } as never); assert(boss.kind === 'BOSS' && boss.monthlyFixed === 0, 'Objektleiter: kein Eigentümer-Geld');
+    stt().resetGame(); stt().startGame({ ...wz, capitalTier: 'KREDIT' } as never, 'KALTSTART'); assert(Math.abs(stt().cash - SP.startPlan({ ...base, hard: true } as never).cash) <= 1500 && stt().cash <= 1700, 'startGame(KALTSTART) ≤ 1.700 €'); }
+  ok('Sauberer Neustart, Eröffnungsbuchungen, Cashflow-Brücke, Start-Rechner (4as) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

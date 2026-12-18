@@ -18,10 +18,12 @@ const PERIODS: LedgerPeriod[] = ['DAY', 'WEEK', 'MONTH', 'LAST_MONTH', 'ALL'];
 const money = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 /** Buchhaltung: Einnahmen & Ausgaben als Journal, nach Kategorie und Zeitraum filterbar; dazu Liquidität und Runway. */
+const CASHFLOW_ONLY = /^(Kredittilgung|Sondertilgung|Privatentnahme)/;
 export default function BuchhaltungView() {
   const s = useGameStore(); const t = useT();
   const [period, setPeriod] = useState<LedgerPeriod>('WEEK');
   const [limit, setLimit] = useState(40);
+  const [showAllInv, setShowAllInv] = useState(false);
   const [catFilter, setCatFilter] = useState<'ALL' | 'IN' | 'OUT'>('ALL'); const [q, setQ] = useState('');
   const entries = useMemo(() => filterLedger(s, period), [s.ledger, s.day, s.shift, period]);
   const sum = useMemo(() => summarizeLedger(entries), [entries]);
@@ -49,7 +51,8 @@ export default function BuchhaltungView() {
       </div>
 
       {s.invoices.length > 0 && <Card title={`🧾 Offene Rechnungen (${s.invoices.length})`} subtitle="Nach Kunde. Zahlungsaufschub-Bitten und Betrugsfälle stehen weiter unten.">
-        <ul className="grid gap-1.5 text-sm sm:grid-cols-2" data-testid="open-invoices">{[...s.invoices].sort((a, b) => a.dueDay - b.dueDay).slice(0, 12).map((i) => <li key={i.id} className="subcard p-2"><div className="flex justify-between gap-2"><span className="min-w-0 truncate">{i.clientName} · fällig Tag {i.dueDay}{i.dueDay < s.day ? ' (überfällig)' : ''}</span><b className="shrink-0">{eur(i.amountNet + i.vatAmount)}</b></div>{i.extras?.length ? <div className="mt-0.5 space-y-0.5 text-[0.6875rem] text-slate-400" data-testid={`inv-extras-${i.id}`}><div className="flex justify-between gap-2"><span>{t('Leistung')}</span><span>{eur(i.amountNet - i.extras.reduce((a, x) => a + x.amount, 0))}</span></div>{i.extras.map((x) => <div key={x.key} className="flex justify-between gap-2"><span>{t(x.label)}</span><span>{eur(x.amount)}</span></div>)}</div> : null}</li>)}</ul>
+        <ul className="grid gap-1.5 text-sm sm:grid-cols-2" data-testid="open-invoices">{[...s.invoices].sort((a, b) => a.dueDay - b.dueDay).slice(0, showAllInv ? 9999 : 12).map((i) => <li key={i.id} className="subcard p-2"><div className="flex justify-between gap-2"><span className="min-w-0 truncate">{i.clientName} · fällig Tag {i.dueDay}{i.dueDay < s.day ? ' (überfällig)' : ''}</span><b className="shrink-0">{eur(i.amountNet + i.vatAmount)}</b></div>{i.extras?.length ? <div className="mt-0.5 space-y-0.5 text-[0.6875rem] text-slate-400" data-testid={`inv-extras-${i.id}`}><div className="flex justify-between gap-2"><span>{t('Leistung')}</span><span>{eur(i.amountNet - i.extras.reduce((a, x) => a + x.amount, 0))}</span></div>{i.extras.map((x) => <div key={x.key} className="flex justify-between gap-2"><span>{t(x.label)}</span><span>{eur(x.amount)}</span></div>)}</div> : null}</li>)}</ul>
+        {s.invoices.length > 12 && <div className="mt-2 text-center"><Btn tone="ghost" size="sm" onClick={() => setShowAllInv((v) => !v)} data-testid="inv-showall">{showAllInv ? 'Weniger anzeigen' : `Alle anzeigen (${s.invoices.length})`}</Btn></div>}
       </Card>}
       <CashForecastCard />
       <PortfolioCard />
@@ -100,13 +103,13 @@ export default function BuchhaltungView() {
 
       {s.lastReport && (
         <Card title={`🗓 Monatsabschluss ${s.lastReport.month}`} subtitle="Kennzahlen des letzten Abschlusses (inkl. bereits während des Monats gebuchter Posten)">
-          <ul className="divide-y divide-slate-800 text-sm">{s.lastReport.lines.map((l) => <li key={l.label} className="flex justify-between gap-2 py-1.5"><span className="text-slate-300">{l.label}</span><span className={`font-mono ${l.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(l.amount)}</span></li>)}</ul>
-          <div className="mt-2 flex justify-between border-t border-slate-700 pt-2 text-sm font-semibold"><span>Ergebnis</span><span className={s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{money(s.lastReport.profit)}</span></div>
+          <ul className="divide-y divide-slate-800 text-sm">{s.lastReport.lines.filter((l) => !CASHFLOW_ONLY.test(l.label)).map((l) => <li key={l.label} className="flex justify-between gap-2 py-1.5"><span className="text-slate-300">{l.label}</span><span className={`font-mono ${l.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(l.amount)}</span></li>)}</ul>
+          <div className="mt-2 flex justify-between border-t border-slate-700 pt-2 text-sm font-semibold"><span>Betriebsergebnis (ohne Tilgung &amp; Privatentnahme)</span><span className={s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{money(s.lastReport.profit)}</span></div>
           {s.lastReport.recon && (
             <div className="mt-3 rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 text-sm" data-testid="month-recon">
-              <div className="mb-1 text-xs font-semibold text-slate-400">Von Ergebnis zur Kasse (stimmt mit dem Journal überein)</div>
+              <div className="mb-1 text-xs font-semibold text-slate-400">Cashflow: Betriebsergebnis − Tilgung − Privatentnahme ± Sonstiges = Änderung der Kasse</div>
               <div className="flex justify-between gap-2 py-0.5"><span className="text-slate-400">Kasse am Monatsanfang</span><span className="font-mono">{money(s.lastReport.recon.startCash)}</span></div>
-              <div className="flex justify-between gap-2 py-0.5"><span className="text-slate-300">Ergebnis</span><span className={`font-mono ${s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(s.lastReport.profit)}</span></div>
+              <div className="flex justify-between gap-2 py-0.5"><span className="text-slate-300">Betriebsergebnis</span><span className={`font-mono ${s.lastReport.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(s.lastReport.profit)}</span></div>
               {s.lastReport.recon.items.map((x) => <div key={x.label} className="flex justify-between gap-2 py-0.5"><span className="text-slate-400">{x.label}</span><span className={`font-mono ${x.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{money(x.amount)}</span></div>)}
               <div className="mt-1 flex justify-between gap-2 border-t border-slate-700 pt-1 font-semibold"><span>Kasse nach Abschluss</span><span className="font-mono">{money(s.lastReport.recon.endCash)}</span></div>
             </div>

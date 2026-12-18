@@ -1,4 +1,4 @@
-# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.61.1)
+# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.62.0)
 
 React 18 + TypeScript (strict, kein `any`) + Vite + Tailwind + Zustand (persist). UI/Code-Texte Deutsch; i18n DE/RU/EN. Node 22.x, Deploy Vercel (SPA).
 Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: `docs/CHANGELOG.md`** (nicht auto-geladen; gezielt `grep -n "^## v1.4" docs/CHANGELOG.md`). Kurzstand `STATE.md`, Dateikarte `REPO_MAP.md` – **nur bei Bedarf lesen**, kein `@`-Import.
@@ -41,7 +41,7 @@ src/types/    state.ts (GameData, MonthReport), Engine-Typen
 4. **Konkurrenz nur über `liveCompetitors(s)`/`liveCompetitor(s,id)`** (nie `COMPETITORS` direkt; `!acquiredBy` filtern). `GameData.market` = Konkurrenz; Großmarkt = `GameData.bazaar`.
 5. **Zeitvorlauf nur über `requestAdvance(n)`** (Start-Wächter) bzw. Store `advanceDays(n)` (1 Schritt = 1 Tag, intern 3 Slots FRUEH/TAG/SPAET; Bot/Fuzz nutzen `advanceShift`). Uhr (`ClockDriver`) ist reine UI.
 6. **Kaufwege:** Chemie `chemPrice10L`/`chemOrder`, Geräte `machinePrice`/`machineOrder`, Inventar `gearOrder`, Pakete `bundleOrder`; UI-Käufe über `PurchaseConfirm` (`askPurchase`/`purchaseThen`), Bestätigungen `ConfirmModal`; Käufe/Einstellung/Kurse im Undo (`store/undo.ts` WRAP-Liste).
-7. **Persistenz:** neue State-Felder optional + Normalisierung in `store/migrate.ts: migrateCore` (läuft auch beim persist-`merge`; NaN/Infinity klemmen, keine Ziel-Nachzahlung); `SAVE_VERSION` ('1.37') nur bei Formatwechsel, `APP_VERSION` getrennt.
+7. **Persistenz:** neue State-Felder optional + Normalisierung in `store/migrate.ts: migrateCore` (läuft auch beim persist-`merge`; NaN/Infinity klemmen, keine Ziel-Nachzahlung); `SAVE_VERSION` ('1.37') nur bei Formatwechsel. Neues Spiel: `wipeGame` (ersetzen, nie mergen) + `resetTransientState`; Start-Rechner `startPlan`; Journal beginnt mit `OPENING`-Buchungen (= Startkasse); Autosave bei jeder Store-Änderung.
 8. **Objektleiter-Modus (`GameData.boss`):** kein Eigentümer-Geld (Miete, Steuer, Entnahme …); Ausgaben gegen Bereichsbudget (`bossAllows`, `areaSpent`); gesperrte Aktionen `BOSS_LOCK`. `initialData()` setzt `mode/boss: undefined`.
 9. **Personal:** Maßnahmen über `staffOp(...)`/`runStaffOp<K>` (typisiert); Minijob-Grenze 603 €/Monat überall prüfen (`plannedMonthlyPay`, `monthlyBonus`); Kurse nur über `bookCourseChecked`; Kündigung mit Fristen/§ 626/§ 102 BetrVG-Anhörung; verborgene Negativ-Eigenschaften nur situativ enthüllt; Familie neutral (kein Wert-Bonus).
 10. **Engine-Texte** sind deutsch (Spielstand/Protokoll); Anzeige lokalisiert über `tr()`/`t()`/`localizeEngine`. Neue UI-Texte DE/RU/EN pflegen.
@@ -64,8 +64,7 @@ src/types/    state.ts (GameData, MonthReport), Engine-Typen
 - Pflicht vor „fertig“: `tsc` sauber, `verify` grün, `test:fuzz` `FUZZ OK`, bei UI zusätzlich Playwright 390×844 + 1400×1000 ohne Overflow/NaN/Konsolenfehler.
 
 ## 7. Deploy & Doku
-- `vercel.json` (Vite, SPA-Rewrite), `engines.node 22.x`, `npm ci` + `npm run build` → `dist`; Details `docs/DEPLOY_VERCEL.md`. Basis-URL für Meta-Tags `https://cleanmaster-okean0807.vercel.app`.
-- Berichte `docs/reports/`, Audit-Notizen `Clean-Master-Audit-*.md`.
+- `vercel.json` (Vite, SPA-Rewrite), `engines.node 22.x`, `npm ci` + `npm run build` → `dist`; Details `docs/DEPLOY_VERCEL.md`..
 
 ## 8. Roadmap (offen)
 1. Phasen 1–6 (bis v1.58.1) erledigt; weitere Phasen noch nicht beauftragt.

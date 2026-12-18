@@ -139,6 +139,7 @@ export function ExitCard() {
             <div className="mt-0.5 flex flex-wrap gap-x-3 text-slate-300">{v.drivers.map((d) => <span key={d.label}>{tr(d.label)} +{String(d.delta).replace('.', ',')}</span>)}</div></div>
           <ul className="mt-2 space-y-1 text-sm">{v.parts.filter((p) => p.value > 0 || p.label === 'Ertragswert').map((p) => <li key={p.label} className="flex justify-between gap-2" title={p.hint}><span className="min-w-0 text-slate-300">{tr(p.label)}</span><span className="shrink-0 tabular-nums">{eur(p.value)}</span></li>)}</ul>
           <div className="mt-1 text-[0.6875rem] text-slate-500">{v.parts[0].hint}</div>
+          {v.months && v.months.length > 0 && <details className="mt-1 text-[0.6875rem] text-slate-400" data-testid="exit-year-detail"><summary className="cursor-pointer">{tr('Wie entsteht der Jahresgewinn?')}</summary><div className="mt-1">{tr('Summe der Monatsergebnisse')}: {v.months.map((m) => eur(m)).join(' + ')}{v.basis === 'HOCHRECHNUNG' ? ` → ${tr('Durchschnitt')} × 12` : ''} = {eur(v.yearProfit)}</div></details>}
         </div>
         <div className="space-y-2 min-w-0">
           {!rd.ok && <Bar value={rd.pct} label={tr('Verkaufsreife')} right={`${rd.pct} %`} tone="amber" />}
