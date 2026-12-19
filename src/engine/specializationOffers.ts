@@ -80,7 +80,7 @@ const upsellOffer = (c: GameData['contracts'][number], tpl: ServiceTpl, key: str
 };
 const pushUpsell = (s: GameData, c: GameData['contracts'][number], key: string): ServiceTpl => {
   const list = upsellTpls(c.offer.serviceType); const tpl = list[Math.floor(iso(`upst|${key}`) * list.length) % list.length]; const st = specOf(s);
-  s.offers.push(upsellOffer(c, tpl, key)); s.spec = { ...st, lastUpsell: { ...st.lastUpsell, [c.id]: s.day }, upsellOffered: st.upsellOffered + 1 }; return tpl;
+  s.offers.push(upsellOffer(c, tpl, key)); s.spec = { ...st, lastUpsell: { ...st.lastUpsell, [c.id]: s.day }, upsellOffered: st.upsellOffered + 1, upsellRes: { ...(st.upsellRes ?? {}), [c.id]: { day: s.day, st: 'OPEN' } } }; return tpl;
 };
 export const upsellOpen = (s: Pick<GameData, 'offers'>, contractId: string): JobOffer | undefined => s.offers.find((o) => o.upsell === contractId);
 export const upsellCooldownLeft = (s: GameData, contractId: string): number => Math.max(0, UPSELL_COOLDOWN - (s.day - (specOf(s).lastUpsell[contractId] ?? -99)));
@@ -102,7 +102,7 @@ export function askUpsell(s: GameData, contractId: string): { ok: boolean; messa
   if (upsellOpen(s, c.id)) return { ok: false, message: 'Es liegt schon ein Zusatzangebot dieses Kunden vor (Büro → Angebote).' };
   const left = upsellCooldownLeft(s, c.id); if (left > 0) return { ok: false, message: `Der Kunde wurde gerade angesprochen – in ${left} Tagen wieder.` };
   const rec = s.customers[c.offer.clientName]; const p = Math.min(0.85, 0.3 + (c.satisfaction - 55) / 100 + (rec?.status === 'VIP_PARTNER' ? 0.15 : rec?.status === 'STAMMKUNDE' ? 0.08 : 0));
-  if (iso(`upsa|${s.day}|${c.id}`) >= p) { const st = specOf(s); s.spec = { ...st, lastUpsell: { ...st.lastUpsell, [c.id]: s.day - UPSELL_COOLDOWN + 14 } }; return { ok: true, message: `${c.offer.clientName} hat aktuell keinen Bedarf – frag in 14 Tagen erneut.` }; }
+  if (iso(`upsa|${s.day}|${c.id}`) >= p) { const st = specOf(s); s.spec = { ...st, lastUpsell: { ...st.lastUpsell, [c.id]: s.day - UPSELL_COOLDOWN + 14 }, upsellRes: { ...(st.upsellRes ?? {}), [c.id]: { day: s.day, st: 'DECLINED' } } }; return { ok: true, message: `${c.offer.clientName} hat aktuell keinen Bedarf – frag in 14 Tagen erneut.` }; }
   const tpl = pushUpsell(s, c, `upsa|${c.id}|${s.day}`); return { ok: true, message: `${c.offer.clientName} interessiert sich für „${tpl.label}“ – Angebot unter Büro → Angebote.` };
 }
 export const specOfType = (t: ServiceType) => SPEC_OF[t];

@@ -1,4 +1,4 @@
-import { useT } from '../i18n';
+import { useT, tr } from '../i18n';
 import { explainBadge } from '../engine/explain';
 import Hint from './Hint';
 import Tip from './Tip';
@@ -68,7 +68,7 @@ export function Bar({ value, tone = 'emerald', label, right, height = 'h-2', tip
 }
 
 export function Term({ k }: { k: keyof typeof GLOSSARY | string }) {
-  return <abbr title={GLOSSARY[k] ?? ''} className="cursor-help underline decoration-dotted underline-offset-2">{k}</abbr>;
+  return <abbr title={tr(GLOSSARY[k] ?? '')} className="cursor-help underline decoration-dotted underline-offset-2">{tr(k)}</abbr>;
 }
 
 export const Badge = ({ children, tone = 'slate', title, plain }: { children: ReactNode; tone?: Tone; title?: string; plain?: boolean }) => {

@@ -499,6 +499,8 @@ export interface PendingInvoice {
   cat?: 'RECHNUNG' | 'SOFORT' | 'NOTDIENST' | 'ZUSATZ' | 'B2B';
   /** v1.35 § 35a EStG: Aufteilung bei Privatkunden (Arbeitskosten absetzbar, Materialkosten nicht). */
   labor?: number; material?: number; s35a?: boolean;
+  /** v1.62.4: Rechnungs-Aufschlüsselung Endpreis → Korrektur → Summe (netto, ohne Nebenkosten). */
+  calc?: { promised: number; billed: number; partner?: number; deductionPct: number; extras: number; hoursPromised?: number; hoursBilled?: number };
 }
 
 export interface Complaint {

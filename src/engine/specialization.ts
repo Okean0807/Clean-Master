@@ -14,6 +14,7 @@ export interface SpecState {
   chosen: SpecId[]; visits: Partial<Record<SpecId, number>>;
   /** Vertrags-ID → Tag des letzten Zusatzangebots (Upsell-Abklingzeit) */ lastUpsell: Record<string, number>;
   upsellOffered: number; upsellWon: number;
+  /** v1.62.4: Vertrags-ID → Status der letzten Zusatzanfrage (nur Anzeige) */ upsellRes?: Record<string, { day: number; st: 'OPEN' | 'ACCEPTED' | 'DECLINED' }>;
 }
 export const emptySpec = (): SpecState => ({ chosen: [], visits: {}, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 });
 export const specOf = (s: { spec?: SpecState }): SpecState => s.spec ?? emptySpec();
@@ -72,5 +73,6 @@ export function normalizeSpec(raw: unknown): SpecState | undefined {
   const visits: Partial<Record<SpecId, number>> = {}; for (const id of SPEC_ORDER) { const v = (r.visits as Record<string, unknown> | undefined)?.[id]; if (typeof v === 'number' && Number.isFinite(v) && v > 0) visits[id] = Math.round(v * 100) / 100; }
   const lastUpsell: Record<string, number> = {}; for (const [k, v] of Object.entries(r.lastUpsell ?? {})) if (typeof v === 'number' && Number.isFinite(v)) lastUpsell[k] = v;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  return { chosen, visits, lastUpsell, upsellOffered: n(r.upsellOffered), upsellWon: n(r.upsellWon) };
+  const upsellRes: NonNullable<SpecState['upsellRes']> = {}; for (const [k, v] of Object.entries(r.upsellRes ?? {})) if (v && typeof v === 'object' && Number.isFinite((v as { day: number }).day) && ['OPEN', 'ACCEPTED', 'DECLINED'].includes((v as { st: string }).st)) upsellRes[k] = { day: (v as { day: number }).day, st: (v as { st: 'OPEN' }).st };
+  return { chosen, visits, lastUpsell, upsellOffered: n(r.upsellOffered), upsellWon: n(r.upsellWon), ...(Object.keys(upsellRes).length ? { upsellRes } : {}) };
 }

@@ -18,7 +18,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `AusbildungView.tsx` (7 KB) 
 - `BeladungCenter.tsx` (22 KB) 
 - `BuchhaltungView.tsx` (16 KB) 
-- `BueroView.tsx` (4 KB) 
+- `BueroView.tsx` (5 KB) 
 - `CalendarView.tsx` (16 KB) 
 - `CashForecastCard.tsx` (3 KB) Kassenprognose 30/60/90 Tage: erwartete Eingänge (offene Rechnungen + Verträge) gegen Ausgaben (v1.51).
 - `Certs.tsx` (1 KB) Zertifikate als Plaketten mit Symbol; `hide` blendet das Basis-Zertifikat aus (Standard).
@@ -27,7 +27,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ChemShopView.tsx` (21 KB) 
 - `CityDiorama.tsx` (12 KB) 
 - `CityMap.tsx` (15 KB) 
-- `ClientExtras.tsx` (3 KB) 
+- `ClientExtras.tsx` (4 KB) 
 - `ClockChip.tsx` (4 KB) v1.39: Spielzeit + Geschwindigkeit in der TopBar (kompakt, Popover mit allen Modi).
 - `ClockDriver.tsx` (2 KB) 
 - `CommsView.tsx` (8 KB) 
@@ -86,7 +86,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `RenewalCard.tsx` (8 KB) 
 - `ReqList.tsx` (2 KB) v1.41: Pflicht-/Empfohlen-Ausstattung einer Auftragsart gegen den Bestand, mit Sprung in den Einkauf.
 - `RescueCard.tsx` (2 KB) 
-- `RoomOrderPanel.tsx` (4 KB) v1.18: Reihenfolge der Räume im Einsatz – Hygiene (sauber → schmutzig) gegen Pflichträume zuerst bei knapper Z
+- `RoomOrderPanel.tsx` (4 KB) 
 - `RotationCard.tsx` (3 KB) 
 - `RunEndDialog.tsx` (4 KB) 
 - `SaveBadge.tsx` (1 KB) v1.62: kompakter Speicherstatus (✓ gespeichert / … schreibt / ⚠ Fehler) mit Sofort-Speichern per Tipp.
@@ -117,7 +117,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ui.tsx` (11 KB) 
 - `UndoBar.tsx` (2 KB) v1.48: „↩ Rückgängig“ für die letzte Einstellung/den letzten Kauf (nur solange seitdem nichts anderes passiert
 - `V135.tsx` (15 KB) 
-- `V158.tsx` (28 KB) 
+- `V158.tsx` (29 KB) 
 - `VehGearPanel.tsx` (8 KB) 
 - `Visuals.tsx` (16 KB) 
 - `WeiterbildungView.tsx` (9 KB) 
@@ -159,7 +159,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (748 KB) 
+- `botTest.ts` (755 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -261,10 +261,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `serviceReq.ts` (5 KB) 
 - `shiftVisualizer.ts` (13 KB) 
 - `sickness.ts` (8 KB) 
-- `simulation.ts` (71 KB) 
+- `simulation.ts` (73 KB) 
 - `skills.ts` (17 KB) 
 - `specialist.ts` (1 KB) Fachkraft, die bei einer Firma in Schwierigkeiten frei wurde: etwas bessere Werte, zwei Zusatz-Zertifikate; nu
-- `specialization.ts` (6 KB) 
+- `specialization.ts` (7 KB) 
 - `specializationOffers.ts` (10 KB) 
 - `specializationReady.ts` (7 KB) 
 - `spend.ts` (1 KB) 
@@ -298,10 +298,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (280 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (292 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (6 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (386 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (402 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store
@@ -314,7 +314,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `saves.ts` (7 KB) 
 - `undo.ts` (5 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
-- `useGameStore.ts` (88 KB) 
+- `useGameStore.ts` (89 KB) 
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 
 - `useStaffUi.ts` (1 KB) v1.22: UI-Zustand der Mitarbeiter-Seite (nicht persistiert): gewählte Aufgabe, Filter.

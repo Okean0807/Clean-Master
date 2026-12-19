@@ -667,3 +667,11 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Sprache:** Zeugnis/Wechselgrund einzeln übersetzt (vorher verschachteltes Muster), Angebots-Erklärzeilen und Zuschlag-Bausteine, i18n b38–b39.
 - **Wizard Schritt „Module“:** Ohne Experten-Modus erklärt die Karte, dass Module später im Stadtplan nachrüstbar sind (bereits vorhanden, geprüft).
 - **Tests:** botTest `4av` (Alles sofort, Helfer-XP, Kurs in Bilanz, Namen eindeutig, dueDay, nächster Einsatz).
+
+## v1.62.4 – Fix-Patch (Audit v1.62.3: 0 P0/P1, 6 P2 + 4 P3)
+- **Planer/Kurs:** `planContract` prüft Weiterbildung am **Zieltag** (statt „heute“); `candidatesFor` nennt „Im Kurs am Tag n“; Auswahl (Leitung, Helfer, Datum, Slot) bleibt erhalten, nur die betroffene Person ist gesperrt.
+- **Rechnung ↔ Endpreis:** `PendingInvoice.calc` (Endpreis → Ist-Zeit → Korrektur → Summe) wird in `bookInvoice` gesetzt und in Büro → Finanzen je Rechnung angezeigt, wenn Ist ≠ Endpreis (Zeit-Abrechnung nach tatsächlicher Dauer, Beanstandung). Formel unverändert (bot-neutral).
+- **RU/EN Büro:** Live-Sprachwechsel ohne Reload geprüft (alle 7 Büro-Reiter + 7 Verwaltungs-Bereiche); fehlende `tr()` in Büro & Vertrieb, Konkurrenz & M&A, Glossar-Tooltips (`Term`), Tip-aria-label, Nachrichten-Filter; i18n b48–b53.
+- **Verschachtelte Buttons:** Planer-Kandidatenzeile (`CertBadges plain`).
+- **Upsell-Status** in der Kundenkarte (⏳ Vorgeschlagen / ✓ Angenommen / ✗ Abgelehnt, `spec.upsellRes`, optional); **Werbung**-Button deaktiviert mit sichtbarem Grund; **Kurs-Startwahl** speichert den absoluten Starttag lokal je Karte; **`dedupeOffers`** (Kunde+Leistung+Fläche+Rhythmus) gegen identische aktive Angebote.
+- **Tests:** botTest `4aw` (Zieltag-Kurs, calc-Parität, Helfer-XP nur Profilkategorie, Namen eindeutig DE/RU/EN, keine Doppelangebote).

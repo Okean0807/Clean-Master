@@ -241,7 +241,12 @@ interface VisitCtx {
   busyEmp?: Set<string>; workers?: string[]; // v1.34: Personen, die in dieser Schicht schon arbeiten (Crew-Einsätze reservieren Mitglieder)
 }
 
-function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng) {
+/** v1.62.4: erstes Angebot je Kunde + Leistung + Fläche + Rhythmus bleibt; Upsell/Eröffnung/Übergabe-Angebote zählen als eigene Art. */
+export function dedupeOffers<T extends { clientName: string; serviceType: string; areaM2: number; frequencyPerWeek?: number; upsell?: string; opening?: boolean; id: string }>(offers: T[]): T[] {
+  const seen = new Set<string>();
+  return offers.filter((o) => { const k = `${o.clientName}|${o.serviceType}|${o.areaM2}|${o.frequencyPerWeek ?? 0}|${o.upsell ?? ''}|${o.opening ? 1 : 0}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng, calc?: { promised: number; hoursPromised?: number; hoursBilled?: number }) {
   const pa = c.plan?.passAmt; // v1.46: weiterberechnete Nebenkosten (zum Angebotszeitpunkt festgelegt, ohne Beanstandungsabzug)
   const extras: NonNullable<PendingInvoice['extras']> = pa ? ([['travel', 'Anfahrt / Fahrtlohn', pa.travel], ['fuel', 'Fahrtkosten / Kraftstoff', pa.fuel], ['chem', 'Chemie & Material', pa.chem]] as const).filter((x) => x[2] > 0).map((x) => ({ key: x[0], label: x[1], amount: x[2] })) : [];
   const extraSum = Math.round(extras.reduce((a, x) => a + x.amount, 0) * 100) / 100;
@@ -253,7 +258,8 @@ function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, qualit
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? Math.round(amount * 0.19 * 100) / 100 : 0;
   const dueIn = invoiceTermDays(o.segment, c.pricingPackage, officeBonus(s, 'BUCHHALTUNG'));
   const cat = c.pricingPackage === 'NOTDIENST_EXPRESS' ? 'NOTDIENST' as const : dueIn <= 3 ? 'SOFORT' as const : 'RECHNUNG' as const;
-  const inv: PendingInvoice = { id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + dueIn, segment: o.segment, cat, ...(extras.length ? { extras } : {}) };
+  const inv: PendingInvoice = { id: uid('inv', r), clientName: o.clientName, amountNet: amount, vatAmount: vat, dueDay: s.day + dueIn, segment: o.segment, cat, ...(extras.length ? { extras } : {}),
+    ...(calc ? { calc: { promised: Math.round(calc.promised * 100) / 100, billed: Math.round(amountGross * 100) / 100, deductionPct: Math.round(deduction * 100), extras: extraSum, ...(calc.hoursPromised !== undefined ? { hoursPromised: calc.hoursPromised, hoursBilled: calc.hoursBilled } : {}) } } : {}) };
   applyS35a(s, c, inv); // v1.35: § 35a EStG – Arbeits-/Materialkosten getrennt ausweisen
   s.invoices.push(inv);
   return { amount, deduction };
@@ -501,7 +507,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
 
   const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : workedHours * (team ? team.members.length : 1); // v1.34: Crew rechnet Personenstunden ab
   const fixedNet = c.plan?.fixedNet && c.plan.pricingMode && c.plan.pricingMode !== 'HOURLY' ? c.plan.fixedNet : undefined; // v1.42.1: Pauschal / €/m² = vereinbarte Summe
-  const { amount, deduction } = bookInvoice(s, c, fixedNet ?? billedHours * c.agreedHourlyRateNet, quality, r);
+  const { amount, deduction } = bookInvoice(s, c, fixedNet ?? billedHours * c.agreedHourlyRateNet, quality, r, { promised: fixedNet ?? (c.plan?.promisedHours ?? c.estimatedHoursPerVisit) * c.agreedHourlyRateNet, ...(fixedNet === undefined ? { hoursPromised: c.plan?.promisedHours ?? c.estimatedHoursPerVisit, hoursBilled: Math.round(billedHours * 100) / 100 } : {}) });
 
   const fatBase = (1 - (1 - gearProfile(sv).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * seasonFx(s, o.serviceType).fatigue;
   for (const m of team ? team.members : [emp]) { // v1.34: jede beteiligte Person – Stunden, Fahrtlohn, Lohn, Minijob, Erschöpfung
@@ -682,6 +688,7 @@ function nextWeek(s: GameData, r: Rng) {
   { // v1.55: Profil-Anfragen (Auftragsvorlagen) + Zusatzaufträge bei Stammkunden – Hash-Strom, Spiel-RNG unberührt
     for (const o of weeklyTplOffers(s)) { s.offers.push(o); addLog(s, 'INFO', `🆕 Neue Anfrage: ${o.title}`); }
     const um = upsellTick(s); if (um) addLog(s, 'INFO', um);
+    s.offers = dedupeOffers(s.offers); // v1.62.4: keine identischen aktiven Angebote (Kunde + Leistung + Fläche)
   }
   // Bewerber
   const fresh = Array.from({ length: randInt(r, 2, 4) }, () => generateApplicant(r, s.day));

@@ -16,7 +16,7 @@ function smart(lang: Lang, s: string): string {
   if (em) { const r = translate(lang, em[2]); if (r !== em[2]) return em[1] + r; }
   if (!/( · |, | – |: |\. )/.test(s)) return s;
   let changed = false;
-  const parts = s.split(/( · |, | – |: |\. )/).map((p, i) => {
+  const parts = s.split(/( · |, | – |: |(?<!\b(?:Fr|Hr|Dr|Fam|Prof))\. )/).map((p, i) => {
     if (i % 2 === 1 || !p) return p;
     const o = translate(lang, p);
     if (o !== p) changed = true;

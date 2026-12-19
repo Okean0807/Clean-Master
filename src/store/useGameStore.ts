@@ -533,7 +533,7 @@ export const useGameStore = create<GameStore>()(
           set({ offers: remaining, counters: [...(s.counters ?? []), counter], log: [{ day: s.day, type: 'INFO' as const, text: `🤝 ${offer.clientName} macht ein Gegenangebot (${counter.kind === 'PRICE' ? `−${counter.discountPct} % Preis` : counter.kind === 'DEEP_CLEAN' ? 'Gratis-Grundreinigung' : 'Gratis-Qualitätskontrolle'}).` }, ...s.log].slice(0, 120) });
           return ok(`🤝 ${offer.clientName} will nachverhandeln – antworte im Bereich „Gegenangebote“.`);
         }
-        set({ ...signQuickBid(s, offer, assignment, { rate }), ...(offer.upsell ? { spec: { ...specOf(s), upsellWon: specOf(s).upsellWon + 1 } } : {}) });
+        set({ ...signQuickBid(s, offer, assignment, { rate }), ...(offer.upsell ? { spec: { ...specOf(s), upsellWon: specOf(s).upsellWon + 1, upsellRes: { ...(specOf(s).upsellRes ?? {}), [offer.upsell]: { day: s.day, st: 'ACCEPTED' as const } } } } : {}) });
         return ok(`Zuschlag! ${offer.title}`);
       },
       resolveCounter: (id, choice) => {

@@ -19,9 +19,9 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
   const s = useGameStore();
   const emp = s.employees.find((e) => e.id === empId);
   const t = useT();
-  const [offset, setOffset] = useState(0);
+  const [pick, setPick] = useState<number | null>(null); // v1.62.4: absoluter Starttag, lokal je Kurskarte
   const auto = emp ? bestStart(s, emp.id, c.days) : s.day + 1;
-  const start = auto + offset;
+  const start = pick !== null && pick >= auto ? pick : auto; const offset = start - auto;
   const err = emp ? validateCourse(s, emp.id, c.id, start) : 'Bitte Mitarbeiter wählen.';
   const clash = emp ? trainingConflicts(s, emp.id, start, c.days) : [];
   const left = emp ? certDaysLeft(emp, c.cert, s.day) : Infinity; const has = hasCert(emp, c.cert) && !(c.refresh > 0 && left <= REFRESH_WARN); const lock = courseLocked(s as unknown as GameData, c); const renew = hasCert(emp, c.cert) && !has;
@@ -34,9 +34,9 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
           {renew && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200" data-testid={`course-renew-${c.id}`}>⏳ {t('Zertifikat läuft in {n} Tagen ab – jetzt auffrischen.', { n: Math.max(0, left) })}</div>}
           <label className="label">Start<Hint title="Startzeit" text="Der Vorschlag wählt den Tag mit den wenigsten Einsatz-Kollisionen. Mit „später“ verschiebst du ihn." /></label>
           <div className="mb-2 flex items-center gap-2">
-            <Btn size="sm" tone="ghost" disabled={offset <= 0} onClick={() => setOffset(offset - 1)} aria-label="Früher">◀</Btn>
+            <Btn size="sm" tone="ghost" disabled={offset <= 0} onClick={() => setPick(start - 1)} aria-label="Früher">◀</Btn>
             <span className="min-w-[7rem] text-center text-sm font-medium" data-testid="course-start">{t('ab')} {courseDayLabel(start)}<span className="block text-xs font-normal text-slate-400" data-testid="course-start-rel">{start === s.day + 1 ? t('morgen (frühester Start)') : start === s.day + 2 ? t('übermorgen') : t('in {n} Tagen', { n: start - s.day })} · {t('heute ist Tag {n}', { n: s.day + 1 })}</span></span>
-            <Btn size="sm" tone="ghost" disabled={offset >= 6} onClick={() => setOffset(offset + 1)} aria-label="Später">▶</Btn>
+            <Btn size="sm" tone="ghost" disabled={offset >= 6} onClick={() => setPick(start + 1)} aria-label="Später">▶</Btn>
           </div>
           {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {t('{n} Einsatz/Einsätze fallen in die Kurszeit:').replace('{n}', String(clash.length))} {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. {t('Vorher neu besetzen!')}</div>}
           <Btn className="w-full" disabled={!!err} data-testid={`course-book-${c.id}`} onClick={() => {
@@ -44,7 +44,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
             confirmThen({ title: `🎓 ${t(c.label)} – ${emp?.name ?? ''}`, cost: eur(c.cost), okLabel: t('Kurs buchen'),
               lines: [`${t('Zeitraum')}: ${courseSpanLabel(start, c.days)}`, `${t('Kasse')}: ${eur(s.cash)} → ${eur(s.cash - c.cost)}`],
               effects: [`${emp?.name.split(' ')[0] ?? ''} ${t('fällt an den Kurstagen aus')} (${c.days} ${t('Tag(e)')}, ${c.days * TRAIN_HOURS_PER_DAY} ${t('bezahlte Std.')}).`, clash.length ? `⚠ ${t('Betroffene Einsätze')}: ${names.slice(0, 3).join(', ') || clash.length}` : t('Kein Einsatz betroffen.'), t('Rückgängig: bis zur nächsten Aktion / zum Tageswechsel.')] },
-              () => { const r = s.bookCourse(empId, c.id, start); setOffset(0); notify(r.message, r.ok); });
+              () => { const r = s.bookCourse(empId, c.id, start); setPick(null); notify(r.message, r.ok); });
           }}>{renew ? `🔁 ${t('Auffrischen')}` : '🎓 Buchen'} · {eur(c.cost)}</Btn>
           {err && emp && <div className="mt-1 text-xs text-slate-500">{err}</div>}
         </>

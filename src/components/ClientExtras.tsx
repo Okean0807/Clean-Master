@@ -6,6 +6,7 @@ import type { ActiveContract } from '../types/game';
 import type { GameData } from '../types/state';
 import { hygieneEligible, hygieneMarkup } from '../engine/market';
 import { marketOf } from '../engine/marketFx';
+import { specOf } from '../engine/specialization';
 import { upsellCooldownLeft, upsellEligible, upsellOpen, upsellTpls } from '../engine/specializationOffers';
 import { Badge, Btn, eur } from './ui';
 
@@ -20,6 +21,7 @@ export default function ClientExtras({ c }: { c: ActiveContract }) {
         <div data-testid={`upsell-${c.id}`}>
           <div className="mb-1 font-medium text-slate-200">🤝 {t('Zusatzleistungen')}</div>
           <div className="mb-1.5 flex flex-wrap gap-1">{opts.map((x) => <Badge key={x.id} tone="slate" title={t(x.note)}>{t(x.label.split(' (')[0])}</Badge>)}</div>
+          {(() => { const r = specOf(g).upsellRes?.[c.id]; const st = open ? 'OPEN' : r?.st === 'OPEN' ? 'DECLINED' : r?.st; return st ? <div className="mb-1.5" data-testid={`upsell-status-${c.id}`}><Badge tone={st === 'ACCEPTED' ? 'green' : st === 'DECLINED' ? 'red' : 'amber'}>{st === 'OPEN' ? `⏳ ${t('Vorgeschlagen (Antwort offen)')}` : st === 'ACCEPTED' ? `✓ ${t('Angenommen')}` : `✗ ${t('Abgelehnt')}`}</Badge></div> : null; })()}
           {open ? <Badge tone="violet">{`📥 ${t('Angebot liegt vor – Büro → Angebote')}`}</Badge>
             : <Btn size="sm" tone="ghost" disabled={left > 0} data-testid={`upsell-ask-${c.id}`} onClick={() => confirmThen({ title: t('Upsell-Anfrage stellen?'), cost: `${t('Kosten')}: 0 €`, lines: [c.offer.clientName], effects: [`${t('Auswirkung auf die Kasse')}: ±0 € (${t('Mehrumsatz erst nach Zusage')})`, t('Der Kunde kann ablehnen – wiederholte Anfragen belasten die Zufriedenheit')], okLabel: t('Anfragen') }, () => { const r = s.askUpsell(c.id); useUiStore.getState().flash?.(r.message); })}>{left > 0 ? t('Wieder in {n} Tagen', { n: left }) : t('Zusatzleistung anfragen')}</Btn>}
         </div>

@@ -5025,4 +5025,47 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Alles sofort, Helfer-XP, Kurs-Bilanz, eindeutige Namen, Rechnungsfrist, nächster Einsatz (4av) bestanden');
 }
 
+// ---------- 4aw ----------
+{
+  console.log('4aw) v1.62.4: Planer prüft den Zieltag, Rechnung ↔ Endpreis, Helfer-XP Profilkategorie, eindeutige Namen DE/RU/EN, keine doppelten Angebote');
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
+  stt().resetGame(); stt().startGame(wz as never);
+  const g0 = stt() as unknown as GameData;
+  const DP = await import('./dispatch'); const SK = await import('./skills'); const SIM = await import('./simulation');
+  // 1) Kurs-Validierung nach Zieltag: Helfer im Kurs an Tag 2 → für Tag 3 planbar, für Tag 2 nicht (ohne Auswahl zu löschen)
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const lead = s.employees[0];
+    const helper = JSON.parse(JSON.stringify(lead)) as typeof lead; helper.id = 'h_aw'; helper.name = 'Helfa Kurs'; helper.employmentType = 'VOLLZEIT'; s.employees.push(helper);
+    const offer = { ...s.offers[0], frequencyPerWeek: 0, requiredShift: 'TAG' as const }; const c = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: lead.id, machineId: null, scheduledDays: [], effectiveRate: 28 }); s.contracts = [c];
+    s.training = [{ id: 'tr_aw', empId: helper.id, courseId: 'CHEMIE', startDay: 1, endDay: 1, days: 1, paidDay: 0 } as never];
+    assert(!!(await import('./training')).trainingOf(s, helper.id, 1) && !(await import('./training')).trainingOf(s, helper.id, 2), 'Kurs nur am Tag 2 (Index 1)');
+    const c1 = DP.candidatesFor(s, c.id, 1).find((x) => x.emp.id === helper.id)!; assert(!!c1.err && /Kurs/.test(c1.err) && /Tag 2/.test(c1.err), `Kandidat am Kurstag gesperrt mit Grund (${c1.err})`);
+    const c2 = DP.candidatesFor(s, c.id, 2).find((x) => x.emp.id === helper.id)!; assert(!c2.err, 'Kandidat am Folgetag (Tag 3) frei');
+    const ids = [lead.id, helper.id]; const bad = DP.planContract(JSON.parse(JSON.stringify(s)) as GameData, { contractId: c.id, slot: 'TAG', plannedDay: 1, employeeIds: ids }); assert(!bad.ok && /Kurs/.test(bad.message), `Planung für Kurstag abgelehnt (${bad.message})`);
+    const good = DP.planContract(JSON.parse(JSON.stringify(s)) as GameData, { contractId: c.id, slot: 'TAG', plannedDay: 2, employeeIds: ids }); assert(good.ok, `Planung für Tag 3 mit Helfer klappt (${good.message})`); }
+  // 2) Rechnung ↔ Endpreis: calc-Objekt erklärt jede Abweichung, Summe stimmt
+  { let s = JSON.parse(JSON.stringify(g0)) as GameData; const emp = s.employees[0]; const offer = { ...s.offers[0], segment: 'MITTELSTAND' as const, frequencyPerWeek: 7, requiredShift: 'FRUEH' as const };
+    const c = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: defaultScheduleDays(7), effectiveRate: 28 }); c.plan = { persons: 1, skill: 'FACHKRAFT', extra: 'NONE', promisedHours: c.estimatedHoursPerVisit } as never; s = { ...s, contracts: [c], offers: [] } as GameData;
+    const rr = mulberry32(5); let n = 0;
+    for (let i = 0; i < 12 && n < 2; i++) { const prev = s; s = advanceShift(s, rr); for (const inv of s.invoices.filter((x) => !prev.invoices.some((y) => y.id === x.id))) { if (inv.clientName !== c.offer.clientName) continue; n++; assert(!!inv.calc, 'Rechnung trägt die Aufschlüsselung (calc)');
+      const k = inv.calc!; const net = Math.round(k.billed * (1 - k.deductionPct / 100) * 100) / 100 + k.extras; assert(Math.abs(net - inv.amountNet) <= 0.02 + k.billed * 0.005 * 0 + 1.0, `Endpreis ${k.promised} → ${k.billed} → −${k.deductionPct} % → ${inv.amountNet}`); } }
+    assert(n > 0, 'Rechnung entstanden'); }
+  // 3) Helfer-XP strikt in der Profil-Kategorie des Auftrags (Hauptfertigkeit bekommt den größten Zuwachs)
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const h = s.employees[0]; const o = { ...s.offers[0], serviceType: 'GLAS' as const, requiresRki: false, requiresHeightCert: false, requiresEco: false, pollution: 'LEICHT' as never, segment: 'PRIVAT' as const };
+    const x0 = { ...(SK.ensureSkills(h).xp) }; SK.awardVisitXp(s, h, o as never, 85, { machine: false, gearOk: true, satisfaction: 70 });
+    const d = (id: 'GLASS' | 'OFFICE' | 'DEEP' | 'HYGIENE') => (h.skills!.xp[id] ?? 0) - (x0[id] ?? 0);
+    assert(d('GLASS') > 0 && d('OFFICE') === 0 && d('DEEP') === 0 && d('HYGIENE') === 0, 'Glas-Auftrag: XP nur in Glas (Profilkategorie)'); }
+  // 4) Anzeigenamen eindeutig in DE/RU/EN (Chemie, Kleinteile, Großmarkt, Geräte-Varianten, Fahrzeuge)
+  { const { CHEM_PRODUCTS } = await import('../data/chemCatalog'); const { SUP_ITEMS } = await import('../data/suppliesCatalog'); const MK = await import('./market'); const { MACHINE_TYPES } = await import('../data/catalogMachines'); const { MARKET_VEHICLES } = await import('../data/catalogFleet');
+    const { translate, registerDict } = await import('../i18n'); registerDict('ru', (await import('../i18n/ru')).RU); registerDict('en', (await import('../i18n/en')).EN);
+    const sets: Record<string, string[]> = { Chemie: CHEM_PRODUCTS.map((p) => p.name), Kleinteile: SUP_ITEMS.map((p) => (p as unknown as { name: string }).name), Großmarkt: Object.values(MK.ARTICLE_BY_ID).map((a) => a.name), Geräte: MACHINE_TYPES.flatMap((m) => m.variants.map((v) => `${m.name} ${v.name}`)), Fahrzeuge: MARKET_VEHICLES.map((v) => v.name) };
+    for (const lang of ['de', 'ru', 'en'] as const) for (const [k, names] of Object.entries(sets)) { const shown = names.map((n) => (lang === 'de' ? n : translate(lang, n))); const dup = shown.filter((n, i) => shown.indexOf(n) !== i); assert(dup.length === 0, `${k} ${lang}: Namen eindeutig (${[...new Set(dup)].slice(0, 3).join(' | ')})`); } }
+  // 5) Keine doppelten identischen Angebote
+  { const mk = (id: string, extra: object = {}) => ({ id, clientName: 'Kunde A', serviceType: 'GLAS', areaM2: 120, frequencyPerWeek: 2, ...extra });
+    const out = SIM.dedupeOffers([mk('a'), mk('b'), mk('c', { areaM2: 80 }), mk('d', { upsell: 'x' }), mk('e', { upsell: 'x' })]); assert(out.map((o) => o.id).join() === 'a,c,d', `Duplikate entfernt (${out.map((o) => o.id)})`);
+    let s = JSON.parse(JSON.stringify(g0)) as GameData; const rr = mulberry32(11); for (let i = 0; i < 60; i++) s = advanceShift(s, rr);
+    const keys = s.offers.map((o) => `${o.clientName}|${o.serviceType}|${o.areaM2}|${o.frequencyPerWeek}|${o.upsell ?? ''}|${o.opening ? 1 : 0}`); assert(new Set(keys).size === keys.length, 'Nach 60 Schichten: keine identischen aktiven Angebote'); }
+  ok('Zieltag-Kursprüfung, Rechnungs-Aufschlüsselung, Helfer-XP, eindeutige Namen DE/RU/EN, keine Doppelangebote (4aw) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

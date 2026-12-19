@@ -90,11 +90,11 @@ export function candidatesFor(s: GameData, contractId: string, day: number, excl
   return s.employees.filter((e) => !exclude.includes(e.id)).map((emp) => {
     const a = absenceOn(s, emp, day); const others = s.contracts.filter((x) => x.id !== c.id && dueOn(s, x, day) && teamOn(s, x, day).some((m) => m.emp.id === emp.id));
     const clash = others.find((x) => x.offer.requiredShift === c.offer.requiredShift);
-    let err: string | null = a ? `${emp.name}: ${a.label}` : clash ? `${emp.name} ist in diesem Slot schon bei „${clash.offer.title}“ eingeteilt.` : null;
+    let err: string | null = a ? `${emp.name}: ${a.kind === 'KURS' ? `Im Kurs am Tag ${day + 1}` : a.label}` : clash ? `${emp.name} ist in diesem Slot schon bei „${clash.offer.title}“ eingeteilt.` : null;
     if (!err && emp.exhaustion >= 95) err = `${emp.name} ist erschöpft.`;
     if (!err && c.offer.requiresRki && !emp.certificates.includes('RKI')) err = `${emp.name}: kein RKI-Zertifikat.`;
     if (!err && c.offer.requiresHeightCert && !emp.certificates.includes('HOEHENARBEIT')) err = `${emp.name}: kein Höhenschein.`;
-    return { emp, score: fitFor(s, emp, c.offer, { contractId }).score, load: others.length, err, absent: a?.label ?? null, isFounder: emp.employmentType === 'INHABER' };
+    return { emp, score: fitFor(s, emp, c.offer, { contractId }).score, load: others.length, err, absent: a ? (a.kind === 'KURS' ? `Im Kurs am Tag ${day + 1}` : a.label) : null, isFounder: emp.employmentType === 'INHABER' };
   }).sort((a, b) => Number(!!a.err) - Number(!!b.err) || b.score - a.score + (a.load - b.load) * 4 || (a.emp.id < b.emp.id ? -1 : 1));
 }
 
@@ -136,12 +136,11 @@ export function planContract(s: GameData, p: PlanInput): R {
   const s2 = { ...s, contracts: s.contracts.filter((x) => x.id !== c.id) } as GameData;
   const err = validateAssignment(s2, { ...c.offer, requiredShift: slot }, { employeeId: lead.id, machineId: c.assignedMachineId, brandId: c.selectedBrand, pricingPackage: c.pricingPackage, scheduledDays: one ? [] : days });
   if (err) return bad(err);
-  if ((s.training ?? []).some((t) => t.empId === lead.id && t.endDay >= s.day)) return bad(`${lead.name} ist in einer Weiterbildung.`);
   const checkDays = one ? [plannedDay!] : Array.from({ length: 14 }, (_, i) => s.day + i).filter((d) => days.includes(d % 7));
   const warn: string[] = [];
   for (const e of emps as Employee[]) {
     const hit = checkDays.find((d) => absenceOn(s, e, d));
-    if (hit !== undefined) { const a = absenceOn(s, e, hit)!; if (one) return bad(`${e.name}: ${a.label} am Tag ${hit + 1} – bitte anderen Tag oder andere Person wählen.`); warn.push(`${e.name}: ${a.label} am Tag ${hit + 1} (Vertretung nötig)`); }
+    if (hit !== undefined) { const a = absenceOn(s, e, hit)!; if (one) return bad(`${e.name}: ${a.kind === 'KURS' ? 'In einem Kurs' : a.label} am Tag ${hit + 1} – bitte anderen Tag oder andere Person wählen.`); warn.push(`${e.name}: ${a.label} am Tag ${hit + 1} (Vertretung nötig)`); }
     if (e.id !== lead.id) {
       const clash = s2.contracts.find((x) => !x.subcontractedToPartner && x.assignedEmployeeId === e.id && x.offer.requiredShift === slot && (one ? false : x.scheduledDays.some((d) => days.includes(d))));
       if (clash) return bad(`${e.name} ist in diesem Slot schon bei „${clash.offer.title}“ eingeteilt.`);

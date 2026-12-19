@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
@@ -80,7 +81,7 @@ export default function CommsView() {
   return (
     <div>
       <PageHeader title="💬 Kommunikation" hint="Nachrichten von Team, anderen Firmen und der Gewerkschaft. Anfragen haben eine Frist – antwortest du nicht, passiert die Standard-Reaktion.">Hier laufen Gespräche im Team, Anfragen anderer Firmen und Gewerkschafts-Themen zusammen. Ein Klick auf eine Antwort genügt.</PageHeader>
-      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Nachrichten filtern">
+      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label={tr("Nachrichten filtern")}>
         {(['ALL', ...chans] as Filter[]).map((f) => {
           const n = inbox.filter((m) => (f === 'ALL' || m.channel === f) && isAsk(m)).length;
           return <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={`rounded-lg px-3 py-1.5 text-sm ${filter === f ? 'bg-accent-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'}`}>{f === 'ALL' ? '📨 Alle' : `${CHANNEL_LABEL[f].icon} ${CHANNEL_LABEL[f].label}`}{n > 0 && <span className="ml-1.5 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white">{n}</span>}</button>;

@@ -2,7 +2,7 @@ import { useGameStore } from '../store/useGameStore';
 import { evaluateRooms } from '../engine/roomModel';
 import { visitHours } from '../engine/simulation';
 import { CHEMICAL_BY_ID } from '../data/catalog';
-import { tr } from '../i18n';
+import { nf, tr } from '../i18n';
 import { CLOTH_REBUY, CLOTH_WASH_H, PROTOCOLS, PROTOCOL_IDS, SENS_LABEL, protocolOf, sensitivity, type ProtocolId } from '../engine/protocol';
 import { CLOTH_ICON } from '../engine/loadout';
 import type { ClothColor } from '../types/game';
@@ -35,7 +35,7 @@ export default function ProtocolPanel({ contractId, missing = [], showProtocol =
             <button key={r.id} type="button" role="radio" aria-checked={cur === r.id} onClick={() => s.setProtocol(c.id, r.id as ProtocolId)} className={`rounded-lg p-2 text-left ring-1 ${cur === r.id ? 'bg-accent-600/20 ring-accent-500' : 'bg-slate-800 ring-slate-700 hover:bg-slate-700'}`}>
               <div className="font-semibold text-slate-100">{d.icon} {tr(d.label)}</div>
               <div className="text-[0.6875rem] text-slate-400">{tr(d.short)}</div>
-              <div className="mt-1 flex flex-wrap gap-1"><Badge plain tone={r.cross === 0 ? 'green' : r.cross >= 15 ? 'red' : 'slate'}>☣ {r.cross} %</Badge>{r.h !== null && <Badge plain>⏱ {r.h.toFixed(1)} h</Badge>}<Badge plain>🧺 ×{d.clothQty}</Badge>{d.extraCost > 0 && <Badge plain>+{d.extraCost.toString().replace('.', ',')} €</Badge>}</div>
+              <div className="mt-1 flex flex-wrap gap-1"><Badge plain tone={r.cross === 0 ? 'green' : r.cross >= 15 ? 'red' : 'slate'}>☣ {r.cross} %</Badge>{r.h !== null && <Badge plain>⏱ {nf(r.h, 1)} {tr(`h`)}</Badge>}<Badge plain>🧺 ×{d.clothQty}</Badge>{d.extraCost > 0 && <Badge plain>+{nf(d.extraCost, 1)} €</Badge>}</div>
             </button>); })}
         </div>
         <div className="text-slate-400">{tr(PROTOCOLS[cur].desc)}{emp && (emp.traits.includes('SCHLAMPIG') && cur !== 'STRIKT' ? ' ⚠ Die Person arbeitet erfahrungsgemäß unsauber.' : '')}{emp?.certificates.includes('RKI') ? ' ✓ Hygiene-Zertifikat senkt das Risiko.' : ''}</div>
