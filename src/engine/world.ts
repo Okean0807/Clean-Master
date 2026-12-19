@@ -300,19 +300,3 @@ export function resolveB2b(s: GameData, m: Message, action: string): { ok: boole
   }
   return { ok: false, message: 'Unbekannte Aktion.' };
 }
-
-/** Aushilfe anfragen (Spieler-Aktion): zahlt eine befreundete/neutrale Firma für Entlastung des Teams. */
-export function requestAid(data: GameData): { state: GameData; ok: boolean; message: string } {
-  const bail = (message: string) => ({ state: data, ok: false, message });
-  if (data.day - (data.world?.lastAid ?? -99) < AID_COOLDOWN) return bail(`Nächste Anfrage in ${AID_COOLDOWN - (data.day - (data.world?.lastAid ?? -99))} Tagen möglich.`);
-  { const ae = areaCheck(data, AID_COST); if (ae) return bail(ae); }
-  const crew = data.employees.filter((e) => e.employmentType !== 'INHABER');
-  if (!crew.some((e) => e.exhaustion >= 30)) return bail('Das Team ist nicht ausgelastet – keine Aushilfe nötig.');
-  const f = firmViews(data).filter((x) => !x.acquiredBy && x.status !== 'INSOLVENT' && x.stance !== 'KONKURRENT').sort((a, b) => b.rel - a.rel)[0];
-  if (!f) return bail('Keine befreundete Firma verfügbar.');
-  const s = cloneData(data);
-  spendArea(s, AID_COST, 'B2B_COST', `Aushilfe von ${f.name}`);
-  for (const e of s.employees) if (e.employmentType !== 'INHABER') e.exhaustion = clamp(e.exhaustion - 20, 0, 100);
-  s.world = s.world ?? initialWorld(); s.world.lastAid = s.day; adjustRel(s, f.id, 4);
-  return { state: s, ok: true, message: `${f.name} springt ein (${AID_COST} €): Erschöpfung −20 im Team, Beziehung +4.` };
-}

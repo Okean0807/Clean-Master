@@ -90,7 +90,7 @@ import { hireTrainee, eqToAzubi } from '../engine/ausbildung';
 import { openOutpost, closeOutpost, closeFits } from '../engine/outposts';
 import { launchCampaign, stopCampaign } from '../engine/marketing';
 import type { MktId } from '../data/marketing';
-import { requestAid } from '../engine/world';
+import { requestAid, negotiatePartner, type DealOffer, type DealResult } from '../engine/partnerDeal';
 import { useSettingsStore } from './useSettingsStore';
 import { QUALS, qualOf } from '../engine/qualification';
 import { advanceShift, buildNeeds, firmSubCut, SHIFTS, chemLitersNeeded } from '../engine/simulation';
@@ -98,7 +98,7 @@ import { planTour } from '../engine/routing';
 import { shiftGear } from '../engine/guide';
 import { autoPack, backpackCap, holderKey, missingItems, vehicleCap, type LoadItem, type Loadout } from '../engine/loadout';
 import { pushLedger, areaNote, supplyNote, capexNote } from '../engine/ledger';
-import { maybeCounter, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
+import { maybeCounter, maybeNegotiate, resolveCounter, signQuickBid, type CounterChoice } from '../engine/counterOffers';
 import { advanceTender, applyBuyout, applyTenderOutcome, checkBuyout, isPublicTender, makeContract, quickBidWinProbability, startTender, validateAssignment, type TenderInput } from '../engine/tenderEngine';
 import { applicantToEmployee, founderAsEmployee, generateApplicant } from '../engine/applicantGenerator';
 import { hireFromCity } from '../engine/livingWorld';
@@ -161,7 +161,8 @@ interface GameActions {
   markCommsRead: () => void;
   bookCourse: (empId: string, courseId: CourseId, startDay: number) => ActionResult;
   cancelCourse: (id: string) => ActionResult;
-  requestAid: () => ActionResult;
+  requestAid: (firmId?: string) => ActionResult;
+  negotiatePartner: (firmId: string, o: DealOffer, round: 1 | 2) => DealResult;
   hireApplicant: (id: string, type?: Exclude<EmploymentType, 'INHABER'>, form?: 'WERKSTUDENT') => ActionResult;
   /** v1.56 Arbeitsmarkt/Ausbildung */
   startSearch: (channel: SearchChannel, tier: number, track?: Search['track']) => ActionResult;
@@ -420,8 +421,9 @@ export const useGameStore = create<GameStore>()(
         if (res.ok) set(res.state);
         return res.ok ? ok(res.message) : fail(res.message);
       },
-      requestAid: () => {
-        const res = requestAid(get() as GameData);
+      negotiatePartner: (firmId, o, round) => { const x = cloneData(get() as unknown as GameData); const r = negotiatePartner(x, firmId, o, round); set({ subContracts: x.subContracts, partnerDeals: x.partnerDeals, partnerLock: x.partnerLock, world: x.world }); return r; },
+      requestAid: (firmId) => {
+        const res = requestAid(get() as GameData, firmId);
         if (res.ok) set(res.state);
         return res.ok ? ok(res.message) : fail(res.message);
       },
@@ -514,6 +516,12 @@ export const useGameStore = create<GameStore>()(
         const p = q.winProb ?? quickBidWinProbability(s, offer, rate, partner);
         const remaining = s.offers.filter((o) => o.id !== offer.id);
         if (!chance(Math.random, p)) {
+          // v1.63: Nachverhandlung statt sofortiger Absage, wenn der Preis nur moderat über der Schmerzgrenze liegt
+          const nego = maybeNegotiate(s, offer, { pricingPackage: b.pricingPackage, brandId: b.brandId, phGroup: ph, employeeId: b.employeeId, machineId: b.machineId ?? null, scheduledDays: days, partnerId: b.partnerId, plan: b.plan && q ? { ...b.plan, promisedHours: q.personHours, onSiteHours: q.onSiteHours } : undefined }, rate, refMarket, p);
+          if (nego) {
+            set({ offers: remaining, counters: [...(s.counters ?? []), nego], log: [{ day: s.day, type: 'INFO' as const, text: `🤝 ${offer.clientName}: Nachverhandlung – Gegenvorschlag ${(nego.originalRate * (1 - nego.discountPct / 100)).toFixed(2)} €/h (−${nego.discountPct} %).` }, ...s.log].slice(0, 120) });
+            return ok(`🤝 ${offer.clientName} will nachverhandeln – antworte im Bereich „Gegenangebote“.`);
+          }
           // v1.47: Absage mit Begründung (Preis, Konkurrenz, Ruf, Zahlungsziel) statt nur Logzeile
           const ratio = rate / refMarket; const rv = rivalRates(s, offer0, 0)[0]; const rep = offer.segment === 'PRIVAT' ? s.repPrivOff ?? 0 : s.repBizOff ?? 0;
           const reasons: string[] = [];

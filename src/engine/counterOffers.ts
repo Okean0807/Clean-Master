@@ -35,6 +35,7 @@ export interface CounterOffer {
   cost: number; // einmalige Kosten der Gratis-Leistung (volle Forderung)
   flex: number; // Verhandlungsbereitschaft 0–1
   text: string;
+  /** v1.63: Nachverhandlung nach knapp verfehltem Zuschlag (statt sofortiger Absage) */ nego?: true;
   createdDay: number;
   expiresDay: number;
 }
@@ -69,8 +70,22 @@ export function maybeCounter(s: GameData, offer: JobOffer, a: CounterAssignment,
   return { id: pureId('ctr', `${offer.id}|${s.day}`, (s.counters ?? []).map((x) => x.id)), offer, clientName: offer.clientName, kind, assignment: a, originalRate: rate, market, discountPct, cost, flex, text, createdDay: s.day, expiresDay: s.day + COUNTER_TTL_DAYS };
 }
 
-export const compromiseChance = (co: CounterOffer) => clamp(0.55 + 0.4 * co.flex, 0.5, 0.9);
-export const rejectChance = (co: CounterOffer) => clamp(0.15 + 0.6 * co.flex, 0.1, 0.7);
+export const compromiseChance = (co: CounterOffer) => co.nego ? clamp(0.3 + 0.5 * co.flex, 0.25, 0.75) : clamp(0.55 + 0.4 * co.flex, 0.5, 0.9);
+export const rejectChance = (co: CounterOffer) => co.nego ? clamp(0.04 + 0.2 * co.flex, 0.03, 0.2) : clamp(0.15 + 0.6 * co.flex, 0.1, 0.7);
+
+/** v1.63: Nachverhandlung – Preis knapp über der Schmerzgrenze des Kunden (bis +15 %): statt sofortiger Absage genau ein Gegenvorschlag. Deterministisch (kein Zufall). */
+export const NEGO = { minP: 0.12, maxOver: 1.15, accept: 1.04 } as const;
+export function maybeNegotiate(s: GameData, offer: JobOffer, a: CounterAssignment, rate: number, refMarket: number, p: number): CounterOffer | null {
+  if (offer.isSubcontractFromCorp || offer.isUrgentNotdienst || offer.retried || refMarket <= 0) return null;
+  if (s.reputation < 30 || p < NEGO.minP) return null; // Ruf/Chance zu schlecht → klare Absage
+  const target = Math.round(refMarket * NEGO.accept * 100) / 100; const over = rate / target;
+  if (over <= 1 || over > NEGO.maxOver) return null;
+  const discountPct = Math.max(1, Math.round((1 - target / rate) * 1000) / 10);
+  const status = s.customers[offer.clientName]?.status;
+  const flex = clamp(0.5 + (s.reputation - 50) / 200 + (status === 'VIP_PARTNER' ? 0.2 : status === 'STAMMKUNDE' ? 0.1 : 0) + officeBonus(s, 'VERTRIEB'), 0.25, 0.85);
+  const text = `${offer.clientName}: Der Preis ist ihm etwas zu hoch (${rate.toFixed(2)} €/h, ${Math.round((over - 1) * 100)} % über seiner Schmerzgrenze). Gegenvorschlag: ${target.toFixed(2)} €/h (−${discountPct} %).`;
+  return { id: pureId('ctr', `${offer.id}|${s.day}|nego`, (s.counters ?? []).map((x) => x.id)), offer, clientName: offer.clientName, kind: 'PRICE', assignment: a, originalRate: rate, market: refMarket, discountPct, cost: 0, flex, text, nego: true, createdDay: s.day, expiresDay: s.day + COUNTER_TTL_DAYS };
+}
 
 export function counterTerms(co: CounterOffer, choice: CounterChoice): CounterTerms {
   const f = choice === 'ACCEPT' ? 1 : choice === 'COMPROMISE' ? 0.5 : 0;
@@ -126,7 +141,7 @@ export function resolveCounter(s: GameData, id: string, choice: CounterChoice, r
   };
   if (err) return lose(`Vertrag nicht mehr möglich (${err})`);
   const p = choice === 'ACCEPT' ? 1 : choice === 'COMPROMISE' ? compromiseChance(co) : rejectChance(co);
-  if (!chance(r, p)) return lose(choice === 'COMPROMISE' ? 'der Kompromiss war ihm nicht genug.' : 'er besteht auf seiner Forderung.');
+  if (!chance(r, p)) return lose(choice === 'COMPROMISE' ? 'der Kompromiss war ihm nicht genug.' : co.nego ? 'er nimmt einen anderen Anbieter.' : 'er besteht auf seiner Forderung.');
   const t = counterTerms(co, choice);
   const goodwill = co.kind !== 'PRICE' && t.cost > 0 ? (co.kind === 'QUALITY_CHECK' ? 8 : 6) * (choice === 'COMPROMISE' ? 0.5 : 1) : 0;
   const n = without(signQuickBid(s, co.offer, co.assignment, {

@@ -25,7 +25,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   RKI_PIONIER: {
     id: 'RKI_PIONIER', icon: '🩺', title: 'RKI-Hygiene-Pionier', days: 240, points: 3,
     story: 'Du willst der Hygiene-Spezialist der Region werden: Praxen, MVZ und Pflege – strenge Standards, hohe Preise.',
-    start: { capitalTier: 'MITTELWEG', spec: 'MEDIZIN', text: ['Spezialisierung „Medizin, RKI & Reinraum“ vorgewählt', 'Normales Startkapital (Mittelweg)', '240 Tage Zeit'] },
+    start: { capitalTier: 'MITTELWEG', spec: 'MEDIZIN_RKI', text: ['Spezialisierung „Medizin, RKI & Reinraum“ vorgewählt', 'Normales Startkapital (Mittelweg)', '240 Tage Zeit'] },
     goals: [
       { id: 'spec', label: 'Spezialisierung Medizin/RKI auf Stufe', target: 2, unit: 'n' },
       { id: 'contracts', label: 'Aktive Medizin-/RKI-Verträge', target: 4, unit: 'n' },
@@ -35,7 +35,7 @@ export const QUESTS: Record<QuestId, QuestDef> = {
   GLAS_PROFI: {
     id: 'GLAS_PROFI', icon: '🪟', title: 'Glas-, Fassaden- & Solar-Profi', days: 270, points: 3,
     story: 'Höhe, Glas und Photovoltaik: baue die Nische mit Osmose-Technik, Höhenschein und Fassadenaufträgen auf.',
-    start: { capitalTier: 'MITTELWEG', spec: 'GLAS_FASSADE', text: ['Spezialisierung „Glas, Fassade & Solar“ vorgewählt', 'Normales Startkapital (Mittelweg)', '270 Tage Zeit'] },
+    start: { capitalTier: 'MITTELWEG', spec: 'GLAS', text: ['Spezialisierung „Glas, Fassade & Solar“ vorgewählt', 'Normales Startkapital (Mittelweg)', '270 Tage Zeit'] },
     goals: [
       { id: 'spec', label: 'Spezialisierung Glas/Fassade/Solar auf Stufe', target: 2, unit: 'n' },
       { id: 'osmose', label: 'Osmose-System angeschafft', target: 1, unit: 'n' },

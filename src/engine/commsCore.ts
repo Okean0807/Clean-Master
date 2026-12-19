@@ -19,6 +19,7 @@ export interface Message {
   id: string; day: number; channel: Channel; kind: MsgKind; icon: string; from: string; title: string; text: string;
   actions: MsgAction[]; expiresDay?: number; go?: TabId; empId?: string; empId2?: string; firmId?: string;
   data?: Record<string, number | string>; read: boolean;
+  /** v1.64: Uhrzeit der Meldung (aus Schicht + Hash, deterministisch); fehlt in alten Spielständen → nur „Tag N“ */ hm?: string;
 }
 export interface CommsHistoryEntry { day: number; title: string; choice: string; effect: string }
 export interface CommsState { inbox: Message[]; history: CommsHistoryEntry[] }
@@ -48,7 +49,9 @@ export function postMessage(s: GameData, r: Rng, m: Omit<Message, 'id' | 'day' |
   s.comms = s.comms ?? initialComms();
   const asks = s.comms.inbox.filter(isAsk);
   if (m.actions.length && asks.length >= MAX_OPEN_ASKS) return null;
-  const msg: Message = { ...m, id: uid('msg', r), day: s.day, read: false };
+  const id = uid('msg', r); const h = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const [h0, hn] = s.shift === 'FRUEH' ? [6, 5] : s.shift === 'SPAET' ? [17, 4] : [11, 6]; // v1.64: Uhrzeit ohne Spiel-RNG
+  const msg: Message = { ...m, id, day: s.day, read: false, hm: `${String(h0 + (h % hn)).padStart(2, '0')}:${String(Math.floor(h / 7) % 60).padStart(2, '0')}` };
   s.comms.inbox.push(msg);
   const infos = s.comms.inbox.filter((x) => !isAsk(x));
   if (infos.length > MAX_INFO) { const drop = new Set(infos.slice(0, infos.length - MAX_INFO).map((x) => x.id)); s.comms.inbox = s.comms.inbox.filter((x) => !drop.has(x.id)); }

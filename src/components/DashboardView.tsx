@@ -23,7 +23,6 @@ import { SummaryCard, SeasonCard, ChallengeCard, RetroCard } from './Dynamics';
 import { Bar, Btn, Card, Empty, StatusBadge, Stat, Term, eur, pct, type Tone } from './ui';
 
 const WEATHER = { SONNE: '☀️ Sonne', REGEN: '🌧 Regen', SCHNEE_FROST: '❄️ Schnee/Frost', STURM_GLAETTE: '🌪 Sturm/Glätte' } as const;
-const LOGCOLOR = { INFO: 'text-slate-300', SUCCESS: 'text-emerald-400', WARNING: 'text-amber-400', DANGER: 'text-rose-400' } as const;
 const ACTION_BG: Record<'red' | 'amber' | 'sky' | 'green', string> = { red: 'border-rose-800 bg-rose-950/60', amber: 'border-amber-800 bg-amber-950/50', sky: 'border-sky-800 bg-sky-950/50', green: 'border-emerald-800 bg-emerald-950/40' };
 
 export default function DashboardView() {
@@ -115,12 +114,6 @@ export default function DashboardView() {
             <div className="text-xs text-slate-400">{customers.filter((c) => c.status === 'NEUKUNDE').length} Neu · {customers.filter((c) => c.status === 'STAMMKUNDE').length} Stamm · {customers.filter((c) => c.status === 'VIP_PARTNER').length} VIP</div>
           </Card>
         </div> : <div className="lg:col-span-2"><details className="card p-3 text-sm"><summary className="cursor-pointer">Mehr Kennzahlen anzeigen</summary><div className="mt-2 grid grid-cols-2 gap-2"><Stat icon="💶" label="Kasse" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} /><Stat icon="⭐" label="Reputation" value={`${Math.round(s.reputation)} %`} tone={pct(s.reputation, 70, 40)} /></div></details></div>}
-
-        <Card title="Ereignisprotokoll" className="h-fit">
-          <ul className="space-y-1.5 md:max-h-[60vh] md:overflow-y-auto md:pr-1 text-[0.8125rem] leading-snug">
-            {s.log.map((l, i) => <li key={i} className={LOGCOLOR[l.type]}><span className="mr-1 text-slate-600">T{l.day + 1}</span>{l.text}</li>)}
-          </ul>
-        </Card>
       </div>
     </div>
   );

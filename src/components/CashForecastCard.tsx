@@ -32,7 +32,7 @@ export default function CashForecastCard() {
           </div>
         ) : <Badge tone="green">{t('Kein Engpass in den nächsten 90 Tagen erwartet')}</Badge>}
         <ul className="grid grid-cols-2 gap-x-3 text-[0.6875rem] text-slate-400">
-          {f[0].lines.slice(0, 6).map((l) => <li key={l.key} className="flex justify-between gap-2"><span>{t(l.label)}</span><span className="whitespace-nowrap">{eur(l.amount)}</span></li>)}
+          {f[0].lines.slice(0, 8).map((l) => <li key={l.key} className="flex justify-between gap-2"><span>{t(l.label)}</span><span className="whitespace-nowrap">{eur(l.amount)}</span></li>)}
         </ul>
         <details className="text-[0.6875rem] text-slate-400" data-testid="cf-basis"><summary className="cursor-pointer">{t('Worauf basiert die Prognose?')}</summary>
           <p className="mt-1">{t('Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge (mit Zahlungsziel). Ausgaben: Löhne & Sozialabgaben, Büropersonal, Miete, Fixkosten, Kreditrate, Privatentnahme, laufende Kosten. Keine Zufallsereignisse.')}</p>

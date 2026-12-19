@@ -17,6 +17,8 @@ import { CertBadges } from './Certs';
 import { Avatar } from './Visuals';
 import { useT, nf } from '../i18n';
 import { minijobForecast } from '../engine/minijobForecast';
+import PlanCalendar from './PlanCalendar';
+import type { GameData } from '../types/state';
 import { SLOT_ICON, SLOT_LABEL, SLOT_ORDER, WD, absenceOn, candidatesFor, equipmentFor, estimateFor, promisedFor, isOneOff, ONEOFF_HORIZON } from '../engine/dispatch';
 import { fmtShort } from '../engine/realCalendar';
 import type { ShiftType } from '../types/game';
@@ -51,7 +53,6 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
   const merged = (() => { const tp = tplOf(c.offer); return !!tp && tplLines(s, tp).length > 0; })(); // v1.57: eine Bereitschafts-Liste (Vorlage + Auftragsart)
   const warns = eq.warnings.filter((w) => !w.startsWith('Pflicht fehlt:') && !w.startsWith('🧪') && !(merged && /^Kein RKI-Desinfektionsmittel/.test(w))); const tpm = tplOf(c.offer); const mustMissing = eq.reqs.some((l) => l.kind === 'MUST' && !l.have) || (!!tpm && tplLines(s, tpm).some((l) => l.kind === 'MUST' && !l.have));
   const pr = promisedFor(s, c); const actPH = hrs * Math.max(1, sel.length);
-  const dateOptions = Array.from({ length: (urgent ? 2 : ONEOFF_HORIZON + 1) }, (_, i) => s.day + i);
   const save = () => { const r = s.planContract({ contractId: cid, slot, days: one ? undefined : days, plannedDay: one ? date : undefined, employeeIds: sel }); if (r.ok) { setPlanErr(null); notify(r.message, true); onClose(); } else setPlanErr(r.message); };
   const complete = one || days.length === c.offer.frequencyPerWeek;
   return (
@@ -66,7 +67,8 @@ function PlanerBody({ cid, preset, onClose, t, s }: { cid: string; preset: { day
         <section className="subcard p-2.5">
           {one ? (<>
             <div className="label mb-1">{t('Termin')} <span className="font-normal text-slate-500">({urgent ? t('Notdienst: heute oder morgen') : t('Frist: bis {n} Tage im Voraus', { n: ONEOFF_HORIZON })})</span></div>
-            <AppSelect className="field w-full" value={date} onChange={(e) => setDate(Number(e.target.value))} data-testid="pl-date" aria-label={t('Termin')}>{dateOptions.map((d) => <option key={d} value={d}>{fmtShort(d)} · {t('Tag')} {d + 1}{d === s.day ? ` (${t('heute')})` : ''}</option>)}</AppSelect>
+            <PlanCalendar s={s as unknown as GameData} today={s.day} last={urgent ? s.day + 1 : s.day + ONEOFF_HORIZON} value={date} onPick={setDate} skipId={cid} />
+            <p className="mt-1 text-xs text-slate-300" data-testid="pl-date">{t('Gewählt')}: {fmtShort(date)} · {t('Tag')} {date + 1}{date === s.day ? ` (${t('heute')})` : ''}</p>
           </>) : (<>
             <div className="mb-1 flex items-center justify-between"><div className="label">{t('Einsatztage pro Woche')}</div><Badge tone={complete ? 'green' : 'amber'}><span data-testid="pl-days-count">{t('{a}/{b} Tage gewählt', { a: days.length, b: c.offer.frequencyPerWeek })}</span></Badge></div>
             <div className="grid grid-cols-7 gap-1">{WD.map((w, d) => <button key={w} type="button" aria-pressed={days.includes(d)} data-testid={`pl-day-${d}`} onClick={() => toggleDay(d)} className={`min-h-[40px] rounded-lg text-sm ring-1 ${days.includes(d) ? 'bg-sky-700 text-white ring-sky-400' : 'bg-slate-800 text-slate-200 ring-slate-700'}`}>{w}</button>)}</div>

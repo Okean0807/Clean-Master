@@ -157,10 +157,10 @@ export function chemLitersNeeded(s: Pick<GameData, 'hq'> & Partial<Pick<GameData
   return Math.max(0.1, Math.round(l * 100) / 100);
 }
 
-export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'>, firmId: string): number => {
+export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'> & Partial<Pick<GameData, 'partnerDeals'>>, firmId: string): number => {
   const f = liveCompetitor(s, firmId);
   if (!f) return 0;
-  return s.ownedFirms.includes(firmId) ? 10 : f.subcontractorCutPercent;
+  return s.ownedFirms.includes(firmId) ? 10 : s.partnerDeals?.[firmId]?.cut ?? f.subcontractorCutPercent; // v1.64: verhandelter Abzug
 };
 
 /** Deterministischer Teil der Einsatzqualität (ohne Zufall) – Grundlage für Simulation und Visualizer-Prognose. */
@@ -248,7 +248,7 @@ export function dedupeOffers<T extends { clientName: string; serviceType: string
 }
 function bookInvoice(s: GameData, c: ActiveContract, amountGross: number, quality: number, r: Rng, calc?: { promised: number; hoursPromised?: number; hoursBilled?: number }) {
   const pa = c.plan?.passAmt; // v1.46: weiterberechnete Nebenkosten (zum Angebotszeitpunkt festgelegt, ohne Beanstandungsabzug)
-  const extras: NonNullable<PendingInvoice['extras']> = pa ? ([['travel', 'Anfahrt / Fahrtlohn', pa.travel], ['fuel', 'Fahrtkosten / Kraftstoff', pa.fuel], ['chem', 'Chemie & Material', pa.chem]] as const).filter((x) => x[2] > 0).map((x) => ({ key: x[0], label: x[1], amount: x[2] })) : [];
+  const extras: NonNullable<PendingInvoice['extras']> = pa ? ([['travel', 'Anfahrt / Fahrtlohn', pa.travel], ['fuel', 'Fahrtkosten / Kraftstoff', pa.fuel], ['chem', 'Chemie & Material', pa.chem], ['call', 'Einsatz-/Anfahrtspauschale', pa.call ?? 0]] as const).filter((x) => x[2] > 0).map((x) => ({ key: x[0], label: x[1], amount: x[2] })) : [];
   const extraSum = Math.round(extras.reduce((a, x) => a + x.amount, 0) * 100) / 100;
   const o = c.offer;
   const deduction = quality < 45 ? (quality < 30 ? 0.5 : 0.25) : 0;
@@ -718,6 +718,24 @@ function nextWeek(s: GameData, r: Rng) {
   }
 }
 
+/** v1.63: statische Monatskosten (unabhängig vom Umsatz) – gemeinsame Quelle für `monthlyClosing`, Kassenprognose und die Fixkosten-Karte. */
+export interface StaticCosts { own: boolean; insurance: number; bookkeeping: number; legal: number; bg: number; office: number; premise: number; lease: number; vehicles: number; machines: number; works: number; interest: number; repay: number }
+export function staticCosts(s: GameData, wages: number): StaticCosts {
+  const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
+  const insurance = own ? ECON.insuranceFixed : 0;
+  const bookkeeping = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead * (s.employees.some((e) => e.role === 'MANAGER') ? 0.6 : 1) : 0;
+  const legal = own ? legalMonthly(s) : 0;
+  const bg = wages * ECON.bgRate;
+  const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
+  const premise = (own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0) + (own ? outpostRent(s) : 0); // v1.57: + Stützpunkt-Mieten
+  const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
+  const vehicles = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
+  const machines = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
+  const works = worksMonthlyCost(s); // v1.8: Betriebsrat (Freistellung + Sachkosten)
+  const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;
+  return { own, insurance, bookkeeping, legal, bg, office, premise, lease, vehicles, machines, works, interest: own ? s.debt * 0.004 : 0, repay: own ? Math.min(s.debt, tier.monthlyDebtService) : 0 };
+}
+
 export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const month = Math.round(s.day / DAYS_PER_MONTH);
   const lines: MonthReport['lines'] = [];
@@ -740,22 +758,16 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
     if (midi) e.morale = Math.min(100, e.morale + MIDIJOB.morale); // v1.57: Midijob = höheres Netto für die Beschäftigten
     e.monthlyHoursWorked = 0; e.monthlySickHours = 0; e.monthlyEarningsGross = 0; e.monthlyBonus = 0;
   }
-  const own = !s.boss; // v1.14: Objektleiter – Fixkosten, Miete, Steuern und Entnahme trägt die Zentrale
-  const fixedIns = own ? ECON.insuranceFixed : 0; const bookk = own && !s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? ECON.bookkeepingFixed + Math.max(0, s.employees.filter((e) => e.employmentType !== 'INHABER').length - 3) * ECON.payrollPerHead * (s.employees.some((e) => e.role === 'MANAGER') ? 0.6 : 1) : 0; // v1.14: Lohnabrechnung je Kopf ab dem 4. Mitarbeiter
-  const insurance = fixedIns + bookk + (own ? legalMonthly(s) : 0) + wages * ECON.bgRate;
+  const sc = staticCosts(s, wages); // v1.63: EINE Quelle für Prognose, Fixkosten-Karte und Monatsabschluss
+  const own = sc.own; const fixedIns = sc.insurance; const bookk = sc.bookkeeping;
+  const insurance = sc.insurance + sc.bookkeeping + sc.legal + sc.bg;
   const overhead = own ? Math.round(Math.max(0, s.monthRevenue) * ECON.overheadRate) : 0;
-  const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
-  const premise = (own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0) + (own ? outpostRent(s) : 0); // v1.57: + Stützpunkt-Mieten
-  const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
-  const maint = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
+  const office = sc.office; const premise = sc.premise; const lease = sc.lease; const maint = sc.vehicles;
   const fuel0 = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
   const fuel = fuel0 * modeMods(s).fuel * matIdx(s); // v1.14: Kaltstart – höherer Verbrauch
-  const machineMaint = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
-  const works = worksMonthlyCost(s); // v1.8: Betriebsrat (Freistellung + Sachkosten)
+  const machineMaint = sc.machines; const works = sc.works;
   const holdings = s.ownedFirms.reduce((a, id) => a + (liveCompetitor(s, id)?.monthlyProfit ?? 0) * 0.5, 0);
-  const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;
-  const repay = own ? Math.min(s.debt, tier.monthlyDebtService) : 0;
-  const interest = own ? s.debt * 0.004 : 0;
+  const repay = sc.repay; const interest = sc.interest;
 
   add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Verwaltung & Nebenkosten', -overhead); add('Büropersonal', -office);
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);

@@ -6,13 +6,13 @@
 import type { CustomerSegment, PollutionLevel, ServiceType, SurfaceType } from '../types/game';
 import type { MarketTag } from './catalogChemie';
 import type { SeasonId } from '../engine/season';
-import type { SpecId } from './specializations';
+import { SPEC_OF, TPL_SPEC, type FamId, type SpecId } from './specializations';
 
 export type OfferFmt = 'REGULAR' | 'EINZEL' | 'TENDER' | 'NOTDIENST';
 /** Anforderung: C = Chemie-Tag (Großmarkt), M = Maschinentyp (`MACHINE_TYPES`), G = Inventar/PSA-Kategorie (`GearCat`), A = Artikel-ID im Großmarkt-Lager, L = Hubbühne (Tagesmiete). */
 export type TReq = { k: 'C'; tag: MarketTag } | { k: 'M'; type: string } | { k: 'G'; ids: string[] } | { k: 'A'; id: string; label: string } | { k: 'L' };
 export interface ServiceTpl {
-  id: string; spec: SpecId; type: ServiceType; label: string; fmt: OfferFmt; rate: number; area: [number, number]; segs: CustomerSegment[]; clients: string[];
+  id: string; spec: SpecId; /** alte Familie (v1.55) */ fam: FamId; type: ServiceType; label: string; fmt: OfferFmt; rate: number; area: [number, number]; segs: CustomerSegment[]; clients: string[];
   freq?: [number, number]; tags: MarketTag[]; must: TReq[]; rec: TReq[]; /** ohne Pflichtausstattung keine Abgabe (Gütesiegel-/RKI-/PV-Ausschreibungen) */ strict?: boolean;
   tarifLg: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; seasons: SeasonId[]; stage: 1 | 2 | 3; surface?: SurfaceType; pollution?: PollutionLevel; height?: boolean; note: string;
 }
@@ -20,7 +20,8 @@ const C = (tag: MarketTag): TReq => ({ k: 'C', tag }); const M = (type: string):
 const A = (id: string, label: string): TReq => ({ k: 'A', id, label }); const L = (): TReq => ({ k: 'L' });
 const ALL: SeasonId[] = ['WINTER', 'FRUEHLING', 'SOMMER', 'HERBST'];
 
-export const SERVICE_TPLS: ServiceTpl[] = [
+type RawTpl = Omit<ServiceTpl, 'spec' | 'fam'> & { spec: FamId };
+const RAW_TPLS: RawTpl[] = [
   // ---- 1 Unterhaltsreinigung ----
   { id: 'u_villa', spec: 'UNTERHALT', type: 'HAUSHALT', label: 'Luxusvilla – Haushaltsreinigung', fmt: 'REGULAR', rate: 34, area: [180, 380], segs: ['PRIVAT'], clients: ['Villa Elbblick (Fam. von Hagen)', 'Landhaus Dr. Brandt', 'Stadtvilla Lindenhof'], freq: [1, 2], tags: ['OEKO'], must: [], rec: [C('OEKO'), M('buerst')], tarifLg: 1, seasons: ALL, stage: 1, pollution: 'LEICHT', note: 'Wöchentlich, hohe Erwartung an Details, Oberflächen und Gästebäder.' },
   { id: 'u_weg', spec: 'UNTERHALT', type: 'TREPPENHAUS', label: 'WEG-/Hausverwaltung – Treppenhäuser', fmt: 'REGULAR', rate: 26, area: [180, 600], segs: ['HAUSVERWALTUNG'], clients: ['WEG Gartenstraße 12–18', 'Hausverwaltung Lindner & Söhne', 'Wohnbau Nord eG'], freq: [1, 3], tags: ['WINTER'], must: [], rec: [M('rucksack'), M('nasstrocken')], tarifLg: 1, seasons: ['HERBST', 'WINTER'], stage: 1, note: 'Planbare Daueraufträge; im Winter mehr Salz und Matsch.' },
@@ -59,5 +60,7 @@ export const SERVICE_TPLS: ServiceTpl[] = [
   { id: 's_winter', spec: 'SPEZIAL', type: 'WINTERDIENST', label: 'Winterdienst & Hausmeisterservice', fmt: 'REGULAR', rate: 33, area: [150, 900], segs: ['HAUSVERWALTUNG', 'KLEINGEWERBE', 'MITTELSTAND'], clients: ['WEG Parkweg 4', 'Einkaufszentrum Weserpark', 'Wohnbau Nord eG'], freq: [3, 7], tags: ['WINTER'], must: [], rec: [M('winter'), C('WINTER')], tarifLg: 1, seasons: ['WINTER'], stage: 1, note: 'Früh räumen und streuen; Haftung bei Glätte.' },
   { id: 's_oepnv', spec: 'SPEZIAL', type: 'OEPNV', label: 'ÖPNV- & Fahrzeugreinigung', fmt: 'REGULAR', rate: 30, area: [200, 1200], segs: ['GROSSKONZERN'], clients: ['Verkehrsbetriebe Weser', 'Regionalbahn Nord', 'Busdepot Süd'], freq: [4, 7], tags: ['OEKO'], must: [], rec: [M('extraktion'), G('EVENTSET')], tarifLg: 1, seasons: ALL, stage: 3, note: 'Nachtschicht im Depot: Polster, Böden, Griffe.' },
 ];
+/** v1.64: Vorlage → 19 Fachrichtungen (`TPL_SPEC` fein, sonst über `SPEC_OF[type]`). */
+export const SERVICE_TPLS: ServiceTpl[] = RAW_TPLS.map((r) => { const spec = TPL_SPEC[r.id] ?? SPEC_OF[r.type]; return { ...r, spec, fam: r.spec }; });
 export const TPL_BY_ID: Record<string, ServiceTpl> = Object.fromEntries(SERVICE_TPLS.map((t) => [t.id, t]));
 export const FMT_LABEL: Record<OfferFmt, string> = { REGULAR: 'Regelmäßig', EINZEL: 'Einzel', TENDER: 'Ausschreibung', NOTDIENST: 'Notdienst' };

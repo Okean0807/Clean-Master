@@ -37,7 +37,7 @@ export function buildTplOffer(s: GameData, tpl: ServiceTpl, seed: string): JobOf
     surface: tpl.surface ?? pick(r, def.surfaces), pollution: tpl.pollution ?? pick(r, ['LEICHT', 'MITTEL', 'MITTEL', 'STARK'] as const),
     requiredShift: pick(r, def.shifts), frequencyPerWeek: regular && tpl.freq ? randInt(r, tpl.freq[0], tpl.freq[1]) : 0, isUrgentNotdienst: urgent,
     requiresEco: tpl.must.some((m) => m.k === 'C' && m.tag === 'OEKO'), requiresRki: tpl.must.some((m) => m.k === 'C' && m.tag === 'RKI'), requiresHeightCert: !!tpl.height,
-    maxNoiseDb: tpl.spec === 'MEDIZIN' ? 62 : undefined,
+    maxNoiseDb: tpl.fam === 'MEDIZIN' ? 62 : undefined,
     paymentTermDays: tpl.id === 'u_office_tender' ? 55 : segment === 'GROSSKONZERN' ? 45 : segment === 'PRIVAT' ? 7 : 30,
     expiresInDays: urgent ? 2 : tpl.fmt === 'TENDER' ? 12 : randInt(r, 6, 14), tpl: tpl.id, rateRef: tpl.rate,
   };

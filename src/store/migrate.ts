@@ -284,7 +284,12 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     // v1.53.1: Subunternehmer-Rahmenverträge; bestehende Partner-Aufträge (auch Ausschreibung) gelten als vertraglich gebunden
     { const ids = new Set<string>(Array.isArray(raw.subContracts) ? raw.subContracts.filter((x: unknown): x is string => typeof x === 'string') : []);
       for (const c of d.contracts ?? []) if (c.subcontractedToPartner && c.partnerId) ids.add(c.partnerId);
-      d.subContracts = [...ids].slice(0, 20); }
+      d.subContracts = [...ids].slice(0, 20);
+      // v1.64: verhandelte Verträge – nur für unterzeichnete Partner, Zahlen geklemmt
+      const deals: NonNullable<typeof d.partnerDeals> = {}; for (const [k, v] of Object.entries((raw.partnerDeals ?? {}) as Record<string, { cut?: unknown; termDays?: unknown; fmt?: unknown; day?: unknown }>)) { if (!ids.has(k) || !v || typeof v !== 'object') continue; deals[k] = { cut: Math.min(60, Math.max(1, Math.round(fin(v.cut, 25)))), termDays: Math.min(60, Math.max(7, Math.round(fin(v.termDays, 30)))), fmt: v.fmt === 'AID' || v.fmt === 'BOTH' ? v.fmt : 'SUB', day: fin(v.day, 0) }; }
+      d.partnerDeals = Object.keys(deals).length ? deals : undefined;
+      const rec = (x: unknown): Record<string, number> | undefined => { const o: Record<string, number> = {}; for (const [k, v] of Object.entries((x ?? {}) as Record<string, unknown>)) if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; return Object.keys(o).length ? o : undefined; };
+      d.partnerAid = rec(raw.partnerAid); d.partnerLock = rec(raw.partnerLock); }
     d.offerGone = (d.offerGone ?? []).filter((g) => g && typeof g.id === 'string').slice(0, 8);
     d.soldListings = Array.isArray(raw.soldListings) ? raw.soldListings.filter((x: unknown) => typeof x === 'string').slice(-40) : [];
     d.areaSpent = typeof raw.areaSpent === 'number' && Number.isFinite(raw.areaSpent) ? Math.max(0, raw.areaSpent) : d.boss ? d.monthSupplies : 0;

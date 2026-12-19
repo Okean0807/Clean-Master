@@ -33,7 +33,8 @@ import { SPECS, SPEC_ORDER } from '../data/specializations';
 import { OFFER_FILTERS, OFFER_SORTS, TAG_FILTERS, specMatches, tagMatches, type SpecFilter, offerCounts, offerMatches, offerMarginPct, offerSearch, sortOffers, type OfferFilter, type OfferSort } from '../engine/offerFilter';
 import { FilterChips } from './Dynamics';
 import { useT } from '../i18n';
-import { Badge, Btn, Card, Empty, Field, PackageBadge, PageHeader, StatusBadge, Term, eur, pct, type Tone } from './ui';
+import { Badge, Btn, Card, Empty, Field, PackageBadge, PageHeader, StatusBadge, Term, eur, eur2, pct, type Tone } from './ui';
+import { quote as quoteOffer } from '../engine/angebot';
 
 const SEG: Record<string, string> = { PRIVAT: 'Privat', KLEINGEWERBE: 'Kleingewerbe', HAUSVERWALTUNG: 'Hausverwaltung', MITTELSTAND: 'Mittelstand', GROSSKONZERN: 'Großkonzern' };
 const COMPAT_TONE: Record<string, Tone> = { BEST: 'green', OK: 'slate', RISK: 'amber', DAMAGE: 'red' };
@@ -43,24 +44,30 @@ function OfferRow({ offer }: { offer: JobOffer }) { return <OfferQuoteForm offer
 
 function CounterCard({ co, onResult }: { co: CounterOffer; onResult: (r: { ok: boolean; message: string }) => void }) {
   const s = useGameStore(useShallow((x) => ({ day: x.day, resolveCounter: x.resolveCounter })));
+  const full = useGameStore();
+  // v1.63: Marge je Antwort (Endpreis = Gegenpreis × zugesagte Stunden)
+  const qIn = { brandId: co.assignment.brandId, ph: co.assignment.phGroup, rate: co.market, pkg: co.assignment.pricingPackage, options: [] as never[], plan: co.assignment.plan, partnerId: co.assignment.partnerId, machineId: co.assignment.machineId, empId: co.assignment.employeeId || undefined };
+  const hrs = co.kind === 'PRICE' ? quoteOffer(full as never, co.offer, qIn).hours : 0;
+  const marginAt = (rate: number): number | null => co.kind === 'PRICE' && hrs > 0 ? quoteOffer(full as never, co.offer, { ...qIn, endNet: rate * hrs }).margin : null;
   const left = Math.max(0, co.expiresDay - s.day);
   const tone: Tone = left <= 1 ? 'red' : 'amber';
   return (
     <div className="subcard p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-1.5"><b>{co.clientName}</b><Badge tone="violet">{KIND_LABEL[co.kind]}</Badge><Badge tone={tone}>⏳ noch {left} T</Badge><Badge title="Verhandlungsbereitschaft des Kunden (Ruf, Stammkunde, Vertrieb)">Flexibilität {Math.round(co.flex * 100)} %</Badge></div>
+      <div className="flex flex-wrap items-center gap-1.5"><b>{co.clientName}</b><Badge tone="violet">{tr(co.nego ? '🤝 Nachverhandlung' : KIND_LABEL[co.kind])}</Badge><Badge tone={tone}>⏳ noch {left} T</Badge><Badge title={tr('Verhandlungsbereitschaft des Kunden (Ruf, Stammkunde, Vertrieb)')}>{tr('Flexibilität {n} %', { n: Math.round(co.flex * 100) })}</Badge></div>
       <div className="mt-0.5 text-xs text-slate-400">{co.offer.title}</div>
-      <p className="mt-2 text-slate-200">{co.text}</p>
+      <p className="mt-2 text-slate-200">{tr(co.text)}</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {counterOptions(co).map((o) => (
           <div key={o.choice} className="rounded-lg bg-slate-900 p-2">
-            <div className="text-xs font-semibold">{o.label}</div>
+            <div className="text-xs font-semibold">{tr(o.label)}</div>
             <div className="mt-1 flex flex-wrap gap-1">
               <Badge tone={o.successPct >= 90 ? 'green' : o.successPct >= 60 ? 'amber' : 'red'} title="Chance, dass der Kunde unterschreibt">🎯 {o.successPct} %</Badge>
-              <Badge tone={o.marginDeltaPct < 0 || o.terms.cost > 0 ? 'amber' : 'green'}>💶 {o.terms.label}</Badge>
+              <Badge tone={o.marginDeltaPct < 0 || o.terms.cost > 0 ? 'amber' : 'green'}>💶 {tr(o.terms.label)}</Badge>
               <Badge>{nf(o.terms.rate, 2)} €/h</Badge>
+              {marginAt(o.terms.rate) !== null && <span data-testid={`co-margin-${o.choice}`}><Badge tone={(marginAt(o.terms.rate) ?? 0) >= 0 ? 'green' : 'red'} title="Prognostizierte Marge pro Einsatz bei diesem Preis">📈 {(marginAt(o.terms.rate) ?? 0) >= 0 ? '+' : ''}{eur2(marginAt(o.terms.rate) ?? 0)}</Badge></span>}
             </div>
-            <div className="mt-1 text-[0.6875rem] text-slate-500">{o.hint}</div>
-            <Btn size="sm" tone={o.choice === 'REJECT' ? 'ghost' : 'primary'} className="mt-2 w-full" onClick={() => onResult(s.resolveCounter(co.id, o.choice))}>{o.label}</Btn>
+            <div className="mt-1 text-[0.6875rem] text-slate-500">{tr(o.hint)}</div>
+            <Btn size="sm" tone={o.choice === 'REJECT' ? 'ghost' : 'primary'} className="mt-2 w-full" onClick={() => onResult(s.resolveCounter(co.id, o.choice))}>{tr(o.label)}</Btn>
           </div>
         ))}
       </div>
@@ -141,7 +148,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
         </details>
       )}
       {part === 'offers' && (s.counters ?? []).length > 0 && (
-        <Card tone="violet" title={`🤝 Gegenangebote (${s.counters.length})`} subtitle="Der Kunde verhandelt nach. Ohne Antwort springt er nach 3 Tagen ab.">
+        <Card tone="violet" title={`🤝 ${tt('Gegenangebote ({n})', { n: s.counters.length })}`} subtitle={tt('Der Kunde verhandelt nach. Ohne Antwort springt er nach 3 Tagen ab.')}>
           <div className="space-y-2.5">{s.counters.map((co) => <CounterCard key={co.id} co={co} onResult={setCounterRes} />)}</div>
         </Card>
       )}

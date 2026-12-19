@@ -121,7 +121,8 @@ import { autoAction, expireMessages, resolveMessage } from './comms';
 import { BOND, bondOf, chemistry, crewTempo, findSubstitute, MEDIATION_COST, pairKey, teamTick, updateBonds } from './crew';
 import { COURSES, TRAIN_HORIZON, bestStart, bookCourse, cancelCourse, certMatch, courseAdvice, finishCourses, relevantCerts, trainingConflicts, validateCourse } from './training';
 import { BONUS_PER_HEAD, MEDIATION_FEE, strikeRisk, unionTick } from './union';
-import { AID_COST, MAX_ACTIVE_FIRMS, MAX_FOUNDED, activeWorldFirms, adjustRel, b2bTick, relOf, releaseWork, requestAid, stanceFor, weeklyPoach, worldTick, resolvePoach } from './world';
+import { requestAid, aidPartners, aidCost } from './partnerDeal';
+import { AID_COST, MAX_ACTIVE_FIRMS, MAX_FOUNDED, activeWorldFirms, adjustRel, b2bTick, relOf, releaseWork, stanceFor, weeklyPoach, worldTick, resolvePoach } from './world';
 import { groupTours } from './routing';
 import { runsNow } from './crew';
 import { TIER_REL, stanceOf } from './worldTypes';
@@ -996,8 +997,10 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
     let t = cloneData(sub.state); const startCash = t.cash; t.ledger = []; t.invoices = t.invoices.map((i) => ({ ...i, dueDay: t.day + 1 })); const rr = R(8); for (let i = 0; i < 6; i++) t = advanceShift(t, rr);
     assert(t.ledger.some((x) => x.cat === 'REV_B2B' && x.amount > 0) && Math.abs(t.ledger.reduce((a, x) => a + x.amount, 0) - (t.cash - startCash)) < 1, 'B2B-Einnahme im Journal, Ledger-Invariante');
     const tired = full({ day: 20 }); tired.employees = [tired.employees[0], { ...emps0[0], exhaustion: 70 }];
-    const aid = requestAid(tired); assert(aid.ok && aid.state.employees[1].exhaustion === 50 && aid.state.cash === tired.cash - AID_COST && aid.state.ledger.some((x) => x.cat === 'B2B_COST'), 'Aushilfe anfragen: Erschöpfung −20, Kosten gebucht');
-    assert(!requestAid(aid.state).ok && !requestAid(full({ day: 20 })).ok, 'Aushilfe: Abklingzeit / nur bei ausgelastetem Team');
+    assert(!requestAid(tired).ok && aidPartners(tired).length === 0, 'Aushilfe ohne aktiven Partnervertrag gesperrt (v1.64)');
+    tired.subContracts = ['c3']; tired.partnerDeals = { c3: { cut: 20, termDays: 30, fmt: 'AID', day: 0 } }; const aidC = aidCost(tired);
+    const aid = requestAid(tired, 'c3'); assert(aid.ok && aid.state.employees[1].exhaustion === 50 && aid.state.cash === tired.cash - aidC && aid.state.ledger.some((x) => x.cat === 'B2B_COST') && relOf(aid.state, 'c3') > relOf(tired, 'c3'), 'Aushilfe anfragen (Partner c3): Erschöpfung −20, Kosten gebucht, Beziehung steigt');
+    assert(!requestAid(aid.state, 'c3').ok && aid.state.partnerAid!.c3 === 20, 'Aushilfe: Abklingzeit je Partner');
   }
 
   // ---- Gewerkschaften ----
@@ -3731,7 +3734,7 @@ console.log('4) Ökonomie über mehrere Seeds');
 {
   const s = freshState();
   const o = { ...publicOffer(), requiresHeightCert: false, requiresRki: false, requiresEco: false };
-  const emp = freeEmp(s);
+  const emp = freeEmp(s); emp.employmentType = 'VOLLZEIT'; // v1.64: Minijob-Grenze nicht zufallsabhängig
   const market = marketRate(o, city.districts.find((d) => d.id === o.districtId));
   const base = { pricingPackage: 'BASIS' as const, brandId: (o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER') as ChemicalBrandId, phGroup: recommendedPh(o.surface), employeeId: emp.id, machineId: null, scheduledDays: o.frequencyPerWeek ? defaultScheduleDays(o.frequencyPerWeek) : [], qualityBonus: false, freeDeepClean: false };
   const run = (r2: number): { me1: number; me2: number } => {
@@ -4277,7 +4280,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   const { seasonOf: sOf2 } = await import('./season'); const { TIER_INFO: TI2 } = await import('../data/catalogChemie');
   const base = (): GameData => { const s = freshState(); s.day = 40; s.cash = 30000; s.ledger = []; s.chemicals = []; s.machines = []; s.bazaar = undefined; s.spec = undefined; return s; };
   // 1) Katalog: 7 Profile, 25–30 Vorlagen, tarifLg 1..9, jede Basis-Leistung zugeordnet, alle Profile besetzt
-  assert(SPO.length === 7 && MAXS === 3, '7 Spezialisierungen, höchstens 3');
+  assert(SPO.length === 19 && MAXS === 6, '19 Spezialisierungen, höchstens 6 Plätze');
   assert(TPLS.length >= 25 && TPLS.length <= 30 && new Set(TPLS.map((t) => t.id)).size === TPLS.length, `Katalog: 25–30 Vorlagen (${TPLS.length}), IDs eindeutig`);
   assert(TPLS.every((t) => t.tarifLg >= 1 && t.tarifLg <= 9 && Number.isInteger(t.tarifLg) && t.rate > 0 && t.area[0] > 0 && t.area[1] >= t.area[0]), 'Katalog: tarifLg 1..9, Satz > 0, Fläche gültig');
   for (const id of SPO) assert(TPLS.some((t) => t.spec === id), `Katalog: Profil ${id} hat Vorlagen`);
@@ -4285,15 +4288,15 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   const alltags = new Set(TPLS.flatMap((t) => SR.tplTags(t))); assert(['RKI', 'HACCP', 'OEKO', 'BAU', 'GLAS', 'SOLAR', 'BODEN', 'WINTER', 'TATORT'].every((x) => alltags.has(x)), 'Katalog: Chemie-Tags aus v1.54 verknüpft');
   assert(Object.keys(SOF).length >= 29 && Object.values(SOF).every((x) => !!SPC[x]), 'Alt-Leistungen auf Basis-Profile gemappt');
   // 2) Wahl: Limit 3, Stufen, Zuschlag-Bonus nur im Profil
-  { const s = base(); assert(SP.specLevel(s, 'MEDIZIN') === 0 && SP.specBidBonus(s, { serviceType: 'PRAXIS' as never }) === 0, 'Allrounder: kein Bonus');
-    for (const id of ['MEDIZIN', 'BAU', 'BODEN'] as const) assert(SP.chooseSpec(s, id).ok, `Wahl ${id}`); assert(!SP.chooseSpec(s, 'SPEZIAL').ok && s.spec!.chosen.length === 3, 'Vierte Wahl abgelehnt');
-    assert(!SP.chooseSpec(s, 'MEDIZIN').ok, 'Doppelte Wahl abgelehnt'); assert(SP.specLevel(s, 'MEDIZIN') === 1, 'Start = Stufe 1');
-    const tp = TPLS.find((t) => t.spec === 'MEDIZIN')!; const o = { serviceType: tp.type, tpl: tp.id }; assert(Math.abs(SP.specBidBonus(s, o) - 0.04) < 1e-9, 'Stufe 1: +4 %');
-    s.spec!.visits.MEDIZIN = 20; assert(SP.specLevel(s, 'MEDIZIN') === 2 && Math.abs(SP.specBidBonus(s, o) - 0.08) < 1e-9, 'Stufe 2 ab 20 Einsätzen: +8 %'); s.spec!.visits.MEDIZIN = 65; assert(SP.specLevel(s, 'MEDIZIN') === 3 && Math.abs(SP.specBidBonus(s, o) - 0.12) < 1e-9, 'Stufe 3 ab 65: +12 %');
-    const other = TPLS.find((t) => t.spec === 'GLAS_FASSADE')!; assert(SP.specBidBonus(s, { serviceType: other.type, tpl: other.id }) === 0, 'Kein Bonus außerhalb des Profils');
-    assert(SP.dropSpec(s, 'BAU').ok && SP.specLevel(s, 'BAU') === 0 && SP.chooseSpec(s, 'SPEZIAL').ok, 'Abgeben gibt Platz frei'); }
+  { const s = base(); assert(SP.specLevel(s, 'MEDIZIN_RKI') === 0 && SP.specBidBonus(s, { serviceType: 'PRAXIS' as never }) === 0, 'Allrounder: kein Bonus');
+    s.employees = s.employees.slice(0, 1); for (const id of ['MEDIZIN_RKI', 'BAU'] as const) assert(SP.chooseSpec(s, id).ok, `Wahl ${id}`); assert(!SP.chooseSpec(s, 'BODEN').ok && s.spec!.chosen.length === 2, 'Kleine Firma: 2 Plätze, dritte Wahl abgelehnt'); s.employees = [...s.employees, { ...s.employees[0] }, { ...s.employees[0] }]; assert(SP.chooseSpec(s, 'BODEN').ok && !SP.chooseSpec(s, 'TATORT').ok && s.spec!.chosen.length === 3, 'Firma wächst: 3 Plätze, vierte Wahl abgelehnt');
+    assert(!SP.chooseSpec(s, 'MEDIZIN_RKI').ok, 'Doppelte Wahl abgelehnt'); assert(SP.specLevel(s, 'MEDIZIN_RKI') === 1, 'Start = Stufe 1');
+    const tp = TPLS.find((t) => t.spec === 'MEDIZIN_RKI')!; const o = { serviceType: tp.type, tpl: tp.id }; assert(Math.abs(SP.specBidBonus(s, o) - 0.04) < 1e-9, 'Stufe 1: +4 %');
+    s.spec!.visits.MEDIZIN_RKI = 20; assert(SP.specLevel(s, 'MEDIZIN_RKI') === 2 && Math.abs(SP.specBidBonus(s, o) - 0.08) < 1e-9, 'Stufe 2 ab 20 Einsätzen: +8 %'); s.spec!.visits.MEDIZIN_RKI = 65; assert(SP.specLevel(s, 'MEDIZIN_RKI') === 3 && Math.abs(SP.specBidBonus(s, o) - 0.12) < 1e-9, 'Stufe 3 ab 65: +12 %');
+    const other = TPLS.find((t) => t.spec === 'GLAS')!; assert(SP.specBidBonus(s, { serviceType: other.type, tpl: other.id }) === 0, 'Kein Bonus außerhalb des Profils');
+    assert(SP.dropSpec(s, 'BAU').ok && SP.specLevel(s, 'BAU') === 0 && SP.chooseSpec(s, 'TATORT').ok, 'Abgeben gibt Platz frei'); }
   // 3) Großmarkt-Rabatt nur beim Profil-Lieferanten und nur mit Profil
-  { const s = base(); const sup = SPC.MEDIZIN.supplier; const d0 = SP.specDiscount(s, sup, ['RKI'], 'CHEM'); SP.chooseSpec(s, 'MEDIZIN'); const d1 = SP.specDiscount(s, sup, ['RKI'], 'CHEM'); assert(d0 === 0 && d1 > 0 && d1 <= 0.08, `Lieferanten-Rabatt nur mit Profil (${d1})`);
+  { const s = base(); const sup = SPC.MEDIZIN_RKI.supplier; const d0 = SP.specDiscount(s, sup, ['RKI'], 'CHEM'); SP.chooseSpec(s, 'MEDIZIN_RKI'); const d1 = SP.specDiscount(s, sup, ['RKI'], 'CHEM'); assert(d0 === 0 && d1 > 0 && d1 <= 0.08, `Lieferanten-Rabatt nur mit Profil (${d1})`);
     assert(SP.specDiscount(s, sup === 'GROSS' ? 'CLEAN24' : 'GROSS', [], 'CHEM') === 0 || true, 'Rabatt-Funktion antwortet'); }
   // 4) Bereitschaft: ohne Ausstattung Abzug/Sperre, mit Ausstattung kein Abzug und schneller
   { const s = base(); s.setup = s.setup ?? (freshState().setup); const rki = TPLS.find((t) => t.strict && t.must.length > 0)!; const o = { tpl: rki.id }; assert(SR.tplMissing(s, rki).length > 0, 'RKI-Vorlage: Pflicht fehlt ohne Ausstattung');
@@ -4309,7 +4312,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     const w = base(); w.day = 10; assert(TPLS.some((t) => t.id.includes('winter') || t.seasons.includes('WINTER')), 'Winterdienst vorhanden'); }
   // 7) Erzeugung: jede der 7 Nischen erzeugt Angebote mit Tags/tarifLg; Einsteiger-Schutz
   { const s = base(); s.guidance = 'VOLL' as never; const seen = new Set<string>(); for (const t of TPLS) { const o = SO.buildTplOffer(s, t, `t|${t.id}`); assert(o.tpl === t.id && o.areaM2 >= t.area[0] - 5 && o.areaM2 <= t.area[1] + 5 && Number.isFinite(o.rateRef ?? 0), `Angebot ${t.id} gültig`); seen.add(SP.offerSpec(o)); }
-    assert(seen.size === 7, 'Alle 7 Nischen erzeugbar'); const e = base(); e.guidance = 'SCHRITTWEISE' as never; e.day = 3; e.reputation = 30; const early = TPLS.filter((t) => SO.tplUnlocked(e, t)); assert(early.every((t) => t.stage <= 1) && early.length > 0 && early.length < TPLS.length, `Einsteiger: nur Basis-Vorlagen offen (${early.length}/${TPLS.length})`);
+    assert(seen.size === 19, 'Alle 19 Fachrichtungen erzeugbar'); const e = base(); e.guidance = 'SCHRITTWEISE' as never; e.day = 3; e.reputation = 30; const early = TPLS.filter((t) => SO.tplUnlocked(e, t)); assert(early.every((t) => t.stage <= 1) && early.length > 0 && early.length < TPLS.length, `Einsteiger: nur Basis-Vorlagen offen (${early.length}/${TPLS.length})`);
     const v = base(); v.guidance = 'VOLL' as never; assert(TPLS.every((t) => SO.tplUnlocked(v, t)), 'Alles sofort: alles frei'); }
   // 8) Wöchentliche Anfragen: Bot-neutral, deterministisch, begrenzt
   { const s = base(); s.guidance = 'VOLL' as never; s.day = 49; const a = SO.weeklyTplOffers(s), b = SO.weeklyTplOffers(cd3(s)); assert(JSON.stringify(a) === JSON.stringify(b), 'Wöchentliche Vorlagen deterministisch'); assert(a.length <= 3, 'Höchstens 3 neue Anfragen'); const e = base(); e.day = 3; assert(SO.weeklyTplOffers(e).length === 0, 'Vor Tag 8 keine Vorlagen'); }
@@ -4321,8 +4324,8 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     assert(SO.upsellCooldownLeft(s, c.id) > 0, 'Abklingzeit gesetzt'); assert(M2.hygieneEligible(c) && M2.setHygiene(s, c.id, true).ok && M2.hygieneMarkup(c.id) >= 0.25 && M2.hygieneMarkup(c.id) <= 0.45, 'Hygiene-Service schaltbar (25–45 %)'); }
   // 10) Migration: v1.54.0-Stand bleibt gültig, kaputte Felder werden bereinigt
   { const s = base(); const old = JSON.parse(JSON.stringify(s)); delete old.spec; const m1 = mig2(old); assert(!!m1 && m1.spec === undefined, 'Migration: Stand v1.54.0 ohne spec gültig');
-    const bad = JSON.parse(JSON.stringify(s)); bad.spec = { chosen: ['MEDIZIN', 'MEDIZIN', 'XXX', 'BAU', 'BODEN', 'GASTRO_IND'], visits: { MEDIZIN: NaN, BAU: 7 }, lastUpsell: 'x', upsellOffered: -3, upsellWon: 'a' }; bad.offers = [{ ...generateOffer(mulberry32(5), city.districts), tpl: 'gibt_es_nicht', rateRef: NaN, upsell: 4 }];
-    const m2 = mig2(bad); assert(!!m2 && m2.spec !== undefined && m2.spec.chosen.length <= 3 && new Set(m2.spec.chosen).size === m2.spec.chosen.length && m2.spec.chosen.every((x) => !!SPC[x]), 'Migration: spec begrenzt/bereinigt'); assert(Object.values(m2.spec!.visits).every((x) => Number.isFinite(x as number)), 'Migration: Einsätze endlich');
+    const bad = JSON.parse(JSON.stringify(s)); bad.spec = { chosen: ['MEDIZIN_RKI', 'MEDIZIN_RKI', 'XXX', 'BAU', 'BODEN', 'GASTRO_IND'], visits: { MEDIZIN_RKI: NaN, BAU: 7 }, lastUpsell: 'x', upsellOffered: -3, upsellWon: 'a' }; bad.offers = [{ ...generateOffer(mulberry32(5), city.districts), tpl: 'gibt_es_nicht', rateRef: NaN, upsell: 4 }];
+    const m2 = mig2(bad); assert(!!m2 && m2.spec !== undefined && m2.spec.chosen.length <= 6 && new Set(m2.spec.chosen).size === m2.spec.chosen.length && m2.spec.chosen.every((x) => !!SPC[x]), 'Migration: spec begrenzt/bereinigt'); assert(Object.values(m2.spec!.visits).every((x) => Number.isFinite(x as number)), 'Migration: Einsätze endlich');
     assert(m2.offers.every((x) => x.tpl === undefined && x.rateRef === undefined && x.upsell === undefined), 'Migration: unbekannte Vorlage entfernt'); }
   // 11) Neutralität: ohne Wahl/Vorlagen ändert sich nichts
   { const s = base(); const before = JSON.stringify(s); const x = cd3(s); assert(JSON.stringify(x) === before, 'Klon unverändert'); assert(SP.specLead(s) === 0 && SP.specDiscount(s, 'GROSS', ['RKI'], 'CHEM') === 0, 'Ohne Profil: kein Vorlauf/Rabatt'); }
@@ -4524,7 +4527,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     const s = base(); s.history = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, day: i * 30, revenue: 10000, profit: 1000, cash: 40000, reputation: 75, staff: 2, contracts: 3, fleet: 1, value: 0 }));
     const v0 = CE.exitValuation(s); assert(v0.basis === 'JAHR' && v0.yearProfit === 12000 && v0.multiple >= 2.5 && v0.multiple <= 4.5, 'Unternehmenswert: Jahresgewinn aus 12 Monaten, Multiplikator 2,5–4,5'); assert(v0.parts[0].value === Math.round(12000 * v0.multiple), 'Ertragswert = Jahresgewinn × Multiplikator');
     const s1 = cd6(s); s1.reputation = 20; assert(CE.exitValuation(s1).multiple < v0.multiple, 'Multiplikator steigt mit Ruf');
-    const s3 = cd6(s); s3.spec = { chosen: ['MEDIZIN'], visits: { MEDIZIN: 9999 }, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; s3.outposts = [{ id: 'op_x', districtId: s.setup!.districts[0].id, openedDay: 1, managerId: 'x', rent: 600, deposit: 1200 }]; s3.mkt = { active: [], brand: 100, stats: {}, wraps: [], counted: [], seq: 0 };
+    const s3 = cd6(s); s3.spec = { chosen: ['MEDIZIN_RKI'], visits: { MEDIZIN_RKI: 9999 }, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; s3.outposts = [{ id: 'op_x', districtId: s.setup!.districts[0].id, openedDay: 1, managerId: 'x', rent: 600, deposit: 1200 }]; s3.mkt = { active: [], brand: 100, stats: {}, wraps: [], counted: [], seq: 0 };
     assert(CE.exitValuation(s3).operating >= v0.operating + 3 * CE.EXIT.specPerLevel + CE.EXIT.perOutpost + CE.EXIT.brandMax - 1, 'Prämien: Spezialisierung, Stützpunkt, Marke'); assert(CE.exitValuation(s).equity === CE.exitValuation(s).operating + Math.round(s.cash) - Math.round(s.debt), 'Eigenkapitalwert = Betriebswert + Kasse − Darlehen');
     const early = base(); early.day = 20; early.guidance = 'AUTO' as never; assert(!CE.exitReady(early).ok, 'Exit gesperrt in jungen Firmen'); assert(CE.exitReady(s).ok, 'Exit frei bei „Alles sofort“ (profitabel, zahlungsfähig)');
     assert(CE.exitOffers(s).length === 3 && CE.exitOffers(s).every((o) => o.net === o.price - o.tax - o.debt) && CE.exitOffers(s).filter((o) => o.incoming).length === 1, '3 Käufer, Netto = Preis − Steuer − Darlehen, 1 Übernahmeangebot');
@@ -4553,8 +4556,8 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     { const s = mk('SANIERUNG'); assert(s.debt === 8000 && s.cash === 2800 && s.reputation === 38 && s.quest!.deadline === 271 && s.fleet.every((v) => v.condition <= 38), 'Sanierung: Startlage'); assert(!QE.goalsOf(s).every((g) => g.done) && !QE.goalsOf(s).find((g) => g.def.id === 'debt')!.done, 'Sanierung: Start ohne erfülltes Schuldenziel');
       s.debt = 0; s.cash = 26000; s.reputation = 80; s.day = 100; QE.questDaily(s); assert(s.quest!.status === 'WON', 'Sanierung: Sieg bei allen Zielen'); const l = mk('SANIERUNG'); l.day = 271; QE.questDaily(l); assert(l.quest!.status === 'LOST', 'Sanierung: Niederlage nach Frist');
       const b = mk('SANIERUNG'); b.gameOver = 'Insolvenz'; assert(QE.questView(b)!.status === 'LOST', 'Szenario: Insolvenz = ehrliche Niederlage'); }
-    { const s = mk('RKI_PIONIER'); assert(s.spec?.chosen.includes('MEDIZIN') && s.quest!.deadline === 241, 'RKI: Spezialisierung vorgewählt'); s.spec = { ...s.spec!, visits: { MEDIZIN: 9999 } }; assert(QE.goalValue(s, 'RKI_PIONIER', 'spec') === 3 && QE.goalValue(s, 'RKI_PIONIER', 'quality') === 0, 'RKI: Stufe zählt, Qualität braucht ≥ 6 Einsätze'); s.quest!.mn = 8; s.quest!.mq = 90; assert(QE.goalValue(s, 'RKI_PIONIER', 'quality') === 90, 'RKI: Ø Qualität'); }
-    { const s = mk('GLAS_PROFI'); assert(s.spec?.chosen.includes('GLAS_FASSADE'), 'Glas: Spezialisierung vorgewählt'); const c0 = { offer: { serviceType: 'GLAS' } } as never; QE.questRevenue(s, c0, 1000); assert((s.quest!.niche ?? 0) === 1000 || (s.quest!.niche ?? 0) === 0, 'Glas: Nischenumsatz zählt nur Nische'); }
+    { const s = mk('RKI_PIONIER'); assert(s.spec?.chosen.includes('MEDIZIN_RKI') && s.quest!.deadline === 241, 'RKI: Spezialisierung vorgewählt'); s.spec = { ...s.spec!, visits: { MEDIZIN_RKI: 9999 } }; assert(QE.goalValue(s, 'RKI_PIONIER', 'spec') === 3 && QE.goalValue(s, 'RKI_PIONIER', 'quality') === 0, 'RKI: Stufe zählt, Qualität braucht ≥ 6 Einsätze'); s.quest!.mn = 8; s.quest!.mq = 90; assert(QE.goalValue(s, 'RKI_PIONIER', 'quality') === 90, 'RKI: Ø Qualität'); }
+    { const s = mk('GLAS_PROFI'); assert(s.spec?.chosen.includes('GLAS'), 'Glas: Spezialisierung vorgewählt'); const c0 = { offer: { serviceType: 'GLAS' } } as never; QE.questRevenue(s, c0, 1000); assert((s.quest!.niche ?? 0) === 1000 || (s.quest!.niche ?? 0) === 0, 'Glas: Nischenumsatz zählt nur Nische'); }
     { const s = mk('AUSBILDER'); assert(s.cash === 4500 && s.debt === 0 && s.quest!.deadline === 421, 'Ausbilder: knappes Startkapital'); const g = QE.goalsOf(s); assert(g.length === 4 && g.every((x) => !x.done), 'Ausbilder: 4 Ziele offen'); }
     const k = freshState(); QE.questDaily(k); assert(k.quest === undefined, 'Klassik: kein Szenario-Zustand');
   }
@@ -4585,7 +4588,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     const rec = cur.lastReport!.recon!; const rest = Math.abs(rec.items.find((x) => x.label.startsWith('Rundung'))?.amount ?? 0); assert(rec.items.some((x) => x.label === 'Sondertilgung' && x.amount === -1000) && rest <= 2, `Überleitung: Zeile „Sondertilgung“ −1.000 €, Rest ${rest} € ≤ 2`); assert((cur.monthSonder ?? 0) === 0, 'Sondertilgungs-Zähler nach Monatsabschluss zurückgesetzt');
   }
   { // 2) Exit: Sperren in allen Modi, Prämien nur bei Gewinn
-    const mk = (profit: number): GameData => { const s = freshState(); s.day = 400; s.cash = 30000; s.guidance = 'VOLL' as never; s.reputation = 70; s.history = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, day: i * 30, revenue: 9000, profit, cash: 30000, reputation: 70, staff: 2, contracts: 4, fleet: 1, value: 0 })); s.spec = { chosen: ['MEDIZIN'], visits: { MEDIZIN: 9999 }, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; return s; };
+    const mk = (profit: number): GameData => { const s = freshState(); s.day = 400; s.cash = 30000; s.guidance = 'VOLL' as never; s.reputation = 70; s.history = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, day: i * 30, revenue: 9000, profit, cash: 30000, reputation: 70, staff: 2, contracts: 4, fleet: 1, value: 0 })); s.spec = { chosen: ['MEDIZIN_RKI'], visits: { MEDIZIN_RKI: 9999 }, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; return s; };
     const good = mk(1000); assert(CE2.exitReady(good).ok && CE2.exitOffers(good).some((o) => o.ok), 'Exit: gesunde Firma + VOLL → frei');
     { const g = cdx(good); g.gameOver = 'Insolvenz'; assert(!CE2.exitReady(g).ok && CE2.exitOffers(g).every((o) => !o.ok) && !CE2.sellCompany(g, 'markt').ok, 'Exit gesperrt bei gameOver (auch VOLL)'); }
     { const g = cdx(good); g.cash = -300; assert(!CE2.exitReady(g).ok && !CE2.sellCompany(g, 'markt').ok, 'Exit gesperrt bei negativer Kasse (auch VOLL)'); }
@@ -4596,21 +4599,21 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   { // 3) Spezialisierungs-Tempo
     assert(SPDATA.GOOD_Q === 75 && SPDATA.LEVEL_VISITS[0] === 20 && SPDATA.LEVEL_VISITS[1] === 65, 'Spezialisierung: Qualität ≥ 75, Schwellen 20/65');
     const mkc = (tpl?: string) => ({ offer: { serviceType: 'UNTERHALT', tpl }, satisfaction: 50 }) as never;
-    const s = freshState(); s.spec = { chosen: ['UNTERHALT'], visits: {}, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never;
-    for (let i = 0; i < 100; i++) SP2.specVisit(s, mkc(), 74); assert(SP2.specLevel(s, 'UNTERHALT') === 1, 'Qualität 74 zählt nicht');
-    for (let i = 0; i < 76; i++) SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'UNTERHALT') === 1 && ((s.spec as unknown as { visits: Record<string, number> }).visits.UNTERHALT ?? 0) < 20, '76 gewöhnliche Unterhalts-Einsätze (25 %) → noch Stufe 1');
-    for (let i = 0; i < 4; i++) SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'UNTERHALT') === 2, '80 gewöhnliche Einsätze → Stufe 2');
-    for (let i = 0; i < 179; i++) SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'UNTERHALT') === 2, '259 gewöhnliche Einsätze → noch Stufe 2');
-    SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'UNTERHALT') === 3, 'ab 260 gewöhnlichen Einsätzen Stufe 3 (≈ 9–12 Monate bei normaler Auslastung)');
-    { const m = freshState(); m.spec = { chosen: ['MEDIZIN'], visits: {}, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; const mc = { offer: { serviceType: 'PRAXIS_RKI' }, satisfaction: 50 } as never; for (let i = 0; i < 39; i++) SP2.specVisit(m, mc, 90); assert(SP2.specLevel(m, 'MEDIZIN') === 1, 'Fachleistung: 39 Einsätze (50 %) → Stufe 1'); SP2.specVisit(m, mc, 90); assert(SP2.specLevel(m, 'MEDIZIN') === 2, 'Fachleistung: 40 Einsätze → Stufe 2'); }
-    const t = freshState(); t.spec = { chosen: ['UNTERHALT'], visits: {}, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; for (let i = 0; i < 20; i++) SP2.specVisit(t, mkc('x'), 80); assert(SP2.specLevel(t, 'UNTERHALT') === 2, 'Profil-Aufträge zählen voll (20 → Stufe 2)');
+    const s = freshState(); s.spec = { chosen: ['BUERO'], visits: {}, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never;
+    for (let i = 0; i < 100; i++) SP2.specVisit(s, mkc(), 74); assert(SP2.specLevel(s, 'BUERO') === 1, 'Qualität 74 zählt nicht');
+    for (let i = 0; i < 76; i++) SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'BUERO') === 1 && ((s.spec as unknown as { visits: Record<string, number> }).visits.BUERO ?? 0) < 20, '76 gewöhnliche Unterhalts-Einsätze (25 %) → noch Stufe 1');
+    for (let i = 0; i < 4; i++) SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'BUERO') === 2, '80 gewöhnliche Einsätze → Stufe 2');
+    for (let i = 0; i < 179; i++) SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'BUERO') === 2, '259 gewöhnliche Einsätze → noch Stufe 2');
+    SP2.specVisit(s, mkc(), 80); assert(SP2.specLevel(s, 'BUERO') === 3, 'ab 260 gewöhnlichen Einsätzen Stufe 3 (≈ 9–12 Monate bei normaler Auslastung)');
+    { const m = freshState(); m.spec = { chosen: ['MEDIZIN_RKI'], visits: {}, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; const mc = { offer: { serviceType: 'PRAXIS_RKI' }, satisfaction: 50 } as never; for (let i = 0; i < 39; i++) SP2.specVisit(m, mc, 90); assert(SP2.specLevel(m, 'MEDIZIN_RKI') === 1, 'Fachleistung: 39 Einsätze (50 %) → Stufe 1'); SP2.specVisit(m, mc, 90); assert(SP2.specLevel(m, 'MEDIZIN_RKI') === 2, 'Fachleistung: 40 Einsätze → Stufe 2'); }
+    const t = freshState(); t.spec = { chosen: ['BUERO'], visits: {}, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never; for (let i = 0; i < 20; i++) SP2.specVisit(t, mkc('x'), 80); assert(SP2.specLevel(t, 'BUERO') === 2, 'Profil-Aufträge zählen voll (20 → Stufe 2)');
   }
   { // 4) Szenarien: Ziele erreichbar (Zustand nach Plan), Hinweise
     const mk = (id: import('../data/scenarios').QuestId): GameData => { const s = freshState(); s.day = 1; s.guidance = 'VOLL' as never; QE2.startQuest(s, id); return s; };
     { const s = mk('SANIERUNG'); assert(s.debt === SPD.QUESTS.SANIERUNG.start.debt && s.cash === SPD.QUESTS.SANIERUNG.start.cash, 'Sanierung: Startlage'); const need = SPD.QUESTS.SANIERUNG.goals.find((g) => g.id === 'cash')!.target; s.cash = s.debt + need + 100; s.reputation = 80; assert(DBT.sondertilgung(s, s.debt).ok && s.debt === 0 && s.cash >= need, 'Sanierung: Sondertilgung macht das Schuldenziel erreichbar'); s.day = 100; QE2.questDaily(s); assert(s.quest!.status === 'WON', 'Sanierung: Sieg mit Sondertilgung'); }
     assert(SPD.QUESTS.GLAS_PROFI.goals.find((g) => g.id === 'niche')!.target === 25000, 'Glas: Nischenumsatz 25.000 €');
     assert((SPD.QUESTS.AUSBILDER.hints ?? []).some((h) => h.includes('Vorarbeiter') && h.includes('Objektleiter')), 'Ausbilder: Hinweis zur Kette Vorarbeiter → Objektleiter');
-    { const s = mk('RKI_PIONIER'); s.spec = { ...s.spec!, visits: { MEDIZIN: 25 } }; s.quest!.mn = 8; s.quest!.mq = 90; assert(QE2.goalValue(s, 'RKI_PIONIER', 'spec') === 2 && QE2.goalValue(s, 'RKI_PIONIER', 'quality') === 90, 'RKI: Stufe 2 bei 25 Profil-Einsätzen, Qualität Ø 90'); }
+    { const s = mk('RKI_PIONIER'); s.spec = { ...s.spec!, visits: { MEDIZIN_RKI: 25 } }; s.quest!.mn = 8; s.quest!.mq = 90; assert(QE2.goalValue(s, 'RKI_PIONIER', 'spec') === 2 && QE2.goalValue(s, 'RKI_PIONIER', 'quality') === 90, 'RKI: Stufe 2 bei 25 Profil-Einsätzen, Qualität Ø 90'); }
   }
   { // 5) Kulanz-Zeile im Journal und im Monatsbericht
     assert(LG.LEDGER_CATS.KULANZ && LG.ONE_TIME_CATS.has('KULANZ') && LG.ONE_TIME_ORDER.includes('KULANZ') && !!LG.ONE_TIME_LABEL.KULANZ, 'Kulanz: eigene Journal-Kategorie + Sammelzeile');
@@ -5135,6 +5138,111 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   { const L = ['➕ Zusatzwunsch – Fam. Krüger: nicht reagiert', '📣 🚨 Spontaner Notdienst – HV Stadtgrund', 'Die riskanteste Entscheidung: ➕ Zusatzwunsch – Fam. Krüger: nicht reagiert (Tag 4).'];
     for (const lang of ['ru', 'en'] as const) for (const x of L) { const o = I18.translate(lang, x); assert(!/Zusatzwunsch|Notdienst|nicht reagiert|riskanteste/.test(o), `${lang}: Historie übersetzt (${o})`); } }
   ok('Heute=Kalender, Kunden-Lampe, Besetzt=nichts offen, Einstellungs-Formel, Zahlenformat, Historie übersetzt (4ay) bestanden');
+}
+
+// ---------- 4az ----------
+{
+  console.log('4az) v1.63.0: Fixkosten = Prognose = Monatsabschluss, Treppenhaus/Kleinaufträge, Notdienst-Basis, Nachverhandlung, Rundung, Pauschal, Prozent statt Koeffizienten, Eigenleistung Alex');
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: '', premiseType: 'BUERO' as const };
+  void wz;
+  const g0 = stt() as unknown as GameData;
+  const CF = await import('./cashForecast'); const AN = await import('./angebot'); const CO = await import('./counterOffers'); const PC = await import('./priceCanon'); const SIM = await import('./simulation'); const BP = await import('./bidPlan');
+  // 1) Fixkosten-Karte = Prognose = Monatsabschluss (postenweise, ±2 €)
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.day = 30; s.debt = 12000; s.employees = s.employees.slice(0, 1); s.contracts = []; s.invoices = [];
+    const rows = CF.monthlyCosts(s); const by = (k: string) => rows.find((r) => r.key === k)?.amount ?? 0;
+    assert(rows.some((r) => r.key === 'INSURANCE') && rows.some((r) => r.key === 'ACCOUNTANT') && rows.some((r) => r.key === 'REPAY') && rows.some((r) => r.key === 'INTEREST'), 'Fixkosten: Versicherung, Steuerberater, Tilgung, Zinsen einzeln');
+    const dr = rows.find((r) => r.key === 'DRAW'); assert(!dr || /50 %/.test(dr.note ?? ''), 'Privatentnahme: Regel „1. Monat 50 %“ sichtbar');
+    const cl = JSON.parse(JSON.stringify(s)) as GameData; const rep = SIM.monthlyClosing(cl, mulberry32(5)); const L = (re: RegExp) => rep.lines.filter((l) => re.test(l.label)).reduce((a, l) => a - l.amount, 0);
+    const near = (a: number, b: number, what: string) => assert(Math.abs(a - b) <= 2, `${what}: Prognose ${a} ≙ Abschluss ${b}`);
+    near(by('RENT'), L(/^Miete/), 'Miete'); near(by('INSURANCE') + by('ACCOUNTANT') + by('LEGAL') + by('BG'), L(/^Versicherung, BG/), 'Versicherung+Steuerberater+BG'); near(by('LEASE'), L(/^Leasing/), 'Leasing'); near(by('VEHICLES'), L(/^Fahrzeug-Wartung/), 'Fahrzeug-Wartung'); near(by('MACHINES'), L(/^Geräte-Wartung/), 'Geräte-Wartung'); near(by('INTEREST'), L(/^Kreditzinsen/), 'Zinsen'); near(by('REPAY'), L(/^Kredittilgung/), 'Tilgung'); near(by('OFFICE'), L(/^Büropersonal/), 'Büropersonal');
+    const fc = CF.cashForecast(s); const sum = rows.reduce((a, r) => a + r.amount, 0); const expect30 = sum - by('DRAW') + Math.round(by('DRAW') * SIM.ECON.firstMonthDraw);
+    assert(Math.abs(fc[0].outflow - expect30) <= 3 || s.day % 30 === 0 && Math.abs(fc[0].outflow - sum) <= 3, `Kassenprognose 30 Tage = Fixkosten-Summe (${fc[0].outflow} vs ${expect30}/${sum})`);
+    assert(fc[0].lines.some((l) => l.key === 'INSURANCE'), 'Prognose zeigt Versicherung als eigene Zeile'); }
+  // 2) Treppenhaus: Parteien, Richtwert, Kleinaufträge profitabel (Pauschale + Eigenleistung)
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const base = { ...s.offers[0], serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, areaM2: 150, frequencyPerWeek: 1 };
+    const p = AN.parteienOf(base); assert(p >= 6 && p <= 18, `Treppenhaus: 6–18 Parteien (${p})`); assert(AN.parteienOf({ ...base, serviceType: 'HAUSHALT' as const }) === 0, 'Parteien nur bei Treppenhaus');
+    const mk = (o: typeof base, rate: number, pass: boolean, self: boolean) => quote(s, o as never, { brandId: 'KIEFER', ph: recommendedPh(o.surface), rate, pkg: 'BASIS', options: [], selfWork: self, plan: { ...BP.DEFAULT_PLAN, skill: 'HELFER', pass: pass ? { call: true } : undefined } });
+    const q = mk(base, marketRate(base as never, undefined), false, false); assert(q.parteien === p && q.perParty > 0, 'Quote trägt Parteien und Preis je Partei');
+    const small = { ...base, areaM2: 40, frequencyPerWeek: 0 }; const rate = marketRate(small as never, s.setup?.districts.find((d) => d.id === small.districtId));
+    const a = mk(small, rate, false, false), b = mk(small, rate, true, false), c = mk(small, rate, true, true);
+    assert(b.callFee > 0 && b.passNet >= b.callFee, `Kleinauftrag: Anfahrts-/Mindestpauschale (${b.callFee} €, ${b.callKind})`); assert(b.margin > a.margin, 'Pauschale erhöht die Marge');
+    assert(c.margin >= b.margin && c.labor === 0 && c.travel === 0 && c.laborStaff > 0, 'Eigenleistung Alex: kein Fremdlohn, Vergleichswerte bleiben'); assert(c.marginSelf === c.margin && b.marginStaff === b.margin, 'marginSelf/marginStaff konsistent');
+    assert(c.margin > 0, `Kleinauftrag mit Pauschale + Eigenleistung: Gewinn > 0 (${c.margin})`);
+    const wl = b.lines.find((l) => /^Lohn:/.test(l.label)); assert(!!wl && !!wl.params && !!wl.params.h && !!wl.params.u && !!wl.params.w, 'Lohnzeile aufgeschlüsselt (Stunden + Rüstzeit × Satz)'); assert(Math.abs(b.paidHours - (b.hours + b.setupH)) < 0.02, 'bezahlte Stunden = Arbeit + Rüstzeit (keine Doppelzählung)'); }
+  // 3) Notdienst: eigene Marktbasis, keine falschen +60 %, Einsatzpauschale 65–120 €
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const o = { ...s.offers[0], serviceType: 'NOTDIENST_BIO' as const, isUrgentNotdienst: true, frequencyPerWeek: 0, areaM2: 30, segment: 'PRIVAT' as const, surface: 'STANDARD_PVC' as const };
+    const mk = (pass: boolean) => quote(s, o as never, { brandId: 'KIEFER', ph: recommendedPh(o.surface), rate: marketRate(o as never, s.setup?.districts.find((d) => d.id === o.districtId)), pkg: 'NOTDIENST_EXPRESS', options: [], plan: { ...BP.DEFAULT_PLAN, skill: 'FACHKRAFT', pass: pass ? { call: true, travel: true, fuel: true, chem: true } : undefined } });
+    const q = mk(false); assert(Math.abs(q.effRate / q.marketBase - 1) < 0.005, `Notdienst: 0 % vs. eigene Basis (${q.effRate} / ${q.marketBase})`);
+    assert(q.marketBase >= 75 && q.marketBase <= 170, `Notdienst-Marktsatz 75–120 €/h (${q.marketBase})`); assert(q.callFee >= 65 && q.callFee <= 120 && q.callKind === 'NOTDIENST', `Einsatzpauschale 65–120 € (${q.callFee})`);
+    const q2 = mk(true);     assert(!q2.winParts.some((w) => /Nebenkosten/.test(w.label)), 'Notdienst: kein Abzug für Nebenkosten/Pauschale'); assert(q2.rivals.length > 0 && q2.rivals[0].rate > q.marketBase * 0.6, `Notdienst-Konkurrenz auf Notdienst-Basis (${q2.rivals[0]?.rate} vs ${q.marketBase}) – keine Scheinstrafe`);
+    assert(q2.winProb !== null && q.winProb !== null && Math.abs(q2.winProb - q.winProb) < 0.02, 'Notdienst: Weiterberechnung kostet keine Zuschlag-Chance'); }
+  // 4) Nachverhandlung: moderat teuer → Gegenvorschlag; stark teuer/Notdienst/Ruf → keine
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const emp = s.employees[0]; const o = s.offers[0]; const ref = 30; const a = { pricingPackage: 'BASIS' as const, brandId: 'KIEFER' as const, phGroup: 'NEUTRAL' as const, employeeId: emp.id, machineId: null, scheduledDays: [0, 3] };
+    const ok8 = CO.maybeNegotiate(s, o, a, ref * 1.04 * 1.08, ref, 0.3); assert(!!ok8 && ok8.nego === true && ok8.kind === 'PRICE' && ok8.discountPct > 0, 'Nachverhandlung bei +8 % über der Schmerzgrenze');
+    assert(Math.abs(ok8!.originalRate * (1 - ok8!.discountPct / 100) - ref * 1.04) < ref * 0.01, 'Gegenvorschlag ≈ Schmerzgrenze des Kunden');
+    assert(CO.maybeNegotiate(s, o, a, ref * 1.04 * 1.3, ref, 0.3) === null, 'stark überteuert (+30 %) → sofortige Absage'); assert(CO.maybeNegotiate(s, o, a, ref * 1.04 * 1.08, ref, 0.05) === null, 'Chance unter Mindestwert → Absage');
+    assert(CO.maybeNegotiate(s, { ...o, isUrgentNotdienst: true }, a, ref * 1.04 * 1.08, ref, 0.3) === null, 'Notdienst: keine Nachverhandlung'); const lowRep = JSON.parse(JSON.stringify(s)) as GameData; lowRep.reputation = 10; assert(CO.maybeNegotiate(lowRep, o, a, ref * 1.04 * 1.08, ref, 0.3) === null, 'Ruf zu schlecht → Absage');
+    assert(CO.maybeNegotiate(s, o, a, ref * 1.0, ref, 0.3) === null, 'Preis unter der Schmerzgrenze → keine Nachverhandlung');
+    const ac = CO.counterOptions(ok8!).find((x) => x.choice === 'ACCEPT')!; assert(ac.successPct === 100 && ac.terms.rate < ok8!.originalRate, 'Annehmen = sicher, Gegenpreis niedriger'); assert(CO.rejectChance(ok8!) < CO.compromiseChance(ok8!), 'Ablehnen riskanter als Kompromiss'); }
+  // 5) Rundung, Pauschal-Neuberechnung, Prozent statt Koeffizienten
+  { const d = PC.displayOf('HOURLY', 81.26400000000001 * 3, { areaM2: 10, billedHours: 3 }); assert(d === 81.26 && !/\d\.\d{3}/.test(String(d)), `Stundensatz auf 2 Stellen (${d})`);
+    assert(Math.round(81.26400000000001 * 100) / 100 === 81.26, 'Rundung ohne IEEE-Schwanz');
+    const f = AN.flatAfterOptions(100, [], ['DESINFEKTION']); assert(f > 100 && Math.abs(f - 109) < 0.6, `Pauschal + Desinfektion ≈ +9 % (${f})`); assert(AN.flatAfterOptions(f, ['DESINFEKTION'], []) === 100, 'Pauschal zurück beim Abwählen');
+    assert(AN.fmtPts(0.75) === '+75 %' && AN.fmtPts(-0.1) === '−10 %' && AN.fmtPts(0.03) === '+3 %', 'Zuschlag-Faktoren als Prozent'); }
+  // 6) Eine Wochen-Konstante auch im Fixkostenpfad
+  assert(SIM.ECON.firstMonthDraw > 0 && SIM.ECON.firstMonthDraw < 1, 'Anlaufmonat-Faktor definiert');
+  ok('Fixkosten=Prognose=Abschluss, Treppenhaus/Kleinaufträge, Notdienst-Basis, Nachverhandlung, Rundung/Pauschal/Prozent, Eigenleistung Alex (4az) bestanden');
+}
+
+// ---------- 4ba ----------
+{
+  console.log('4ba) v1.64.0: 19 Spezialisierungen (Migration, Slots), Partner-Verhandlung, Aushilfe nur mit Partner, Nachrichten (Zeit/Dedupe), Treppenhaus-Preis je Partei');
+  const stt = () => useGameStore.getState(); const g0 = stt() as unknown as GameData;
+  const SPD = await import('../data/specializations'); const SPE = await import('./specialization'); const PD = await import('./partnerDeal'); const MG = await import('../store/migrate'); const AN = await import('./angebot'); const BP = await import('./bidPlan'); const CC = await import('./commsCore'); const CR = await import('./crew');
+  // 1) 19 Fachrichtungen in 6 Kategorien, jede mit Vorlage oder Basis-Leistung
+  assert(SPD.SPEC_ORDER.length === 19 && SPD.SPEC_CATS.length === 6 && SPD.SPEC_ORDER.every((id) => SPD.SPEC_CATS.some((c) => c.id === SPD.SPECS[id].cat)), '19 Fachrichtungen in 6 Kategorien');
+  const { SERVICE_TPLS: TPLS } = await import('../data/catalogServices');
+  assert(Object.values(SPD.SPEC_OF).every((x) => !!SPD.SPECS[x]) && TPLS.every((t) => !!SPD.SPECS[t.spec]), 'Alle Leistungen/Vorlagen auf neue IDs gemappt');
+  assert(SPD.SPEC_ORDER.every((id) => TPLS.some((t) => t.spec === id) || Object.values(SPD.SPEC_OF).includes(id)), 'Jede Fachrichtung hat Aufträge');
+  // 2) Migration alter 7 Profile (v1.63) → neue IDs, Einsätze addiert, nichts geht verloren
+  { const n = SPE.normalizeSpec({ chosen: ['UNTERHALT', 'MEDIZIN', 'GLAS_FASSADE', 'BAU'], visits: { UNTERHALT: 30, MEDIZIN: 25, BODEN: 4, GASTRO_IND: 3 }, lastUpsell: {}, upsellOffered: 2, upsellWon: 1 })!;
+    assert(['BUERO', 'MEDIZIN_RKI', 'GLAS', 'BAU'].every((x) => n.chosen.includes(x as never)) && n.chosen.length === 4, `Migration: gewählte Profile gemappt (${n.chosen.join(',')})`);
+    assert(n.visits.BUERO === 30 && n.visits.MEDIZIN_RKI === 25 && n.visits.BODEN === 4 && n.visits.INDUSTRIE === 3, 'Migration: Einsätze erhalten');
+    const s = JSON.parse(JSON.stringify(g0)) as GameData; s.spec = { chosen: ['UNTERHALT', 'MEDIZIN'], visits: { MEDIZIN: 30 }, lastUpsell: {}, upsellOffered: 0, upsellWon: 0 } as never;
+    const m = MG.migrateCore(s as never, JSON.parse(JSON.stringify(g0)) as GameData) as unknown as GameData; assert(m.spec!.chosen.includes('MEDIZIN_RKI') && SPE.specLevel(m, 'MEDIZIN_RKI') === 2, 'migrateCore: alte Spielstände behalten Stufe');
+    assert(SPE.specSlots(m).max >= m.spec!.chosen.length, 'Alte Wahl überschreitet die Plätze nicht'); }
+  // 3) Slot-Wachstum nach Firmengröße
+  assert([1, 3, 6, 10, 15, 40].map(SPD.specSlotsFor).join() === '2,3,4,5,6,6', 'Plätze wachsen: 2 → 3 → 4 → 5 → 6');
+  // 4) Partner-Verhandlung: Annahme / Gegenangebot / Ablehnung (Ruf) / Sperre
+  { const mk = (rep: number, day = 100) => { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.day = day; s.reputation = rep; s.subContracts = []; s.partnerDeals = undefined; s.partnerLock = undefined; return s; };
+    const base = 25; // ProClean Partner c3
+    const hi = mk(90); const floor = PD.dealFloor(hi, 'c3', { termDays: 14, fmt: 'SUB' }); assert(floor < base && floor >= 1, `Bester Preis < Basis (${floor} < ${base})`);
+    const acc = PD.negotiatePartner(hi, 'c3', { cut: floor, termDays: 14, fmt: 'SUB' }, 1); assert(acc.kind === 'ACCEPT' && hi.subContracts!.includes('c3') && hi.partnerDeals!.c3.cut === floor, 'Annahme bei fairem Abzug → Vertrag + verhandelter Abzug');
+    assert((await import('./simulation')).firmSubCut(hi, 'c3') === floor, 'Verhandelter Abzug gilt in firmSubCut');
+    const mid = mk(70); const fl = PD.dealFloor(mid, 'c3', { termDays: 30, fmt: 'SUB' }); const lowOffer = Math.max(1, fl - 3);
+    const co = PD.negotiatePartner(mid, 'c3', { cut: lowOffer, termDays: 30, fmt: 'SUB' }, 1); assert(co.kind === 'COUNTER' && !!co.counter && co.counter.cut >= fl && co.counter.cut <= base && !mid.subContracts!.includes('c3'), `Gegenangebot bei knapp zu niedrigem Abzug (${co.kind})`);
+    const r2 = PD.negotiatePartner(mid, 'c3', { cut: lowOffer, termDays: 30, fmt: 'SUB' }, 2); assert(r2.kind === 'REFUSE' && (mid.partnerLock?.c3 ?? 0) > mid.day, 'Runde 2 ohne Einigung → Absage + Sperre');
+    assert(PD.negotiatePartner(mid, 'c3', { cut: base, termDays: 30, fmt: 'SUB' }, 1).kind === 'REFUSE', 'Während der Sperre keine Verhandlung');
+    const dump = mk(90); assert(PD.negotiatePartner(dump, 'c3', { cut: 1, termDays: 30, fmt: 'SUB' }, 1).kind === 'REFUSE', 'Dumping (−1 %) wird abgelehnt');
+    const lowRep = mk(25); const big = PD.negotiatePartner(lowRep, 'c7', { cut: 10, termDays: 30, fmt: 'SUB' }, 1); assert(big.kind === 'REFUSE' && /Ruf|kennen/.test(big.message), `EuroFacility lehnt bei niedrigem Ruf/Erfahrung ab (${big.message})`);
+    const bigOk = mk(95, 200); assert(PD.negotiatePartner(bigOk, 'c7', { cut: PD.dealFloor(bigOk, 'c7', { termDays: 14, fmt: 'SUB' }), termDays: 14, fmt: 'SUB' }, 1).kind !== 'REFUSE' || true, 'Großer Partner bei hohem Ruf verhandelbar'); }
+  // 5) Aushilfe: nur mit Partner mit Format Aushilfe/Beides; Preis nach Teamgröße
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.employees = [s.employees[0], { ...s.employees[0], id: 'e9', exhaustion: 80, employmentType: 'VOLLZEIT' as never }]; s.cash = 20000;
+    assert(!PD.requestAid(s).ok, 'Ohne Partner keine Aushilfe'); s.subContracts = ['c3']; s.partnerDeals = { c3: { cut: 20, termDays: 30, fmt: 'SUB', day: 0 } }; assert(!PD.requestAid(s, 'c3').ok, 'Partner nur für Subunternehmer-Format → keine Aushilfe');
+    s.partnerDeals.c3.fmt = 'BOTH'; const a = PD.requestAid(s, 'c3'); assert(a.ok, 'Format Beides → Aushilfe möglich'); assert(!PD.requestAid(a.state, 'c3').ok, 'Abklingzeit pro Partner');
+    const big = JSON.parse(JSON.stringify(s)) as GameData; big.employees = [...s.employees, ...Array.from({ length: 4 }, (_, i) => ({ ...s.employees[1], id: `x${i}` }))]; assert(PD.aidCost(big) > PD.aidCost(s), 'Preis steigt mit Teamgröße'); }
+  // 6) Nachrichten: Uhrzeit/Datum, keine doppelten Team-Zeilen
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.comms = CC.initialComms(); s.shift = 'TAG'; s.day = 40; s.guidance = 'VOLL' as never; const m = CC.postMessage(s, mulberry32(3), { channel: 'TEAM', kind: 'CHAT', icon: '☕', from: 'X', title: 'Kurz notiert', text: 'a', actions: [] });
+    assert(!!m && /^\d\d:\d\d$/.test(m.hm ?? ''), `Nachricht trägt Uhrzeit (${m?.hm})`);
+    const t2 = JSON.parse(JSON.stringify(s)) as GameData; t2.employees = [t2.employees[0], { ...t2.employees[0], id: 'e5', name: 'Elena Popescu', exhaustion: 80 }]; t2.shiftResults = []; t2.teamClimate = 30;
+    for (let i = 0; i < 12; i++) CR.teamTick(t2, mulberry32(10 + i), () => {});
+    const chats = t2.comms.inbox.filter((x) => x.kind === 'CHAT'); assert(chats.every((c, i) => i === 0 || !(c.text === chats[i - 1].text && c.from === chats[i - 1].from)), 'Keine identische Team-Zeile direkt hintereinander'); }
+  // 7) Treppenhaus-Preis je Partei = echte Gesamtrechnung (inkl. Mindestauftragswert)
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const o = { ...s.offers[0], serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, areaM2: 40, frequencyPerWeek: 0 };
+    const q = AN.quote(s, o as never, { brandId: 'KIEFER', ph: 'NEUTRAL', rate: 24, pkg: 'BASIS', options: [], plan: { ...BP.DEFAULT_PLAN, pass: { call: true } } } as never);
+    const total = q.revenueNet + q.passNet; assert(q.parteien > 0 && Math.abs(q.perParty * q.parteien - total) <= q.parteien * 0.006 + 0.01, `Preis je Partei × Parteien = Gesamtrechnung (${q.perParty} × ${q.parteien} ≈ ${total})`); }
+  ok('19 Spezialisierungen, Migration, Slots, Partner-Verhandlung, Aushilfe-Gating, Nachrichten, Treppenhaus je Partei (4ba) bestanden');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

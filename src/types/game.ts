@@ -62,8 +62,8 @@ export type SurfaceType =
 /** v1.42: Soll-Besetzung der Kalkulation (ohne Namen). */
 export interface BidPlan { persons: 1 | 2 | 3 | 4; skill: 'HELFER' | 'FACHKRAFT'; extra: 'NONE' | 'ROLLGERUEST' | 'HEBEBUEHNE'; pricingMode?: 'HOURLY' | 'PER_SQM' | 'FLAT'; fixedNet?: number; promisedHours?: number; onSiteHours?: number; pass?: PassFlags; passAmt?: PassAmt }
 /** v1.46: Nebenkosten, die dem Kunden separat berechnet werden (Anfahrt, Kraftstoff, Material). */
-export interface PassFlags { travel?: boolean; fuel?: boolean; chem?: boolean }
-export interface PassAmt { travel: number; fuel: number; chem: number }
+export interface PassFlags { travel?: boolean; fuel?: boolean; chem?: boolean; /** v1.63: Einsatz-/Anfahrtspauschale bzw. Mindestauftragswert */ call?: boolean }
+export interface PassAmt { travel: number; fuel: number; chem: number; call?: number }
 export type PollutionLevel = 'LEICHT' | 'MITTEL' | 'STARK';
 
 export type ChemicalBrandId =
@@ -489,7 +489,7 @@ export interface PoachingAlert {
 export interface PendingInvoice {
   id: string;
   /** v1.46: weiterberechnete Nebenkosten (in amountNet enthalten) */
-  extras?: { key: 'travel' | 'fuel' | 'chem'; label: string; amount: number }[];
+  extras?: { key: 'travel' | 'fuel' | 'chem' | 'call'; label: string; amount: number }[];
   clientName: string;
   amountNet: number;
   vatAmount: number;

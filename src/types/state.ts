@@ -77,6 +77,10 @@ export interface GameData {
   /** v1.47: zuletzt entfernte Anfragen mit Grund (max. 8) und letzte Absage mit Erklärung */
   /** v1.53.1: Firmen-IDs mit unterzeichnetem Subunternehmer-Rahmenvertrag */
   subContracts?: string[];
+  /** v1.64: verhandelte Rahmenverträge (Partner-Abzug, Zahlungsziel, Format), Aushilfe-Abklingzeit je Partner, Sperre nach Absage */
+  partnerDeals?: Record<string, { cut: number; termDays: number; fmt: 'SUB' | 'AID' | 'BOTH'; day: number }>;
+  partnerAid?: Record<string, number>;
+  partnerLock?: Record<string, number>;
   offerGone?: { id: string; clientName: string; title: string; day: number; reason: 'EXPIRED' | 'LOST' | 'WON' | 'TENDER' | 'DECLINED'; note: string; offer?: import('./game').JobOffer }[];
   /** v1.52: abgelehntes Angebot (Momentaufnahme) – einmalig erneut anbietbar, solange die Frist läuft */ retryOffer?: { offer: import('./game').JobOffer; prevRate: number; day: number };
   lastReject?: { clientName: string; title: string; day: number; ownRate: number; market: number; rival?: { name: string; rate: number }; winPct: number; reasons: string[]; rangeMin: number; rangeMax: number };

@@ -4,18 +4,22 @@ import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
 import { useGameStore } from '../store/useGameStore';
+import type { GameData } from '../types/state';
 import { useUiStore } from '../store/useUiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { stageOf } from '../engine/guide';
 import { CHANNEL_LABEL, isAsk, type Channel, type Message } from '../engine/commsCore';
 import { strikeRisk, TARIFF_STEP } from '../engine/union';
-import { AID_COOLDOWN, AID_COST } from '../engine/world';
+import { aidCost, aidPartners } from '../engine/partnerDeal';
 import { Badge, Bar, Btn, Card, Empty, Impact, PageHeader, pct, toneEdge, type Tone } from './ui';
 import Hint from './Hint';
+import { WD_SHORT, dateOf } from '../engine/realCalendar';
 
 const CH_TONE: Record<Channel, Tone> = { TEAM: 'sky', B2B: 'green', MARKT: 'slate', UNION: 'amber' };
 type Filter = 'ALL' | Channel;
 
+/** v1.64: „Do, 08.01. · 14:20 · Tag 4“ (alte Meldungen ohne Uhrzeit: „Do, 08.01. · Tag 4“). */
+export const msgStamp = (m: Pick<Message, 'day' | 'hm'>): string => { const r = dateOf(m.day); return `${WD_SHORT[r.wd]}, ${String(r.d).padStart(2, '0')}.${String(r.m + 1).padStart(2, '0')}.${m.hm ? ` · ${m.hm}` : ''} · ${tr('Tag')} ${m.day + 1}`; };
 function MessageCard({ m, day }: { m: Message; day: number }) {
   const s = useGameStore(useShallow((x) => ({ resolveMessage: x.resolveMessage })));
   const setTab = useUiStore((x) => x.setTab);
@@ -26,12 +30,13 @@ function MessageCard({ m, day }: { m: Message; day: number }) {
   return (
     <Card tone={urgent ? 'red' : isAsk(m) ? CH_TONE[m.channel] : undefined} className="overflow-hidden">
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-        <span className="text-lg" aria-hidden>{m.icon}</span><h2 className="mr-1 text-[0.9375rem] font-semibold">{m.title}</h2>
+        <span className="text-lg" aria-hidden>{m.icon}</span><h2 className="mr-1 text-[0.9375rem] font-semibold">{tr(m.title)}</h2>
         <Badge tone={CH_TONE[m.channel]}>{CHANNEL_LABEL[m.channel].icon} {m.from}</Badge>
         {left !== null && <Badge tone={urgent ? 'red' : 'slate'}>{left === 0 ? 'läuft heute ab' : `noch ${left} Tag${left > 1 ? 'e' : ''}`}</Badge>}
         {!m.read && <Badge tone="violet">neu</Badge>}
       </div>
-      <p className="mb-2 text-sm text-slate-300">{m.text}</p>
+      <div className="mb-1 text-[0.6875rem] text-slate-500" data-testid="msg-time">{msgStamp(m)}</div>
+      <p className="mb-2 text-sm text-slate-300">{tr(m.text)}</p>
       {isAsk(m) && (
         <div className="grid gap-2 sm:grid-cols-2">
           {m.actions.map((a) => (
@@ -69,6 +74,29 @@ function UnionCard() {
   );
 }
 
+/** v1.64: Aushilfe nur über einen konkreten, unterzeichneten Partner (Vertrag mit Format Aushilfe/Beides); Preis nach Teamgröße, Abklingzeit je Partner. */
+function AidCard() {
+  const g = useGameStore((x) => x) as unknown as GameData; const req = useGameStore((x) => x.requestAid); const list = aidPartners(g); const cost = aidCost(g);
+  return (
+    <Card title="🤝 Aushilfe von Partnerfirma" subtitle="Entlastung für ein überlastetes Team">
+      {list.length === 0 ? (
+        <div data-testid="aid-none"><p className="mb-2 text-xs text-slate-400">Kein aktiver Partner – Aushilfe gibt es nur über einen unterzeichneten Rahmenvertrag (Format Aushilfe oder Beides).</p>
+          <Btn className="w-full" data-testid="aid-find" onClick={() => useUiStore.getState().goAdmin('partner')}>Partnerfirma suchen →</Btn></div>
+      ) : (
+        <div className="space-y-2" data-testid="aid-list">
+          <p className="text-xs text-slate-400">{tr('Der Partner übernimmt Arbeit: Erschöpfung −20 im ganzen Team. Preis nach Teamgröße ({cost} €).', { cost })}</p>
+          {list.map((p) => (
+            <div key={p.id} className="subcard flex items-center justify-between gap-2 p-2" data-testid={`aid-${p.id}`}>
+              <span className="min-w-0 break-words text-sm">{p.name}</span>
+              <Btn disabled={p.left > 0} data-testid={`aid-req-${p.id}`} onClick={() => { const r = req(p.id); notify(r.message, r.ok); }}>{p.left > 0 ? `Wieder in ${p.left} Tagen` : `Anfragen · ${cost} €`}</Btn>
+            </div>
+          ))}
+          <Impact text={`Kosten ${cost} €, Erschöpfung −20, Beziehung +4 (nur zu diesem Partner)`} />
+        </div>
+      )}
+    </Card>
+  );
+}
 export default function CommsView() {
   const s = useGameStore(useShallow((x) => ({ comms: x.comms, day: x.day, markCommsRead: x.markCommsRead, requestAid: x.requestAid, world: x.world })));
   const guidance = useSettingsStore((x) => x.guidance);
@@ -78,7 +106,6 @@ export default function CommsView() {
   const inbox = s.comms.inbox;
   const list = inbox.filter((m) => filter === 'ALL' || m.channel === filter).sort((a, b) => (isAsk(b) ? 1 : 0) - (isAsk(a) ? 1 : 0) || (a.expiresDay ?? 999) - (b.expiresDay ?? 999) || b.day - a.day);
   const chans = (['TEAM', 'B2B', 'MARKT', 'UNION'] as Channel[]).filter((c) => c !== 'UNION' || stage >= 3);
-  const aidLeft = AID_COOLDOWN - (s.day - (s.world?.lastAid ?? -99));
   return (
     <div>
       <PageHeader title="💬 Kommunikation" hint="Nachrichten von Team, anderen Firmen und der Gewerkschaft. Anfragen haben eine Frist – antwortest du nicht, passiert die Standard-Reaktion.">Hier laufen Gespräche im Team, Anfragen anderer Firmen und Gewerkschafts-Themen zusammen. Ein Klick auf eine Antwort genügt.</PageHeader>
@@ -95,13 +122,7 @@ export default function CommsView() {
         </div>
         <div className="space-y-4">
           {stage >= 3 && s.day >= 12 && <UnionCard />}
-          {stage >= 3 && (
-            <Card title="🤝 Aushilfe von Partnerfirma" subtitle="Entlastung für ein überlastetes Team">
-              <p className="mb-2 text-xs text-slate-400">Eine befreundete oder neutrale Firma übernimmt Arbeit: Erschöpfung −20 im ganzen Team.</p>
-              <Impact text={`Kosten ${AID_COST} €, Erschöpfung −20, Beziehung +4`} />
-              <Btn className="mt-2 w-full" disabled={aidLeft > 0} onClick={() => { const r = s.requestAid(); notify(r.message, r.ok); }}>{aidLeft > 0 ? `Wieder in ${aidLeft} Tagen` : `Aushilfe anfragen · ${AID_COST} €`}</Btn>
-            </Card>
-          )}
+          {stage >= 3 && <AidCard />}
           {s.comms.history.length > 0 && (
             <Card title="Verlauf" subtitle="Deine letzten Entscheidungen">
               <ul className="space-y-1.5 text-xs">{s.comms.history.slice(0, 8).map((h, i) => <li key={i} className={`border-l-2 pl-2 ${toneEdge('slate')}`}><b>Tag {h.day + 1}: {h.title}</b><div className="text-slate-400">{h.choice} → {h.effect}</div></li>)}</ul>

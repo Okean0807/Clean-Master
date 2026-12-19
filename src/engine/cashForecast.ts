@@ -3,12 +3,10 @@ import { WEEKS_PER_MONTH } from './tenderEngine';
 /** v1.51: Kassenprognose 30/60/90 Tage (rein, ohne Mutation). Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge
  *  (Zahlungsziel eingerechnet). Ausgaben: Monatsabschlüsse (Personal, Sozialabgaben, Miete, Fixkosten, Steuern/USt, Kredit, Entnahme …). */
 import type { GameData } from '../types/state';
-import { ECON, DAYS_PER_MONTH } from './simulation';
+import { ECON, DAYS_PER_MONTH, staticCosts } from './simulation';
 import { expectedInvoiceNet, invoiceTermDays } from './payTerms';
 import { officeBonus } from './simulation';
-import { HQ_PREMISES, CAPITAL_TIERS } from '../data/catalog';
 import { dueOn } from './dispatch';
-import { legalMonthly } from './foundation';
 
 export const HORIZONS = [30, 60, 90] as const;
 export type Horizon = (typeof HORIZONS)[number];
@@ -19,8 +17,12 @@ export interface CashHorizon {
   /** v1.62.5: Tage (Index) der Monatsabschlüsse im Horizont – erklärt Sprünge zwischen 30/60/90 Tagen */ closings: number[];
 }
 
-/** Erwartete monatliche Ausgaben nach Posten (aus dem aktuellen Betrieb, nicht aus dem letzten Bericht). */
-export function monthlyOutflow(s: GameData): CashLine[] {
+export type CostGroup = 'PERSONAL' | 'FIX' | 'VAR' | 'CREDIT' | 'PRIVATE' | 'TAX';
+export interface CostRow extends CashLine { group: CostGroup; note?: string }
+export const COST_GROUP_LABEL: Record<CostGroup, string> = { PERSONAL: 'Personal', FIX: 'Fixkosten', VAR: 'Variable Kosten (Schätzung)', CREDIT: 'Kredit', PRIVATE: 'Privat (Inhaber)', TAX: 'Steuern (Schätzung)' };
+
+/** v1.63: Erwartete monatliche Kosten, postenweise – EINE Quelle für Fixkosten-Karte, Kassenprognose und (über `staticCosts`) den Monatsabschluss. */
+export function monthlyCosts(s: GameData): CostRow[] {
   const staff = s.employees.filter((e) => e.employmentType !== 'INHABER');
   const planned = (id: string) => s.contracts.filter((c) => c.assignedEmployeeId === id && !c.subcontractedToPartner).reduce((a, c) => a + c.estimatedHoursPerVisit * Math.max(1, c.scheduledDays.length || 1) * WEEKS_PER_MONTH, 0);
   let wages = 0, social = 0;
@@ -29,21 +31,31 @@ export function monthlyOutflow(s: GameData): CashLine[] {
     const g = e.employmentType === 'MINIJOB' ? Math.min(603, hrs * e.hourlyGross) : hrs * e.hourlyGross;
     wages += g; social += g * (e.employmentType === 'MINIJOB' ? ECON.minijobRate : ECON.socialRate + ECON.leaveRate);
   }
-  const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
-  const premise = s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) + outpostRent(s) : 0; // v1.57
-  const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
-  const fixed = ECON.insuranceFixed + (s.officeStaff.some((o) => o.role === 'BUCHHALTUNG') ? 0 : ECON.bookkeepingFixed) + legalMonthly(s) + wages * ECON.bgRate + s.fleet.reduce((a, v) => a + 25, 0) + s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);
-  const tier = s.setup ? CAPITAL_TIERS[s.setup.capitalTier] : CAPITAL_TIERS.SPARER;
-  const loan = Math.min(s.debt, tier.monthlyDebtService) + s.debt * 0.004;
+  const sc = staticCosts(s, wages);
   const lr = s.lastReport; const pick = (re: RegExp) => lr ? lr.lines.filter((l) => l.amount < 0 && re.test(l.label)).reduce((a, l) => a - l.amount, 0) : 0;
-  const variable = lr ? pick(/Kraftstoff|Chemie|Werbung|Verwaltung/) : Math.round(s.contracts.length * 40);
-  const rows: CashLine[] = [
-    { key: 'WAGES', label: 'Löhne & Sozialabgaben', amount: wages + social }, { key: 'OFFICE', label: 'Büropersonal', amount: office }, { key: 'RENT', label: 'Miete', amount: premise },
-    { key: 'FIXED', label: 'Versicherung, Steuerberater, Fixkosten', amount: fixed + lease }, { key: 'LOAN', label: 'Kreditrate & Zinsen', amount: loan },
-    { key: 'DRAW', label: 'Privatentnahme', amount: s.founder.monthlyPersonalDraw }, { key: 'VAR', label: 'Kraftstoff, Chemie, Werbung', amount: variable },
+  const fmt = (v: number) => Math.round(v).toLocaleString('de-DE');
+  const first = ECON.firstMonthDraw; const draw = s.founder.monthlyPersonalDraw;
+  const rows: CostRow[] = [
+    { key: 'WAGES', group: 'PERSONAL', label: 'Löhne', amount: wages }, { key: 'SOCIAL', group: 'PERSONAL', label: 'Sozialabgaben & Urlaub (AG-Anteile)', amount: social },
+    { key: 'OFFICE', group: 'PERSONAL', label: 'Büropersonal', amount: sc.office },
+    { key: 'RENT', group: 'FIX', label: 'Miete', amount: sc.premise, note: s.hq ? (outpostRent(s) ? 'Grundmiete × Stadtteil + Stützpunkte' : 'Grundmiete × Stadtteil') : undefined },
+    { key: 'INSURANCE', group: 'FIX', label: 'Betriebshaftpflicht & Versicherungen', amount: sc.insurance },
+    { key: 'ACCOUNTANT', group: 'FIX', label: 'Steuerberater / Lohnbuchhaltung', amount: sc.bookkeeping },
+    { key: 'LEGAL', group: 'FIX', label: 'Rechtsform, IHK/HWK & Beiträge', amount: sc.legal },
+    { key: 'BG', group: 'FIX', label: 'BG BAU (Berufsgenossenschaft)', amount: sc.bg, note: `${Math.round(ECON.bgRate * 1000) / 10} % der Lohnsumme` },
+    { key: 'LEASE', group: 'FIX', label: 'Fahrzeug-Leasing', amount: sc.lease }, { key: 'VEHICLES', group: 'FIX', label: 'Fahrzeug-Wartung & Kfz-Steuer', amount: sc.vehicles },
+    { key: 'MACHINES', group: 'FIX', label: 'Geräte-Wartung', amount: sc.machines }, { key: 'WORKS', group: 'FIX', label: 'Betriebsrat (Freistellung, Sachkosten)', amount: sc.works },
+    { key: 'FUEL', group: 'VAR', label: 'Kraftstoff', amount: pick(/^Kraftstoff/) || (lr ? 0 : s.contracts.length * 12) },
+    { key: 'SUPPLIES', group: 'VAR', label: 'Chemie & Reparaturen', amount: pick(/^Chemie/) || (lr ? 0 : s.contracts.length * 28) },
+    { key: 'MARKETING', group: 'VAR', label: 'Werbung & Abos', amount: pick(/^Werbung/) }, { key: 'OVERHEAD', group: 'VAR', label: 'Verwaltung & Nebenkosten', amount: pick(/^Verwaltung & Nebenkosten/), note: `${Math.round(ECON.overheadRate * 100)} % vom Umsatz` },
+    { key: 'REPAY', group: 'CREDIT', label: 'Kredit: Tilgung', amount: sc.repay, note: `Restschuld ${fmt(s.debt)} €` }, { key: 'INTEREST', group: 'CREDIT', label: 'Kredit: Zinsen', amount: sc.interest, note: '0,4 % der Restschuld / Monat' },
+    { key: 'DRAW', group: 'PRIVATE', label: 'Privatentnahme', amount: draw, note: `1. Monat ${Math.round(first * 100)} %: ${fmt(draw * first)} € → ab 2. Monat: ${fmt(draw)} €` },
+    { key: 'TAX', group: 'TAX', label: 'Einkommen-/Gewerbesteuer (Schätzung)', amount: pick(/^Steuern \(ESt/) },
   ];
   return rows.filter((r) => r.amount > 0.5).map((r) => ({ ...r, amount: Math.round(r.amount) }));
 }
+/** Kompatibel zur Kassenprognose: dieselben Posten, ohne Gruppen-Metadaten. */
+export const monthlyOutflow = (s: GameData): CashLine[] => monthlyCosts(s).map(({ key, label, amount }) => ({ key, label, amount }));
 
 export function cashForecast(s: GameData): CashHorizon[] {
   const reg = s.setup?.taxStatus === 'REGELBESTEUERUNG'; const out = monthlyOutflow(s); const monthly = out.reduce((a, r) => a + r.amount, 0);

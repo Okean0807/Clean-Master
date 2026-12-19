@@ -6,6 +6,7 @@ import type { GameData } from '../types/state';
 import type { ActiveContract } from '../types/game';
 import { QUESTS, type QuestGoalDef, type QuestId, type QuestState } from '../data/scenarios';
 import { specLevel, offerSpec } from './specialization';
+import { famOfSpec } from '../data/specializations';
 import { repPrivate, starsOf } from './reputation2';
 import { outpostsOf } from './outposts';
 import { isAusbildungsbetrieb } from './ausbildung';
@@ -15,17 +16,17 @@ const addLog = (s: GameData, type: 'SUCCESS' | 'DANGER', text: string) => { s.lo
 export const questDef = (s: Pick<GameData, 'quest'>) => (s.quest ? QUESTS[s.quest.id] : null);
 export interface GoalView { def: QuestGoalDef; value: number; done: boolean; pct: number }
 const certCount = (s: GameData): number => s.employees.filter((e) => e.certificates.includes('IPAF') || e.certificates.includes('HOEHENARBEIT')).length;
-const medContracts = (s: GameData): ActiveContract[] => s.contracts.filter((c) => offerSpec(c.offer) === 'MEDIZIN');
+const medContracts = (s: GameData): ActiveContract[] => s.contracts.filter((c) => famOfSpec(offerSpec(c.offer)) === 'MEDIZIN');
 export function goalValue(s: GameData, id: QuestId, g: string): number {
   const q = s.quest;
   switch (`${id}.${g}`) {
     case 'SANIERUNG.debt': return Math.round(s.debt);
     case 'SANIERUNG.stars': return starsOf(repPrivate(s));
     case 'SANIERUNG.cash': return Math.round(s.cash);
-    case 'RKI_PIONIER.spec': return specLevel(s, 'MEDIZIN');
+    case 'RKI_PIONIER.spec': return specLevel(s, 'MEDIZIN_RKI');
     case 'RKI_PIONIER.contracts': return medContracts(s).length;
     case 'RKI_PIONIER.quality': return (q?.mn ?? 0) >= 6 ? Math.round(q?.mq ?? 0) : 0;
-    case 'GLAS_PROFI.spec': return specLevel(s, 'GLAS_FASSADE');
+    case 'GLAS_PROFI.spec': return Math.max(specLevel(s, 'GLAS'), specLevel(s, 'FASSADE'), specLevel(s, 'SOLAR')) as 0 | 1 | 2 | 3;
     case 'GLAS_PROFI.osmose': return s.machines.some((m) => m.category === 'OSMOSE') ? 1 : 0;
     case 'GLAS_PROFI.cert': return certCount(s);
     case 'GLAS_PROFI.niche': return Math.round(q?.niche ?? 0);
@@ -61,10 +62,10 @@ export function startQuest(s: GameData, id: QuestId): void {
 /** Einsatz abgeschlossen: Nischen-Qualität (gleitend) für Szenario „RKI-Pionier“. */
 export function questVisit(s: GameData, c: ActiveContract, quality: number): void {
   const q = s.quest; if (!q || q.status !== 'RUNNING') return;
-  if (q.id === 'RKI_PIONIER' && offerSpec(c.offer) === 'MEDIZIN') { const n = (q.mn ?? 0) + 1; q.mn = n; q.mq = n === 1 ? quality : (q.mq ?? quality) * 0.88 + quality * 0.12; }
+  if (q.id === 'RKI_PIONIER' && famOfSpec(offerSpec(c.offer)) === 'MEDIZIN') { const n = (q.mn ?? 0) + 1; q.mn = n; q.mq = n === 1 ? quality : (q.mq ?? quality) * 0.88 + quality * 0.12; }
 }
 export function questRevenue(s: GameData, c: Pick<ActiveContract, 'offer'>, amount: number): void {
-  const q = s.quest; if (!q || q.status !== 'RUNNING' || q.id !== 'GLAS_PROFI') return; if (offerSpec(c.offer) === 'GLAS_FASSADE') q.niche = (q.niche ?? 0) + amount;
+  const q = s.quest; if (!q || q.status !== 'RUNNING' || q.id !== 'GLAS_PROFI') return; if (famOfSpec(offerSpec(c.offer)) === 'GLAS_FASSADE') q.niche = (q.niche ?? 0) + amount;
 }
 /** Tagestakt: Sieg, wenn alle Ziele erfüllt; Niederlage nach Frist. */
 export function questDaily(s: GameData): void {

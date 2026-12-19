@@ -1,2 +1,2 @@
 /** Angezeigte App-Version (nur Anzeige). Nicht mit SAVE_VERSION (Spielstand-Format) verwechseln. */
-export const APP_VERSION = '1.62.6';
+export const APP_VERSION = '1.64.0';

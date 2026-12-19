@@ -91,7 +91,11 @@ function chatter(s: GameData, r: Rng) {
   if (s.fleet.some((v) => v.condition < 40)) lines.push({ icon: '🚐', from: pick(r, crew).name, text: '„Unterwegs klappert der Wagen schon wieder – lass ihn mal in die Werkstatt.“' });
   if (s.teamClimate >= 65) lines.push({ icon: '☕', from: pick(r, crew).name, text: '„Heute morgen Kaffee zusammen – die Stimmung im Team ist wirklich gut.“' });
   if (!lines.length) lines.push({ icon: '🚌', from: pick(r, crew).name, text: '„Viel Verkehr auf dem Weg heute, aber wir waren pünktlich.“' });
-  const l = pick(r, lines);
+  // v1.64: keine identische Zeile desselben Mitarbeiters hintereinander, nie dieselbe Zeile zweimal im Posteingang
+  const seen = s.comms?.inbox.filter((m) => m.kind === 'CHAT') ?? [];
+  const fresh = lines.filter((x) => !seen.some((m) => m.text === x.text && (m.from === x.from || m === seen[seen.length - 1])));
+  if (!fresh.length) return;
+  const l = pick(r, fresh);
   postMessage(s, r, { channel: 'TEAM', kind: 'CHAT', icon: l.icon, from: l.from, title: 'Kurz notiert', text: l.text, actions: [] });
 }
 

@@ -4,6 +4,7 @@ import { BossBudget } from './ModeCard';
 import { useMemo, useState } from 'react';
 import SteuerCard from './SteuerCard';
 import CashForecastCard from './CashForecastCard';
+import FixkostenCard from './FixkostenCard';
 import PortfolioCard from './PortfolioCard';
 import { useGameStore } from '../store/useGameStore';
 import { SearchBar } from './Dynamics';
@@ -54,6 +55,7 @@ export default function BuchhaltungView() {
         <ul className="grid gap-1.5 text-sm sm:grid-cols-2" data-testid="open-invoices">{[...s.invoices].sort((a, b) => a.dueDay - b.dueDay).slice(0, showAllInv ? 9999 : 12).map((i) => <li key={i.id} className="subcard p-2"><div className="flex justify-between gap-2"><span className="min-w-0 truncate">{i.clientName} · fällig Tag {i.dueDay + 1}{i.dueDay < s.day ? ' (überfällig)' : ''}</span><b className="shrink-0">{eur(i.amountNet + i.vatAmount)}</b></div>{i.calc && (i.calc.promised !== i.calc.billed || i.calc.deductionPct > 0) ? <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[0.6875rem] text-slate-400" data-testid={`inv-calc-${i.id}`}><span>{t('Endpreis')} {eur(i.calc.promised)}</span><span>→ {i.calc.hoursPromised !== undefined ? `${t('Ist-Zeit')} ${nf(i.calc.hoursBilled ?? 0, 1)}/${nf(i.calc.hoursPromised, 1)} ${t('Std.')} ` : ''}{eur(i.calc.billed)}</span>{i.calc.deductionPct > 0 && <span>→ −{i.calc.deductionPct} % {t('Beanstandung')}</span>}<span>= {eur(i.amountNet)}</span></div> : null}{i.extras?.length ? <div className="mt-0.5 space-y-0.5 text-[0.6875rem] text-slate-400" data-testid={`inv-extras-${i.id}`}><div className="flex justify-between gap-2"><span>{t('Leistung')}</span><span>{eur(i.amountNet - i.extras.reduce((a, x) => a + x.amount, 0))}</span></div>{i.extras.map((x) => <div key={x.key} className="flex justify-between gap-2"><span>{t(x.label)}</span><span>{eur(x.amount)}</span></div>)}</div> : null}</li>)}</ul>
         {s.invoices.length > 12 && <div className="mt-2 text-center"><Btn tone="ghost" size="sm" onClick={() => setShowAllInv((v) => !v)} data-testid="inv-showall">{showAllInv ? 'Weniger anzeigen' : `Alle anzeigen (${s.invoices.length})`}</Btn></div>}
       </Card>}
+      <FixkostenCard />
       <CashForecastCard />
       <PortfolioCard />
       <SteuerCard />

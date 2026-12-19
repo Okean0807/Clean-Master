@@ -8,7 +8,9 @@ import type { CustomerStatus, PricingPackageId } from '../types/game';
 
 /** v1.58.2: Texte (Strings) der Design-System-Bausteine laufen zentral durch das Wörterbuch; bereits übersetzte/dynamische Texte bleiben unverändert. */
 const LX = (t: (de: string) => string, x: ReactNode): ReactNode => (typeof x === 'string' ? t(x) : x);
-export const eur = (n: number) => `${Math.round(n).toLocaleString(numLocale())} €`;
+export const eur = (n: number) => `${(Math.round(n) || 0).toLocaleString(numLocale())}\u00A0€`; // v1.63: nie „-0 €“
+/** v1.63: Betrag mit Cent (Smeta-Konvergenz); nie „-0,00“. */
+export const eur2 = (n: number) => `${((Math.round(n * 100) / 100) || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00A0€`;
 export type Tone = 'slate' | 'green' | 'red' | 'amber' | 'sky' | 'violet';
 
 const TONE_BADGE: Record<Tone, string> = {
@@ -127,14 +129,14 @@ export const pct = (v: number, good: number, warn: number): Tone => (v >= good ?
 /** Wirkungs-Chips aus Hinweistexten („Kasse −120 €, Moral +8“): Geld 💶, Ruf ⭐, Team 👥, Zeit ⏱ – grün/rot nach Vorzeichen. */
 export function Impact({ text }: { text: string }) {
   const parts = text.split(/,\s*|;\s*/).filter(Boolean);
-  const icon = (p: string) => (/€|Kasse|Bußgeld|Rechnung|Preis|Nachlass|Prämie/i.test(p) ? '💶' : /Ruf|Reputation/i.test(p) ? '⭐' : /Klima|Moral|Treue|Team|Erschöpf|Stress/i.test(p) ? '👥' : /Zeit|Tag|Woche|Nachkontrolle/i.test(p) ? '⏱' : /Kunde|Zufriedenheit/i.test(p) ? '🤝' : '•');
+  const icon = (p: string) => (/€|Kasse|Bußgeld|Rechnung|Preis|Nachlass|Prämie/i.test(p) ? '💶' : /Ruf|Reputation/i.test(p) ? '⭐' : /Klima|Moral|Treue|Team|Erschöpf|Stress/i.test(p) ? '👥' : /Zeit|Tag|Woche|Nachkontrolle/i.test(p) ? '⏱' : /Kunde|Zufriedenheit|Beziehung|Partner/i.test(p) ? '🤝' : '');
   return (
     <span className="flex flex-wrap gap-1">
       {parts.map((p, i) => {
         const neg = /[−-]\s?\d|sinkt|sinken|riskant|kostet|Risiko|höher|doppelt|schlecht/i.test(p) && !/Erschöpfung stark −|Erschöpfung −|Bußgeld .*−|Stress −/i.test(p);
         const pos = /\+\s?\d|steigt|steigen|halbiert|günstiger|Auflagen erfüllt/i.test(p) || /Erschöpfung (stark )?−|Bußgeld.*(−\d|halbiert)/i.test(p);
         const tone: Tone = pos && !neg ? 'green' : neg && !pos ? 'red' : 'slate';
-        return <Badge key={i} tone={tone}>{icon(p)} {p}</Badge>;
+        return <Badge key={i} tone={tone}>{icon(p) ? `${icon(p)} ` : ''}{p}</Badge>;
       })}
     </span>
   );
