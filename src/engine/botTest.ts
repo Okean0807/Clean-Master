@@ -5098,4 +5098,43 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Haushalt-XP, Prognose-Entnahme, Stammkunden-Prädikat, Paketwechsel, Kurs-Schutz, Headhunting-Dauer (4ax) bestanden');
 }
 
+// ---------- 4ay ----------
+{
+  console.log('4ay) v1.62.6: Heute=Kalender (heute später), Kunden-Lampe, Einstellungs-Formel, WEEKS_PER_MONTH, Zahlenformat DE/RU/EN, Historie übersetzt');
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
+  stt().resetGame(); stt().startGame(wz as never);
+  const g0 = stt() as unknown as GameData;
+  const GD = await import('./guide'); const DP = await import('./dispatch'); const HP = await import('./hirePreview'); const TE = await import('./tenderEngine'); const I18 = await import('../i18n');
+  I18.registerDict('ru', (await import('../i18n/ru')).RU); I18.registerDict('en', (await import('../i18n/en')).EN);
+  // 1) Einsatz heute später: Heute ↔ Kalender widerspruchsfrei
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const emp = s.employees[0]; s.shift = 'FRUEH';
+    const offer = { ...s.offers[0], frequencyPerWeek: 1, requiredShift: 'SPAET' as const };
+    const c = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [s.day % 7], effectiveRate: 28 }); s.contracts = [c]; s.offers = [];
+    const nx = DP.getNextScheduledJob(s); assert(!!nx && nx.day === s.day, 'Kalender: nächster Einsatz heute (später)');
+    const gn = GD.guideNext(s); assert(gn.title !== 'Heute ist nichts geplant' && /später/.test(gn.title + gn.text), `Heute: kein „nichts geplant“ neben „heute“ (${gn.title} | ${gn.text})`);
+    assert(GD.nextVisitOf(s)?.day === s.day, 'nextVisitOf = Kalender (heute)'); }
+  // 2) Kunden-Lampe: Einzelkunden zählen, „keine Kunden“ nur bei 0
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.contracts = [];
+    assert(GD.trafficLights(s).clients.detail === 'Noch keine Kunden', 'Lampe: 0 Kunden → „Noch keine Kunden“');
+    for (const n of ['A', 'B', 'C']) s.customers[n] = { ...(s.customers[n] ?? {}), jobsDone: 1, status: 'NEU' } as never;
+    const d = GD.trafficLights(s).clients.detail; assert(/^3 Kunden · 0 Stammkunden/.test(d), `Lampe: 3 Kunden · 0 Stammkunden (${d})`); }
+  // 3) Besetzter Einsatz erzeugt keine „offen“-Meldung (2/2)
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const emp = s.employees[0]; const offer = { ...s.offers[0], frequencyPerWeek: 2, requiredShift: 'TAG' as const };
+    const c = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: [0, 3], effectiveRate: 28 }); c.plan = { persons: 2, skill: 'FACHKRAFT', extra: 'NONE', promisedHours: c.estimatedHoursPerVisit } as never; s.contracts = [c];
+    assert(DP.openItems(s).length === 0, 'Besetzter Vertrag (2/2 Tage, Person zugewiesen): nichts offen'); }
+  // 4) Einstellung: Formel Stunden × Satz = Lohn, ein Wochenfaktor
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const a = s.applicants[0] ?? (await import('./applicantGenerator')).generateApplicant?.(mulberry32(3), s as never);
+    if (a) for (const ty of ['MINIJOB', 'TEILZEIT', 'VOLLZEIT'] as const) { const hp = HP.hirePreview(s, a as never, ty); assert(Math.abs(hp.gross - Math.round(hp.hours * hp.hourly)) <= 1, `Lohn = Stunden × Satz (${ty}: ${hp.hours} × ${hp.hourly} = ${hp.gross})`); assert(hp.lines.some((l) => l.includes(`× ${hp.hours}`)), `Formel mit Stunden sichtbar (${ty})`); if (ty === 'MINIJOB') assert(hp.gross <= TE.MINIJOB_LIMIT + 1, 'Minijob ≤ Grenze'); }
+    assert(TE.WEEKS_PER_MONTH === 4.3, 'eine Woche→Monat-Konstante'); }
+  // 5) Zahlenformat je Sprache
+  { 
+    const en = I18.translate('en', 'Haushaltsreinigung – Fam. Krüger: Qualität 77%, 0.8 h, Rechnung 18.960 € netto.'); assert(/18,960 €/.test(en) && /0\.8 h/.test(en), `EN: Tausender-Komma (${en})`);
+    const ru = I18.translate('ru', 'Haushaltsreinigung – Fam. Krüger: Qualität 77%, 0.8 h, Rechnung 24 € netto.'); assert(/0,8 ч/.test(ru) && !/Haushaltsreinigung/.test(ru), `RU: Dezimalkomma + Titel übersetzt (${ru})`); }
+  // 6) Gespeicherte deutsche Historie wird beim Sprachwechsel übersetzt (Titel, „nicht reagiert“, Ticker)
+  { const L = ['➕ Zusatzwunsch – Fam. Krüger: nicht reagiert', '📣 🚨 Spontaner Notdienst – HV Stadtgrund', 'Die riskanteste Entscheidung: ➕ Zusatzwunsch – Fam. Krüger: nicht reagiert (Tag 4).'];
+    for (const lang of ['ru', 'en'] as const) for (const x of L) { const o = I18.translate(lang, x); assert(!/Zusatzwunsch|Notdienst|nicht reagiert|riskanteste/.test(o), `${lang}: Historie übersetzt (${o})`); } }
+  ok('Heute=Kalender, Kunden-Lampe, Besetzt=nichts offen, Einstellungs-Formel, Zahlenformat, Historie übersetzt (4ay) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

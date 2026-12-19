@@ -7,6 +7,7 @@
  * Alle Zufälle: eigener Hash-Strom (`mulberry32(hashStr(...))`) bzw. `iso` – das Spiel-RNG bleibt unberührt. Importiert nichts aus `livingWorld` (kein Zirkelbezug).
  */
 import type { ActiveContract, District, DistrictClass, JobOffer, ServiceType } from '../types/game';
+import { WEEKS_PER_MONTH } from './tenderEngine';
 import type { GameData } from '../types/state';
 import { COMPETITORS, SERVICES, marketRate } from '../data/catalog';
 import { MIN_HOURLY_WAGE } from './applicantGenerator';
@@ -214,7 +215,7 @@ export function priceOdds(s: GameData, c: ActiveContract, pct: number, arg?: Pri
   return Math.round(clamp(p, 0.05, 0.95) * 100) / 100;
 }
 export function pricePreview(s: GameData, c: ActiveContract, pct: number, arg?: PriceArg) {
-  const e = s.employees.find((x) => x.id === c.assignedEmployeeId); const hours = c.estimatedHoursPerVisit * Math.max(1, c.scheduledDays.length) * 4.33;
+  const e = s.employees.find((x) => x.id === c.assignedEmployeeId); const hours = c.estimatedHoursPerVisit * Math.max(1, c.scheduledDays.length) * WEEKS_PER_MONTH;
   const newRate = r2(c.agreedHourlyRateNet * (1 + pct / 100)); const cost = (e && e.employmentType !== 'INHABER' ? e.hourlyGross : minWageOf(s)) * 1.21 + 1.5;
   const odds = priceOdds(s, c, pct, arg); const counter = Math.round((1 - odds) * 0.6 * 100) / 100;
   return { newRate, extraMonth: Math.round((newRate - c.agreedHourlyRateNet) * hours), revMonth: Math.round(newRate * hours), margin: Math.round((1 - cost / newRate) * 1000) / 10, oldMargin: Math.round((1 - cost / c.agreedHourlyRateNet) * 1000) / 10, odds, counter };

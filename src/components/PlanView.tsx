@@ -1,4 +1,4 @@
-import { tr } from '../i18n';
+import { tr, nf } from '../i18n';
 import { wdList, wdShort } from '../i18n/weekday';
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -78,7 +78,7 @@ function MapPanel() {
           <>
             <div className="mb-2 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="subcard p-2"><div className="label">Fahrzeit</div><b className="text-base">{tour.total} min</b></div>
-              <div className="subcard p-2"><div className="label">Kraftstoff</div><b className="text-base">{s.fleet.length ? `≈ ${fuelOf(tour.total).toFixed(1)} €` : 'zu Fuß/ÖPNV'}</b></div>
+              <div className="subcard p-2"><div className="label">Kraftstoff</div><b className="text-base">{s.fleet.length ? `≈ ${nf(fuelOf(tour.total), 1)} €` : 'zu Fuß/ÖPNV'}</b></div>
               <div className="subcard p-2"><div className="label">Auto vs. Manuell</div><b className={`text-base ${diff > 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{diff > 0 ? '+' : diff < 0 ? '−' : ''}{Math.abs(diff)} min</b></div>
             </div>
             {tour.order.length >= 2 && (
@@ -152,7 +152,7 @@ function WeekPanel() {
             <li key={e.id} className="subcard p-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-1"><b>{e.name}</b><span className="flex gap-1"><Badge>{e.employmentType}</Badge>{over && <Badge tone="red">⚠ über Minijob-Grenze</Badge>}</span></div>
               <Bar value={mini ? Math.min(100, (x.gross / MINIJOB_LIMIT) * 100) : Math.min(100, (x.hours / 160) * 100)} tone={over ? 'red' : mini && x.gross > MINIJOB_LIMIT * 0.85 ? 'amber' : 'green'} label={mini ? `${eur(x.gross)} von ${eur(MINIJOB_LIMIT)}/Monat` : `${x.hours.toFixed(0)} h/Monat (Richtwert 160 h)`} right={`${x.n} Objekt(e)`} />
-              {over && <div className="mt-0.5 rounded bg-amber-950/50 p-1.5 text-[0.6875rem] text-amber-200" data-testid="minijob-math">{tr('Rechnung: {h} h × {r} €/h = {g} € > {l} € Grenze. Als Minijob höchstens {m} h/Monat ({c} €, Abgaben pauschal {p} %). Mit {h} h wird es ein Midijob/Teilzeit (Arbeitgeberlast ca. {a} %) – Vertragsart ändern oder Stunden kürzen.', { h: x.hours.toFixed(0), r: e.hourlyGross.toFixed(2), g: Math.round(x.gross), l: MINIJOB_LIMIT, m: Math.floor(MINIJOB_LIMIT / Math.max(1, e.hourlyGross)), c: Math.round(Math.floor(MINIJOB_LIMIT / Math.max(1, e.hourlyGross)) * e.hourlyGross), p: Math.round(ECON.minijobRate * 100), a: Math.round((ECON.socialRate + ECON.leaveRate) * 100) })}</div>}
+              {over && <div className="mt-0.5 rounded bg-amber-950/50 p-1.5 text-[0.6875rem] text-amber-200" data-testid="minijob-math">{tr('Rechnung: {h} h × {r} €/h = {g} € > {l} € Grenze. Als Minijob höchstens {m} h/Monat ({c} €, Abgaben pauschal {p} %). Mit {h} h wird es ein Midijob/Teilzeit (Arbeitgeberlast ca. {a} %) – Vertragsart ändern oder Stunden kürzen.', { h: x.hours.toFixed(0), r: nf(e.hourlyGross, 2), g: Math.round(x.gross), l: MINIJOB_LIMIT, m: Math.floor(MINIJOB_LIMIT / Math.max(1, e.hourlyGross)), c: Math.round(Math.floor(MINIJOB_LIMIT / Math.max(1, e.hourlyGross)) * e.hourlyGross), p: Math.round(ECON.minijobRate * 100), a: Math.round((ECON.socialRate + ECON.leaveRate) * 100) })}</div>}
               {mini && <div className="mt-0.5 text-[0.6875rem] text-slate-500">Bisher im Monat: {eur(e.monthlyEarningsGross)} · {e.monthlyHoursWorked.toFixed(0)} h</div>}
             </li>
           ); })}

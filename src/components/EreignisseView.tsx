@@ -9,7 +9,7 @@ import { subNeeds } from '../engine/dispatch';
 import { usePlanUi } from '../store/usePlanUi';
 import { useUiStore } from '../store/useUiStore';
 import { fmtClock } from '../engine/clock';
-import { useT, useLang } from '../i18n';
+import { useT, useLang, numLocale } from '../i18n';
 import { localizeEngine } from '../engine/incText';
 import { Badge, Bar, Btn, Card, Empty, Impact, PageHeader, RiskBadge, pct, toneEdge, type Tone } from './ui';
 
@@ -44,7 +44,7 @@ export default function EreignisseView() {
                 <div data-testid={`esc-${e.id}`} role={urgent ? 'alert' : undefined} className={`mb-2 rounded-lg p-2 text-xs ${urgent ? 'bg-rose-500/15 text-rose-200' : 'bg-slate-800 text-slate-300'}`}>{urgent ? '⚠ ' : '⏳ '}{t(esc)}</div>
                 {e.kind === 'INSPECTION' && (
                   <div className="mb-3 rounded-lg bg-slate-950 p-2.5 text-xs text-slate-300">
-                    {e.violations && e.violations.length > 0 ? <><div className="mb-1 font-medium text-amber-300">Mögliche Beanstandungen · Bußgeld ca. {(e.amount ?? 0).toLocaleString('de-DE')} €</div><ul className="ml-4 list-disc space-y-0.5">{e.violations.map((v) => <li key={v}>{v}</li>)}</ul></> : <span className="text-emerald-300">Dein Betrieb ist aktuell in Ordnung – keine Beanstandung zu erwarten.</span>}
+                    {e.violations && e.violations.length > 0 ? <><div className="mb-1 font-medium text-amber-300">Mögliche Beanstandungen · Bußgeld ca. {(e.amount ?? 0).toLocaleString(numLocale())} €</div><ul className="ml-4 list-disc space-y-0.5">{e.violations.map((v) => <li key={v}>{v}</li>)}</ul></> : <span className="text-emerald-300">Dein Betrieb ist aktuell in Ordnung – keine Beanstandung zu erwarten.</span>}
                     {e.phase === 'NOTICE' && <div className="mt-1.5 text-amber-400">Geprüft wird der Zustand am Prüftermin – behebe Mängel bis dahin (Lager, Geräte, Verträge, Personal).</div>}
                   </div>
                 )}

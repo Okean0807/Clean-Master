@@ -9,7 +9,7 @@ import { useGameStore } from './store/useGameStore';
 import { useUiStore, type PageId, type TabId } from './store/useUiStore';
 import DashboardView from './components/DashboardView';
 import { useShallow } from 'zustand/react/shallow';
-import { useT, tr } from './i18n';
+import { useT, tr, nf } from './i18n';
 import { Sprite, SECTION_SPRITE } from './components/Sprite';
 import { repBiz, repPrivate, starsOf } from './engine/reputation2';
 import { BackofficeCard, GermanyPanel, LegalCard } from './components/V135';
@@ -134,7 +134,7 @@ export default function App() {
             <div className="truncate text-[0.6875rem] text-slate-400"><span data-testid="topbar-place" title={tr("Firmensitz: Stadtteil, Stadt")}>{hqDistrictName ? `${hqDistrictName}, ` : ''}{setup.cityName}</span> · <span data-testid="topbar-date">{fmtDate(day)}</span> · {tr('Tag {n} · Abschluss in {d} T', { n: day + 1, d: DAYS_PER_MONTH - (day % DAYS_PER_MONTH) })}</div>
           </div>
           <div className={`flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</div>
-          <Tip title={t("Firmenruf / Bewertung (1,0 – 5,0 ★)")} text={`${t("Privatkunden")}: ★ ${starsOf(repPrivate(repState)).toFixed(1)} (${t("Reputation bei Haushalten – bestimmt, wie viele private Anfragen kommen")}). ${t("Gewerbe")}: ${Math.round(repBiz(repState))} % (${t("Vertrauen bei Firmen – wirkt auf Zuschlagschance und Ausschreibungen")}). ${t("Beschwerden, Qualität, Ausfälle und Kontrollen verändern beide Werte.")}`} inline={false}><span className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep"><Sprite name="ruf" size={26} fallback="⭐" />★ {starsOf(repPrivate(repState)).toFixed(1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></span></Tip>
+          <Tip title={t("Firmenruf / Bewertung (1,0 – 5,0 ★)")} text={`${t("Privatkunden")}: ★ ${nf(starsOf(repPrivate(repState)), 1)} (${t("Reputation bei Haushalten – bestimmt, wie viele private Anfragen kommen")}). ${t("Gewerbe")}: ${Math.round(repBiz(repState))} % (${t("Vertrauen bei Firmen – wirkt auf Zuschlagschance und Ausschreibungen")}). ${t("Beschwerden, Qualität, Ausfälle und Kontrollen verändern beide Werte.")}`} inline={false}><span className="flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-slate-900 px-2 py-0.5 text-sm font-bold text-amber-300 ring-1 ring-inset ring-slate-700" data-testid="topbar-rep"><Sprite name="ruf" size={26} fallback="⭐" />★ {nf(starsOf(repPrivate(repState)), 1)}<span className="hidden text-xs font-semibold text-slate-400 sm:inline">· {Math.round(repBiz(repState))} %</span></span></Tip>
           <ClockChip />
           <button type="button" data-testid="next-day" onClick={() => requestAdvance(1)} disabled={gameOver} title={tr("Nächster Tag: alle Einsätze des Tages laufen, dann beginnt Tag + 1")} className="min-h-[36px] shrink-0 whitespace-nowrap rounded-lg bg-sky-600 px-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-40">▶ <span className="hidden min-[430px]:inline">{tr('Nächster')} </span>{tr('Tag')}</button>
         </div>

@@ -4,6 +4,7 @@
  * im Objektleiter-Modus zählt Geld gegen das Bereichsbudget. Kein Spiel-RNG (Hash). Betriebsrat/Minijob werden beachtet.
  */
 import { seasonOf } from './season';
+import { WEEKS_PER_MONTH } from './tenderEngine';
 import type { ActiveContract, CertificateType, Employee, HearingOpinion, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
 import { book, areaNote } from './ledger';
@@ -300,7 +301,7 @@ export function terminate(s: GameData, id: string, kind: TerminationKind, choice
 // =====================================================================
 export type EmpType = 'MINIJOB' | 'TEILZEIT' | 'VOLLZEIT';
 export const EMP_LABEL: Record<string, string> = { MINIJOB: 'Minijob', TEILZEIT: 'Teilzeit', VOLLZEIT: 'Vollzeit', VORARBEITER: 'Vorarbeiter' };
-const projectedMonthly = (s: GameData, e: Employee, rate: number) => s.contracts.filter((c) => c.assignedEmployeeId === e.id).reduce((a, c) => a + (c.offer.frequencyPerWeek === 0 ? 0.3 : c.offer.frequencyPerWeek * 4.3) * c.estimatedHoursPerVisit * rate, 0);
+const projectedMonthly = (s: GameData, e: Employee, rate: number) => s.contracts.filter((c) => c.assignedEmployeeId === e.id).reduce((a, c) => a + (c.offer.frequencyPerWeek === 0 ? 0.3 : c.offer.frequencyPerWeek * WEEKS_PER_MONTH) * c.estimatedHoursPerVisit * rate, 0);
 export function employmentPreview(s: GameData, e: Employee, to: EmpType): { error: string | null; guaranteedFrom: number; guaranteedTo: number; fixedDelta: number; notes: string[] } {
   const gF = ECON.guaranteedHours[e.employmentType] ?? 0, gT = ECON.guaranteedHours[to]; const notes: string[] = [];
   let error: string | null = null;

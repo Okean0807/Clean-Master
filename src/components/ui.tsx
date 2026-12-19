@@ -1,4 +1,4 @@
-import { useT, tr } from '../i18n';
+import { useT, tr, numLocale } from '../i18n';
 import { explainBadge } from '../engine/explain';
 import Hint from './Hint';
 import Tip from './Tip';
@@ -8,7 +8,7 @@ import type { CustomerStatus, PricingPackageId } from '../types/game';
 
 /** v1.58.2: Texte (Strings) der Design-System-Bausteine laufen zentral durch das Wörterbuch; bereits übersetzte/dynamische Texte bleiben unverändert. */
 const LX = (t: (de: string) => string, x: ReactNode): ReactNode => (typeof x === 'string' ? t(x) : x);
-export const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+export const eur = (n: number) => `${Math.round(n).toLocaleString(numLocale())} €`;
 export type Tone = 'slate' | 'green' | 'red' | 'amber' | 'sky' | 'violet';
 
 const TONE_BADGE: Record<Tone, string> = {

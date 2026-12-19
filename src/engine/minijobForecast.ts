@@ -1,4 +1,5 @@
 import type { ActiveContract, Employee } from '../types/game';
+import { WEEKS_PER_MONTH } from './tenderEngine';
 import type { GameData } from '../types/state';
 import { MINIJOB_LIMIT, plannedMonthlyPay } from './tenderEngine';
 import { estimateFor, isOneOff } from './dispatch';
@@ -17,7 +18,7 @@ export function minijobForecast(s: GameData, emp: Employee, c: ActiveContract, p
   const earned = r2(emp.monthlyEarningsGross + (emp.monthlyBonus ?? 0));
   const hrs = estimateFor(s, c, emp, Math.max(1, persons));
   const thisVisit = r2(hrs * emp.hourlyGross);
-  const visits = isOneOff(c) ? 1 : Math.max(0, (daysCount ?? c.scheduledDays.length) * 4.3);
+  const visits = isOneOff(c) ? 1 : Math.max(0, (daysCount ?? c.scheduledDays.length) * WEEKS_PER_MONTH);
   const thisMonth = r2(thisVisit * visits);
   const base = Math.max(earned, others0 + (emp.monthlyBonus ?? 0));
   const projected = r2(base + thisMonth);

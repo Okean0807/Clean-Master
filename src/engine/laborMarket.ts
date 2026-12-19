@@ -61,7 +61,9 @@ export function startSearch(s: GameData, channel: SearchChannel, tier: number, t
   const wait = ch.wait[0] + Math.floor(iso(`wait|${id}`) * (ch.wait[1] - ch.wait[0] + 1));
   E.searches.push({ id, channel, tier, startDay: s.day, readyDay: s.day + wait, cost: t.cost, track });
   if (upfront > 0) spendArea(s, upfront, 'HR', `${ch.label}: ${t.label}`);
-  return { ok: true, message: `${ch.icon} Suche gestartet (${t.label}) – Kandidaten in ca. ${wait} Tagen.` };
+  const msg = `${ch.icon} Suche gestartet (${t.label}) – Kandidaten in ca. ${wait} Tagen.`;
+  s.log = [{ day: s.day, type: 'INFO' as const, text: msg }, ...s.log].slice(0, 120); // v1.62.6: Start im Protokoll nachvollziehbar
+  return { ok: true, message: msg };
 }
 
 const TIER_CERTS: CertificateType[][] = [['GLAS_PROFI', 'MASCHINEN'], ['RKI', 'DESINFEKTOR'], ['VORARBEITER', 'OBJEKTLEITER', 'ADA']];

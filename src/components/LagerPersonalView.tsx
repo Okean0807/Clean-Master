@@ -15,7 +15,7 @@ import { Avatar } from './Visuals';
 import { empSprite } from './Sprite';
 import { cvOf } from '../engine/resume';
 import Hint from './Hint';
-import { useT, tr } from '../i18n';
+import { useT, tr, nf } from '../i18n';
 import { langLabel } from '../i18n/langLabel';
 import { ApplicantSkills, SkillPanel } from './SkillPanel';
 import { goStaff, useStaffUi } from '../store/useStaffUi';
@@ -51,13 +51,13 @@ export default function LagerPersonalView() {
                   <div className="flex items-start gap-3">
                     <Avatar role="avatar_neuling" gender={a.gender} name={a.name} neutral age={a.age} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2"><b className="min-w-0 break-words">{a.name}, {a.age}</b><span className="min-w-0 break-words text-xs text-slate-300">{tr('wünscht')} {tr(TYPE_LABEL[a.desiredType])} · {a.desiredHourlyGross.toFixed(2)} €/h</span></div>
+                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2"><b className="min-w-0 break-words">{a.name}, {a.age}</b><span className="min-w-0 break-words text-xs text-slate-300">{tr('wünscht')} {tr(TYPE_LABEL[a.desiredType])} · {nf(a.desiredHourlyGross, 2)} €/h</span></div>
                       <div className="mt-0.5 text-xs text-slate-400">{a.backgroundStory} {a.resumeSummary}</div>
                       <div data-testid={`app-station-${a.id}`}><StationLine history={a.history} fallback={(() => { const e0 = cvOf(a, s.world.firms.map((f) => f.name), s.day).entries[0]; return e0 ? { employer: e0.employer, reason: e0.reason } : undefined; })()} /></div>
                     </div>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
-                    <Badge title={tt('Deutschkenntnisse des Bewerbers (GER-Niveau).')}>🗣 {langLabel(a.languageLevel, tt)}</Badge>{(() => { const lgA = a.lg ?? lgOf({ certificates: a.certificates, employmentType: a.desiredType, shiftsWorked: 0 }); return <span data-testid={`app-lg-${a.id}`}><Badge tone="violet" title={tt('Entgeltgruppe nach RTV Gebäudereinigung – bestimmt den Mindest-Stundenlohn für diesen Auftrag.')}>{`LG ${lgA} · ${lgRate(lgA).toFixed(2)} €`}</Badge></span>; })()}
+                    <Badge title={tt('Deutschkenntnisse des Bewerbers (GER-Niveau).')}>🗣 {langLabel(a.languageLevel, tt)}</Badge>{(() => { const lgA = a.lg ?? lgOf({ certificates: a.certificates, employmentType: a.desiredType, shiftsWorked: 0 }); return <span data-testid={`app-lg-${a.id}`}><Badge tone="violet" title={tt('Entgeltgruppe nach RTV Gebäudereinigung – bestimmt den Mindest-Stundenlohn für diesen Auftrag.')}>{`LG ${lgA} · ${nf(lgRate(lgA), 2)} €`}</Badge></span>; })()}
                     <Badge tone="slate">{tt(TYPE_LABEL[a.desiredType])}</Badge>
                     {a.tierLabel && <Badge tone="sky">{tt(a.tierLabel)}</Badge>}
                     {a.subsidyPct ? <Badge tone="green" title={tt('Eingliederungszuschuss der Arbeitsagentur: übernimmt einen Teil des Lohns für 6 Monate.')}>{`💶 ${tt('Eingliederungszuschuss')} ${Math.round(a.subsidyPct * 100)} %`}</Badge> : null}
@@ -91,7 +91,7 @@ export default function LagerPersonalView() {
                         () => { const r = s.hireApplicant(a.id, ty, tsel === 'WERKSTUDENT' ? 'WERKSTUDENT' : undefined); notify(r.message, r.ok); }); }}>Einstellen</Btn>
                     <Btn tone="ghost" onClick={() => s.rejectApplicant(a.id)}>Absagen</Btn>
                   </div>
-                  <div className="mt-1 text-[0.6875rem] text-slate-500">{t === 'MINIJOB' ? '💶 Minijob: keine Garantiestunden, Lohn nur für geleistete Einsätze (Grenze 603 €/Monat).' : `💶 ≈ ${eur(a.desiredHourlyGross * ECON.guaranteedHours[tCore] * (1 + ECON.socialRate + ECON.leaveRate))} Fixkosten/Monat durch Garantiestunden`}</div>
+                  <div className="mt-1 text-[0.6875rem] text-slate-500">{t === 'MINIJOB' ? '💶 Minijob: keine Garantiestunden, Lohn nur für geleistete Einsätze (Grenze 603 €/Monat).' : tr(`💶 ≈ ${eur(a.desiredHourlyGross * ECON.guaranteedHours[tCore] * (1 + ECON.socialRate + ECON.leaveRate))} Fixkosten/Monat durch Garantiestunden`)}</div>
                 </div>
               );
             })}

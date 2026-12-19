@@ -37,8 +37,10 @@ export function hirePreview(s: GameData, a: Applicant, type: HireType): HirePrev
   const rate = minijob ? ECON.minijobRate : ECON.socialRate + ECON.leaveRate;
   const social = Math.round(gross * rate);
   const monthly = gross + social;
+  const de2 = (n: number) => n.toFixed(2).replace('.', ',');
+  const raised = hourly > emp.hourlyGross + 0.004 ? [`Stundenlohn von ${de2(emp.hourlyGross)} €/h auf ${de2(hourly)} €/h angehoben (Mindestlohn/Tarif).`] : [];
   const lines = minijob
-    ? [`Lohn ${hourly.toFixed(2).replace('.', ',')} €/h · keine Garantiestunden – Kosten entstehen nur bei Einsätzen.`, `Verdienstgrenze ${MINIJOB_LIMIT} €/Monat (≈ ${hours} h). Bei Überschreitung droht Prüfung.`, `Pauschalabgaben ${Math.round(rate * 100)} % auf den tatsächlichen Lohn.`]
-    : [`Lohn ${hourly.toFixed(2).replace('.', ',')} €/h × ${hours} garantierte Stunden = ${gross} € brutto/Monat.`, `Sozialabgaben & Urlaub ${Math.round(rate * 100)} % = ${social} €.`];
-  return { mismatch: hireMismatch(a, type), hourly, hours, gross, social, monthly, minijob, overLimit: false, cash: Math.round(s.cash), cashAfterMonth: Math.round(s.cash - (minijob ? 0 : monthly)), lines };
+    ? [`Lohn ${de2(hourly)} €/h × ${hours} h (Verdienstgrenze ${MINIJOB_LIMIT} €/Monat) = höchstens ${gross} € brutto/Monat – keine Garantiestunden, Kosten nur bei Einsätzen.`, `Pauschalabgaben ${Math.round(rate * 100)} % auf den tatsächlichen Lohn = höchstens ${social} €.`]
+    : [`Lohn ${de2(hourly)} €/h × ${hours} garantierte Stunden = ${gross} € brutto/Monat.`, `Sozialabgaben & Urlaub ${Math.round(rate * 100)} % = ${social} €.`];
+  return { mismatch: hireMismatch(a, type), hourly, hours, gross, social, monthly, minijob, overLimit: false, cash: Math.round(s.cash), cashAfterMonth: Math.round(s.cash - (minijob ? 0 : monthly)), lines: [...lines, ...raised] };
 }

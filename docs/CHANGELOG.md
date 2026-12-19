@@ -688,3 +688,12 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Arbeitsmarkt:** Suchdauern aus einer Konstante `WAIT`/`waitText`.
 - **Planer:** Stunden über lokalisiertes `nf()` (1,1 DE/RU, 1.1 EN).
 - **Tests:** botTest `4ax`; `Portfolio`-Test setzt Stammkunden-Status.
+
+## v1.62.6 – Final-Polish II (Audit v1.62.5: 2 P2 + 7 P3)
+- **Heute ↔ Kalender:** bei Einsatz *heute später* Titel „Heute später steht ein Einsatz an“ und Lampe „… heute später bei X“ (kein „nichts geplant“ neben „heute“). **Kunden-Lampe:** `clientsDetail` zählt Vertrags- und Einzelkunden („3 Kunden · 0 Stammkunden“), „Noch keine Kunden“ nur bei 0.
+- **Live-Sprachwechsel:** `translate()` übersetzt gespeicherte Historie: „Auftragsart – Kunde“ (mit Emoji-Präfix), „… : nicht reagiert“, verschachtelte Parameter rekursiv; Zahlen in Parametern je Sprache (`localNum`: RU 0,9 · EN 18,960). Neue Schlüssel b63–b75 (Gewerkschaft/Tarif, Betrugsversuche, Skill-Entfaltung, Rollen/Raumnamen, Hall-Kategorien, StartWizard-EN, Tarif-LG-Beschreibungen, Notdienst/Eilauftrag, …).
+- **Zahlen:** `numLocale()`/`nf()` überall in Komponenten (`.toFixed(n)` → `nf`, `toLocaleString(numLocale())`); EN `18,960 €`, DE/RU `2,6`.
+- **Headhunting/Suche:** Bestätigung mit Kasse vorher→nachher, Eintrag im Protokoll (`startSearch`).
+- **Einstellung:** Formel „Lohn €/h × Stunden = brutto“ (auch Minijob mit Grenze), Hinweis bei angehobenem Mindestlohn; eine Konstante `WEEKS_PER_MONTH` (4,3) für Lohnprognosen.
+- **Kalender:** vergangene Slots zeigen „—“ statt „offen“; ⚠ am Chip erklärt (Ausstattung/Fahrzeug).
+- **Tests:** botTest `4ay`.

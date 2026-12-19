@@ -64,7 +64,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `MarketNews.tsx` (4 KB) 
 - `MarktView.tsx` (8 KB) 
 - `MenuView.tsx` (3 KB) 
-- `MitarbeiterView.tsx` (19 KB) v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung.
+- `MitarbeiterView.tsx` (18 KB) v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung.
 - `ModeCard.tsx` (20 KB) 
 - `NewGameModal.tsx` (4 KB) v1.62: Slot-Wahl (frei oder überschreibbar) + Speichern einer Partie – gemeinsam für „Neues Spiel“ und die Grü
 - `NextActionBanner.tsx` (6 KB) 
@@ -159,7 +159,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (759 KB) 
+- `botTest.ts` (764 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -198,9 +198,9 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `gear.ts` (50 KB) 
 - `goals.ts` (4 KB) 
 - `growth.ts` (5 KB) 
-- `guide.ts` (11 KB) v1.6 Einsteiger-Führung: Stufen (Progressive Disclosure), Bereitschaft, Ampeln, „Was jetzt?“. Rein, ohne Mutat
+- `guide.ts` (12 KB) v1.6 Einsteiger-Führung: Stufen (Progressive Disclosure), Bereitschaft, Ampeln, „Was jetzt?“. Rein, ohne Mutat
 - `hardcore.ts` (38 KB) 
-- `hirePreview.ts` (3 KB) 
+- `hirePreview.ts` (4 KB) 
 - `incCommon.ts` (2 KB) v1.40: gemeinsame Helfer für Krankmeldungen, Unfälle und Zwischenfälle (ohne Zyklen zwischen den Modulen).
 - `incidents.ts` (20 KB) 
 - `incText.ts` (40 KB) 
@@ -298,10 +298,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (299 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
-- `index.ts` (6 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
+- `en.ts` (305 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `index.ts` (8 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (411 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (420 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store

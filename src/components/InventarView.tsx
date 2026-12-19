@@ -1,5 +1,5 @@
 import NumInput from './NumInput';
-import { tr } from '../i18n';
+import { tr, nf } from '../i18n';
 import { Sprite } from './Sprite';
 import VehGearPanel from './VehGearPanel';
 import { notify } from '../store/notify';
@@ -177,7 +177,7 @@ export default function InventarView({ part }: { part: 'stock' | 'buy' }) {
       {part === 'buy' && old && stage >= 3 && (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Card title="🏭 Hersteller" subtitle="Preisindex, Aktionen, Neueröffnungen.">
-            <div className="space-y-1.5" data-testid="gear-firms">{g.firms.map((f) => <div key={f.id} className="flex flex-wrap items-center justify-between gap-1 text-sm"><span><b>{f.name}</b> <span className="text-xs text-slate-400">{PROFILE_LABEL[f.profile]}</span></span><span className="text-xs">Index {f.priceIdx.toFixed(2)} {f.promoPct > 0 && <Badge tone="amber">−{Math.round(f.promoPct * 100)} %</Badge>} {f.opened > 0 && s.day - f.opened < 30 && <Badge tone="sky">neu</Badge>}</span></div>)}</div>
+            <div className="space-y-1.5" data-testid="gear-firms">{g.firms.map((f) => <div key={f.id} className="flex flex-wrap items-center justify-between gap-1 text-sm"><span><b>{f.name}</b> <span className="text-xs text-slate-400">{PROFILE_LABEL[f.profile]}</span></span><span className="text-xs">Index {nf(f.priceIdx, 2)} {f.promoPct > 0 && <Badge tone="amber">−{Math.round(f.promoPct * 100)} %</Badge>} {f.opened > 0 && s.day - f.opened < 30 && <Badge tone="sky">neu</Badge>}</span></div>)}</div>
           </Card>
           <Card title="📰 Markt-News & Innovationen">
             {g.news.length === 0 ? <p className="text-xs text-slate-400">Noch keine Meldungen – der Markt bewegt sich wöchentlich.</p> : <ul className="space-y-1 text-sm" data-testid="gear-news">{g.news.slice(0, 8).map((n, i) => <li key={i}><span className="text-xs text-slate-500">Tag {n.day + 1}</span> {n.text}</li>)}</ul>}

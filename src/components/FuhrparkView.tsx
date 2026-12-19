@@ -47,11 +47,11 @@ export function KitsCard() {
 }
 
 import { purchaseThen } from './PurchaseConfirm';
-import { tr } from '../i18n';
+import { tr, numLocale } from '../i18n';
 import { AppSelect } from './AppSelect';
 function askCar(_cash: number, o: DealerOffer, type: 'BUY' | 'LEASE', fn: () => void) {
   const lease = type === 'LEASE';
-  purchaseThen({ name: o.modelName, category: lease ? tr('Fahrzeug-Leasing') : tr('Fahrzeugkauf'), qty: `${(o.mileageKm ?? 0).toLocaleString('de-DE')} km · ${tr('Zustand')} ${o.initialCondition} %`, total: lease ? o.leaseDownPayment : o.buyPrice, note: lease ? `${tr('Anzahlung')} + ${o.monthlyLease} €/${tr('Monat')} ${tr('Leasing')}` : o.dealerName }, fn);
+  purchaseThen({ name: o.modelName, category: lease ? tr('Fahrzeug-Leasing') : tr('Fahrzeugkauf'), qty: `${(o.mileageKm ?? 0).toLocaleString(numLocale())} km · ${tr('Zustand')} ${o.initialCondition} %`, total: lease ? o.leaseDownPayment : o.buyPrice, note: lease ? `${tr('Anzahlung')} + ${o.monthlyLease} €/${tr('Monat')} ${tr('Leasing')}` : o.dealerName }, fn);
 }
 
 export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
@@ -102,7 +102,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                       <VehicleImg cls={v.vehicleClass} size={64} broken={v.condition < 25} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1"><b className="truncate">{v.modelName}</b><span className="rounded bg-slate-800 px-1.5 text-[0.6875rem] text-slate-300 ring-1 ring-slate-600">{v.plate ?? '—'}</span></div>
-                        <div className="mt-1 flex flex-wrap gap-1"><Badge tone={v.acquisitionType === 'LEASE' ? 'violet' : 'slate'}>{v.acquisitionType === 'LEASE' ? 'Leasing' : 'Eigentum'}</Badge><Badge tone="sky">{cap.slots} Slots · {cap.kg} kg</Badge>{cr ? <Badge tone="green">👥 {cr.name}</Badge> : <Badge>ohne Crew</Badge>}{(v.mileageKm ?? 0) > 0 && <Badge>{(v.mileageKm ?? 0).toLocaleString('de-DE')} km</Badge>}</div>
+                        <div className="mt-1 flex flex-wrap gap-1"><Badge tone={v.acquisitionType === 'LEASE' ? 'violet' : 'slate'}>{v.acquisitionType === 'LEASE' ? 'Leasing' : 'Eigentum'}</Badge><Badge tone="sky">{cap.slots} Slots · {cap.kg} kg</Badge>{cr ? <Badge tone="green">👥 {cr.name}</Badge> : <Badge>ohne Crew</Badge>}{(v.mileageKm ?? 0) > 0 && <Badge>{(v.mileageKm ?? 0).toLocaleString(numLocale())} km</Badge>}</div>
                       </div>
                     </div>
                     <div className="my-1.5"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Zustand" right={`${Math.round(v.condition)} %`} /></div>

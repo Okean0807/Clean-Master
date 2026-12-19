@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
-import { useT, nf } from '../i18n';
+import { useT, nf, numLocale } from '../i18n';
 import { notify } from '../store/notify';
 import { purchaseThen } from './PurchaseConfirm';
 import NumInput from './NumInput';
@@ -22,7 +22,7 @@ import { HYGIENE_TYPES } from '../engine/market';
 
 type Tab = 'catalog' | 'deals' | 'used' | 'fleet' | 'hyg' | 'stock';
 const TONE: Record<Tier, Tone> = { BUDGET: 'slate', STANDARD: 'sky', PROFI: 'amber', OEKO: 'green' };
-const money = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const money = (n: number) => `${n.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const BASIC_TAGS = ['BAU', 'TATORT', 'SOLAR', 'WINTER'];
 const Chips = <T extends string>({ value, onChange, opts, id }: { value: T; onChange: (v: T) => void; opts: readonly (readonly [T, string])[]; id: string }) => (
   <div className="flex flex-wrap gap-1.5" data-testid={id}>{opts.map(([k, l]) => <button key={k} type="button" data-testid={`${id}-${k}`} aria-pressed={value === k} onClick={() => onChange(k)} className={`rounded-full px-2.5 py-1 text-xs ring-1 ring-inset ${value === k ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-800/60 ring-slate-700'}`}>{l}</button>)}</div>
@@ -72,7 +72,7 @@ function ChemGroupCard({ group, filter, sup }: { group: string; filter: Tier | '
         {rows.map((r) => { const a = ARTICLE_BY_ID[r.id]; const off = offerPct(marketOf(g), r.id); return (
           <div key={r.id} data-testid={`row-${r.id}`} className="rounded-lg bg-slate-800/60 p-2 text-xs">
             <div className="flex flex-wrap items-center gap-1.5"><Badge tone={TONE[r.tier]}>{TIER_INFO[r.tier].icon} {t(TIER_INFO[r.tier].label)}</Badge>{off > 0 && <Badge tone="red">🔥 −{Math.round(off * 100)} %</Badge>}<span className="ml-auto font-semibold">{money(r.pricePerUnit)}/{grp.unit}</span></div>
-            <div className="mt-1 grid grid-cols-2 gap-x-3 text-slate-300"><span>{t('Verbrauch/100 m²')}: <b>{r.use100.toLocaleString('de-DE')} {grp.unit}</b></span><span>{t('Kosten/100 m²')}: <b data-testid={`cost100-${r.id}`}>{money(r.cost100)}</b></span></div>
+            <div className="mt-1 grid grid-cols-2 gap-x-3 text-slate-300"><span>{t('Verbrauch/100 m²')}: <b>{r.use100.toLocaleString(numLocale())} {grp.unit}</b></span><span>{t('Kosten/100 m²')}: <b data-testid={`cost100-${r.id}`}>{money(r.cost100)}</b></span></div>
             <p className="mt-0.5 text-[0.6875rem] text-slate-400">{t(TIER_INFO[r.tier].short)}</p>
             <div className="mt-1.5 flex justify-end"><Btn size="sm" tone="ghost" data-testid={`open-${r.id}`} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? t('Schließen') : `🛒 ${t('Bestellen')}`}</Btn></div>
             {open === r.id && <Order a={a} onClose={() => setOpen(null)} only={sup === 'ALL' ? undefined : sup} />}

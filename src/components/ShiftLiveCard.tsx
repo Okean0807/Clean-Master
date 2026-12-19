@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { nf, tr } from '../i18n';
 import { requestAdvance } from './StartGuard';
 import { useGameStore, useGameMemo } from '../store/useGameStore';
 import type { LiveShiftPreview } from '../types/game';
@@ -41,7 +42,7 @@ export default function ShiftLiveCard() {
         <Btn tone="ghost" onClick={() => setModal(true)} disabled={!!s.gameOver || previews.length === 0} data-testid="live-open">🎬 Live ansehen</Btn>
         <Btn onClick={finish} disabled={!!s.gameOver} className="flex-1 sm:flex-none">{finished ? '✔ Tag abschließen' : '⏭ Tag starten'}</Btn>
       </div>
-      <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-slate-400" aria-label="Wischtuch-Farben">{(Object.keys(CLOTH) as (keyof typeof CLOTH)[]).map((k) => <span key={k} className="flex items-center gap-1"><i className={`inline-block h-3 w-3 rounded ${CLOTH[k].css}`} />{CLOTH[k].label}: {CLOTH[k].area}</span>)}</div>
+      <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-slate-400" aria-label={tr('Wischtuch-Farben')}>{(Object.keys(CLOTH) as (keyof typeof CLOTH)[]).map((k) => <span key={k} className="flex items-center gap-1"><i className={`inline-block h-3 w-3 rounded ${CLOTH[k].css}`} />{CLOTH[k].label}: {CLOTH[k].area}</span>)}</div>
 
       {previews.length === 0 && <Empty icon="😴">Heute stehen keine Einsätze an. Mit „Tag starten“ geht es zum nächsten Tag.</Empty>}
       <div className="space-y-3">
@@ -55,10 +56,10 @@ export default function ShiftLiveCard() {
               </div>
               {(p.missedMinutes ?? 0) > 0 && (
                 <div className="mb-2 rounded-lg border border-rose-800 bg-rose-950/30 p-2 text-xs text-rose-200" role="alert">
-                  ⏱ <b>Zeitmangel:</b> {p.neededHours?.toFixed(1)} h nötig, nur {p.budgetHours?.toFixed(1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
+                  ⏱ <b>Zeitmangel:</b> {nf(p.neededHours ?? 0, 1)} h nötig, nur {nf(p.budgetHours ?? 0, 1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
                 </div>
               )}
-              {p.crew && <div className="mb-1 rounded border border-sky-600/40 bg-sky-950/30 p-1.5 text-xs text-sky-100" data-testid="crew-visit">👥 Ganze Crew im Einsatz ({p.crew.members.length} Personen, Koordination {Math.round(p.crew.coord * 100)} %): {p.crew.members.map((m) => `${m.name.split(' ')[0]} ${m.hours.toFixed(1)} h · ${m.wage.toFixed(0)} €`).join(' · ')}{p.crew.excluded.length > 0 && <span className="text-amber-300"> — nicht dabei: {p.crew.excluded.map((x) => `${x.name.split(' ')[0]} (${x.why})`).join(', ')}</span>}</div>}
+              {p.crew && <div className="mb-1 rounded border border-sky-600/40 bg-sky-950/30 p-1.5 text-xs text-sky-100" data-testid="crew-visit">👥 Ganze Crew im Einsatz ({p.crew.members.length} Personen, Koordination {Math.round(p.crew.coord * 100)} %): {p.crew.members.map((m) => `${m.name.split(' ')[0]} ${nf(m.hours, 1)} h · ${m.wage.toFixed(0)} €`).join(' · ')}{p.crew.excluded.length > 0 && <span className="text-amber-300"> — nicht dabei: {p.crew.excluded.map((x) => `${x.name.split(' ')[0]} (${x.why})`).join(', ')}</span>}</div>}
               {p.outage && <div className="mb-1 rounded border border-rose-600/50 bg-rose-950/40 p-1.5 text-xs text-rose-200" data-testid="outage-hint">⛔ Dieser Einsatz fällt voraussichtlich aus: {p.employeeName} ist {p.outage}. Neu besetzen oder Pause einplanen.</div>}
               {!!p.gearWorn?.length && <div className="mb-1 text-xs text-amber-300" data-testid="gear-worn">🔧 Inventar im Fahrzeug verschlissen: {p.gearWorn.join(', ')} – ohne Bonus, bis es gewartet oder ersetzt wird (Lager → Fuhrpark).</div>}
               {!!p.gearLack?.length && <div className="mb-1 text-xs text-amber-300" data-testid="gear-lack">🧰 Inventar anderweitig im Einsatz: {p.gearLack.join(', ')} – dieser Einsatz arbeitet ohne deren Bonus.</div>}
@@ -101,7 +102,7 @@ export default function ShiftLiveCard() {
             return (
               <div key={res.contractId} className="mb-2 text-xs last:mb-0">
                 <div className="flex flex-wrap items-center gap-2"><b>{res.clientName}</b><span className="text-slate-400">{res.employeeName}</span><Badge tone={pct(res.quality, 70, 50)}>Qualität {res.quality} %</Badge>{fc && <span className="text-slate-500">Prognose {fc.forecastQuality} %</span>}{(res.missedMinutes ?? 0) > 0 && <Badge tone="red">⏱ {res.missedMinutes} min nicht geschafft</Badge>}</div>
-                {(res.missedMinutes ?? 0) > 0 && <div className="mt-1 text-rose-300">Zeit: {res.neededHours?.toFixed(1)} h nötig / {res.budgetHours?.toFixed(1)} h Budget · Beschwerdechance {res.complaintRisk} % · Zufriedenheit & Treue sinken.</div>}
+                {(res.missedMinutes ?? 0) > 0 && <div className="mt-1 text-rose-300">Zeit: {nf(res.neededHours ?? 0, 1)} h nötig / {nf(res.budgetHours ?? 0, 1)} h Budget · Beschwerdechance {res.complaintRisk} % · Zufriedenheit & Treue sinken.</div>}
                 <div className="mt-1 flex flex-wrap gap-1">{res.rooms.map((rm, i) => (
                   <span key={rm.name} className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${rm.skipped ? 'border-dashed border-rose-700 text-rose-300' : rm.damaged || rm.crossContaminated ? 'border-rose-700 text-rose-300' : 'border-slate-800 text-slate-300'}`}>
                     <i className={`inline-block h-2 w-2 rounded ${CLOTH[rm.color].css}`} />{rm.name} {rm.quality} %{fc && <span className="text-slate-500">/ {fc.rooms[i]?.quality} %</span>}{rm.skipped && ' · ⏱ nicht gereinigt'}{rm.damaged && ' · Schaden'}{rm.crossContaminated && ' · Kreuzkontamination'}

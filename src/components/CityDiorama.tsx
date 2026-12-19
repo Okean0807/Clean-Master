@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { nf } from '../i18n';
 import type { ActiveContract, FleetVehicle } from '../types/game';
 import { Sprite, buildingSprite, vehicleSprite } from './Sprite';
 import type { SpriteName } from './Sprite';
@@ -10,7 +11,7 @@ const BG: SpriteName[] = ['bldg_wohnhaus', 'bldg_villa', 'bldg_buerogebaeude', '
 /** Isometrische Projektion (Karte 0–100 → Bildschirm). */
 const W = 1080, H = 640;
 const iso = (x: number, y: number) => ({ left: W / 2 + (x - y) * 5.4, top: 46 + (x + y) * 2.7 });
-const pt = (x: number, y: number) => { const p = iso(x, y); return `${p.left.toFixed(1)},${p.top.toFixed(1)}`; };
+const pt = (x: number, y: number) => { const p = iso(x, y); return `${nf(p.left, 1)},${nf(p.top, 1)}`; };
 const poly = (pts: [number, number][]) => pts.map(([x, y]) => pt(x, y)).join(' ');
 const hash2 = (a: number, b: number) => { let h = (Math.round(a * 10) * 374761393 + Math.round(b * 10) * 668265263) >>> 0; h = ((h ^ (h >> 13)) * 1274126177) >>> 0; return (h ^ (h >> 16)) >>> 0; };
 /** Fluss quer durch die Stadt (Weltkoordinaten). */

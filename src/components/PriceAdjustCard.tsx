@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { useT } from '../i18n';
+import { useT, nf } from '../i18n';
 import type { ActiveContract } from '../types/game';
 import type { GameData } from '../types/state';
 import { MARKET, PRICE_ARGS, canAskPrice, minWageOf, pricePreview, type PriceArg, type PriceStep } from '../engine/livingMarket';
@@ -27,13 +27,13 @@ export default function PriceAdjustCard({ c }: { c: ActiveContract }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <b>💶 {t('Preisanpassung')}</b>
         {fresh && <Badge tone="amber" title={t('Der Branchenmindestlohn ist gestiegen – Kunden akzeptieren eine Anpassung jetzt eher.')}>📈 {t('Tarifausgleich fällig')}</Badge>}
-        {last && <Badge tone={OUT_TONE[last.outcome]} title={`${fmtDate(last.day)}: ${last.oldRate.toFixed(2)} → ${last.newRate.toFixed(2)} €/h`}>{t(OUT_LABEL[last.outcome])}{last.pct ? ` +${last.pct} %` : ''}</Badge>}
+        {last && <Badge tone={OUT_TONE[last.outcome]} title={`${fmtDate(last.day)}: ${nf(last.oldRate, 2)} → ${nf(last.newRate, 2)} €/h`}>{t(OUT_LABEL[last.outcome])}{last.pct ? ` +${last.pct} %` : ''}</Badge>}
         <div className="ml-auto"><Btn size="sm" tone="ghost" disabled={!can.ok} data-testid={`price-adjust-btn-${c.id}`} onClick={() => { setMsg(null); setOpen(true); }}>{t('Preisanpassung anfragen')}</Btn></div>
       </div>
       {!can.ok && can.reason && <div className="mt-1 text-xs text-slate-400">{t(can.reason.replace(/\d+/, '{n}'), { n: (can.reason.match(/\d+/) ?? ['0'])[0] })}</div>}
       {c.priceCounter && (
         <div className="mt-2 space-y-1 rounded-md border border-amber-700 bg-amber-950/30 p-2" data-testid={`price-counter-${c.id}`}>
-          <div>🤝 {t('Gegenvorschlag: +{pct} % ({rate} €/h) – gültig bis {date}.', { pct: c.priceCounter.pct, rate: c.priceCounter.newRate.toFixed(2), date: fmtDate(c.priceCounter.expiresDay) })}</div>
+          <div>🤝 {t('Gegenvorschlag: +{pct} % ({rate} €/h) – gültig bis {date}.', { pct: c.priceCounter.pct, rate: nf(c.priceCounter.newRate, 2), date: fmtDate(c.priceCounter.expiresDay) })}</div>
           <div className="flex flex-wrap gap-1.5"><Btn size="sm" data-testid={`pa-counter-accept-${c.id}`} onClick={() => { const r = s.answerPriceCounter(c.id, true); setMsg({ ok: r.ok, text: r.message }); }}>{t('Annehmen')}</Btn><Btn size="sm" tone="ghost" data-testid={`pa-counter-decline-${c.id}`} onClick={() => { const r = s.answerPriceCounter(c.id, false); setMsg({ ok: r.ok, text: r.message }); }}>{t('Ablehnen')}</Btn></div>
         </div>
       )}
@@ -41,7 +41,7 @@ export default function PriceAdjustCard({ c }: { c: ActiveContract }) {
       {open && (
         <Dialog title={`💶 ${t('Preisanpassung')} – ${c.offer.clientName}`} onClose={() => setOpen(false)}>
           <div className="space-y-3 text-sm" data-testid="price-adjust-modal">
-            <div className="text-xs text-slate-300">{t('Aktueller Satz')}: <b>{eur(c.agreedHourlyRateNet)}/h</b> · {t('Branchenmindestlohn')} {minWageOf(s).toFixed(2)} €/h</div>
+            <div className="text-xs text-slate-300">{t('Aktueller Satz')}: <b>{eur(c.agreedHourlyRateNet)}/h</b> · {t('Branchenmindestlohn')} {nf(minWageOf(s), 2)} €/h</div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label={t('Erhöhung')}>
               {MARKET.steps.map((p) => <button key={p} role="radio" aria-checked={step === p} data-testid={`pa-step-${p}`} onClick={() => { setStep(p); setMsg(null); }} className={`rounded-xl border p-2 text-center ${step === p ? 'border-sky-500 bg-sky-950/40' : 'border-slate-700'}`}><div className="text-lg font-bold">+{p} %</div><div className="text-[11px] text-slate-400">{t(STEP_LABEL[p])}</div></button>)}
             </div>
@@ -50,9 +50,9 @@ export default function PriceAdjustCard({ c }: { c: ActiveContract }) {
               {PRICE_ARGS.map((a) => <button key={a} role="radio" aria-checked={arg === a} data-testid={`pa-arg-${a}`} onClick={() => { setArg(a); setMsg(null); }} className={`block w-full rounded-lg border p-1.5 text-left text-xs ${arg === a ? 'border-sky-500 bg-sky-950/40' : 'border-slate-700'}`}>{t(ARG_LABEL[a])}</button>)}
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="pa-forecast">
-              <div><div className="text-xs text-slate-400">{t('Neuer Satz')}</div><b>{pv.newRate.toFixed(2)} €/h</b></div>
+              <div><div className="text-xs text-slate-400">{t('Neuer Satz')}</div><b>{nf(pv.newRate, 2)} €/h</b></div>
               <div><div className="text-xs text-slate-400">{t('Mehrumsatz/Monat')}</div><b>+{eur(pv.extraMonth)}</b></div>
-              <div><div className="text-xs text-slate-400">{t('Marge (grob)')}</div><b>{pv.oldMargin.toFixed(1)} → {pv.margin.toFixed(1)} %</b></div>
+              <div><div className="text-xs text-slate-400">{t('Marge (grob)')}</div><b>{nf(pv.oldMargin, 1)} → {nf(pv.margin, 1)} %</b></div>
               <div><div className="text-xs text-slate-400">{t('Chance auf Zustimmung')}</div><b>{Math.round(pv.odds * 100)} %</b><div className="text-[11px] text-slate-400">{t('Gegenvorschlag')} ≈ {Math.round(pv.counter * 100)} %</div></div>
             </div>
             {step === 8 && <div className="text-xs text-amber-300">⚠ {t('Ambitionierte Forderung: bei niedriger Loyalität lehnt der Kunde ab – im Extremfall kündigt er.')}</div>}

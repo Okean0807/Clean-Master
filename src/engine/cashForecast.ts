@@ -1,4 +1,5 @@
 import { outpostRent } from './outposts';
+import { WEEKS_PER_MONTH } from './tenderEngine';
 /** v1.51: Kassenprognose 30/60/90 Tage (rein, ohne Mutation). Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge
  *  (Zahlungsziel eingerechnet). Ausgaben: Monatsabschlüsse (Personal, Sozialabgaben, Miete, Fixkosten, Steuern/USt, Kredit, Entnahme …). */
 import type { GameData } from '../types/state';
@@ -21,7 +22,7 @@ export interface CashHorizon {
 /** Erwartete monatliche Ausgaben nach Posten (aus dem aktuellen Betrieb, nicht aus dem letzten Bericht). */
 export function monthlyOutflow(s: GameData): CashLine[] {
   const staff = s.employees.filter((e) => e.employmentType !== 'INHABER');
-  const planned = (id: string) => s.contracts.filter((c) => c.assignedEmployeeId === id && !c.subcontractedToPartner).reduce((a, c) => a + c.estimatedHoursPerVisit * Math.max(1, c.scheduledDays.length || 1) * 4.33, 0);
+  const planned = (id: string) => s.contracts.filter((c) => c.assignedEmployeeId === id && !c.subcontractedToPartner).reduce((a, c) => a + c.estimatedHoursPerVisit * Math.max(1, c.scheduledDays.length || 1) * WEEKS_PER_MONTH, 0);
   let wages = 0, social = 0;
   for (const e of staff) {
     const hrs = Math.max(ECON.guaranteedHours[e.employmentType], planned(e.id));

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { tr } from '../i18n';
+import { tr, nf } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import type { GameData } from '../types/state';
@@ -53,7 +53,7 @@ export default function LiveOrderPanel({ p, tick }: { p: LiveShiftPreview; tick:
             })}
           </ol>
           <div className="flex flex-wrap items-center gap-2 text-slate-400">
-            <span>Prognose: <b className="text-slate-200">{p.forecastQuality} %</b> · {p.missedMinutes ? `⏱ ${p.missedMinutes} min zu knapp` : 'Zeit reicht'} · Erschöpfung ×{(p.microFatigueMult ?? 1).toFixed(2)}</span>
+            <span>Prognose: <b className="text-slate-200">{p.forecastQuality} %</b> · {p.missedMinutes ? `⏱ ${p.missedMinutes} min zu knapp` : 'Zeit reicht'} · Erschöpfung ×{nf(p.microFatigueMult ?? 1, 2)}</span>
             {used > 0 && <Btn size="sm" tone="ghost" onClick={() => flash(s.liveReset(c.id).message)}>↺ Zurücksetzen</Btn>}
           </div>
         </div>

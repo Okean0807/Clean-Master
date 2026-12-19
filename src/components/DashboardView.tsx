@@ -1,6 +1,6 @@
 import Tip from './Tip';
 import { RepPair } from './V135';
-import { useT, tr } from '../i18n';
+import { useT, tr, nf } from '../i18n';
 import { repBiz, repPrivate, starsOf } from '../engine/reputation2';
 import { WEATHER_HELP } from '../engine/explain';
 import { ModeCard } from './ModeCard';
@@ -75,7 +75,7 @@ export default function DashboardView() {
         <Stat icon="📅" label="Tag" value={`Tag ${s.day + 1}`} sub={<>{WEEKDAY_NAMES[weekday(s.day)]} · <Tip title={`Wetter: ${WEATHER[s.weather]}`} text={WEATHER_HELP[s.weather]?.text ?? 'Das Wetter beeinflusst Fahrzeit, Schmutz und Ausfälle.'}><span>{WEATHER[s.weather]}</span></Tip></>}>
           <Bar value={(monthDay / DAYS_PER_MONTH) * 100} tone="sky" label={<><Term k="Monatsabschluss" /></>} right={`in ${DAYS_PER_MONTH - monthDay} T`} height="h-1.5" />
         </Stat>
-        <Stat icon="⭐" label={t('Reputation')} value={`★ ${starsOf(repPrivate(s)).toFixed(1)} · ${Math.round(repBiz(s))} %`} tone={pct(s.reputation, 70, 40)} sub={s.reputation >= 70 ? t('Top-Ruf: bessere Zuschläge') : s.reputation >= 40 ? t('solide – weiter liefern') : t('schwach – Qualität sichern')}>
+        <Stat icon="⭐" label={t('Reputation')} value={`★ ${nf(starsOf(repPrivate(s)), 1)} · ${Math.round(repBiz(s))} %`} tone={pct(s.reputation, 70, 40)} sub={s.reputation >= 70 ? t('Top-Ruf: bessere Zuschläge') : s.reputation >= 40 ? t('solide – weiter liefern') : t('schwach – Qualität sichern')}>
           <RepPair s={s} />
         </Stat>
         <Stat className="col-span-2 md:col-span-1" icon="👥" label="Klima im Team" value={`${climate} %`} tone={pct(climate, 60, 40)} sub={climate >= 60 ? 'gut: Qualität +' : climate >= 40 ? 'neutral' : 'schlecht: Qualität −, Kündigungen'}>

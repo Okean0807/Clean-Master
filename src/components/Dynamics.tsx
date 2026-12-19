@@ -7,7 +7,7 @@ import type { Employee, JobOffer } from '../types/game';
 import Tip from './Tip';
 import { SEASON_HELP } from '../engine/explain';
 import { seasonOf, seasonDaysLeft, seasonImpact, seasonRhythm, nextSeason, SEASON_INFO } from '../engine/season';
-import { tr, currentLang } from '../i18n';
+import { tr, currentLang, nf } from '../i18n';
 import { localizeEngine } from '../engine/incText';
 import { CHALLENGE_INFO, challengeOf } from '../engine/challenges';
 import { buildRetro } from '../engine/retro';
@@ -62,7 +62,7 @@ export function ChallengeCard() {
       <p className="text-sm text-slate-200">{info.plain}</p>
       <ul className="mt-1 list-disc pl-5 text-xs text-slate-300">{info.rules.map((r) => <li key={r}>{r}</li>)}</ul>
       <p className="mt-1 text-xs"><b>Ziel:</b> {info.goal} <b className="ml-1">Belohnung:</b> {info.reward}</p>
-      {cur.status === 'RUN' && <p className="mt-1 text-xs text-sky-300">Stand: {cur.id === 'PRUEFWELLE' ? `${cur.complaints} Beschwerde(n)` : cur.id === 'MATERIAL' || cur.id === 'SPITZE' ? `${cur.chem.toFixed(1)} von ${cur.cap ?? 0} L Chemie${cur.id === 'SPITZE' ? ` · ${cur.complaints} Beschwerde(n)` : ''}` : 'Plan halten'}</p>}
+      {cur.status === 'RUN' && <p className="mt-1 text-xs text-sky-300">Stand: {cur.id === 'PRUEFWELLE' ? `${cur.complaints} Beschwerde(n)` : cur.id === 'MATERIAL' || cur.id === 'SPITZE' ? `${nf(cur.chem, 1)} von ${cur.cap ?? 0} L Chemie${cur.id === 'SPITZE' ? ` · ${cur.complaints} Beschwerde(n)` : ''}` : 'Plan halten'}</p>}
       {cur.status === 'OFFER' && <div className="mt-2 grid grid-cols-2 gap-2"><Btn onClick={() => { const r = s.acceptChallenge(); flash?.(r.message); }} data-testid="challenge-accept">Annehmen</Btn><Btn tone="ghost" onClick={() => { const r = s.skipChallenge(); flash?.(r.message); }} data-testid="challenge-skip">Überspringen</Btn></div>}
     </Card>
   );
@@ -75,7 +75,7 @@ export function RetroCard({ defaultOpen = false }: { defaultOpen?: boolean }) {
     <details className="card p-3 text-sm" open={defaultOpen} data-testid="retro-card">
       <summary className="cursor-pointer font-semibold">{r.title} <span className="text-xs font-normal text-slate-400">· Tag {r.days + 1}</span></summary>
       <div className="mt-2 space-y-2">
-        {r.story.map((p, i) => { const m = /^Die riskanteste Entscheidung: (.*) \(Tag (\d+)\)\.$/.exec(p); return <p key={i} className="text-slate-200">{m ? tr('Die riskanteste Entscheidung: {x} (Tag {d}).', { x: localizeEngine(currentLang(), m[1]), d: m[2] }) : tr(p)}</p>; })}
+        {r.story.map((p, i) => { const m = /^Die riskanteste Entscheidung: (.*) \(Tag (\d+)\)\.$/.exec(p); return <p key={i} className="text-slate-200">{m ? tr('Die riskanteste Entscheidung: {x} (Tag {d}).', { x: tr(localizeEngine(currentLang(), m[1])), d: m[2] }) : tr(p)}</p>; })}
         {r.income.length > 0 && <div><div className="text-xs font-semibold text-slate-400">Woher das Geld kam</div>{r.income.map((x) => <Bar key={x.label} value={x.share} tone="emerald" label={`${x.icon} ${x.label}`} right={`${x.share} % · ${eur(x.amount)}`} height="h-1.5" />)}</div>}
         {r.pillars.length > 0 && <div><div className="text-xs font-semibold text-slate-400">Stützen des Teams</div><ul className="space-y-0.5 text-xs">{r.pillars.map((p) => <li key={p.name}>🏅 <b>{p.name}</b> – {p.text}</li>)}</ul></div>}
         {r.risks.length > 0 && <div><div className="text-xs font-semibold text-slate-400">Riskanteste Entscheidungen</div><ul className="space-y-0.5 text-xs">{r.risks.map((x, i) => <li key={i}>⚠ Tag {x.day + 1}: {x.text}</li>)}</ul></div>}

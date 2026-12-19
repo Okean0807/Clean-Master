@@ -3,7 +3,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
 import { notify } from '../store/notify';
-import { useT } from '../i18n';
+import { useT, numLocale } from '../i18n';
 import { Badge, Btn, Card, eur, type Tone } from './ui';
 import { purchaseThen } from './PurchaseConfirm';
 import { CAT_INFO, CHEM_CATS, CHEM_PRODUCTS, GHS_INFO, PRODUCT_BY_ID, SURF_LABEL, phKind, type ChemCat, type ChemOffer, type ChemProduct } from '../data/chemCatalog';
@@ -16,8 +16,8 @@ import type { GameData } from '../types/state';
 import type { JobOffer } from '../types/game';
 import { AppSelect } from './AppSelect';
 
-const money = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-const liters = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('de-DE')} l`;
+const money = (n: number) => `${n.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const liters = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString(numLocale())} l`;
 const PH_TONE: Record<string, Tone> = { SAUER: 'red', NEUTRAL: 'green', ALKALISCH: 'sky' };
 const BADGE_META: Record<BadgeKey, { text: string; tone: Tone }> = {
   CONTRACTS: { text: '✅ Für deine Verträge', tone: 'green' }, SAFE: { text: '🟢 Sicher für Einsteiger', tone: 'green' },
@@ -40,7 +40,7 @@ const FOAM_L = { SCHAUMARM: 'Schaumarm', NORMAL: 'Normal', AKTIV: 'Aktivschaum' 
 /** Produktdatenblatt (kompakt, aufklappbar). */
 export function Datasheet({ p, o }: { p: ChemProduct; o?: ChemOffer }) {
   const t = useT(); const ref = o ?? [...p.offers].sort((a, b) => a.cost100 - b.cost100)[0];
-  const dil = ref.share >= 1 ? t('gebrauchsfertig (RTU)') : `${t('Konzentrat')} ${(ref.share * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} % (1:${Math.round(1 / ref.share - 1)})`;
+  const dil = ref.share >= 1 ? t('gebrauchsfertig (RTU)') : `${t('Konzentrat')} ${(ref.share * 100).toLocaleString(numLocale(), { maximumFractionDigits: 2 })} % (1:${Math.round(1 / ref.share - 1)})`;
   return (<div className="mt-2 space-y-2 rounded-lg bg-slate-900/70 p-2 text-xs" data-testid={`cat-sheet-${p.id}`}>
     <div><div className="mb-1 flex items-center justify-between"><b>{t('pH-Wert')}</b><span className="text-slate-300">{phText(p)}</span></div><PhScale lo={p.phLo} hi={p.phHi} /></div>
     <div className="grid grid-cols-2 gap-x-3 gap-y-1">

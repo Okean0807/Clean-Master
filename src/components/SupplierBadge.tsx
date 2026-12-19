@@ -1,5 +1,5 @@
 import { useGameStore } from '../store/useGameStore';
-import { useT } from '../i18n';
+import { useT, numLocale } from '../i18n';
 import { closedSuppliers, supplierBadge, SUP_CAT_LABEL } from '../engine/livingSuppliers';
 import type { SupCategory } from '../engine/livingTypes';
 import { Badge } from './ui';
@@ -12,7 +12,7 @@ export default function SupplierBadge({ cat, k, listPrice, unit = '€' }: { cat
   return (
     <span className="inline-flex flex-wrap items-center gap-1 align-middle" data-testid={`sup-badge-${k}`}>
       <Badge tone={tone} title={`${t('Anbieter')}: ${b.supplier}`}>{b.kind === 'LIQUIDATION' ? '🔥' : b.kind === 'OPENING' ? '🆕' : b.kind === 'BOOMING' ? '📈' : '🏷'} {text}</Badge>
-      {listPrice !== undefined && b.kind !== 'BOOMING' && <s className="text-[0.6875rem] text-slate-500" data-testid={`sup-strike-${k}`}>{listPrice.toLocaleString('de-DE')} {unit}</s>}
+      {listPrice !== undefined && b.kind !== 'BOOMING' && <s className="text-[0.6875rem] text-slate-500" data-testid={`sup-strike-${k}`}>{listPrice.toLocaleString(numLocale())} {unit}</s>}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { MaintRow, AssetCard } from './MaintPanel';
-import { tr } from '../i18n';
+import { tr, nf } from '../i18n';
 import { Sprite, PH_GROUP_SPRITE, machineSprite } from './Sprite';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 const ChemShopView = lazy(() => import('./ChemShopView'));
@@ -55,7 +55,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
               return (
                 <div key={c.brandId + c.phGroup} className="subcard p-2.5 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-1"><span className="flex items-center gap-1.5 font-medium"><Sprite name={PH_GROUP_SPRITE[c.phGroup] ?? 'chem_neutral'} size={34} />{b.name}</span><span className="flex gap-1"><Badge tone={PH_TONE[c.phGroup]}>pH {c.phGroup}</Badge>{c.litersRemaining < 3 && <Badge tone="red">fast leer</Badge>}</span></div>
-                  <Bar value={Math.min(100, (c.litersRemaining / 40) * 100)} tone={c.litersRemaining < 3 ? 'red' : c.litersRemaining < 10 ? 'amber' : 'green'} label="Vorrat" tip="Restmenge dieses Reinigers in Litern. Ist er leer, arbeiten Einsätze mit Zeit- und Qualitätsverlust – rechtzeitig nachkaufen." right={`${c.litersRemaining.toFixed(1)} L`} />
+                  <Bar value={Math.min(100, (c.litersRemaining / 40) * 100)} tone={c.litersRemaining < 3 ? 'red' : c.litersRemaining < 10 ? 'amber' : 'green'} label="Vorrat" tip="Restmenge dieses Reinigers in Litern. Ist er leer, arbeiten Einsätze mit Zeit- und Qualitätsverlust – rechtzeitig nachkaufen." right={`${nf(c.litersRemaining, 1)} L`} />
                   <ChemPassportView brand={b} focus={c.phGroup} />
                 </div>
               );
@@ -81,9 +81,9 @@ export default function LagerView({ part }: { part: LagerPart }) {
                 <Btn size="sm" tone="ghost" disabled={!od.fitsStorage || od.short} title={!od.fitsStorage ? `Nur ${od.room.toFixed(0)} L Platz frei` : od.short ? 'Nicht lieferbar' : undefined} onClick={() => purchaseThen({ name: tr(c.name), category: tr('Reinigungsmittel'), qty: `${packs} × 10 L (${od.liters} L)`, total: od.total, discount: od.pct > 0 ? `${tr('Mengenrabatt')} −${Math.round(od.pct * 100)} %` : undefined }, () => say(s.buyChemicals(c.id, ph, packs)))}>🛒 {tr('Kaufen')} · +{od.liters} L · {eur(od.total)}{od.short ? ' ⚠' : ''}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="bulk-line">
-                  <span className="text-slate-400">Einzel {eur(od.unitBase)}/10 L{od.pct > 0 && <> → <b className="text-emerald-300">{od.unit.toFixed(2)} €/10 L</b> (−{Math.round(od.pct * 100)} %)</>}</span>
+                  <span className="text-slate-400">Einzel {eur(od.unitBase)}/10 L{od.pct > 0 && <> → <b className="text-emerald-300">{nf(od.unit, 2)} €/10 L</b> (−{Math.round(od.pct * 100)} %)</>}</span>
                   <SupplierBadge cat="CHEMICAL" k={c.id} listPrice={chemListPrice10L(s, c.id)} unit="€/10 L" />
-                  {od.saved > 0 && <span className="text-emerald-300">Ersparnis {od.saved.toFixed(2)} €</span>}
+                  {od.saved > 0 && <span className="text-emerald-300">Ersparnis {nf(od.saved, 2)} €</span>}
                   {od.next && <span className="text-slate-500">ab {od.next.packs} Pack.: −{Math.round(od.next.pct * 100)} %</span>}
                   {s.setup?.taxStatus === 'REGELBESTEUERUNG' && <span className="text-slate-500">nach Vorsteuer ≈ {eur(od.netAfterVat)}</span>}
                   {!od.fitsStorage && <span className="text-amber-300">Lager voll – nur {od.room.toFixed(0)} L frei</span>}

@@ -3,7 +3,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { GameData } from '../types/state';
 import { Badge, Bar, Btn, Card, Empty, pct, eur } from './ui';
 import Tip from './Tip';
-import { LANGS, loadLang, useLang, useT } from '../i18n';
+import { LANGS, loadLang, useLang, useT, nf } from '../i18n';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { repBiz, repPrivate, starsOf } from '../engine/reputation2';
 import { BACK_INFO, backRoles, backofficeLines, type BackRole } from '../engine/backoffice';
@@ -20,7 +20,7 @@ export function RepPair({ s }: { s: GameData }) {
   return (
     <div className="space-y-1.5" data-testid="rep-pair">
       <div>
-        <div className="flex items-baseline justify-between text-sm"><Tip title={t('Privatkunden')} text={t('Sterne (1–5): Mundpropaganda und Privatanfragen. Steigt mit guter Qualität bei Privatkunden, sinkt bei Beschwerden und Ausfällen.')}><span>👪 {t('Privat')}</span></Tip><b data-testid="rep-priv">★ {starsOf(p).toFixed(1)}</b></div>
+        <div className="flex items-baseline justify-between text-sm"><Tip title={t('Privatkunden')} text={t('Sterne (1–5): Mundpropaganda und Privatanfragen. Steigt mit guter Qualität bei Privatkunden, sinkt bei Beschwerden und Ausfällen.')}><span>👪 {t('Privat')}</span></Tip><b data-testid="rep-priv">★ {nf(starsOf(p), 1)}</b></div>
         <Bar value={p} tone={pct(p, 70, 40)} />
       </div>
       <div>

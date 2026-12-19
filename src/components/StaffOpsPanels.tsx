@@ -1,4 +1,4 @@
-import { tr } from '../i18n';
+import { tr, numLocale, nf } from '../i18n';
 import NumInput from './NumInput';
 import { Sprite } from './Sprite';
 /** v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback. */
@@ -17,7 +17,7 @@ import { workingNow } from '../engine/crew';
 import { AppSelect } from './AppSelect';
 
 export type Run = <K extends StaffOpName>(op: K, ...args: StaffOpArgs<K>) => void;
-const eur = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
+const eur = (n: number) => `${Math.round(n).toLocaleString(numLocale())} €`;
 const H = ({ children }: { children: React.ReactNode }) => <b className="text-slate-100">{children}</b>;
 const Sec = ({ label, testid, children }: { label: string; testid?: string; children: React.ReactNode }) => <section aria-label={label} data-testid={testid} className="space-y-1">{children}</section>;
 
@@ -81,7 +81,7 @@ export function ContractPanel({ emp, run }: { emp: Employee; run: Run }) {
       </Sec>}
       {<Sec label="Stundenkontingent" testid="cap-box">
         <H>⏱ Stundenkontingent</H> <span className="text-slate-400">{emp.hoursCap ? tr('max. {a} h/Monat (bisher {b} h)').replace('{a}', String(emp.hoursCap)).replace('{b}', String(Math.round(emp.monthlyHoursWorked))) : tr('kein Limit')}</span>
-        {emp.employmentType === 'MINIJOB' && (() => { const hh = cap > 0 ? cap : Math.round(emp.monthlyHoursWorked); const gross = hh * emp.hourlyGross; const over = gross > 603; return <div className={`rounded p-1.5 ${over ? 'bg-amber-950/50 text-amber-200' : 'bg-slate-900/60 text-slate-300'}`} data-testid="minijob-live">{`${hh} ${tr('h')} × ${emp.hourlyGross.toFixed(2)} € = `}<b>{`${gross.toFixed(0)} €`}</b>{` / 603 € `}{over ? `⚠ ${tr('Quote liegt über dem Minijob-Limit – effektiv höchstens')} ${Math.floor(603 / emp.hourlyGross)} ${tr('h')}` : `✓ ${tr('im Limit')}`}</div>; })()}
+        {emp.employmentType === 'MINIJOB' && (() => { const hh = cap > 0 ? cap : Math.round(emp.monthlyHoursWorked); const gross = hh * emp.hourlyGross; const over = gross > 603; return <div className={`rounded p-1.5 ${over ? 'bg-amber-950/50 text-amber-200' : 'bg-slate-900/60 text-slate-300'}`} data-testid="minijob-live">{`${hh} ${tr('h')} × ${nf(emp.hourlyGross, 2)} € = `}<b>{`${gross.toFixed(0)} €`}</b>{` / 603 € `}{over ? `⚠ ${tr('Quote liegt über dem Minijob-Limit – effektiv höchstens')} ${Math.floor(603 / emp.hourlyGross)} ${tr('h')}` : `✓ ${tr('im Limit')}`}</div>; })()}
         <div className="flex flex-wrap items-center gap-2"><NumInput value={cap} onChange={(n) => setCap(n)} className="field !w-20 !py-1" aria-label="Stunden pro Monat" data-testid="cap-input" /><Btn size="sm" tone="ghost" data-testid="cap-go" onClick={() => run('hoursCap', emp.id, cap)}>Setzen</Btn>{emp.hoursCap && <Btn size="sm" tone="ghost" onClick={() => run('hoursCap', emp.id, null)}>Aufheben</Btn>}</div>
       </Sec>}
       <Sec label="Urlaub" testid="leave-box">

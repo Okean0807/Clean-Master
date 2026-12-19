@@ -34,12 +34,25 @@ function patsOf(lang: Lang): Pat[] {
   list.sort((a, b) => b.re.source.length - a.re.source.length);
   return (PATS[lang] = list);
 }
+/** v1.62.6: deutsch gespeicherte Zahlen in Engine-Texten je Sprache darstellen (RU: 0,9 · EN: 18,960 und 0.9). */
+function localNum(lang: Lang, v: string): string {
+  if (lang === 'en') return v.replace(/\b\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\d.])|\b\d+,\d+\b/g, (x) => (x.includes('.') ? x.replace(/\./g, '_').replace(',', '.').replace(/_/g, ',') : x.replace(',', '.')));
+  if (lang === 'ru' && /^\d+\.\d{1,2}$/.test(v)) return v.replace('.', ',');
+  return v;
+}
 function viaPattern(lang: Lang, de: string): string | undefined {
   const cache = (MISS[lang] ??= new Map()); const hit = cache.get(de); if (hit !== undefined) return hit || undefined;
   let res = '';
-  for (const p of patsOf(lang)) { const m = p.re.exec(de); if (!m) continue; let out = p.out; p.names.forEach((n, i) => { out = out.split(`{${n}}`).join(DICT[lang]?.[m[i + 1]] ?? (m[i + 1].length < m[0].length ? viaPattern(lang, m[i + 1]) : undefined) ?? m[i + 1]); }); res = out; break; }
+  for (const p of patsOf(lang)) { const m = p.re.exec(de); if (!m) continue; let out = p.out; p.names.forEach((n, i) => { out = out.split(`{${n}}`).join(DICT[lang]?.[m[i + 1]] ?? (m[i + 1].length < m[0].length ? viaPattern(lang, m[i + 1]) : undefined) ?? localNum(lang, m[i + 1])); }); res = out; break; }
   if (!res) { const wd = /^(Mo|Di|Mi|Do|Fr|Sa|So)(, \d{2}\.\d{2}\.\d{4}.*)$/.exec(de) ?? /^(.*\b)(Mo|Di|Mi|Do|Fr|Sa|So)(, \d{2}\.\d{2}\.\d{4}.*)$/.exec(de); if (wd) { const k = wd.length === 3 ? [ '', wd[1], wd[2] ] : [ wd[1], wd[2], wd[3] ]; const w = DICT[lang]?.[k[1]]; if (w) res = k[0] + w + k[2]; } } // v1.59: „Sa, 17.01.2026“ → „Сб, 17.01.2026“
-  if (!res) { const i = de.indexOf(' – '); if (i > 0) { const l = DICT[lang]?.[de.slice(0, i)]; if (l) res = `${l} – ${DICT[lang]?.[de.slice(i + 3)] ?? de.slice(i + 3)}`; } } // v1.62.5: „Auftragsart – Kunde“ (Angebots-/Auftragstitel)
+  if (!res) { // v1.62.6: „[Emoji ]Auftragsart/Titel – Kunde“ und „… : nicht reagiert“ (Protokoll, Ticker, Rückblick)
+    const nr = /^(.*): nicht reagiert$/.exec(de); const core = nr ? nr[1] : de; const suffix = nr ? `: ${lang === 'en' ? 'not answered' : 'без ответа'}` : '';
+    const i = core.indexOf(' – '); const head = i > 0 ? core.slice(0, i) : core; const pre = /^([^A-Za-zÄÖÜäöü]*)(.*)$/.exec(head); const em = pre?.[1] ?? ''; const word = pre?.[2] ?? head;
+    const l = DICT[lang]?.[head] ?? (word !== head ? DICT[lang]?.[word] : undefined); const r = i > 0 ? core.slice(i + 3) : '';
+    if (l) res = `${DICT[lang]?.[head] ? '' : em}${l}${i > 0 ? ` – ${DICT[lang]?.[r] ?? r}` : ''}${suffix}`;
+    else if (nr) { const inner = viaPattern(lang, core) ?? DICT[lang]?.[core]; if (inner) res = inner + suffix;
+      else { const ps = core.split(': '); if (ps.length > 1) { const tp = ps.map((x) => DICT[lang]?.[x] ?? viaPattern(lang, x) ?? x); if (tp.some((x, k) => x !== ps[k])) res = tp.join(': ') + suffix; } } }
+  }
   if (cache.size > 4000) cache.clear(); cache.set(de, res); return res || undefined;
 }
 /** Übersetzt einen deutschen Text; `{name}`-Platzhalter werden ersetzt. */
@@ -48,6 +61,8 @@ export function translate(lang: Lang, de: string, vars?: Record<string, string |
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v));
   return out;
 }
+/** v1.62.6: Zahlenformat nach Sprache (EN: 18,960.5 · DE/RU: 18.960,5). */
+export const numLocale = (): string => (useSettingsStore.getState().lang === 'en' ? 'en-US' : 'de-DE');
 export const currentLang = (): Lang => { const l = useSettingsStore.getState().lang; return isLang(l) ? l : 'de'; };
 /** Ohne Hook (Engine-Texte, Handler). */
 export const tr = (de: string, vars?: Record<string, string | number>) => translate(currentLang(), de, vars);

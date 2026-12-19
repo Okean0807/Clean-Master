@@ -3,7 +3,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUiStore } from '../store/useUiStore';
 import { notify } from '../store/notify';
-import { useT, tr, currentLang } from '../i18n';
+import { useT, tr, currentLang, numLocale } from '../i18n';
 import { Badge, Btn, Card, type Tone } from './ui';
 import { purchaseThen } from './PurchaseConfirm';
 import { DIR_INFO, SUP_BY_ID, SUP_DIRS, SUP_ITEMS, costPerVisit, packVisits, supShopsOf, type SupDir, type SupItem, type SupOffer } from '../data/suppliesCatalog';
@@ -17,7 +17,7 @@ import type { GameData } from '../types/state';
 import type { JobOffer } from '../types/game';
 import { AppSelect } from './AppSelect';
 
-const money = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const money = (n: number) => `${n.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const RU_PL: Record<string, [string, string, string]> = { Set: ['набор', 'набора', 'наборов'], Klinge: ['лезвие', 'лезвия', 'лезвий'], Satz: ['комплект', 'комплекта', 'комплектов'], Rolle: ['рулон', 'рулона', 'рулонов'], Paar: ['пара', 'пары', 'пар'], Streifen: ['полоска', 'полоски', 'полосок'] };
 const EN_PL = new Set(['Set', 'Klinge', 'Satz', 'Rolle', 'Paar', 'Streifen']);
 /** Packungsangabe mit korrekter Mehrzahl (RU: 1/2–4/5+, EN: -s); `unit` = deutsche Einheit. */
@@ -28,7 +28,7 @@ const packLbl = (pack: number, unit: string): string => {
   return `${String(pack).replace('.', ',')} ${u}`;
 };
 const perVisit = (n: number) => (n < 0.01 ? '< 0,01 €' : money(n));
-const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString('de-DE');
+const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString(numLocale());
 const BADGE: Record<SupBadge, { text: string; tone: Tone }> = { CONTRACTS: { text: '✅ Für deine Verträge', tone: 'green' }, NEW: { text: '🟢 Für Einsteiger', tone: 'green' }, EMPTY: { text: '⚠️ Verbrauchsartikel aufgebraucht', tone: 'amber' } };
 
 /** Vorrats-Chip eines Artikels. */

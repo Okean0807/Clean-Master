@@ -1,4 +1,4 @@
-import { tr } from '../i18n';
+import { tr, nf } from '../i18n';
 import LadderCard from './LadderCard';
 import { EmpBadges } from './EmpBadges';
 import NumInput from './NumInput';
@@ -51,13 +51,13 @@ function Actions({ emp }: { emp: Employee }) {
         <div className="mt-1 flex flex-wrap gap-1.5">{(Object.keys(TALK_INFO) as TalkTopic[]).map((k) => { const err = talkCheck(s, emp, k); return <Btn key={k} size="sm" tone="ghost" disabled={!!err} title={err ?? TALK_INFO[k].plain} data-testid={`talk-${k}`} onClick={() => setMsg(act.talkToStaff(emp.id, k).message)}>{TALK_INFO[k].icon} {TALK_INFO[k].label}</Btn>; })}</div>
       </section>}
       {crew && tab === 'talk' && <section aria-label="Gehalt" data-testid="raise-box">
-        <b className="text-slate-100">💶 Gehalt erhöhen</b> <span className="text-slate-400">jetzt {emp.hourlyGross.toFixed(2)} €/h{gap >= 0.1 ? ` · Fachprämie offen ${gap.toFixed(2)} €/h` : ''}</span>
+        <b className="text-slate-100">💶 Gehalt erhöhen</b> <span className="text-slate-400">jetzt {nf(emp.hourlyGross, 2)} €/h{gap >= 0.1 ? ` · Fachprämie offen ${nf(gap, 2)} €/h` : ''}</span>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1">+ <NumInput value={raise} onChange={(n) => setRaise(Math.round(n * 10) / 10)} className="field !w-20 !py-1" aria-label="Erhöhung in Euro pro Stunde" data-testid="raise-input" /> €/h</label>
           <Btn size="sm" tone={raiseDue(emp) ? 'primary' : 'ghost'} disabled={!!rp.error} onClick={() => setMsg(act.giveRaise(emp.id, raise).message)} data-testid="raise-go">{tr('Erhöhen ({n} € Gebühr)').replace('{n}', String(CAREER.raiseFee))}</Btn>
-          {gap >= 0.1 && <Btn size="sm" tone="ghost" onClick={() => setRaise(Math.min(3, Math.round(gap * 10) / 10 || 0.1))}>Fachprämie ({gap.toFixed(2)})</Btn>}
+          {gap >= 0.1 && <Btn size="sm" tone="ghost" onClick={() => setRaise(Math.min(3, Math.round(gap * 10) / 10 || 0.1))}>Fachprämie ({nf(gap, 2)})</Btn>}
         </div>
-        <p className="mt-1 text-slate-400">{rp.error ?? `Neu ${rp.newRate.toFixed(2)} €/h · ca. +${eur(rp.monthlyDelta)}/Monat inkl. Abgaben.`}</p>
+        <p className="mt-1 text-slate-400">{rp.error ?? `Neu ${nf(rp.newRate, 2)} €/h · ca. +${eur(rp.monthlyDelta)}/Monat inkl. Abgaben.`}</p>
         {rp.notes.map((n) => <p key={n} className="text-slate-500">• {n}</p>)}
       </section>}
       {crew && tab === 'talk' && <section aria-label="Prämie" data-testid="bonus-box">
@@ -80,7 +80,7 @@ function Actions({ emp }: { emp: Employee }) {
           {ROLE_LIST.map((r) => { const req = roleReqs(emp, r); const on = emp.role === r; return (
             <button key={r} disabled={!on && req.length > 0} onClick={() => setMsg(act.setStaffRole(emp.id, on ? null : r).message)} data-testid={`promote-${r}`} className={`rounded-lg p-2 text-left ring-1 disabled:opacity-50 ${on ? 'bg-amber-900/40 ring-amber-500' : 'bg-slate-900 ring-slate-700'}`}>
               <b className="text-slate-100">{ROLE_INFO[r].icon} {ROLE_INFO[r].label}</b>
-              <div className="text-slate-400">{ROLE_INFO[r].effects[0]} · +{ROLE_INFO[r].premium.toFixed(2)} €/h</div>
+              <div className="text-slate-400">{ROLE_INFO[r].effects[0]} · +{nf(ROLE_INFO[r].premium, 2)} €/h</div>
               <div className={on ? 'text-amber-300' : req.length ? 'text-rose-300' : 'text-emerald-300'}>{on ? 'aktiv – antippen zum Abgeben' : req.length ? req[0] : `bereit · ${CAREER.roleFee} €`}</div>
             </button>); })}
         </div>

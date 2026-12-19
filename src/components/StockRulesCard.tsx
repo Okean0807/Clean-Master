@@ -6,7 +6,7 @@ import { chemOrder } from '../engine/suppliers';
 import { notify } from '../store/notify';
 import { Badge, Btn, Card, eur } from './ui';
 import NumInput from './NumInput';
-import { useT } from '../i18n';
+import { useT, nf } from '../i18n';
 import type { ChemicalBrandId, PhGroup } from '../types/game';
 
 const COLOR_ICON = { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' } as const;
@@ -28,7 +28,7 @@ export default function StockRulesCard() {
           const have = s.chemicals.find((c) => c.brandId === b && c.phGroup === ph)?.litersRemaining ?? 0; const min = r.chem[k] ?? 0; const low = min > 0 && have < min;
           return (
             <div key={k} className="subcard flex flex-wrap items-center gap-2 p-2 text-sm" data-testid={`rule-chem-${k}`}>
-              <span className="min-w-0 flex-1"><b>{brand.name}</b> <span className="text-slate-400">pH {ph}</span><br /><span className={`text-xs ${low ? 'text-amber-300' : 'text-slate-400'}`}>{have.toFixed(1)} L · {t('Packung')} 10 L ≈ {eur(chemOrder(s, b, 1).total)}</span></span>
+              <span className="min-w-0 flex-1"><b>{brand.name}</b> <span className="text-slate-400">pH {ph}</span><br /><span className={`text-xs ${low ? 'text-amber-300' : 'text-slate-400'}`}>{nf(have, 1)} L · {t('Packung')} 10 L ≈ {eur(chemOrder(s, b, 1).total)}</span></span>
               <label className="flex items-center gap-1 text-xs text-slate-300">{t('Schwelle')} <NumInput value={min} onChange={(n) => { const x = s.setStockRule('chem', k, n); if (!x.ok) notify(x.message, false); }} className="field !w-16 !py-1" aria-label={`${t('Mindestbestand')} ${brand.name}`} data-testid={`rule-input-${k}`} /> L</label>
               {low && <Badge tone="amber">{t('unter Schwelle')}</Badge>}
             </div>);

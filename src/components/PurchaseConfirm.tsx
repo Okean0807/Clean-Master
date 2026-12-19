@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { Btn, eur } from './ui';
-import { tr } from '../i18n';
+import { tr, numLocale } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 
 /** Beträge mit Cent, wenn nötig – damit Anzeige und Abbuchung exakt übereinstimmen (z. B. Chemie à 38,72 €). */
-const money = (n: number) => (Math.abs(n - Math.round(n)) < 0.005 ? eur(n) : `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
+const money = (n: number) => (Math.abs(n - Math.round(n)) < 0.005 ? eur(n) : `${n.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 export interface PurchaseReq { name: string; category: string; qty: string; total: number; discount?: string; note?: string }
 interface St { req: (PurchaseReq & { resolve: (v: boolean) => void }) | null }
 const usePurchase = create<St>(() => ({ req: null }));

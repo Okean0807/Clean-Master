@@ -1,4 +1,5 @@
 import { tr } from "../i18n";
+import { nf } from '../i18n';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
@@ -57,8 +58,8 @@ function UnionCard() {
         <Bar label={<>Streik-Risiko<Hint title="Streik-Risiko" text="Setzt sich aus Branchendruck, Betriebsklima, überlasteten Mitarbeitern und Tarifzugeständnissen zusammen. Ab 60 % droht ein Warnstreik." /></>} right={`${risk} %`} value={risk} tone={risk >= 60 ? 'rose' : risk >= 35 ? 'amber' : 'emerald'} />
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-        <Badge tone="slate">📜 Tarifstufen {u.tariffSteps}</Badge>
-        <Badge tone={u.wageBonus > 0 ? 'amber' : 'slate'}>💶 Zuschlag +{u.wageBonus.toFixed(2).replace('.', ',')} €/h (Stufe ≈ {TARIFF_STEP.toFixed(2).replace('.', ',')} €)</Badge>
+        <Badge tone="slate">{tr(`📜 Tarifstufen ${u.tariffSteps}`)}</Badge>
+        <Badge tone={u.wageBonus > 0 ? 'amber' : 'slate'}>{tr(`💶 Zuschlag +${nf(u.wageBonus, 2).replace('.', ',')} €/h (Stufe ≈ ${nf(TARIFF_STEP, 2).replace('.', ',')} €)`)}</Badge>
         {u.strikes > 0 && <Badge tone="red">🚩 Streiks bisher {u.strikes}</Badge>}
       </div>
       <details className="mt-2 text-xs text-slate-400"><summary className="cursor-pointer text-sky-400">Woraus setzt sich das Risiko zusammen?</summary>

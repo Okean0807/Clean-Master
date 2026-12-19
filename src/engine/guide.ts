@@ -9,6 +9,7 @@ export const resolveTab = (t: string): { tab: PageId; admin?: AdminSub } => LEGA
 import { buildNeeds } from './simulation';
 import { openItems, getNextScheduledJob } from './dispatch';
 import { fmtShort } from './realCalendar';
+import { clientShares, regularClientCount } from './portfolio';
 import { vehBaseCar, hasVehGear } from './vehGear';
 import { groupTours } from './routing';
 import { assignVehicles } from './fleetOps';
@@ -81,11 +82,18 @@ export function trafficLights(s: GameData): { money: TrafficLight; clients: Traf
   const rd = readiness(s);
   return {
     money: { tone: toneOf(rw.level), value: `${rw.days} Tage`, detail: rw.level === 'OK' ? 'Kasse reicht komfortabel' : rw.level === 'WARN' ? 'Kasse wird knapp' : 'Kasse reicht kaum noch', tab: 'books' },
-    clients: { tone: ct, value: worst ? `${Math.round(worst.satisfaction)} %` : '–', detail: !worst ? 'Noch keine Kunden' : ct === 'green' ? 'Kunden sind zufrieden' : `Schwächster: ${worst.offer.clientName}`, tab: 'jobs', contractId: worst?.id },
-    ready: { tone: toneOf(rd.level), value: rd.stops ? (rd.level === 'OK' ? 'bereit' : `${rd.issues.length} Hinweis(e)`) : 'frei', detail: rd.stops ? (rd.issues[0]?.text ?? 'Rucksack & Fahrzeug passen') : (() => { const n = nextVisitOf(s); return n ? `Heute nichts mehr – nächster Einsatz: ${n.label} bei ${n.title}` : 'Keine Einsätze in der nächsten Schicht'; })(), tab: 'plan', sub: 'pack' },
+    clients: { tone: ct, value: worst ? `${Math.round(worst.satisfaction)} %` : '–', detail: clientsDetail(s, worst, ct), tab: 'jobs', contractId: worst?.id },
+    ready: { tone: toneOf(rd.level), value: rd.stops ? (rd.level === 'OK' ? 'bereit' : `${rd.issues.length} Hinweis(e)`) : 'frei', detail: rd.stops ? (rd.issues[0]?.text ?? 'Rucksack & Fahrzeug passen') : (() => { const n = nextVisitOf(s); return n ? (n.day === s.day ? `In diesem Zeitfenster nichts fällig – nächster Einsatz: heute später bei ${n.title}` : `Heute nichts mehr – nächster Einsatz: ${n.label} bei ${n.title}`) : 'Keine Einsätze in der nächsten Schicht'; })(), tab: 'plan', sub: 'pack' },
   };
 }
 
+/** v1.62.6: Kunden-Lampe nennt die echte Anzahl (aktive Verträge + Einzelkunden); „keine Kunden“ nur bei 0. */
+function clientsDetail(s: GameData, worst: ActiveContract | undefined, ct: Light): string {
+  const names = new Set(clientShares(s).map((r) => r.name)); for (const [n, c] of Object.entries(s.customers)) if (c && c.jobsDone > 0) names.add(n);
+  const n = names.size; if (n === 0) return 'Noch keine Kunden';
+  const base = `${n} Kunden · ${regularClientCount(s)} Stammkunden`;
+  return worst && ct !== 'green' ? `${base} – Schwächster: ${worst.offer.clientName}` : `${base} – zufrieden`;
+}
 /** v1.50: nächster geplanter Einsatz aus dem echten Kalender (heute/morgen/Datum). */
 export function nextVisitOf(s: GameData, horizon = 14, from = s.day): { day: number; label: string; title: string } | null {
   const n = getNextScheduledJob(s, from, horizon); if (!n) return null; const d = n.day;
@@ -120,5 +128,5 @@ export function guideNext(s: GameData): GuideNext {
   if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne Büro → Angebote, nimm eine Anfrage in deiner Nähe und gib ein Angebot ab. Danach planst du Mitarbeiter und Termine im Kalender.', cta: 'Zu den Anfragen', tab: 'offers' };
   if (cur === 'staff') return { ...base, title: 'Weise einen Mitarbeiter zu', text: `${unassigned[0]?.contract.offer.clientName ?? 'Ein Vertrag'} hat noch niemanden. Plane im Kalender („Offen / Einplanen“) – oder stelle jemanden ein.`, cta: 'Zum Kalender', tab: 'cal' };
   if (cur === 'ready') return { ...base, title: 'Prüfe die Bereitschaft', text: rd.issues[0]?.text ? `${rd.issues[0].text} – kläre das vor dem Start.` : 'Prüfe Rucksack, Chemie und Fahrzeug für die nächste Schicht.', cta: 'Bereitschaft öffnen', tab: 'plan', sub: 'pack' };
-  return { ...base, title: rd.stops ? 'Starte die Schicht' : 'Heute ist nichts geplant', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : nextVisit ? `${nextVisit.day === s.day ? 'In diesem Zeitfenster ist nichts fällig' : 'Heute ist nichts fällig'}. Nächster Einsatz: ${nextVisit.label} (${nextVisit.title}).` : 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.', cta: rd.stops ? '▶ Schicht starten' : '▶ Nächster Tag', start: true };
+  return { ...base, title: rd.stops ? 'Starte die Schicht' : nextVisit?.day === s.day ? 'Heute später steht ein Einsatz an' : 'Heute ist nichts geplant', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : nextVisit ? `${nextVisit.day === s.day ? 'In diesem Zeitfenster ist nichts fällig' : 'Heute ist nichts fällig'}. Nächster Einsatz: ${nextVisit.day === s.day ? 'heute später' : nextVisit.label} (${nextVisit.title}).` : 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.', cta: rd.stops ? '▶ Schicht starten' : '▶ Nächster Tag', start: true };
 }

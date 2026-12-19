@@ -1,4 +1,4 @@
-import { tr } from '../i18n';
+import { tr, nf } from '../i18n';
 /** v1.20 Entwicklung: Erfahrung je Bereich, Anlagen (Potenzial), Spezialisierung, Gehalt & Position. Stufe 1 kompakt, ab Stufe 2 voller Block. */
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
@@ -23,7 +23,7 @@ export function SkillChips({ emp }: { emp: Employee }) {
     <div className="mt-2 flex flex-wrap gap-1" data-testid="skill-chips">
       {best ? <Badge tone={aptTone(sk.apt[best])} title={`Anlage: ${APT_LABEL[sk.apt[best]]}`}>🎯 {tr('Neigung')} {SKILL_INFO[best].icon} {tr(SKILL_INFO[best].label).split(/[ ,]/)[0]} {stars(sk.apt[best])}</Badge> : <Badge title="Zeigt sich mit der Praxis">❓ Neigung noch unbekannt</Badge>}
       <Badge tone={specs.length ? 'violet' : 'slate'} title="Ab Stufe 3 in einem Bereich">🏅 {specs.length ? specs.map((id) => SKILL_INFO[id].spec).join(', ') : 'Spezialisierung: noch keine'}</Badge>
-      <Badge tone="slate" title="Wie viel vom erreichbaren Potenzial schon entfaltet ist">🌱 Entfaltung {real} %</Badge>
+      <Badge tone="slate" title="Wie viel vom erreichbaren Potenzial schon entfaltet ist">{tr(`🌱 Entfaltung ${real} %`)}</Badge>
       {emp.role && <Badge tone="amber">{ROLE_INFO[emp.role].icon} {ROLE_INFO[emp.role].label.split(' ')[0]}</Badge>}
       {emp.raiseWish && <Badge tone="amber">💶 Gehaltswunsch</Badge>}
     </div>
@@ -43,7 +43,7 @@ function SkillRow({ emp, id }: { emp: Employee; id: SkillId }) {
         </span>
       </div>
       <Bar value={prog} tone={L >= SPEC_LEVEL ? 'violet' : 'sky'} right={`Stufe ${L}${L >= 5 ? ' (max)' : ''}`} />
-      {seen && <div className="mt-0.5 text-[11px] text-slate-400">Entfaltung {Math.round(realization(sk, id) * 100)} % von Stufe {levelOf(cap)}</div>}
+      {seen && <div className="mt-0.5 text-[11px] text-slate-400">{tr(`Entfaltung ${Math.round(realization(sk, id) * 100)} % von Stufe ${levelOf(cap)}`)}</div>}
     </div>
   );
 }
@@ -62,8 +62,8 @@ export function SkillPanel({ emp }: { emp: Employee }) {
       {crew && (
         <div className="mt-3 space-y-2 text-xs" data-testid="career">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone={raiseDue(emp) ? 'amber' : 'slate'}>💶 {emp.hourlyGross.toFixed(2)} €/h{emp.role ? ` · ${ROLE_INFO[emp.role].icon} ${ROLE_INFO[emp.role].label}` : ''}</Badge>
-            <span className="text-slate-400">{gap >= 0.1 ? `Fachprämie offen: ${gap.toFixed(2)} €/h${emp.raiseWish ? ` · Wunsch seit Tag ${emp.raiseWish.day + 1}` : ''}` : 'Lohn passt zur Erfahrung.'}</span>
+            <Badge tone={raiseDue(emp) ? 'amber' : 'slate'}>💶 {nf(emp.hourlyGross, 2)} €/h{emp.role ? ` · ${ROLE_INFO[emp.role].icon} ${ROLE_INFO[emp.role].label}` : ''}</Badge>
+            <span className="text-slate-400">{gap >= 0.1 ? `Fachprämie offen: ${nf(gap, 2)} €/h${emp.raiseWish ? ` · Wunsch seit Tag ${emp.raiseWish.day + 1}` : ''}` : 'Lohn passt zur Erfahrung.'}</span>
             <Btn size="sm" tone={raiseDue(emp) ? 'primary' : 'ghost'} onClick={() => { useStaffUi.getState().setOpen(emp.id); goStaff(); }} data-testid="manage-btn">👥 Gehalt, Rolle & mehr im Mitarbeiter-Center</Btn>
           </div>
           {(emp.contractLog ?? []).length > 0 && <ul className="list-disc pl-4 text-slate-400" data-testid="contract-log">{(emp.contractLog ?? []).slice(-3).reverse().map((x, i) => <li key={i}>Tag {x.day + 1}: {x.text}</li>)}</ul>}

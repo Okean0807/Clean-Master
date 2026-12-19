@@ -10,12 +10,12 @@ import { SearchBar } from './Dynamics';
 import { LEDGER_CATS, PERIOD_LABEL, filterLedger, summarizeLedger, type LedgerPeriod } from '../engine/ledger';
 import { runway } from '../engine/insights';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, Stat, eur } from './ui';
-import { useT, tr, nf } from '../i18n';
+import { useT, tr, nf, numLocale } from '../i18n';
 import { DevelopmentCard } from './FinanzExtras';
 import { AnnualArchiveCard, DebtCard, ExitCard } from './V158';
 
 const PERIODS: LedgerPeriod[] = ['DAY', 'WEEK', 'MONTH', 'LAST_MONTH', 'ALL'];
-const money = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const money = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 /** Buchhaltung: Einnahmen & Ausgaben als Journal, nach Kategorie und Zeitraum filterbar; dazu Liquidität und Runway. */
 const CASHFLOW_ONLY = /^(Kredittilgung|Sondertilgung|Privatentnahme)/;
@@ -130,7 +130,7 @@ export function FraudCard() {
   if (!open.length && !done.length && !f.trained && s.day < FRAUD.fromDay) return null;
   const say = (r: { message: string }) => setMsg(r.message);
   return (
-    <Card title="🕵️ Betrugsversuche" subtitle="Nicht jede Forderung ist echt – und nicht jede verdächtige ist Betrug." tone={open.length ? 'amber' : 'slate'} right={<Badge tone="slate">{eur(f.saved)} gespart · {eur(f.lost)} verloren</Badge>}>
+    <Card title="🕵️ Betrugsversuche" subtitle="Nicht jede Forderung ist echt – und nicht jede verdächtige ist Betrug." tone={open.length ? 'amber' : 'slate'} right={<Badge tone="slate">{tr(`${eur(f.saved)} gespart · ${eur(f.lost)} verloren`)}</Badge>}>
       <div className="space-y-3" data-testid="fraud">
         {open.map((c) => (
           <div key={c.id} className="subcard p-3" data-testid={`fraud-${c.id}`}>
@@ -143,7 +143,7 @@ export function FraudCard() {
         ))}
         {!open.length && <p className="text-xs text-slate-400">Aktuell keine verdächtige Forderung. Bei Rechnungen mit neuer IBAN, Druck oder Drohung: erst prüfen.</p>}
         {done.length > 0 && <ul className="space-y-0.5 text-xs text-slate-400">{done.map((c) => <li key={c.id}>Tag {c.day + 1}: {c.result}</li>)}</ul>}
-        {!f.trained && s.day >= FRAUD.fromDay && <Btn size="sm" tone="ghost" onClick={() => say(s.trainFraud())} data-testid="fraud-train">🎓 Betrugs-Schulung ({FRAUD.trainCost} €): Prüfungen kostenlos, bessere Trefferquote</Btn>}
+        {!f.trained && s.day >= FRAUD.fromDay && <Btn size="sm" tone="ghost" onClick={() => say(s.trainFraud())} data-testid="fraud-train">{tr(`🎓 Betrugs-Schulung (${FRAUD.trainCost} €): Prüfungen kostenlos, bessere Trefferquote`)}</Btn>}
         {s.day >= FRAUD.fromDay && (
           <div className="subcard p-3 text-xs" data-testid="fraud-insurance">
             <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-100">🛡️ Betrugsversicherung</b><Badge tone={f.insured ? 'green' : 'slate'}>{f.insured ? `aktiv · nächster Beitrag Tag ${(f.nextPremium ?? 0) + 1}` : 'nicht versichert'}</Badge></div>

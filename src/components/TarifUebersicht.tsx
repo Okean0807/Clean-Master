@@ -1,11 +1,11 @@
-import { useT } from '../i18n';
+import { useT, numLocale, nf } from '../i18n';
 import { LG_TABLE, SURCHARGE, MIDIJOB, FULLTIME } from '../data/tarifRtv';
 import { Badge } from './ui';
 
 /** v1.57: einklappbare Tarif-Übersicht (RTV Gebäudereinigung): Lohngruppen LG 1–9 und Zuschläge. Mobil: Karten statt Tabelle. */
 export default function TarifUebersicht() {
   const t = useT(); const pct = (x: number) => `+${Math.round(x * 100)} %`;
-  const fmt = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
+  const fmt = (n: number) => `${nf(n, 2).replace('.', ',')} €`;
   return (
     <details className="subcard mb-3 p-2.5" data-testid="tarif-overview">
       <summary className="min-h-[40px] cursor-pointer select-none py-1.5 text-sm font-semibold" data-testid="tarif-summary">📋 {t('Tarif-Übersicht (LG 1–9)')}</summary>
@@ -20,7 +20,7 @@ export default function TarifUebersicht() {
         <Badge tone="sky" title={t('Überstunden ab der 9. Tagesstunde')}>{`⏱ ${t('Überstunden')} ${pct(SURCHARGE.overtime)}`}</Badge>
         <Badge tone="red" title={t('Gefahr-/Schmutzzulage, z. B. PSA')}>{`🦺 ${t('PSA/Gefahr')} ${pct(SURCHARGE.hazardMin)}–${Math.round(SURCHARGE.hazardMax * 100)} %`}</Badge>
       </div>
-      <p className="mt-1.5 text-[0.6875rem] text-slate-400">{t('Vollzeit: {w} h/Woche. Midijob: {a}–{b} € brutto/Monat – der Arbeitgeber zahlt den vollen Satz, die Beschäftigten behalten mehr Netto (bessere Stimmung).', { w: FULLTIME.weekly, a: MIDIJOB.min, b: MIDIJOB.max.toLocaleString('de-DE') })}</p>
+      <p className="mt-1.5 text-[0.6875rem] text-slate-400">{t('Vollzeit: {w} h/Woche. Midijob: {a}–{b} € brutto/Monat – der Arbeitgeber zahlt den vollen Satz, die Beschäftigten behalten mehr Netto (bessere Stimmung).', { w: FULLTIME.weekly, a: MIDIJOB.min, b: MIDIJOB.max.toLocaleString(numLocale()) })}</p>
     </details>
   );
 }

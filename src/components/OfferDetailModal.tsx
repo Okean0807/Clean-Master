@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { usePlanUi } from '../store/usePlanUi';
-import { useT, tr } from '../i18n';
+import { useT, tr, nf } from '../i18n';
 import Dialog from './Dialog';
 import ReqList from './ReqList';
 import TplReqs from './TplReqs';
@@ -58,7 +58,7 @@ function Facts({ offer, rate }: { offer: JobOffer; rate?: number }) {
         <dt className="text-slate-400">{t('Rhythmus / Slot')}</dt><dd>{offer.frequencyPerWeek === 0 ? t('einmalig') : `${offer.frequencyPerWeek}×/${t('Woche')} (${wd})`} · {SHIFT_LABEL[offer.requiredShift ?? 'FRUEH']}</dd>
         <dt className="text-slate-400">{t('Frist')}</dt><dd>{t('noch {n} Tage', { n: offer.expiresInDays })}</dd>
         <dt className="text-slate-400">{t('Zahlungsziel')}</dt><dd>{invoiceTermDays(offer.segment, 'BASIS', officeBonus(s, 'BUCHHALTUNG'))} {t('Tage')} <span className="text-slate-500">({t('Tarif Basis; je Preis-Paket anders')})</span></dd>
-        {rate !== undefined && <><dt className="text-slate-400">{t('Stundensatz')}</dt><dd>{rate.toFixed(2)} €/h</dd></>}
+        {rate !== undefined && <><dt className="text-slate-400">{t('Stundensatz')}</dt><dd>{nf(rate, 2)} €/h</dd></>}
       </dl>
       <div className="flex flex-wrap items-center gap-1"><ReqIcons offer={offer} ph={recommendedPh(offer.surface)} />
         {relevantCerts(offer).map((c) => <Badge key={c}>{CERT_LABEL[c].icon} {CERT_LABEL[c].label}</Badge>)}
@@ -97,7 +97,7 @@ function ContractBody({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="space-y-3 p-3" data-testid="contract-detail">
         <Facts offer={o} rate={c.agreedHourlyRateNet} />
         <div className="flex flex-wrap items-center gap-1.5 text-xs"><StatusBadge status={c.customerStatus} /><Badge>👷 {who ?? t('niemand zugewiesen')}</Badge><Badge>{c.scheduledDays.length ? c.scheduledDays.map((x) => WEEKDAY_NAMES[x]).join(' ') : t('einmalig')}</Badge><Badge>≈ {eur(c.estimatedHoursPerVisit * c.agreedHourlyRateNet)} / {t('Einsatz')}</Badge></div>
-        {c.plan && <div className="rounded-lg bg-slate-900/70 p-2 text-xs" data-testid="cd-plan-info">⏱ {t('Kalkulation')}: {c.plan.persons} {t('Pers.')} · {t(SKILLS[c.plan.skill].label)}{c.plan.extra !== 'NONE' ? ` · ${t(EXTRAS[c.plan.extra].label)}` : ''}{c.plan.promisedHours ? ` · ${t('zugesagt')} ${c.plan.promisedHours.toFixed(1)} ${t('Std.')}` : ''}</div>}
+        {c.plan && <div className="rounded-lg bg-slate-900/70 p-2 text-xs" data-testid="cd-plan-info">⏱ {t('Kalkulation')}: {c.plan.persons} {t('Pers.')} · {t(SKILLS[c.plan.skill].label)}{c.plan.extra !== 'NONE' ? ` · ${t(EXTRAS[c.plan.extra].label)}` : ''}{c.plan.promisedHours ? ` · ${t('zugesagt')} ${nf(c.plan.promisedHours, 1)} ${t('Std.')}` : ''}</div>}
         <ReqList serviceType={o.serviceType} />
         <TplReqs offer={o} />
         <div className="flex flex-wrap gap-2">

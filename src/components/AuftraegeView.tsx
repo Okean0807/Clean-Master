@@ -1,5 +1,5 @@
 import NumInput from './NumInput';
-import { tr } from '../i18n';
+import { tr, nf } from '../i18n';
 import { confirmThen } from './ConfirmModal';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '../store/notify';
@@ -57,7 +57,7 @@ function CounterCard({ co, onResult }: { co: CounterOffer; onResult: (r: { ok: b
             <div className="mt-1 flex flex-wrap gap-1">
               <Badge tone={o.successPct >= 90 ? 'green' : o.successPct >= 60 ? 'amber' : 'red'} title="Chance, dass der Kunde unterschreibt">🎯 {o.successPct} %</Badge>
               <Badge tone={o.marginDeltaPct < 0 || o.terms.cost > 0 ? 'amber' : 'green'}>💶 {o.terms.label}</Badge>
-              <Badge>{o.terms.rate.toFixed(2)} €/h</Badge>
+              <Badge>{nf(o.terms.rate, 2)} €/h</Badge>
             </div>
             <div className="mt-1 text-[0.6875rem] text-slate-500">{o.hint}</div>
             <Btn size="sm" tone={o.choice === 'REJECT' ? 'ghost' : 'primary'} className="mt-2 w-full" onClick={() => onResult(s.resolveCounter(co.id, o.choice))}>{o.label}</Btn>
@@ -83,7 +83,7 @@ function TenderPanel() {
           <li key={b.competitorId} className={`subcard flex flex-wrap items-center gap-x-3 gap-y-1 p-2 text-sm ${b.competitorId === 'PLAYER' ? 'ring-1 ring-emerald-600' : ''} ${b.disqualifiedDumping ? 'opacity-50' : ''}`}>
             <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${i === 0 ? 'bg-amber-500 text-slate-950' : 'bg-slate-800'}`}>{i + 1}</span>
             <span className={`min-w-[8rem] flex-1 font-medium ${b.disqualifiedDumping ? 'line-through' : ''}`}>{b.firmName}</span>
-            <span className="text-xs text-slate-400">{b.hourlyRateNet.toFixed(2)} €/h · {eur(b.visitTotalNet)} · Q {b.qualityScore} · Eco {b.ecoScore}</span>
+            <span className="text-xs text-slate-400">{nf(b.hourlyRateNet, 2)} €/h · {eur(b.visitTotalNet)} · Q {b.qualityScore} · Eco {b.ecoScore}</span>
             <b className="w-14 text-right text-base">{b.totalScore}</b>
             {b.note && <span className="w-full text-xs text-amber-400">{b.note}</span>}
           </li>
@@ -130,9 +130,9 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
       {part === 'offers' && s.lastReject && s.lastReject.day >= s.day - 3 && (
         <div role="status" className="space-y-1 rounded-lg border border-rose-800 bg-rose-950/40 p-3 text-sm text-rose-100" data-testid="reject-card">
           <div className="flex items-start justify-between gap-2"><b className="break-words">❌ {tt('Absage')}: {s.lastReject.clientName} <span className="text-xs font-normal text-rose-300">({s.lastReject.winPct} % {tt('Chance')})</span></b></div>
-          {(() => { const ro = s.retryOffer; if (!ro || ro.offer.clientName !== s.lastReject.clientName) return null; const left = ro.offer.expiresInDays - (s.day - ro.day); if (left < 1) return null; return <div className="flex flex-wrap items-center gap-2 pt-1"><Btn size="sm" tone="warn" data-testid="reoffer-btn" onClick={() => { const r = s.reOffer(); notify(r.message, r.ok); }}>🔁 {tt('Erneut anbieten')}</Btn><span className="text-xs text-rose-200">{tt('Einmalig möglich, Frist noch')} {left} {tt('Tage')} · {tt('Der Kunde ist skeptisch: komm ihm preislich entgegen (≥ 3 % unter')} {ro.prevRate.toFixed(2)} €/h).</span></div>; })()}
+          {(() => { const ro = s.retryOffer; if (!ro || ro.offer.clientName !== s.lastReject.clientName) return null; const left = ro.offer.expiresInDays - (s.day - ro.day); if (left < 1) return null; return <div className="flex flex-wrap items-center gap-2 pt-1"><Btn size="sm" tone="warn" data-testid="reoffer-btn" onClick={() => { const r = s.reOffer(); notify(r.message, r.ok); }}>🔁 {tt('Erneut anbieten')}</Btn><span className="text-xs text-rose-200">{tt('Einmalig möglich, Frist noch')} {left} {tt('Tage')} · {tt('Der Kunde ist skeptisch: komm ihm preislich entgegen (≥ 3 % unter')} {nf(ro.prevRate, 2)} €/h).</span></div>; })()}
           <ul className="list-disc space-y-0.5 pl-5 text-xs">{s.lastReject.reasons.map((r, i) => <li key={i} className="break-words">{r}</li>)}</ul>
-          <p className="text-xs text-rose-200">💡 {tt('Empfohlener Bereich')}: <b>{s.lastReject.rangeMin.toFixed(2)}–{s.lastReject.rangeMax.toFixed(2)} €/h</b> ({tt('Markt')} {s.lastReject.market.toFixed(2)} €/h)</p>
+          <p className="text-xs text-rose-200">💡 {tt('Empfohlener Bereich')}: <b>{nf(s.lastReject.rangeMin, 2)}–{nf(s.lastReject.rangeMax, 2)} €/h</b> ({tt('Markt')} {nf(s.lastReject.market, 2)} €/h)</p>
         </div>
       )}
       {part === 'offers' && (s.offerGone ?? []).length > 0 && (
@@ -174,7 +174,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
             const who = c.subcontractedToPartner ? `Partner ${liveCompetitors(s).find((f) => f.id === c.partnerId)?.name ?? ''}` : e?.name;
             return (
               <div key={c.id} className="subcard p-2.5 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{c.offer.title}</span><span className="text-slate-300">{c.agreedHourlyRateNet.toFixed(2)} €/h</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{c.offer.title}</span><span className="text-slate-300">{nf(c.agreedHourlyRateNet, 2)} €/h</span></div>
                 <div className="mt-0.5 text-xs text-slate-400">{tr(SERVICES[c.offer.serviceType].label)} · {c.scheduledDays.length ? c.scheduledDays.map((d) => WEEKDAY_NAMES[d]).join(' ') : 'einmalig'} · {who ?? <span className="text-rose-400">kein Mitarbeiter!</span>}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge tone={pct(c.satisfaction, 70, 50)} title="Zufriedenheit des Kunden">😊 {c.satisfaction}%</Badge><StatusBadge status={c.customerStatus} /><PackageBadge id={c.pricingPackage} /><SiteChips offer={c.offer} />

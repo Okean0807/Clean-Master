@@ -29,7 +29,9 @@ import { optionLoyalty, optionPriceFactor } from './serviceOptions';
 
 export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung → Ausschluss bei öffentlicher Ausschreibung
 /** v1.29: voraussichtlicher Monatsverdienst aus den zugewiesenen Verträgen (Grundlage für Minijob-Prämien-Prüfung). */
-export const plannedMonthlyPay = (s: GameData, emp: import('../types/game').Employee): number => s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + estimateHours(c.offer, emp) * (c.offer.frequencyPerWeek === 0 ? 0.3 : emp.employmentType === 'MINIJOB' ? Math.ceil(c.offer.frequencyPerWeek * 30 / 7) : c.offer.frequencyPerWeek * 4.3) * emp.hourlyGross, 0);
+/** v1.62.6: EINE Umrechnung Woche → Monat für Lohnanzeigen/Prognosen (Minijob-Grenze, Kassenprognose, Marktlohn). */
+export const WEEKS_PER_MONTH = 4.3;
+export const plannedMonthlyPay = (s: GameData, emp: import('../types/game').Employee): number => s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + estimateHours(c.offer, emp) * (c.offer.frequencyPerWeek === 0 ? 0.3 : emp.employmentType === 'MINIJOB' ? Math.ceil(c.offer.frequencyPerWeek * 30 / 7) : c.offer.frequencyPerWeek * WEEKS_PER_MONTH) * emp.hourlyGross, 0);
 export const MINIJOB_LIMIT = 603; // Verdienstgrenze Minijob (Annahme, an einer Stelle anpassbar)
 
 export interface TenderInput {
