@@ -675,3 +675,16 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Verschachtelte Buttons:** Planer-Kandidatenzeile (`CertBadges plain`).
 - **Upsell-Status** in der Kundenkarte (⏳ Vorgeschlagen / ✓ Angenommen / ✗ Abgelehnt, `spec.upsellRes`, optional); **Werbung**-Button deaktiviert mit sichtbarem Grund; **Kurs-Startwahl** speichert den absoluten Starttag lokal je Karte; **`dedupeOffers`** (Kunde+Leistung+Fläche+Rhythmus) gegen identische aktive Angebote.
 - **Tests:** botTest `4aw` (Zieltag-Kurs, calc-Parität, Helfer-XP nur Profilkategorie, Namen eindeutig DE/RU/EN, keine Doppelangebote).
+
+## v1.62.5 – Final-Polish (Audit v1.62.4: P2/P3)
+- **XP:** `HAUSHALT` → Hauptfertigkeit `DEEP` (nicht mehr „Büro & Gewerbe“); Helfer-/Leiter-XP folgt `mainSkillOf`.
+- **Heute ↔ Kalender:** eine Quelle `getNextScheduledJob` (vergangene Slots von heute übersprungen), `guide.nextVisitOf(s)` ab `s.day`; Text „In diesem Zeitfenster ist nichts fällig. Nächster Einsatz …“.
+- **Sprache:** weitere `tr()` in Heute/Finanzen/Kundenkarte/Verwaltung/Kandidatenkarten (SkillPanel), Ereignis-/Log-Muster in RU/EN (b54–b61).
+- **Kassenprognose:** erste Entnahme halbiert wie im echten Abschluss (`ECON.firstMonthDraw`), `CashHorizon.closings` + Zeile „Monatsabschlüsse im Horizont“, `whitespace-nowrap` für Beträge.
+- **Angebot:** Paketwechsel behält manuelle Preisabweichung (`priceCanon.keepDeviation`); Skonto-Texte „10 Tage / −3 %“.
+- **Kalender:** vergangene Slots gedämpft und nicht klickbar (`data-past`).
+- **Stammkunden:** ein Prädikat `portfolio.isRegularClient`; Meilensteine und Kundenliste zählen gleich.
+- **Kurs/No-Show:** `training.courseGuard` (Kurs + 2 Tage Nachlauf) verhindert falsches Nichterscheinen.
+- **Arbeitsmarkt:** Suchdauern aus einer Konstante `WAIT`/`waitText`.
+- **Planer:** Stunden über lokalisiertes `nf()` (1,1 DE/RU, 1.1 EN).
+- **Tests:** botTest `4ax`; `Portfolio`-Test setzt Stammkunden-Status.

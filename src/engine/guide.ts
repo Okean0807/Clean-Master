@@ -82,7 +82,7 @@ export function trafficLights(s: GameData): { money: TrafficLight; clients: Traf
   return {
     money: { tone: toneOf(rw.level), value: `${rw.days} Tage`, detail: rw.level === 'OK' ? 'Kasse reicht komfortabel' : rw.level === 'WARN' ? 'Kasse wird knapp' : 'Kasse reicht kaum noch', tab: 'books' },
     clients: { tone: ct, value: worst ? `${Math.round(worst.satisfaction)} %` : '–', detail: !worst ? 'Noch keine Kunden' : ct === 'green' ? 'Kunden sind zufrieden' : `Schwächster: ${worst.offer.clientName}`, tab: 'jobs', contractId: worst?.id },
-    ready: { tone: toneOf(rd.level), value: rd.stops ? (rd.level === 'OK' ? 'bereit' : `${rd.issues.length} Hinweis(e)`) : 'frei', detail: rd.stops ? (rd.issues[0]?.text ?? 'Rucksack & Fahrzeug passen') : (() => { const n = nextVisitOf(s, 14, s.day + 1); return n ? `Heute nichts mehr – nächster Einsatz: ${n.label} bei ${n.title}` : 'Keine Einsätze in der nächsten Schicht'; })(), tab: 'plan', sub: 'pack' },
+    ready: { tone: toneOf(rd.level), value: rd.stops ? (rd.level === 'OK' ? 'bereit' : `${rd.issues.length} Hinweis(e)`) : 'frei', detail: rd.stops ? (rd.issues[0]?.text ?? 'Rucksack & Fahrzeug passen') : (() => { const n = nextVisitOf(s); return n ? `Heute nichts mehr – nächster Einsatz: ${n.label} bei ${n.title}` : 'Keine Einsätze in der nächsten Schicht'; })(), tab: 'plan', sub: 'pack' },
   };
 }
 
@@ -101,7 +101,7 @@ export function guideNext(s: GameData): GuideNext {
   const unassigned = open.filter((o) => o.reasons.includes('Niemand zugewiesen'));
   const staffed = hasC && unassigned.length === 0;
   const rd = readiness(s);
-  const nextVisit = nextVisitOf(s, 14, rd.stops > 0 ? s.day : s.day + 1); // v1.62.2: heute schon erledigt/nichts fällig → ab morgen suchen (kein Widerspruch zur Bereitschafts-Ampel)
+  const nextVisit = nextVisitOf(s); // v1.62.5: eine Quelle (getNextScheduledJob, nur kommende Slots)
   const ready = hasC && rd.level !== 'KRITISCH';
   const steps: GuideStep[] = [
     { id: 'order', label: 'Auftrag wählen', done: hasC },
@@ -120,5 +120,5 @@ export function guideNext(s: GameData): GuideNext {
   if (cur === 'order') return { ...base, title: 'Wähle deinen ersten Auftrag', text: 'Öffne Büro → Angebote, nimm eine Anfrage in deiner Nähe und gib ein Angebot ab. Danach planst du Mitarbeiter und Termine im Kalender.', cta: 'Zu den Anfragen', tab: 'offers' };
   if (cur === 'staff') return { ...base, title: 'Weise einen Mitarbeiter zu', text: `${unassigned[0]?.contract.offer.clientName ?? 'Ein Vertrag'} hat noch niemanden. Plane im Kalender („Offen / Einplanen“) – oder stelle jemanden ein.`, cta: 'Zum Kalender', tab: 'cal' };
   if (cur === 'ready') return { ...base, title: 'Prüfe die Bereitschaft', text: rd.issues[0]?.text ? `${rd.issues[0].text} – kläre das vor dem Start.` : 'Prüfe Rucksack, Chemie und Fahrzeug für die nächste Schicht.', cta: 'Bereitschaft öffnen', tab: 'plan', sub: 'pack' };
-  return { ...base, title: rd.stops ? 'Starte die Schicht' : 'Heute ist nichts geplant', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : nextVisit ? `Heute ist nichts fällig. Nächster Einsatz: ${nextVisit.label} (${nextVisit.title}).` : 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.', cta: rd.stops ? '▶ Schicht starten' : '▶ Nächster Tag', start: true };
+  return { ...base, title: rd.stops ? 'Starte die Schicht' : 'Heute ist nichts geplant', text: rd.stops ? `${rd.stops} Einsatz/Einsätze stehen an, alles ist bereit.` : nextVisit ? `${nextVisit.day === s.day ? 'In diesem Zeitfenster ist nichts fällig' : 'Heute ist nichts fällig'}. Nächster Einsatz: ${nextVisit.label} (${nextVisit.title}).` : 'Aktuell ist nichts geplant – plane Einsätze im Kalender oder nimm neue Anfragen an.', cta: rd.stops ? '▶ Schicht starten' : '▶ Nächster Tag', start: true };
 }

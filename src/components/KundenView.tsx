@@ -1,4 +1,5 @@
 import { tr } from '../i18n';
+import { regularClientCount } from '../engine/portfolio';
 import ClientExtras from './ClientExtras';
 import QualityChecklist from './QualityChecklist';
 import { clientOutfit } from '../engine/avatar';
@@ -47,7 +48,7 @@ export default function KundenView() {
   const loy = contracts.length ? contracts.reduce((a, c) => a + c.clientLoyalty, 0) / contracts.length : 0;
   return (
     <div>
-      <PageHeader title="🤝 Kunden" hint="Alle Auftraggeber mit Ansprechpartner, Vertragsdaten und Verlauf.">{names.length} Kunden · {s.contracts.length} aktive Verträge</PageHeader>
+      <PageHeader title="🤝 Kunden" hint="Alle Auftraggeber mit Ansprechpartner, Vertragsdaten und Verlauf.">{tr(`${names.length} Kunden · ${s.contracts.length} aktive Verträge`)} · <span data-testid="regular-count">{tr(`${regularClientCount(s)} Stammkunden`)}</span></PageHeader>
       {s.contracts.length > 0 && <div className="mb-3"><PortfolioCard /></div>}
       {!names.length ? <Empty icon="🤝">Noch keine Kunden – nimm einen Auftrag an.</Empty> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
@@ -91,7 +92,7 @@ export default function KundenView() {
               })}
               {!contracts.length && <Card><Empty icon="📁">Kein aktiver Vertrag mit diesem Kunden.</Empty></Card>}
               <Card title="⚠ Vorfälle & Qualität">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400"><span>{invs.length ? `${invs.length} offene Rechnung(en) · ${eur(invs.reduce((x, i) => x + i.amountNet + i.vatAmount, 0))}` : 'Keine offenen Rechnungen.'}</span>{invs.length > 0 && <Btn size="sm" tone="ghost" onClick={() => setTab('books')} data-testid="to-books">🧾 In Finanzen ansehen</Btn>}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400"><span>{invs.length ? tr(`${invs.length} offene Rechnung(en) · ${eur(invs.reduce((x, i) => x + i.amountNet + i.vatAmount, 0))}`) : 'Keine offenen Rechnungen.'}</span>{invs.length > 0 && <Btn size="sm" tone="ghost" onClick={() => setTab('books')} data-testid="to-books">🧾 In Finanzen ansehen</Btn>}</div>
                 {evs.map((e) => <div key={e.id} className="mt-2 rounded bg-amber-950/40 p-2 text-sm text-amber-200">⚠ {e.title} (bis Tag {e.expiresDay + 1})</div>)}
                 {hist.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-slate-400">{hist.map((h, i) => <li key={i}>{(h as unknown as { text?: string; title?: string }).title ?? (h as unknown as { text?: string }).text ?? 'Ereignis'}</li>)}</ul>}
                 {results.length > 0 && <div className="mt-2 text-xs text-slate-400">Letzter Tag: {results.map((r) => `${r.title} ${Math.round(r.quality)} %`).join(' · ')}</div>}

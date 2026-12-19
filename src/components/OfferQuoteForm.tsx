@@ -7,7 +7,7 @@ import { useGameStore } from '../store/useGameStore';
 import { notify } from '../store/notify';
 import { useUiStore } from '../store/useUiStore';
 import { hasSubContract } from '../engine/subContract';
-import { baseRateFor, displayOf, resolveEndNet } from '../engine/priceCanon';
+import { baseRateFor, displayOf, keepDeviation, resolveEndNet } from '../engine/priceCanon';
 import { goStaff } from '../store/useStaffUi';
 import { marginPlain } from '../engine/plain';
 import type { BidPlan, ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
@@ -68,7 +68,10 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
   const q = quote(s as never, offer, { ...qIn(rate), endNet });
   const planOut: BidPlan = q.passNet > 0 ? { ...planOut0, passAmt: q.passAmt } : { ...planOut0, pass: undefined };
   const firstPkg = useRef(true);
-  useEffect(() => { if (firstPkg.current) { firstPkg.current = false; return; } setExact(null); setVal(displayOf(mode, q0.revenueNet, basis)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pkg]);
+  const prevRef = useRef({ market: marketFlat, end: endNet }); // v1.62.5: Paketwechsel behält die eigene Abweichung vom Markt (Verhältnis) statt still zurückzusetzen
+  useEffect(() => { if (firstPkg.current) { firstPkg.current = false; return; } const pv = prevRef.current; const ne = keepDeviation(pv.end, pv.market, marketFlat);
+    if (ne !== null) { setExact(ne); setVal(displayOf(mode, ne, basis)); } else { setExact(null); setVal(displayOf(mode, q0.revenueNet, basis)); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pkg]);
+  useEffect(() => { prevRef.current = { market: marketFlat, end: endNet }; });
   const switchMode = (m: NonNullable<BidPlan['pricingMode']>) => { if (m === mode) return; setExact(endNet); setMode(m); setVal(displayOf(m, endNet, basis)); };
   const eff = q.effRate; const travel = travelMinutes(s, offer.districtId);
   const stock = s.chemicals.find((c) => c.brandId === brand && c.phGroup === ph)?.litersRemaining ?? 0;

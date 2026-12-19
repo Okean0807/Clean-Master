@@ -29,7 +29,7 @@ export default function RoomOrderPanel({ contractId }: { contractId: string }) {
         {order.map((n, i) => { const t = tpl.find((x) => x.name === n)!; return (
           <li key={n} className="flex items-center justify-between gap-2 rounded bg-slate-800/70 px-2 py-1" data-testid="room-row">
             <span className="min-w-0 break-words">{i + 1}. {CLOTH_ICON[t.color]} {tr(n)} <span className="text-slate-500">· {tr(t.prio === 1 ? 'Pflicht' : t.prio === 3 ? 'verzichtbar' : 'wichtig')}</span></span>
-            <span className="flex shrink-0 gap-1"><button type="button" aria-label={`${n} nach oben`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded bg-slate-700 px-2 py-0.5 disabled:opacity-30">▲</button><button type="button" aria-label={`${n} nach unten`} disabled={i === order.length - 1} onClick={() => move(i, 1)} className="rounded bg-slate-700 px-2 py-0.5 disabled:opacity-30">▼</button></span>
+            <span className="flex shrink-0 gap-1"><button type="button" aria-label={`${tr(n)} ${tr("nach oben")}`} disabled={i === 0} onClick={() => move(i, -1)} className="rounded bg-slate-700 px-2 py-0.5 disabled:opacity-30">▲</button><button type="button" aria-label={`${tr(n)} ${tr("nach unten")}`} disabled={i === order.length - 1} onClick={() => move(i, 1)} className="rounded bg-slate-700 px-2 py-0.5 disabled:opacity-30">▼</button></span>
           </li>); })}
       </ol>
       <div className="flex flex-wrap gap-1.5">{presets.map((p) => <Btn key={p.id} size="sm" tone="ghost" onClick={p.apply} data-testid={`room-preset-${p.id}`}>{tr(p.label)} · ☣ {p.r} %</Btn>)}</div>

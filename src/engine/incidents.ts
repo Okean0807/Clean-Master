@@ -9,6 +9,7 @@ import type { PendingEvent } from './events';
 import { iso } from './dynamics';
 import { clamp, mulberry32, pureId } from './rng';
 import { absentOf } from './absence';
+import { courseGuard } from './training';
 import { marketRate } from '../data/catalog';
 import { makeContract } from './tenderEngine';
 import { generateOffer } from './jobGenerator';
@@ -37,7 +38,7 @@ export function incidentTick(s: GameData, stage: number, log: Log): void {
   if (stage < 2 || s.boss || s.day < INCIDENT.fromDay || s.day - (s.incidentLast ?? -99) < INCIDENT.cooldown) return;
   if ((s.events ?? []).filter((e) => e.kind === 'INCIDENT' && e.incident !== 'SICK' && e.incident !== 'SICK_EXT' && e.incident !== 'ACCIDENT').length >= 1 || (s.events ?? []).length >= 6) return;
   if (iso(`inc|${s.day}`) >= INCIDENT.chance) return;
-  const due = s.contracts.filter((c) => dueToday(c, s.day) && !!workerToday(s, c) && !absentOf(workerToday(s, c)!, s.day));
+  const due = s.contracts.filter((c) => dueToday(c, s.day) && !!workerToday(s, c) && !absentOf(workerToday(s, c)!, s.day) && !courseGuard(s, workerToday(s, c)!.id, s.day, 0));
   const bad = s.weather === 'REGEN' || s.weather === 'SCHNEE_FROST' || s.weather === 'STURM_GLAETTE';
   const staff = s.employees.filter((e) => e.employmentType !== 'INHABER' && !absentOf(e, s.day));
   type Cand = { w: number; kind: IncidentKind; c?: ActiveContract; subject?: string };
@@ -52,7 +53,7 @@ export function incidentTick(s: GameData, stage: number, log: Log): void {
     if (mach && mach.condition < 45) add('BREAKDOWN', 0.5 + (45 - mach.condition) / 15, mach.id);
     add('ALARM', 0.5); add('LOCKED', 0.5); add('RESCHEDULE', 0.6); add('PARKING', 0.6); add('EXTRA', 0.6);
     add('SITECOMPLAINT', 0.5 + (w.stats.sorgfalt < 55 ? 0.6 : 0)); add('DAMAGE', 0.35 + (w.stats.sorgfalt < 55 ? 0.4 : 0)); add('OUTAGE', 0.3);
-    if (w.stats.zuverlaessigkeit < 55) add('NOSHOW', (60 - w.stats.zuverlaessigkeit) / 8);
+    if (w.stats.zuverlaessigkeit < 55 && !courseGuard(s, w.id, s.day)) add('NOSHOW', (60 - w.stats.zuverlaessigkeit) / 8);
     add('LANGUAGE', w.languageLevel === 'KAUM_DEUTSCH' ? 3 : w.languageLevel === 'A2_BASIS' ? 1.6 : 0);
     if (staff.length >= 2) add('TEAMFIGHT', 0.4 * (s.teamClimate < 45 ? 2 : 1), staff.find((e) => e.id !== w.id)?.id);
     if (c.offer.areaM2 >= 1200 || c.offer.serviceType === 'BAUEND') add('FKS', 0.2);

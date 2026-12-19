@@ -44,7 +44,7 @@ export default function BuchhaltungView() {
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Stat icon="💶" label="Liquidität (Kasse)" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} sub={s.debt > 0 ? `Schulden ${eur(s.debt)}` : 'schuldenfrei'} />
         <Stat icon="🧾" label="Offene Rechnungen" value={eur(pending)} tone="sky" sub={`${s.invoices.length} Posten, noch nicht eingegangen`} />
-        <Stat icon="🛟" label="Runway" value={`${rw.days} Tage`} tone={rw.level === 'OK' ? 'green' : rw.level === 'WARN' ? 'amber' : 'red'} sub={`Fixkosten ≈ ${eur(rw.costs)}/Monat`}>
+        <Stat icon="🛟" label="Runway" value={`${rw.days} ${tr('Tage')}`} tone={rw.level === 'OK' ? 'green' : rw.level === 'WARN' ? 'amber' : 'red'} sub={`Fixkosten ≈ ${eur(rw.costs)}/Monat`}>
           <Bar tip="Runway: Wie viele Tage die Kasse bei den aktuellen Kosten reicht. Unter 10 Tagen wird es kritisch – Rechnungen eintreiben, Ausgaben bremsen." label="Reichweite der Kasse" value={Math.min(100, (rw.days / 90) * 100)} tone={rw.level === 'OK' ? 'emerald' : rw.level === 'WARN' ? 'amber' : 'rose'} />
         </Stat>
         <Stat icon="📆" label="Monat" value={`Tag ${(s.day % 30) + 1}/30`} sub={s.lastReport ? `Letzter Abschluss: ${s.lastReport.profit >= 0 ? '+' : ''}${eur(s.lastReport.profit)}` : 'Noch kein Abschluss'} tone={s.lastReport && s.lastReport.profit < 0 ? 'red' : 'slate'} />
@@ -147,7 +147,7 @@ export function FraudCard() {
         {s.day >= FRAUD.fromDay && (
           <div className="subcard p-3 text-xs" data-testid="fraud-insurance">
             <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-slate-100">🛡️ Betrugsversicherung</b><Badge tone={f.insured ? 'green' : 'slate'}>{f.insured ? `aktiv · nächster Beitrag Tag ${(f.nextPremium ?? 0) + 1}` : 'nicht versichert'}</Badge></div>
-            <p className="mt-1 text-slate-400">{FRAUD.premium} € alle {FRAUD.premiumEvery} Tage. Erstattet {Math.round(FRAUD.cover * 100)} % des Schadens über {FRAUD.deductible} € Selbstbeteiligung – nur bei vorher geprüften Fällen und nicht bei Mitarbeiter-Betrug. Bisher erstattet: {eur(f.refunded ?? 0)}.</p>
+            <p className="mt-1 text-slate-400">{tr(`${FRAUD.premium} € alle ${FRAUD.premiumEvery} Tage. Erstattet ${Math.round(FRAUD.cover * 100)} % des Schadens über ${FRAUD.deductible} € Selbstbeteiligung – nur bei vorher geprüften Fällen und nicht bei Mitarbeiter-Betrug. Bisher erstattet: ${eur(f.refunded ?? 0)}.`)}</p>
             <div className="mt-2">{f.insured ? <Btn size="sm" tone="ghost" onClick={() => say(s.cancelFraudInsurance())} data-testid="fraud-ins-cancel">Kündigen</Btn> : <Btn size="sm" tone="ghost" onClick={() => say(s.buyFraudInsurance())} data-testid="fraud-ins-buy">Abschließen ({FRAUD.premium} €)</Btn>}</div>
           </div>
         )}

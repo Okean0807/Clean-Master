@@ -81,9 +81,9 @@ export function ApplicantSkills({ a }: { a: Applicant }) {
   const exp = [...SKILLS].sort((x, y) => sk.xp[y] - sk.xp[x]).filter((id) => levelOf(sk.xp[id]) >= 1).slice(0, stage >= 2 ? 3 : 1);
   return (
     <div className="mt-2 flex flex-wrap gap-1" data-testid="applicant-skills">
-      {seen.map((id) => <Badge key={id} tone={aptTone(sk.apt[id])} title={`Anlage: ${APT_LABEL[sk.apt[id]]}`}>🎯 {SKILL_INFO[id].icon} {stage >= 2 ? `${SKILL_INFO[id].label.split(' ')[0]} ${stars(sk.apt[id])}` : APT_LABEL[sk.apt[id]]}</Badge>)}
-      {hidden > 0 && <Badge title="Weitere Anlagen zeigen sich erst mit Praxis und Kursen">❓ {stage >= 2 ? `${hidden} Anlagen verborgen` : 'Mehr Neigungen verborgen'}</Badge>}
-      {exp.map((id) => <Badge key={id} tone="slate" title="Aus Lebenslauf und Zertifikaten">📋 Erfahrung {SKILL_INFO[id].icon} Stufe {levelOf(sk.xp[id])}</Badge>)}
+      {seen.map((id) => <Badge key={id} tone={aptTone(sk.apt[id])} title={`${tr('Anlage')}: ${tr(APT_LABEL[sk.apt[id]])}`}>🎯 {SKILL_INFO[id].icon} {stage >= 2 ? `${tr(SKILL_INFO[id].label).split(' ')[0]} ${stars(sk.apt[id])}` : tr(APT_LABEL[sk.apt[id]])}</Badge>)}
+      {hidden > 0 && <Badge title={tr('Weitere Anlagen zeigen sich erst mit Praxis und Kursen')}>❓ {stage >= 2 ? tr(`${hidden} Anlagen verborgen`) : tr('Mehr Neigungen verborgen')}</Badge>}
+      {exp.map((id) => <Badge key={id} tone="slate" title={tr('Aus Lebenslauf und Zertifikaten')}>📋 {tr('Erfahrung')} {SKILL_INFO[id].icon} {tr('Stufe')} {levelOf(sk.xp[id])}</Badge>)}
     </div>
   );
 }

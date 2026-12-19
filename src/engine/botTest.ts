@@ -3871,12 +3871,13 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   const c2 = concentration(sp); assert(c2.n === 2 && (c2.level === 'RISK' || c2.level === 'OK'), 'Portfolio: zwei Kunden');
   b1.agreedHourlyRateNet = a1.agreedHourlyRateNet; b1.estimatedHoursPerVisit = a1.estimatedHoursPerVisit; b1.offer.frequencyPerWeek = a1.offer.frequencyPerWeek;
   assert(concentration(sp).level === 'OK', 'Portfolio: gleich große Kunden = OK');
+  for (const nm of ['Kunde A', 'Kunde B']) sp.customers[nm] = { ...(sp.customers[nm] ?? {}), status: 'STAMMKUNDE' } as never; // v1.62.5: Meilenstein zählt echte Stammkunden
   const cash0 = sp.cash; sp.portfolio = {}; const ledger0 = sp.ledger.length;
   const paid = portfolioTick(sp, lg as never); assert(paid.length >= 2, 'Portfolio: Meilensteine ausgezahlt');
   const exp = PORTFOLIO_GOALS.filter((g) => paid.some((p) => p.id === g.id)).reduce((a, g) => a + g.cash, 0);
   assert(Math.abs(sp.cash - cash0 - exp) < 0.01 && sp.ledger.length > ledger0, 'Portfolio: Kasse = Journal');
   assert(portfolioTick(sp, lg as never).length === 0, 'Portfolio: nur einmal');
-  const sl = freshState(); sl.day = 40; sl.contracts = []; mk(sl, 33, 'A'); mk(sl, 34, 'B'); assert(Object.keys(legacyPortfolio(sl)).length >= 1, 'Portfolio: alter Stand gilt als erledigt');
+  const sl = freshState(); sl.day = 40; sl.contracts = []; mk(sl, 33, 'A'); mk(sl, 34, 'B'); for (const nm of ['A', 'B']) sl.customers[nm] = { ...(sl.customers[nm] ?? {}), status: 'STAMMKUNDE' } as never; assert(Object.keys(legacyPortfolio(sl)).length >= 1, 'Portfolio: alter Stand gilt als erledigt');
   ok('Portfolio & Meilensteine');
 
   // Preisanpassung
@@ -5066,6 +5067,35 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     let s = JSON.parse(JSON.stringify(g0)) as GameData; const rr = mulberry32(11); for (let i = 0; i < 60; i++) s = advanceShift(s, rr);
     const keys = s.offers.map((o) => `${o.clientName}|${o.serviceType}|${o.areaM2}|${o.frequencyPerWeek}|${o.upsell ?? ''}|${o.opening ? 1 : 0}`); assert(new Set(keys).size === keys.length, 'Nach 60 Schichten: keine identischen aktiven Angebote'); }
   ok('Zieltag-Kursprüfung, Rechnungs-Aufschlüsselung, Helfer-XP, eindeutige Namen DE/RU/EN, keine Doppelangebote (4aw) bestanden');
+}
+
+// ---------- 4ax ----------
+{
+  console.log('4ax) v1.62.5: Helfer-XP Haushalt, Prognose-Entnahme, Stammkunden-Prädikat, Paketwechsel, Kurs-Schutz, Headhunting-Dauer');
+  const stt = () => useGameStore.getState();
+  const wz = { scenarioId: 'FREIES_SPIEL' as const, companyName: 'Clean GmbH', founderName: 'Tester', hasAusbildung: true, hasExperience: true, capitalTier: 'MITTELWEG' as const, germanLevel: 'B2_C1' as const, taxStatus: 'KLEINUNTERNEHMER' as const, hqDistrictId: city.districts[0].id, hqPremiseType: 'GEWERBE_BOX' as const, transport: 'PRIVAT_KOMBI' as const, hqUpgrades: [], cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix };
+  stt().resetGame(); stt().startGame(wz as never);
+  const g0 = stt() as unknown as GameData;
+  const SK = await import('./skills'); const CF = await import('./cashForecast'); const PF = await import('./portfolio'); const TR = await import('./training'); const LM = await import('./laborMarket'); const PC = await import('./priceCanon');
+  // 1) Haushalt: Helfer-/Leiter-XP nicht in „Büro & Gewerbe“
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const h = s.employees[0]; const o = { ...s.offers[0], serviceType: 'HAUSHALT' as const, requiresRki: false, requiresHeightCert: false, requiresEco: false, pollution: 'LEICHT' as never, segment: 'PRIVAT' as const };
+    assert(SK.mainSkillOf(o) !== 'OFFICE', 'Haushalt ≠ OFFICE'); const x0 = { ...(SK.ensureSkills(h).xp) }; SK.awardVisitXp(s, h, o as never, 85, { machine: false, gearOk: true, satisfaction: 70 });
+    assert(((h.skills!.xp.OFFICE ?? 0) - (x0.OFFICE ?? 0)) === 0, 'Haushalt: kein OFFICE-XP'); assert(((h.skills!.xp.DEEP ?? 0) - (x0.DEEP ?? 0)) > 0, 'Haushalt: DEEP-XP'); }
+  // 2) Prognose: Privatentnahme im 30-Tage-Horizont = einmal (halbe Entnahme im 1. Monat), Abschlüsse je Horizont sichtbar
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const f = CF.cashForecast(s); const per = CF.monthlyOutflow(s).find((l) => l.key === 'DRAW')?.amount ?? 0;
+    const d30 = f[0].lines.find((l) => l.key === 'DRAW')?.amount ?? 0; assert(f[0].closings.length === 1 && f[1].closings.length === 2 && f[2].closings.length === 3, `Abschlüsse 1/2/3 (${f.map((x) => x.closings.length)})`);
+    if (per > 0) { assert(Math.abs(d30 - Math.round(per * ECON.firstMonthDraw)) <= 1, `30 Tage: Entnahme ${d30} = ${Math.round(per * ECON.firstMonthDraw)} (nicht ${per * 2})`); } }
+  // 3) Ein Stammkunden-Prädikat für Meilenstein und Kundenliste
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const n = Object.keys(s.customers).slice(0, 1)[0] ?? 'X'; s.customers[n] = { ...(s.customers[n] ?? {}), status: 'STAMMKUNDE' } as never;
+    assert(PF.isRegularClient(s, n) && !PF.isRegularClient(s, 'Nobody'), 'isRegularClient'); s.customers[n] = { ...(s.customers[n] as object), status: 'NEU' } as never; assert(!PF.isRegularClient(s, n), 'NEU ≠ Stammkunde'); }
+  // 4) Paketwechsel behält manuelle Abweichung
+  { assert(PC.keepDeviation(90, 100, 120) === 108, 'Abweichung −10 % bleibt'); assert(PC.keepDeviation(100.2, 100, 120) === null, 'Keine Abweichung → Standardpreis'); }
+  // 5) Kurs-Schutz: kein falsches Nichterscheinen am Tag nach dem Kurs
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.training = [{ id: 'tr_ax', empId: 'e1', courseId: 'CHEMIE', startDay: 2, endDay: 2, days: 1, paidDay: 0 } as never];
+    assert(TR.courseGuard(s, 'e1', 2) && TR.courseGuard(s, 'e1', 3) && TR.courseGuard(s, 'e1', 4) && !TR.courseGuard(s, 'e1', 5) && !TR.courseGuard(s, 'e2', 3), 'courseGuard: Kurs + 2 Tage Nachlauf'); }
+  // 6) Headhunting-Dauer: Konstante = Kanal = Text
+  { const w = LM.CHANNELS.HEADHUNTER.wait; assert(LM.waitText('HEADHUNTER') === `${w[0]}–${w[1]}` && LM.CHANNELS.HEADHUNTER.short.includes(LM.waitText('HEADHUNTER')), `Headhunting ${LM.waitText('HEADHUNTER')} Tage einheitlich`); }
+  ok('Haushalt-XP, Prognose-Entnahme, Stammkunden-Prädikat, Paketwechsel, Kurs-Schutz, Headhunting-Dauer (4ax) bestanden');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

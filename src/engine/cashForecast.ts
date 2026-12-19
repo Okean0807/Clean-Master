@@ -15,6 +15,7 @@ export interface CashLine { key: string; label: string; amount: number }
 export interface CashHorizon {
   days: Horizon; inflow: number; outflow: number; balance: number; min: number; minDay: number;
   lines: CashLine[]; main: CashLine | null; gap: boolean; low: boolean;
+  /** v1.62.5: Tage (Index) der Monatsabschlüsse im Horizont – erklärt Sprünge zwischen 30/60/90 Tagen */ closings: number[];
 }
 
 /** Erwartete monatliche Ausgaben nach Posten (aus dem aktuellen Betrieb, nicht aus dem letzten Bericht). */
@@ -56,18 +57,19 @@ export function cashForecast(s: GameData): CashHorizon[] {
   }
   const res: CashHorizon[] = []; const vatShare = reg ? 0.19 / 1.19 : 0;
   for (const h of HORIZONS) {
-    let bal = s.cash, inflow = 0, outflow = 0, min = s.cash, minDay = 0; const lines = new Map<string, CashLine>();
+    const closings: number[] = []; let bal = s.cash, inflow = 0, outflow = 0, min = s.cash, minDay = 0; const lines = new Map<string, CashLine>();
     for (let t = s.day + 1; t <= s.day + h; t++) {
       const inc = inflowOn.get(t) ?? 0; bal += inc; inflow += inc;
       if (t % DAYS_PER_MONTH === 0) {
-        let o = monthly; for (const r of out) { const l = lines.get(r.key) ?? { ...r, amount: 0 }; l.amount += r.amount; lines.set(r.key, l); }
+        closings.push(t); const drawF = Math.round(t / DAYS_PER_MONTH) <= 1 ? ECON.firstMonthDraw : 1; // Anlaufmonat: nur halbe Entnahme (wie monthlyClosing)
+        let o = monthly; for (const r of out) { const amt = r.key === 'DRAW' ? Math.round(r.amount * drawF) : r.amount; if (r.key === 'DRAW') o -= r.amount - amt; const l = lines.get(r.key) ?? { ...r, amount: 0 }; l.amount += amt; lines.set(r.key, l); }
         if (vatShare) { const monthInc = [...Array(DAYS_PER_MONTH).keys()].reduce((a, k) => a + (inflowOn.get(t - k) ?? 0), 0); const vat = monthInc * vatShare; o += vat; const l = lines.get('VAT') ?? { key: 'VAT', label: 'Umsatzsteuer-Zahllast', amount: 0 }; l.amount += vat; lines.set('VAT', l); }
         bal -= o; outflow += o;
       }
       if (bal < min) { min = bal; minDay = t - s.day; }
     }
     const ls = [...lines.values()].map((l) => ({ ...l, amount: Math.round(l.amount) })).sort((a, b) => b.amount - a.amount);
-    res.push({ days: h, inflow: Math.round(inflow), outflow: Math.round(outflow), balance: Math.round(bal), min: Math.round(min), minDay, lines: ls, main: ls[0] ?? null, gap: min < 0, low: min < Math.max(500, monthly * 0.25) });
+    res.push({ days: h, inflow: Math.round(inflow), outflow: Math.round(outflow), balance: Math.round(bal), min: Math.round(min), minDay, lines: ls, main: ls[0] ?? null, closings, gap: min < 0, low: min < Math.max(500, monthly * 0.25) });
   }
   return res;
 }

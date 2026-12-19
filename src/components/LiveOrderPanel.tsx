@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tr } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import type { GameData } from '../types/state';
@@ -43,9 +44,9 @@ export default function LiveOrderPanel({ p, tick }: { p: LiveShiftPreview; tick:
                 <li key={n} className={`flex items-center gap-1.5 rounded border px-1.5 py-1 ${isOpen ? 'border-slate-700' : 'border-slate-800 opacity-60'}`}>
                   <span className="w-4 text-slate-500">{i + 1}.</span><span className="min-w-0 flex-1 truncate">{n}{!isOpen && ' ✔'}</span>
                   {isOpen && <>
-                    {(['TEMPO', 'CARE', 'FOCUS'] as MicroMode[]).map((m) => { const on = microOf(c).find((x) => x.room === n)?.mode === m; return <button key={m} className={`min-h-[32px] min-w-[32px] rounded px-1 ${on ? 'bg-sky-700 text-white' : 'bg-slate-800'}`} title={MICRO.mode[m].hint} aria-pressed={on} aria-label={`${n}: ${MICRO.mode[m].label}`} data-testid={`micro-${m}-${i}`} onClick={() => micro(n, on ? null : m)}>{MICRO.mode[m].icon}</button>; })}
-                    <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={k === 0} onClick={() => move(k, -1)} aria-label={`${n} nach oben`}>▲</button>
-                    <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={k === rest.length - 1} onClick={() => move(k, 1)} aria-label={`${n} nach unten`}>▼</button>
+                    {(['TEMPO', 'CARE', 'FOCUS'] as MicroMode[]).map((m) => { const on = microOf(c).find((x) => x.room === n)?.mode === m; return <button key={m} className={`min-h-[32px] min-w-[32px] rounded px-1 ${on ? 'bg-sky-700 text-white' : 'bg-slate-800'}`} title={MICRO.mode[m].hint} aria-pressed={on} aria-label={`${tr(n)}: ${tr(MICRO.mode[m].label)}`} data-testid={`micro-${m}-${i}`} onClick={() => micro(n, on ? null : m)}>{MICRO.mode[m].icon}</button>; })}
+                    <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={k === 0} onClick={() => move(k, -1)} aria-label={`${tr(n)} ${tr("nach oben")}`}>▲</button>
+                    <button className="min-h-[32px] min-w-[32px] rounded bg-slate-800 disabled:opacity-30" disabled={k === rest.length - 1} onClick={() => move(k, 1)} aria-label={`${tr(n)} ${tr("nach unten")}`}>▼</button>
                   </>}
                 </li>
               );

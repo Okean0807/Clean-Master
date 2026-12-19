@@ -42,7 +42,8 @@ export const isOneOff = (c: ActiveContract) => c.offer.frequencyPerWeek === 0;
 /** Findet der Einsatz an `day` statt? (Einzelaufträge am geplanten Tag bzw. heute) */
 /** v1.62.3: EINE Quelle für „nächster Einsatz“ (Was jetzt?, Tour, Kalender, Bereitschaft). `from` = erster Suchtag (Index), nur besetzte Verträge. */
 export function getNextScheduledJob(s: GameData, from: number = s.day, horizon = 14): { day: number; contract: ActiveContract } | null {
-  for (let d = from; d < from + horizon; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d)); if (c) return { day: d, contract: c }; }
+  const cur = SLOT_ORDER.indexOf(s.shift); // v1.62.5: heute zählen nur noch nicht vorbeigegangene Slots (gleiche Quelle für Heute/Kalender/Bereitschaft)
+  for (let d = from; d < from + horizon; d++) { const c = s.contracts.find((x) => x.assignedEmployeeId && dueOn(s, x, d) && (d !== s.day || SLOT_ORDER.indexOf(x.offer.requiredShift) >= cur)); if (c) return { day: d, contract: c }; }
   return null;
 }
 export const dueOn = (s: GameData, c: ActiveContract, day: number): boolean => !c.subcontractedToPartner && (isOneOff(c) ? day === oneOffDay(c, s.day) : c.scheduledDays.includes(day % 7));

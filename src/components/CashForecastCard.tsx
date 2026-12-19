@@ -32,10 +32,11 @@ export default function CashForecastCard() {
           </div>
         ) : <Badge tone="green">{t('Kein Engpass in den nächsten 90 Tagen erwartet')}</Badge>}
         <ul className="grid grid-cols-2 gap-x-3 text-[0.6875rem] text-slate-400">
-          {f[0].lines.slice(0, 6).map((l) => <li key={l.key} className="flex justify-between"><span>{t(l.label)}</span><span>{eur(l.amount)}</span></li>)}
+          {f[0].lines.slice(0, 6).map((l) => <li key={l.key} className="flex justify-between gap-2"><span>{t(l.label)}</span><span className="whitespace-nowrap">{eur(l.amount)}</span></li>)}
         </ul>
         <details className="text-[0.6875rem] text-slate-400" data-testid="cf-basis"><summary className="cursor-pointer">{t('Worauf basiert die Prognose?')}</summary>
           <p className="mt-1">{t('Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge (mit Zahlungsziel). Ausgaben: Löhne & Sozialabgaben, Büropersonal, Miete, Fixkosten, Kreditrate, Privatentnahme, laufende Kosten. Keine Zufallsereignisse.')}</p>
+          <p className="mt-1" data-testid="cf-closings">{t('Monatsabschlüsse im Horizont')}: {f.map((h) => `${h.days} ${t('Tage')}: ${h.closings.length}${h.closings.length ? ` (${t('Tag')} ${h.closings.map((d) => d + 1).join(', ')})` : ''}`).join(' · ')}. {t('Im ersten Monat wird nur die halbe Privatentnahme gebucht.')}</p>
           <p className="mt-1" data-testid="cf-term">{t('Zahlungsziel: Ein Einsatz wird erst nach dem Zahlungsziel kassenwirksam (Basis-Tarif 30 Tage). Im 30-Tage-Fenster zählen daher nur Zahlungen, die in den nächsten 30 Tagen fällig werden – bei wöchentlichen Verträgen oft nur ein Teil der Einsätze.')}</p></details>
       </div>
     </Card>

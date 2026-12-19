@@ -18,3 +18,7 @@ export function resolveEndNet(mode: PriceMode, val: number, exact: number | null
 }
 /** Basis-Stundensatz (vor Paket-/Umfangsfaktoren), der im Marktbezug genau `endNet` ergibt (Umsatz ist linear im Satz). */
 export const baseRateFor = (endNet: number, market: number, marketRevenue: number): number => marketRevenue > 0 ? Math.round((market * endNet / marketRevenue) * 1000) / 1000 : market;
+
+/** v1.62.5: Paketwechsel im Angebot – eigene Abweichung vom Markt (Verhältnis) bleibt erhalten; null = keine Abweichung (Standardpreis neu). */
+export const keepDeviation = (prevEnd: number, prevMarket: number, newMarket: number): number | null =>
+  prevMarket > 0 && newMarket > 0 && Math.abs(prevEnd - prevMarket) > 0.5 ? Math.round((prevEnd / prevMarket) * newMarket * 100) / 100 : null;

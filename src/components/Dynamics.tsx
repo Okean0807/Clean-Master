@@ -7,7 +7,8 @@ import type { Employee, JobOffer } from '../types/game';
 import Tip from './Tip';
 import { SEASON_HELP } from '../engine/explain';
 import { seasonOf, seasonDaysLeft, seasonImpact, seasonRhythm, nextSeason, SEASON_INFO } from '../engine/season';
-import { tr } from '../i18n';
+import { tr, currentLang } from '../i18n';
+import { localizeEngine } from '../engine/incText';
 import { CHALLENGE_INFO, challengeOf } from '../engine/challenges';
 import { buildRetro } from '../engine/retro';
 import { STYLE_INFO, type StyleId } from '../engine/style';
@@ -24,10 +25,10 @@ export function SummaryCard() {
   return (
     <Card title={<span data-testid="summary-card">📊 {m.title}</span>} tone={m.cash >= 0 ? 'green' : 'amber'} right={<Badge tone={m.cash >= 0 ? 'green' : 'red'}>{sgn(m.cash)}</Badge>}>
       <div className="grid grid-cols-3 gap-2 text-center text-xs"><div className="subcard p-2"><div className="text-slate-400">Einnahmen</div><b className="text-emerald-300">{eur(m.income)}</b></div><div className="subcard p-2"><div className="text-slate-400">Ausgaben</div><b className="text-rose-300">{eur(m.expense)}</b></div><div className="subcard p-2"><div className="text-slate-400">Netto (Kasse)</div><b>{sgn(m.cash)}</b></div></div>
-      {m.billed !== undefined && <p className="mt-2 text-[0.6875rem] text-slate-400" data-testid="summary-billing">🧾 in Rechnung gestellt {eur(m.billed)} · 💶 bezahlt {eur(m.paid ?? 0)} · ⏳ offen {eur(m.open ?? 0)}</p>}
+      {m.billed !== undefined && <p className="mt-2 text-[0.6875rem] text-slate-400" data-testid="summary-billing">{tr(`🧾 in Rechnung gestellt ${eur(m.billed)} · 💶 bezahlt ${eur(m.paid ?? 0)} · ⏳ offen ${eur(m.open ?? 0)}`)}</p>}
       {(m.topIn.length > 0 || m.topOut.length > 0) && <p className="mt-2 text-[0.6875rem] text-slate-400">{m.topIn[0] && <>↑ {m.topIn[0].label} {eur(m.topIn[0].amount)}</>}{m.topIn[0] && m.topOut[0] ? ' · ' : ''}{m.topOut[0] && <>↓ {m.topOut[0].label} {eur(m.topOut[0].amount)}</>}</p>}
       {m.visits.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">{m.visits.slice(0, 4).map((v, i) => <li key={i} className="rounded-full bg-slate-800 px-2 py-0.5 ring-1 ring-slate-700"><span className="break-words">{v.title}</span> · <b className={v.quality >= 70 ? 'text-emerald-300' : v.quality >= 45 ? 'text-amber-300' : 'text-rose-300'}>{v.quality} %</b>{v.missed ? <span className="text-amber-300"> · {v.missed} min fehlen</span> : null}</li>)}</ul>}
-      {(m.xp.length > 0 || m.levelUps.length > 0 || m.revealed.length > 0) && <div className="mt-2 text-xs"><b>🧠 Erfahrung:</b> {m.xp.map((x) => `${x.name} ${x.text}`).join(' · ')}{m.levelUps.length > 0 && <span className="text-emerald-300"> · ⭐ {m.levelUps.join(' · ')}</span>}{m.revealed.length > 0 && <span className="text-sky-300"> · 🎯 {m.revealed.join(' · ')}</span>}</div>}
+      {(m.xp.length > 0 || m.levelUps.length > 0 || m.revealed.length > 0) && <div className="mt-2 text-xs"><b>🧠 Erfahrung:</b> {m.xp.map((x) => `${tr(x.name)} ${tr(x.text)}`).join(' · ')}{m.levelUps.length > 0 && <span className="text-emerald-300"> · ⭐ {m.levelUps.map((x) => tr(x)).join(' · ')}</span>}{m.revealed.length > 0 && <span className="text-sky-300"> · 🎯 {m.revealed.join(' · ')}</span>}</div>}
       {m.objects.length > 0 && <p className="mt-1 text-xs text-slate-300"><b>Objekte:</b> {m.objects.map((o) => `${o.title} ${o.from}→${o.to} %${o.why ? ` (${o.why.split(' · ').map((w) => tr(w)).join(' · ')})` : ''}`).join(' · ')}</p>}
       {m.signals.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{m.signals.map((x, i) => <Badge key={i} tone="amber">{x}</Badge>)}</div>}
     </Card>
@@ -74,7 +75,7 @@ export function RetroCard({ defaultOpen = false }: { defaultOpen?: boolean }) {
     <details className="card p-3 text-sm" open={defaultOpen} data-testid="retro-card">
       <summary className="cursor-pointer font-semibold">{r.title} <span className="text-xs font-normal text-slate-400">· Tag {r.days + 1}</span></summary>
       <div className="mt-2 space-y-2">
-        {r.story.map((p, i) => <p key={i} className="text-slate-200">{p}</p>)}
+        {r.story.map((p, i) => { const m = /^Die riskanteste Entscheidung: (.*) \(Tag (\d+)\)\.$/.exec(p); return <p key={i} className="text-slate-200">{m ? tr('Die riskanteste Entscheidung: {x} (Tag {d}).', { x: localizeEngine(currentLang(), m[1]), d: m[2] }) : tr(p)}</p>; })}
         {r.income.length > 0 && <div><div className="text-xs font-semibold text-slate-400">Woher das Geld kam</div>{r.income.map((x) => <Bar key={x.label} value={x.share} tone="emerald" label={`${x.icon} ${x.label}`} right={`${x.share} % · ${eur(x.amount)}`} height="h-1.5" />)}</div>}
         {r.pillars.length > 0 && <div><div className="text-xs font-semibold text-slate-400">Stützen des Teams</div><ul className="space-y-0.5 text-xs">{r.pillars.map((p) => <li key={p.name}>🏅 <b>{p.name}</b> – {p.text}</li>)}</ul></div>}
         {r.risks.length > 0 && <div><div className="text-xs font-semibold text-slate-400">Riskanteste Entscheidungen</div><ul className="space-y-0.5 text-xs">{r.risks.map((x, i) => <li key={i}>⚠ Tag {x.day + 1}: {x.text}</li>)}</ul></div>}

@@ -43,6 +43,8 @@ export function courseLocked(s: Pick<GameData, 'guidance' | 'day' | 'reputation'
   return `Dieser Kurs wird mit wachsender Firma frei (Stufe ${c.stage}) – oder wähle „Alles sofort“.`;
 }
 export const hasCert = (e: Pick<Employee, 'certificates'> | undefined, c: CertificateType) => !!e && e.certificates.includes(c);
+/** v1.62.5: Kurs läuft oder endete in den letzten `grace` Tagen (Schutz vor falschen Ausfall-/Prüfereignissen). */
+export const courseGuard = (s: Pick<GameData, 'training'>, empId: string, day: number, grace = 2): boolean => (s.training ?? []).some((t) => t.empId === empId && day >= t.startDay && day <= t.endDay + grace);
 export const trainingOf = (s: Pick<GameData, 'training'>, empId: string, day: number): TrainingSession | undefined =>
   (s.training ?? []).find((t) => t.empId === empId && day >= t.startDay && day <= t.endDay);
 

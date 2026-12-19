@@ -256,6 +256,7 @@ export function localizeEngine(lang: Lang3, text: string): string {
     const head = m[1]; const eff = m[2].split(', ').map((p) => fxPart(lang, p)).join(', ');
     for (let i = head.indexOf(': '); i >= 0; i = head.indexOf(': ', i + 1)) { const t = matchOne(lang, head.slice(0, i)); if (t) { const ch = matchOne(lang, head.slice(i + 2)) ?? (head.slice(i + 2) === 'nicht rechtzeitig reagiert' ? (lang === 'en' ? 'not answered in time' : 'не ответили вовремя') : head.slice(i + 2)); return `${t}: ${ch} → ${eff}.`; } }
   }
+  const nr = /^(.*): nicht reagiert$/.exec(text); if (nr) { const tt = matchOne(lang, nr[1]); if (tt) return `${tt}: ${lang === 'en' ? 'not answered' : 'без ответа'}`; }
   const direct = matchOne(lang, text); if (direct) return direct;
   if (/^[^\s]+ [+−][\d.,]+$/.test(text) || FX_WORDS[text]) return fxPart(lang, text);
   return text;
