@@ -5245,4 +5245,38 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('19 Spezialisierungen, Migration, Slots, Partner-Verhandlung, Aushilfe-Gating, Nachrichten, Treppenhaus je Partei (4ba) bestanden');
 }
 
+// ---------- 4bb ----------
+{
+  console.log('4bb) v1.65.0: Katalog ohne Dubletten, Kosten je 100 m² = Minimum, Set in 1 Klick (Parkett, kleine Gebinde, keine Fehlwarnung), Gebinde-Buchhaltung + Migration, Zonen-Limits, Nachkaufen Schritt 1');
+  const g0 = useGameStore.getState() as unknown as GameData; const CC = await import('../data/chemCatalog'); const GB = await import('./gebinde'); const CO = await import('./chemOrder'); const AD = await import('./chemAdvisor'); const MG = await import('../store/migrate');
+  // 1) Katalog: eindeutige Artikelnamen, Sprühflasche = gebrauchsfertig, keine Auto-Marke auf Haushaltsreinigern
+  { const offers = CC.CHEM_PRODUCTS.flatMap((p) => p.offers); const keys = offers.map((o) => `${o.title}|${o.pack}|${o.shop}`);
+    assert(new Set(keys).size === keys.length, 'Alle Artikel (Titel+Größe+Kanal) eindeutig'); assert(new Set(CC.CHEM_PRODUCTS.map((p) => p.name)).size === CC.CHEM_PRODUCTS.length, 'Produktnamen eindeutig');
+    assert(offers.filter((o) => (o.shop === 'DROGERIE' || o.shop === 'BAUMARKT') && o.pack <= 0.75 && !o.title.includes('Granulat')).every((o) => o.fmt === 'RTU' && o.kind === 'SPRAY'), '0,75-l-Spray = Gebrauchsfertig (RTU)');
+    assert(CC.CHEM_PRODUCTS.filter((p) => p.cat !== 'BAU' && p.cat !== 'GLASS').flatMap((p) => p.offers).every((o) => !o.brand.includes('Sonax')), 'Keine Auto-Marke auf Haushalts-/Bodenreinigern');
+    assert(CC.CHEM_PRODUCTS.every((p) => { const m = Math.min(...p.offers.map((o) => o.cost100)); return p.offers.some((o) => o.cost100 === m) && AD.isBestPrice(p, p.offers.find((o) => o.cost100 === m)!); }), 'Kosten je 100 m² (Kopf) = Minimum der Varianten'); }
+  // 2) Set in 1 Klick: Haushalt mit Parkett – schonender Reiniger, kleine Gebinde, volle Eignung
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.setup = { ...(s.setup as unknown as object), hqPremiseType: 'HOMEOFFICE_GARAGE' } as never;
+    const o = { ...s.offers[0], serviceType: 'HAUSHALT' as const, surface: 'PARKETT' as const, areaM2: 90, title: 'Haushaltsreinigung mit Parkett' } as never;
+    const b = AD.bundlesFor(s, 'wohnung', o).find((x) => x.tier === 'EMPFEHLUNG')!; const ids = b.lines.map((l) => l.product.id);
+    assert(ids.includes('parkett') && !ids.includes('allzweck'), `Parkett-Pflege im Set, kein Universalreiniger (${ids.join(',')})`);
+    assert(b.small && b.lines.every((l) => l.offer.pack <= 5), `Kleiner Start: keine 10-l-Kanister (${b.lines.map((l) => l.offer.pack).join('/')})`);
+    assert(b.fit && b.lines.every((l) => l.issues.length === 0), `Volle Eignung ohne Fehlwarnung (${b.lines.flatMap((l) => l.issues.map((i) => i.text)).join('; ')})`); }
+  // 3) Gebinde: Zusammensetzung, Verbrauch öffnet erst das angebrochene, Migration alter Liter
+  { const g = GB.gebindeOf(29.9, [10]); assert(g.parts[0].n === 2 && g.open?.l === 9.9 && g.containers === 3, 'Gebinde 29,9 l = 2 × 10 l + 1 offen (9,9 l)');
+    const g2 = GB.gebindeOf(2.1, [0.75]); assert(g2.parts[0].n === 2 && g2.open?.l === 0.6, 'Gebinde 2,1 l = 2 × 0,75 l + 0,6 l offen');
+    const g3 = GB.gebindeOf(19.5, [10]); assert(g3.open?.l === 9.5 && g3.parts[0].n === 1, 'Verbrauch 0,5 l: angebrochenes Gebinde wird zuerst leer');
+    const s = JSON.parse(JSON.stringify(g0)) as GameData; const p = CC.PRODUCT_BY_ID.allzweck; const off = p.offers.find((o) => o.pack === 0.75 && o.shop === 'DROGERIE')!; s.cash = 5000; s.day = 3; s.chemicals = []; s.chemx = {};
+    const r = CO.buyChem(s, off.id, 3); assert(r.ok, `Kauf 3 × 0,75 l (${r.message})`); const c = s.chemicals.find((x) => x.brandId === p.serves && x.phGroup === p.ph)!;
+    const gg = GB.gebindeFor(s, c.brandId, c.phGroup, c.litersRemaining); assert(gg.parts[0].size === 0.75 && Math.abs(gg.real - 2.25) < 0.06, `Kauf legt echte Gebinde an (${gg.parts[0]?.n} × ${gg.parts[0]?.size}, ${gg.real} l)`);
+    const raw = JSON.parse(JSON.stringify(g0)) as GameData; raw.chemx = { rpe: {} } as never; raw.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: 29.9 }]; const m = MG.migrateCore(raw as never, g0 as never) as GameData;
+    assert(m.chemicals[0].litersRemaining === 29.9 && (m.chemx?.pk?.['KIEFER|NEUTRAL'] ?? []).length === 1, 'Migration v1.64: Liter unverändert, Gebindegröße ergänzt');
+    const gm = GB.gebindeFor(m, 'KIEFER', 'NEUTRAL', 29.9); assert(gm.containers === 3 && Math.abs(gm.real - 29.9) < 0.01, 'Altbestand wird sinnvoll in Gebinde zerlegt'); }
+  // 4) Zonen-Limits (Chemielager/Inventar/Technik) + Kaufprüfung
+  { const s = JSON.parse(JSON.stringify(g0)) as GameData; const z = GB.zoneInfo(s); assert(z.chem.cap > 0 && z.gear.cap > 0 && z.tech.cap > 0 && z.m2 > 0, `Zonen mit Limits (${z.base}, ${z.m2} m²)`);
+    s.cash = 100000; s.chemicals = []; const big = CC.PRODUCT_BY_ID.allzweck.offers.find((o) => o.pack === 10)!; const q = CO.quoteChem(s, [{ offerId: big.id, qty: Math.ceil(z.chem.cap / 10) + 2 }]); assert(!q.fits, 'Chemielager-Limit blockt Überbestellung');
+    const q1 = CO.quoteChem(s, [{ offerId: big.id, qty: 1 }]), q2 = CO.quoteChem(s, [{ offerId: big.id, qty: 2 }]); assert(Math.abs(q2.subtotal - 2 * q1.subtotal) < 0.02 || q2.subtotal < 2 * q1.subtotal, 'Menge in Schritt 1: Summe wächst mit der Stückzahl'); }
+  ok('Katalog, Set in 1 Klick, Gebinde, Zonen, Schritt-1-Kauf (4bb) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

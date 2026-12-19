@@ -1,4 +1,5 @@
 /** Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann). */
+import { migrateGebinde } from '../engine/gebinde';
 import { PRODUCT_BY_ID } from '../data/chemCatalog';
 import { SUP_BY_ID } from '../data/suppliesCatalog';
 import { SUP_PAD_SET, SUP_SPONGE_SET, type SupPending, type SupX } from '../engine/suppliesCompat';
@@ -137,7 +138,8 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
       const rpe = (x.rpe && typeof x.rpe === 'object' ? x.rpe : {}) as Record<string, unknown>; const nr: Record<string, number> = {};
       for (const [k, v] of Object.entries(rpe)) if (typeof v === 'number' && Number.isFinite(v) && v > 0) nr[k] = v;
       const pend = Array.isArray(x.pending) ? (x.pending as ChemPending[]).filter((p) => p && Number.isFinite(p.day) && Number.isFinite(p.eq) && Number.isFinite(p.real) && typeof p.brand === 'string') : [];
-      d.chemx = { sel: ns, rpe: nr, entsch: fin(x.entsch), pending: pend, spent: (x.spent && typeof x.spent === 'object' ? x.spent : {}) as ChemX['spent'], orders: fin(x.orders), saved: fin(x.saved), gran: (x.gran && typeof x.gran === 'object' ? x.gran : {}) as ChemX['gran'] };
+      d.chemx = { sel: ns, rpe: nr, entsch: fin(x.entsch), pending: pend, spent: (x.spent && typeof x.spent === 'object' ? x.spent : {}) as ChemX['spent'], orders: fin(x.orders), saved: fin(x.saved), gran: (x.gran && typeof x.gran === 'object' ? x.gran : {}) as ChemX['gran'], pk: (x.pk && typeof x.pk === 'object' ? x.pk : {}) as ChemX['pk'] };
+      migrateGebinde(d); // v1.65: Gebindegrößen je Lagerzeile ergänzen (Liter bleiben unverändert)
     }
   }
   if (d.supx !== undefined) { // v1.60: Kleinteile normalisieren (unbekannte Artikel/Verträge verwerfen, Zahlen klemmen)

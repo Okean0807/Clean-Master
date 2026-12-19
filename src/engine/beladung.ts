@@ -73,7 +73,7 @@ export function whereIs(s: GameData, kind: LoadKind, ref: string): { key: string
 export function labelOf(s: Pick<GameData, 'machines' | 'contracts'>, kind: LoadKind, ref: string): { label: string; icon: string } {
   switch (kind) {
     case 'CHEM': { const [b, ph] = ref.split('|'); return { label: `${CHEMICAL_BY_ID[b as keyof typeof CHEMICAL_BY_ID]?.name ?? b} (${ph})`, icon: '🧴' }; }
-    case 'CLOTH': return { label: `Tücher ${ref}`, icon: { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' }[ref] ?? '🧽' };
+    case 'CLOTH': return { label: `Tücher ${({ ROT: 'Rot', GELB: 'Gelb', BLAU: 'Blau', GRUEN: 'Grün' } as Record<string, string>)[ref] ?? ref}`, icon: { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' }[ref] ?? '🧽' };
     case 'PSA': return { label: 'PSA-Set', icon: '🦺' };
     case 'TOOL': return { label: 'Kleinwerkzeug', icon: '🧰' };
     case 'KEY': return { label: `Schlüssel: ${s.contracts.find((c) => c.id === ref)?.offer.title ?? ref}`, icon: '🔑' };

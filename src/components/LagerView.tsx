@@ -19,6 +19,10 @@ import { ChemPassportView, MachinePassportView } from './Passport';
 import { purchaseThen } from './PurchaseConfirm';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
 import { AppSelect } from './AppSelect';
+import { ApplianceIcon, applianceKindOf } from './icons/ProductIcon';
+import { LagerPlan, ChemStockList, GearZoneList } from './LagerPlan';
+import type { Zone } from '../engine/gebinde';
+import QtyStepper from './QtyStepper';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 const PH: PhGroup[] = ['SAUER', 'NEUTRAL', 'ALKALISCH'];
@@ -38,29 +42,18 @@ export default function LagerView({ part }: { part: LagerPart }) {
   useEffect(() => { if (hl && SPECIAL_CHEM_IDS.includes(hl)) setCf('SPEZ'); if (hl && SPECIAL_MACHINE_IDS.includes(hl)) setMf('SPEZ'); }, [hl]);
   const pass = (f: 'ALL' | 'SPEZ' | 'STD', id: string, list: readonly string[]) => f === 'ALL' || (f === 'SPEZ') === list.includes(id);
   useEffect(() => { if (!hl || (part !== 'chem-buy' && part !== 'tech-buy')) return; const t1 = window.setTimeout(() => document.querySelector(`[data-buy-id="${hl}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 150); const t2 = window.setTimeout(() => useUiStore.getState().clearHighlight(), 7000); return () => { window.clearTimeout(t1); window.clearTimeout(t2); }; }, [hl, part]);
-  const [packs, setPacks] = useState(1);
+  const [packs, setPacks] = useState(1); const [zone, setZone] = useState<Zone>('CHEM');
   const [qty, setQty] = useState(1);
-  const cap = chemOrder(s, 'KIEFER', 1);
+  const cap = chemOrder(s, 'KIEFER', 1); const od0 = chemOrder(s, 'KIEFER', packs);
   const hasTransporter = s.fleet.some((v) => v.canCarryHeavyMachines);
   return (
     <div>
       <PageHeader title={TITLES[part][0]} hint={TITLES[part][1]}>{TITLES[part][2]}</PageHeader>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {show('chem-stock') && (
-        <Card title="🧴 Chemie-Lager" subtitle="Verbrauch je Einsatz = m² × Verschmutzung ÷ Verdünnung.">
-          {s.chemicals.length === 0 && <Empty icon="🪣">Lager leer – kaufe unten Chemie ein.</Empty>}
-          <div className="space-y-2">
-            {s.chemicals.map((c) => {
-              const b = CHEMICAL_CATALOG.find((x) => x.id === c.brandId)!;
-              return (
-                <div key={c.brandId + c.phGroup} className="subcard p-2.5 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-1"><span className="flex items-center gap-1.5 font-medium"><Sprite name={PH_GROUP_SPRITE[c.phGroup] ?? 'chem_neutral'} size={34} />{b.name}</span><span className="flex gap-1"><Badge tone={PH_TONE[c.phGroup]}>pH {c.phGroup}</Badge>{c.litersRemaining < 3 && <Badge tone="red">fast leer</Badge>}</span></div>
-                  <Bar value={Math.min(100, (c.litersRemaining / 40) * 100)} tone={c.litersRemaining < 3 ? 'red' : c.litersRemaining < 10 ? 'amber' : 'green'} label="Vorrat" tip="Restmenge dieses Reinigers in Litern. Ist er leer, arbeiten Einsätze mit Zeit- und Qualitätsverlust – rechtzeitig nachkaufen." right={`${nf(c.litersRemaining, 1)} L`} />
-                  <ChemPassportView brand={b} focus={c.phGroup} />
-                </div>
-              );
-            })}
-          </div>
+        <Card title="🏬 Lagerplan" subtitle="Drei Zonen nach TRGS 510 / GefStoffV – tippe eine Zone, um die Liste zu filtern." className="lg:col-span-2">
+          <LagerPlan zone={zone} onZone={setZone} />
+          <div className="mt-3">{zone === 'CHEM' ? <ChemStockList /> : <GearZoneList zone={zone} />}</div>
         </Card>)}
         {show('chem-stock') && <StockRulesCard />}
 
@@ -68,7 +61,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
         {show('chem-buy') && chemOld && (
         <Card title="🛒 Chemie einkaufen" subtitle="Wähle zuerst den pH-Bereich – er muss zur Oberfläche passen." right={<AppSelect aria-label="pH-Bereich" className="field !w-auto" value={ph} onChange={(e) => setPh(e.target.value as PhGroup)}>{PH.map((p) => <option key={p}>{p}</option>)}</AppSelect>} className="min-w-0">
           <div className="mb-2 min-w-0 space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="bulk-info">
-            <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <AppSelect aria-label="Packungen (10 L)" className="field !w-auto" value={packs} onChange={(e) => setPacks(+e.target.value)}>{[1, 3, 6, 10, 20].map((n) => <option key={n} value={n}>{n} × 10 L{n > 1 ? ` (−${Math.round((BULK_TIERS.filter((t) => n >= t.packs).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</AppSelect></label>
+            <div className="flex flex-wrap items-center gap-2"><label className="text-slate-300">Menge: <QtyStepper label="Packungen (10 L)" value={packs} onChange={setPacks} testid="chem-packs" /> <span className="text-slate-400">× 10 L{packs > 1 && od0.pct > 0 ? ` (−${Math.round(od0.pct * 100)} %)` : ''}</span></label>
               <span className="min-w-0 basis-full text-slate-400">Mengenrabatt: {BULK_TIERS.map((t) => `ab ${t.packs} Pack. −${Math.round(t.pct * 100)} %`).join(' · ')}</span></div>
             <Bar value={Math.min(100, (cap.stock / cap.cap) * 100)} tone={cap.room < 20 ? 'amber' : 'sky'} tip="Lagerplatz für Chemie in Litern. Größere Räume und Regale fassen mehr; ist das Lager voll, kannst du nichts nachbestellen." label={`Lager ${cap.stock.toFixed(0)} / ${cap.cap} L`} right={`${cap.room.toFixed(0)} L frei`} height="h-1.5" />
           </div>
@@ -102,7 +95,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
           <div className="space-y-2">
             {s.machines.map((m) => (
               <div key={m.id} className="subcard p-2.5 text-sm">
-                <div className="flex items-center justify-between gap-2"><b className="flex items-center gap-1.5"><Sprite name={machineSprite(m.name)} size={34} />{m.name}</b>{m.brokenDown ? <Badge tone="red">defekt</Badge> : <Badge tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'}>{m.condition}%</Badge>}</div>
+                <div className="flex items-center justify-between gap-2"><b className="flex items-center gap-1.5"><ApplianceIcon kind={applianceKindOf(m.category)} size={34} />{m.name}</b>{m.brokenDown ? <Badge tone="red">defekt</Badge> : <Badge tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'}>{m.condition}%</Badge>}</div>
                 <div className="my-1.5"><Bar tip="Zustand des Geräts. Er sinkt bei jedem Einsatz; unter 30 % drohen Ausfälle und Schäden – dann warten oder ersetzen." label="Zustand" right={`${Math.round(m.condition)} %`} value={m.condition} tone={m.condition < 30 ? 'red' : m.condition < 60 ? 'amber' : 'green'} /></div>
                 <MaintRow kind="M" item={m} />
                 <div className="mt-1.5 flex gap-2"><Btn size="sm" tone="ghost" onClick={() => say(s.sellMachine(m.id))}>Verkaufen</Btn></div>
@@ -140,7 +133,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
         {show('tech-buy') && (
         <Card title="🏪 Gerätehandel" right={!hasTransporter && <Badge tone="amber">🚚 Kein Transporter mit Rampe</Badge>}>
           <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid="machine-bulk-info">
-            <label className="text-slate-300">Stückzahl: <AppSelect aria-label="Stückzahl Geräte" className="field !w-auto" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5].map((n) => <option key={n} value={n}>{n}×{n > 1 ? ` (−${Math.round((MACHINE_TIERS.filter((t) => n >= t.qty).pop()?.pct ?? 0) * 100)} %)` : ''}</option>)}</AppSelect></label>
+            <label className="text-slate-300">Stückzahl: <QtyStepper label="Stückzahl Geräte" value={qty} onChange={setQty} testid="mach-qty" /></label>
             <span className="text-slate-400">Mengenrabatt: {MACHINE_TIERS.map((t) => `ab ${t.qty} Stück −${Math.round(t.pct * 100)} %`).join(' · ')}</span>
             <span className="text-slate-300">Stellplätze {machineOrder(s, allMachines(s)[0].id, 1).used}/{machineOrder(s, allMachines(s)[0].id, 1).slots}</span>
           </div>
@@ -149,7 +142,7 @@ export default function LagerView({ part }: { part: LagerPart }) {
             {allMachines(s).filter((m) => !machineClosed(s, m.id) && pass(mf, m.id, SPECIAL_MACHINE_IDS)).map((m) => { const mo = machineOrder(s, m.id, qty); return (
               <li key={m.id} className={`subcard p-2 text-sm ${hl === m.id ? 'ring-2 ring-amber-400' : ''}`} data-buy-id={m.id} data-testid={`mach-${m.id}`}>
                 <div className="flex items-center gap-2">
-                <Sprite name={machineSprite(m.name)} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(m.name)}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
+                <ApplianceIcon kind={applianceKindOf(m.category)} size={40} /><div className="min-w-0 flex-1"><div className="truncate font-medium">{tr(m.name)}{m.requiresTransporter && ' 🚚'}</div><div className="flex flex-wrap gap-1 text-[0.6875rem] text-slate-400"><Badge tone="green">Tempo ×{m.speedFactor}</Badge><Badge tone={m.noiseDb > 78 ? 'amber' : 'slate'}>{m.noiseDb ? `${m.noiseDb} dB` : 'leise'}</Badge><Badge>{eur(m.maintenanceCostMonthly)}/Monat</Badge></div></div>
                 <Btn size="sm" tone="ghost" disabled={!mo.fitsSlots || mo.short || !mo.affordable} title={!mo.fitsSlots ? `Nur ${mo.freeSlots} Stellplätze frei` : undefined} data-testid={`buy-mach-${m.id}`} onClick={() => purchaseThen({ name: tr(m.name), category: tr('Elektrogeräte'), qty: `${qty} ${tr(qty > 1 ? 'Stück' : 'Stück')}`, total: mo.total, discount: mo.pct > 0 ? `${tr('Mengenrabatt')} −${Math.round(mo.pct * 100)} % (${tr('ab 2 Stück')})` : undefined }, () => say(s.buyMachine(m.id, qty)))}>🛒 {!mo.fitsSlots ? tr('Lager voll') : mo.short || !mo.affordable ? tr('Zu wenig Geld') : <>{tr('Kaufen')} · {qty > 1 ? `${qty}× ` : ''}{eur(mo.total)}</>}</Btn>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem]" data-testid="machine-bulk-line">

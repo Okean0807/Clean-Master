@@ -10,6 +10,7 @@ import { areaCheck, spendArea } from './spend';
 import { chemStorageCap } from './suppliers';
 import { realStock, type ChemX } from './chemCompat';
 import { iso } from './dynamics';
+import { noteSize, defaultSize } from './gebinde';
 import { marketOf } from './marketFx';
 import { pureId } from './rng';
 import { repPrivate, starsOf } from './reputation2';
@@ -52,7 +53,7 @@ function deposit(s: GameData, p: ChemProduct, o: ChemOffer, qty: number): void {
   const L0 = ex?.litersRemaining ?? 0; const rpe0 = chemX(s).rpe?.[key] ?? 1; const L1 = L0 + eq;
   chemX(s).rpe = { ...chemX(s).rpe, [key]: L1 > 0 ? Math.max(0.01, (L0 * rpe0 + real) / L1) : 1 };
   s.chemicals = ex ? s.chemicals.map((c) => (c === ex ? { ...c, litersRemaining: r2(c.litersRemaining + eq) } : c)) : [...s.chemicals, { brandId: p.serves, phGroup: p.ph, litersRemaining: eq }];
-  if (p.id === 'entschaeumer') chemX(s).entsch = r2((chemX(s).entsch ?? 0) + real);
+  noteSize(s, p.serves, p.ph, o.pack); if (p.id === 'entschaeumer') chemX(s).entsch = r2((chemX(s).entsch ?? 0) + real);
 }
 /** Mehrere Positionen bestellen (Versand je Kanal einmal). */
 export function buyChemBatch(s: GameData, lines: OrderLine[], opts: { onCredit?: boolean } = {}): OrderRes {
@@ -70,7 +71,7 @@ export function buyChemBatch(s: GameData, lines: OrderLine[], opts: { onCredit?:
   for (const sh of q.shops) x.spent[sh] = r2((x.spent[sh] ?? 0) + q.lines.filter((l) => l.offer.shop === sh).reduce((a, l) => a + l.total, 0) + (q.fees[sh] ?? 0));
   if (q.delay > 0) {
     x.pending = [...(x.pending ?? [])];
-    for (const l of q.lines) x.pending.push({ id: pureId('cxp', `${s.day}|${l.offer.id}|${x.pending.length}`, x.pending.map((p) => p.id)), day: s.day + q.delay, brand: l.product.serves, ph: l.product.ph, eq: l.eqL, real: l.realL, label: `${l.qty}× ${l.product.name}`, gran: l.product.granulate ? `${l.product.id}|${l.offer.id}|${l.qty}` : undefined });
+    for (const l of q.lines) x.pending.push({ id: pureId('cxp', `${s.day}|${l.offer.id}|${x.pending.length}`, x.pending.map((p) => p.id)), day: s.day + q.delay, brand: l.product.serves, ph: l.product.ph, eq: l.eqL, real: l.realL, pack: l.offer.pack, label: `${l.qty}× ${l.product.name}`, gran: l.product.granulate ? `${l.product.id}|${l.offer.id}|${l.qty}` : undefined });
   } else for (const l of q.lines) deposit(s, l.product, l.offer, l.qty);
   return { ok: true, message: `${credit ? 'Auf Rechnung bestellt' : 'Gekauft'}: ${names.length > 80 ? `${q.lines.length} Positionen` : names} · ${q.total.toFixed(2).replace('.', ',')} €${q.fee > 0 ? ` (Versand ${q.fee.toFixed(2).replace('.', ',')} €)` : ''}${q.delay > 0 ? ` · Lieferung in ${q.delay} Tag${q.delay > 1 ? 'en' : ''}` : ' · sofort im Lager'}.` };
 }
@@ -84,6 +85,7 @@ export function deliverChem(s: GameData, log: (type: 'INFO', text: string) => vo
     else { const prod = Object.values(PRODUCT_BY_ID).find((q) => q.serves === p.brand && q.ph === p.ph && !q.granulate)!; const pk = p.eq > 0 ? p.real / p.eq : 1; const ex = s.chemicals.find((c) => c.brandId === p.brand && c.phGroup === p.ph); const key = `${p.brand}|${p.ph}`; const L0 = ex?.litersRemaining ?? 0; const rpe0 = x.rpe?.[key] ?? 1; const L1 = L0 + p.eq;
       x.rpe = { ...x.rpe, [key]: L1 > 0 ? Math.max(0.01, (L0 * rpe0 + p.real) / L1) : pk }; void prod;
       s.chemicals = ex ? s.chemicals.map((c) => (c === ex ? { ...c, litersRemaining: r2(c.litersRemaining + p.eq) } : c)) : [...s.chemicals, { brandId: p.brand, phGroup: p.ph, litersRemaining: p.eq }];
+      noteSize(s, p.brand, p.ph, p.pack ?? defaultSize(p.brand, p.ph));
       if (/Entschäumer/.test(p.label)) x.entsch = r2((x.entsch ?? 0) + p.real); }
     log('INFO', `📦 Lieferung eingetroffen: ${p.label}.`);
   }

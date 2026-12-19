@@ -35,7 +35,15 @@ export interface ChemProduct {
 export interface ChemOffer {
   id: string; productId: string; shop: ShopId; brand: string; pack: number; unit: 'l' | 'kg'; price: number; share: number; fmt: 'RTU' | 'KONZ'; foam: Foam;
   perL: number; yieldL: number; cost100: number; /** Standard-Liter (eq) je Packung */ eq: number; sizeLabel: string;
+  /** v1.65: eindeutiger Artikelname (Marke + Zweck + pH-Gruppe) und Gebindeart */ title: string; kind: PackKind;
 }
+export type PackKind = 'SPRAY' | 'BOTTLE' | 'CANISTER' | 'BUCKET' | 'SACK';
+/** Gebindeart nach Größe: Sprühflasche ≤ 0,75 l · Flasche ≤ 2 l · Kanister 5–10 l · Eimer/Sack darüber. */
+export const packKind = (pack: number, unit: 'l' | 'kg'): PackKind => (unit === 'kg' ? 'SACK' : pack <= 0.75 ? 'SPRAY' : pack <= 2 ? 'BOTTLE' : pack <= 10 ? 'CANISTER' : 'BUCKET');
+export const PACK_LABEL: Record<PackKind, string> = { SPRAY: 'Sprühflasche', BOTTLE: 'Flasche', CANISTER: 'Kanister', BUCKET: 'Eimer', SACK: 'Sack' };
+/** Hersteller je Kanal: Baumarkt-Haushalts-/Bodenreiniger tragen keine Auto-Marke („Sonax Bau“ nur für Bau/Fassade/Glas). */
+const brandPool = (shop: ShopId, cat: ChemCat): string[] => { const b = SHOPS[shop].brands; return shop === 'BAUMARKT' && cat !== 'BAU' && cat !== 'GLASS' ? b.filter((x) => x !== 'Sonax Bau') : b; };
+const PH_WORD: Record<PhGroup, string> = { SAUER: 'sauer', NEUTRAL: 'neutral', ALKALISCH: 'alkalisch' };
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 const FOAMS: Foam[] = ['SCHAUMARM', 'NORMAL', 'AKTIV'];
@@ -44,12 +52,15 @@ const SHOP_KEY: Record<string, ShopId> = { D: 'DROGERIE', B: 'BAUMARKT', O: 'B2B
 const fmtPack = (p: number, u: string): string => `${String(p).replace('.', ',')} ${u}`;
 function mkOffer(p: Omit<ChemProduct, 'offers'>, spec: string, i: number): ChemOffer {
   const [k, pk, pr] = spec.split(':'); const shop = SHOP_KEY[k]; const sh = SHOPS[shop]; const pack = +pk; const price = +pr;
-  const share = p.rtu ? 1 : shop === 'FACHGROSS' || shop === 'SPEZIAL' ? p.dilPct / 100 : sh.dil;
+  const spray = !p.granulate && (shop === 'DROGERIE' || shop === 'BAUMARKT') && pack <= 0.75; /* v1.65: kleine Sprühflasche = gebrauchsfertig (RTU) */
+  const share = p.rtu || spray ? 1 : shop === 'FACHGROSS' || shop === 'SPEZIAL' ? p.dilPct / 100 : sh.dil; const sol = spray && !p.rtu ? Math.min(p.sol100, 1.5) : p.sol100;
   const foam = shop === 'B2B_ONLINE' ? bump(p.foam, 1) : shop === 'DROGERIE' || shop === 'BAUMARKT' ? (p.foam === 'SCHAUMARM' ? 'NORMAL' : p.foam) : p.foam;
   const perL = r2(price / pack); const unit = p.granulate ? 'kg' as const : 'l' as const;
-  const cost100 = p.granulate ? r2(perL * 3) : r2(p.sol100 * share * perL);
-  const eq = p.granulate ? pack : Math.round(pack * (0.5 / (p.sol100 * share)) * 100) / 100;
-  return { id: `${p.id}@${k}${i}`, productId: p.id, shop, brand: sh.brands[Math.floor(hash(p.id + shop) * sh.brands.length)], pack, unit, price, share, fmt: share >= 1 ? 'RTU' : 'KONZ', foam,
+  const cost100 = p.granulate ? r2(perL * 3) : r2(sol * share * perL);
+  const eq = p.granulate ? pack : Math.round(pack * (0.5 / (sol * share)) * 100) / 100;
+  const pool = brandPool(shop, p.cat); const brand = pool[Math.floor(hash(p.id + shop) * pool.length)]; const kind = packKind(pack, unit);
+  const title = `${brand} ${p.name}${p.ph !== 'NEUTRAL' || p.cat === 'SANITARY' ? ` (${PH_WORD[p.ph]})` : ''}`;
+  return { id: `${p.id}@${k}${i}`, productId: p.id, shop, brand, title, kind, pack, unit, price, share, fmt: share >= 1 ? 'RTU' : 'KONZ', foam,
     perL, yieldL: r2(pack / share), cost100, eq, sizeLabel: fmtPack(pack, unit) };
 }
 type Row = [string, string, ChemCat, number, number, number, boolean, Foam, Ghs[], number, Approval[], SurfTag[], SurfTag[], SpecKey[], ServiceType[], ChemicalBrandId, PhGroup, number, string, string];

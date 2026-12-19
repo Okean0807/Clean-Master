@@ -6,7 +6,7 @@ import { notify } from '../store/notify';
 import { useT, numLocale } from '../i18n';
 import { Badge, Btn, Card, eur, type Tone } from './ui';
 import { purchaseThen } from './PurchaseConfirm';
-import { CAT_INFO, CHEM_CATS, CHEM_PRODUCTS, GHS_INFO, PRODUCT_BY_ID, SURF_LABEL, phKind, type ChemCat, type ChemOffer, type ChemProduct } from '../data/chemCatalog';
+import { CAT_INFO, CHEM_CATS, CHEM_PRODUCTS, GHS_INFO, PACK_LABEL, PRODUCT_BY_ID, SURF_LABEL, phKind, type ChemCat, type ChemOffer, type ChemProduct } from '../data/chemCatalog';
 import { SHOPS, SHOP_IDS, type ShopId } from '../data/chemShops';
 import { ADV_TASKS, TASK_BY_ID, TIER_META, badgesFor, bundlesFor, isBestPrice, taskForOffer, type Bundle, type BadgeKey } from '../engine/chemAdvisor';
 import { checkProduct } from '../engine/chemCompat';
@@ -15,6 +15,8 @@ import { quoteChem, chemFree } from '../engine/chemOrder';
 import type { GameData } from '../types/state';
 import type { JobOffer } from '../types/game';
 import { AppSelect } from './AppSelect';
+import { ChemIcon, ChannelBadge } from './icons/ProductIcon';
+import QtyStepper from './QtyStepper';
 
 const money = (n: number) => `${n.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const liters = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString(numLocale())} l`;
@@ -62,27 +64,33 @@ function OfferRow({ o, p, s }: { o: ChemOffer; p: ChemProduct; s: GameData }) {
   const t = useT(); const buy = useGameStore((x) => x.chemShopBuy); const [qty, setQty] = useState(1);
   const q = quoteChem(s, [{ offerId: o.id, qty }]); const sh = SHOPS[o.shop];
   const go = (credit = false) => purchaseThen({ name: `${t(p.name)} · ${o.sizeLabel}`, category: t(sh.name), qty: `${qty}× ${o.sizeLabel}`, total: q.total, discount: q.saved > 0 ? `−${money(q.saved)}` : undefined, note: [q.fee > 0 ? t('Versand {n}', { n: money(q.fee) }) : '', q.delay > 0 ? t('Lieferung in bis zu {n} Tagen', { n: q.delay }) : '', credit ? t('auf Rechnung') : ''].filter(Boolean).join(' · ') || undefined }, () => { const r = buy([{ offerId: o.id, qty }], { onCredit: credit }); notify(r.message, r.ok); });
-  return (<li className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-900/60 p-1.5 text-xs" data-testid={`offer-${o.id}`}>
-    <span className="w-5 text-center">{sh.icon}</span>
-    <span className="min-w-0 flex-1 basis-32"><b>{o.sizeLabel}</b> <span className="text-slate-400">· {o.brand}</span><br /><span className="text-slate-400">{o.fmt === 'RTU' ? 'RTU' : t('Konzentrat')} · {money(o.perL)}/{o.unit} · <b className="text-emerald-300">{money(o.cost100)}</b> /100 m²{isBestPrice(p, o) && ' 💎'}</span></span>
-    <b className="whitespace-nowrap">{money(q.total - q.fee)}</b>
-    <AppSelect aria-label={t('Menge')} className="field !w-14 !px-1" value={qty} onChange={(e) => setQty(+e.target.value)}>{[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}×</option>)}</AppSelect>
-    <Btn size="sm" tone="ghost" disabled={!q.ok || !q.fits || !q.affordable} title={!q.fits ? t('Lager voll') : !q.affordable ? t('Nicht genug Geld.') : undefined} onClick={() => go(false)} data-testid={`offer-buy-${o.id}`}>{t('Kaufen')}</Btn>
-    {q.lines[0] && q.lines[0].staffelPct > 0 && <Badge tone="green">−{Math.round(q.lines[0].staffelPct * 100)} %</Badge>}{q.lines[0] && q.lines[0].dealPct > 0 && <Badge tone="amber">{t('Wochenangebot')} −{Math.round(q.lines[0].dealPct * 100)} %</Badge>}
-    {q.canCredit && <Btn size="sm" tone="ghost" onClick={() => go(true)}>{t('auf Rechnung')}</Btn>}
+  const kindL = t(PACK_LABEL[o.kind]); const small = o.fmt === 'RTU' && o.kind === 'SPRAY';
+  return (<li className="space-y-1.5 rounded-lg bg-slate-900/60 p-2 text-xs" data-testid={`offer-${o.id}`}>
+    <div className="flex min-w-0 items-start gap-2">
+      <ChemIcon kind={o.kind} ph={p.ph} size={34} />
+      <span className="min-w-0 flex-1"><b className="block leading-tight">{o.title}</b>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-slate-400"><ChannelBadge ch={o.shop} label={t(sh.short)} /><span className="whitespace-nowrap">{o.sizeLabel.replace(' ', '\u00A0')} {kindL}</span><span>·</span><span className="whitespace-nowrap">{o.fmt === 'RTU' ? (small ? t('Gebrauchsfertig') : 'RTU') : t('Konzentrat')}</span></span></span>
+    </div>
+    <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 text-slate-400"><span>{money(o.perL)}/{o.unit} · <b className="whitespace-nowrap text-emerald-300">{money(o.cost100)} /100 m²</b>{isBestPrice(p, o) && ' 💎'}</span>
+      <span className="flex flex-wrap justify-end gap-1">{q.lines[0] && q.lines[0].staffelPct > 0 && <Badge tone="green">−{Math.round(q.lines[0].staffelPct * 100)} %</Badge>}{q.lines[0] && q.lines[0].dealPct > 0 && <Badge tone="amber">{t('Wochenangebot')} −{Math.round(q.lines[0].dealPct * 100)} %</Badge>}</span></div>
+    <div className="grid grid-cols-[auto_1fr] items-center gap-2">
+      <QtyStepper label={t('Menge')} value={qty} onChange={setQty} testid={`qty-${o.id}`} />
+      <Btn size="sm" tone="ghost" className="w-full whitespace-nowrap" disabled={!q.ok || !q.fits || !q.affordable} title={!q.fits ? t('Lager voll') : !q.affordable ? t('Nicht genug Geld.') : undefined} onClick={() => go(false)} data-testid={`offer-buy-${o.id}`}>{t('Kaufen')} · {money(q.total - q.fee)}</Btn>
+    </div>
+    {q.canCredit && <Btn size="sm" tone="ghost" className="w-full" onClick={() => go(true)}>{t('auf Rechnung')}</Btn>}
   </li>);
 }
 
 function ProductCard({ p, s, shops, open, onToggle }: { p: ChemProduct; s: GameData; shops: ShopId[]; open: boolean; onToggle: () => void }) {
-  const t = useT(); const offers = p.offers.filter((o) => shops.includes(o.shop)); const best = [...offers].sort((a, b) => a.cost100 - b.cost100)[0];
+  const t = useT(); const offers = p.offers.filter((o) => shops.includes(o.shop)).sort((a, b) => a.cost100 - b.cost100 || a.price - b.price); const best = [...offers].sort((a, b) => a.cost100 - b.cost100)[0];
   const badges = badgesFor(s, p); if (best && isBestPrice(p, best)) badges.push('BEST');
   return (<li className="subcard p-2 text-sm" data-testid={`cat-prod-${p.id}`}>
     <div className="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left" onClick={onToggle}>
-      <span className="text-lg">{CAT_INFO[p.cat].icon}</span>
+      {best ? <ChemIcon kind={best.kind} ph={p.ph} size={32} /> : <span className="text-lg">{CAT_INFO[p.cat].icon}</span>}
       <span className="min-w-0 flex-1"><span role="button" tabIndex={0} aria-expanded={open} className="block font-medium leading-tight" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>{t(p.name)}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1"><Badge tone={PH_TONE[phKind(p)]}>{phText(p)}</Badge>{p.rtu ? <Badge>RTU</Badge> : <Badge tone="sky">{t('Konzentrat')}</Badge>}{p.appr.includes('VAH') && <Badge tone="green">VAH/RKI</Badge>}{p.appr.includes('HACCP') && <Badge tone="green">HACCP</Badge>}{p.appr.includes('OEKO') && <Badge tone="green">🌿</Badge>}{p.foam === 'SCHAUMARM' && <Badge>{t('Schaumarm')}</Badge>}</span>
         <span className="mt-0.5 flex flex-wrap gap-1">{badges.map((b) => <Badge key={b} tone={BADGE_META[b].tone}>{t(BADGE_META[b].text)}</Badge>)}</span></span>
-      <span className="shrink-0 text-right text-xs text-slate-400">{best ? <>{t('ab')} <b className="text-emerald-300">{money(best.cost100)}</b><br />/100 m²</> : '–'}</span>
+      <span className="shrink-0 text-right text-xs text-slate-400">{best ? <>{t('ab')} <b className="whitespace-nowrap text-emerald-300">{money(best.cost100)}</b><br /><span className="whitespace-nowrap">/100 m²</span></> : '–'}</span>
     </div>
     {open && <>
       <Datasheet p={p} o={best} />
@@ -103,7 +111,7 @@ function Catalog({ s, focus }: { s: GameData; focus: string | null }) {
   return (<div className="space-y-2" data-testid="chem-catalog">
     <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Handelskanäle')}>
       <Chip on={shops.length === SHOP_IDS.length} onClick={() => setShops(SHOP_IDS)}>{t('Alle Kanäle')}</Chip>
-      {SHOP_IDS.map((id) => <Chip key={id} id={`cat-shop-${id}`} on={shops.length === 1 && shops[0] === id} onClick={() => setShops([id])}>{SHOPS[id].icon} {t(SHOPS[id].short)}</Chip>)}
+      {SHOP_IDS.map((id) => <Chip key={id} id={`cat-shop-${id}`} on={shops.length === 1 && shops[0] === id} onClick={() => setShops([id])}>{t(SHOPS[id].short)}</Chip>)}
     </div>
     {shops.length === 1 && <div className="rounded-lg bg-slate-900/60 p-2 text-xs text-slate-300" data-testid="shop-note"><b>{t(SHOPS[shops[0]].sub)}</b><br />{t(SHOPS[shops[0]].note)}</div>}
     <div className="flex flex-wrap items-center gap-1.5">
@@ -123,7 +131,8 @@ function BundleCard({ b, s }: { b: Bundle; s: GameData }) {
   return (<div className={`subcard p-2.5 text-sm ${b.tier === 'EMPFEHLUNG' ? 'ring-1 ring-emerald-500/60' : ''}`} data-testid={`adv-bundle-${b.tier}`}>
     <div className="flex flex-wrap items-center justify-between gap-1"><b>{m.icon} {t(m.label)}</b><span className="text-xs text-slate-400">≈ {money(b.cost100)}/100 m²</span></div>
     <div className="text-xs text-slate-400">{t(m.sub)}</div>
-    <ul className="mt-1.5 space-y-1 text-xs">{b.lines.map((l) => (<li key={l.product.id} className={l.skip ? 'opacity-60' : ''}><span className="font-medium">{t(l.product.name)}</span> <span className="text-slate-400">· {SHOPS[l.offer.shop].icon} {l.offer.sizeLabel} · {l.skip ? t('✅ im Lager') : money(l.offer.price)}</span>
+    <div className="mt-0.5 flex flex-wrap gap-1">{b.fit ? <Badge tone="green">✓ {t('Volle Eignung')}</Badge> : <Badge tone="amber">⚠ {t('Eignung prüfen')}</Badge>}{b.small && <Badge tone="sky">{t('Handliche Gebinde')}</Badge>}</div>
+    <ul className="mt-1.5 space-y-1 text-xs">{b.lines.map((l) => (<li key={l.product.id} className={l.skip ? 'opacity-60' : ''}><span className="font-medium">{t(l.product.name)}</span> <span className="text-slate-400">· {t(SHOPS[l.offer.shop].short)} {l.offer.sizeLabel} · {l.skip ? t('✅ im Lager') : money(l.offer.price)}</span>
       {l.issues.length > 0 && <div className="text-amber-300">⚠️ {txIssue(t, l.issues[0])}</div>}</li>))}</ul>
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs"><span>{t('Summe')}: <b>{empty ? '–' : money(q.total)}</b>{q.fee > 0 && <span className="text-slate-400"> ({t('inkl. Versand {n}', { n: money(q.fee) })})</span>}</span><span className="text-slate-400">{t('Lager frei')}: {liters(q.free)}{!empty && ` · ${t('benötigt')} ${liters(q.realL)}`}</span></div>
     <Btn size="sm" className="mt-1.5 w-full" disabled={empty || !q.ok || !q.fits || !q.affordable} onClick={doBuy} data-testid={`adv-buy-${b.tier}`}>{empty ? t('Alles schon im Lager') : !q.fits ? t('Lager zu voll') : !q.affordable ? t('Nicht genug Geld.') : t('Set in 1 Klick kaufen')}</Btn>

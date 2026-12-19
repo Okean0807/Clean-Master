@@ -33,7 +33,7 @@ function MessageCard({ m, day }: { m: Message; day: number }) {
         <span className="text-lg" aria-hidden>{m.icon}</span><h2 className="mr-1 text-[0.9375rem] font-semibold">{tr(m.title)}</h2>
         <Badge tone={CH_TONE[m.channel]}>{CHANNEL_LABEL[m.channel].icon} {m.from}</Badge>
         {left !== null && <Badge tone={urgent ? 'red' : 'slate'}>{left === 0 ? 'läuft heute ab' : `noch ${left} Tag${left > 1 ? 'e' : ''}`}</Badge>}
-        {!m.read && <Badge tone="violet">neu</Badge>}
+        {!m.read && <Badge tone="violet">{tr('neu')}</Badge>}
       </div>
       <div className="mb-1 text-[0.6875rem] text-slate-500" data-testid="msg-time">{msgStamp(m)}</div>
       <p className="mb-2 text-sm text-slate-300">{tr(m.text)}</p>

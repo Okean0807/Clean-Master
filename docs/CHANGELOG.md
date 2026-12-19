@@ -717,3 +717,13 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Politur:** Treppenhaus-Preis je Partei aus Gesamtrechnung (inkl. Pauschale), bei Einzelaufträgen «je Partei und Einsatz» ohne Monatsrichtwert; fehlende RU/EN-Texte; NBSP vor «€» in `eur`/`eur2`/Angebotsformular; kürzere Pauschal-Labels.
 - **Tests:** botTest `4ba`; alte Spezialisierungs-Tests auf neue IDs.
 
+
+## v1.65.0 – Etappe 3: Chemie-Katalog, Gebinde, Lagerplan, Stepper, SVG-Icons
+- **Katalog-Audit:** `ChemOffer.title` (Marke + Zweck + pH-Gruppe) und `kind` (Sprühflasche/Flasche/Kanister/Eimer/Sack); Drogerie/Baumarkt ≤ 0,75 l = gebrauchsfertig (RTU, `sol` ≤ 1,5 l/100 m²); Baumarkt-Haushalts-/Bodenreiniger ohne «Sonax Bau»; Angebote nach Kosten je 100 m² sortiert (Kopfzeile = Minimum der Varianten). Zeilen als Raster (Icon + Titel, Kanal-Badge, Stepper + «Kaufen · Summe»), `/100 m²` mit NBSP.
+- **Gebinde:** `engine/gebinde.ts` – `chemx.pk[Marke|pH]` (gekaufte Größen, max. 3), `gebindeOf/gebindeFor` (volle + angebrochenes Gebinde aus echten Litern, Verbrauch öffnet automatisch zuerst das angebrochene), `zoneInfo`; `migrateGebinde` in `migrateCore` (Liter unverändert, übliche Größe je Lagerzeile); `ChemPending.pack`.
+- **Lager:** `LagerPlan.tsx` – SVG-Grundriss (Garage/Keller → Gewerbe-Box → Lagerhalle) mit Chemielager/Gefahrstoffschrank (Auffangwanne, Säuren ↔ Laugen getrennt), Regal Inventar, Stellplätze Technik; Füllanzeigen je Zone; Zonenklick filtert; kompakte gruppierte Chemie-Liste (Filter Alle/pH/Läuft aus, Gebinde-Zusammensetzung, Passport aufklappbar); `Nachkaufen` (Chemie + Inventar) mit Stepper; Spalte «Im Auto».
+- **Einkauf:** `QtyStepper` (− [N] +, Schritt 1, freie Eingabe) ersetzt Mengen-Dropdowns (Chemie, Kleinteile, Großmarkt, Geräte, Klassik); Button zeigt Summe.
+- **Set in 1 Klick:** `smartProducts` (Parkett → Neutral + Parkettseife statt Universalreiniger, Marmor → Naturstein), kleine Betriebe bekommen Gebinde ≤ 2 l (notfalls ≤ 5 l), Sanitär-Hinweise zu Boden entfallen bei eigenem Bodenmittel, Badge «Volle Eignung».
+- **Icons:** `components/icons/ProductIcon.tsx` (ChemIcon pH-Farbe, GearIcon, PadIcon rund farbig, ApplianceIcon, CarIcon, ChannelBadge als Text statt Emoji); Texte «Klingen», «Tücher Grün», «1 Slot».
+- **RU-Politur:** `neu`→`новое`, «Видов заказов: N», «+N % шанс заказа», Dauer-Badge nowrap/NBSP.
+- **Tests:** botTest `4bb`.

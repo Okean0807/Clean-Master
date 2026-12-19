@@ -15,6 +15,7 @@ import { SUPPLY, openRecalls, recallOptions, supplyOf, supplyQuote, stockOfProdu
 import { purchaseThen } from './PurchaseConfirm';
 import { Badge, Bar, Btn, Card, PageHeader, eur } from './ui';
 import { AppSelect } from './AppSelect';
+import { GearIcon, gearKindOf } from './icons/ProductIcon';
 
 const say = (r: { ok: boolean; message: string }) => { if (!r.ok) notify(r.message, r.ok); };
 const pct = (m: number | undefined) => (m === undefined || m === 1 ? null : `${m < 1 ? '−' : '+'}${Math.abs(Math.round((1 - m) * 100))} %`);
@@ -38,7 +39,7 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
   return (
     <div className={`subcard p-3 ${hl === p.cat ? 'ring-2 ring-amber-400' : ''}`} data-testid={`gear-${p.id}`} data-buy-id={p.cat}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        {(p.cat === 'CLOTH' || p.cat === 'LADDER' || p.cat === 'CART') && <Sprite name={p.cat === 'CLOTH' ? 'cloths_4farben' : p.cat === 'LADDER' ? 'mach_leiter' : 'mach_reinigungswagen'} size={44} />}
+        <GearIcon kind={gearKindOf(p.cat, p.name)} color={p.cat === 'CLOTH' ? color : undefined} size={40} />
         <div className="min-w-0">
           <div className="font-medium">{p.name} {p.innovation && <Badge tone="violet">💡 Neu</Badge>} {gearOf(s).banned?.[p.id] && <Badge tone="red">🚫 gesperrt</Badge>}</div>
           {brand && firm && <div className="text-xs text-slate-400">{firm.name} · {PROFILE_LABEL[firm.profile]} · Güte {'★'.repeat(p.tier)}</div>}

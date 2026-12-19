@@ -9,10 +9,10 @@ import { PRODUCT_BY_ID, type ChemProduct, type SurfTag, SURF_LABEL, GHS_INFO } f
 import type { ShopId } from '../data/chemShops';
 import { SHOPS } from '../data/chemShops';
 
-export interface ChemPending { id: string; day: number; brand: ChemicalBrandId; ph: PhGroup; eq: number; real: number; label: string; gran?: string }
+export interface ChemPending { id: string; day: number; brand: ChemicalBrandId; ph: PhGroup; eq: number; real: number; /** v1.65 Gebindegröße */ pack?: number; label: string; gran?: string }
 export interface ChemX {
   /** Vertrags-ID → `produktId@KANAL` (gewähltes Produkt der Einsatzplanung) */ sel?: Record<string, string>;
-  /** Echte Liter je Standard-Liter (Marke|pH) – Lagerplatz */ rpe?: Record<string, number>; /** Entschäumer-Bestand in Litern */ entsch?: number;
+  /** Echte Liter je Standard-Liter (Marke|pH) – Lagerplatz */ rpe?: Record<string, number>; /** Entschäumer-Bestand in Litern */ entsch?: number; /** v1.65: gekaufte Gebindegrößen je Marke|pH (neueste zuerst) */ pk?: Record<string, number[]>;
   pending?: ChemPending[]; spent?: Partial<Record<ShopId, number>>; orders?: number; saved?: number; /** Granulat-Bestand (kg) */ gran?: Record<string, number>;
 }
 export type CompatLevel = 'BLOCK' | 'WARN' | 'INFO';

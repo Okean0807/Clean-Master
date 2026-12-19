@@ -22,7 +22,7 @@ export const hasVehGear = (s: Pick<GameData, 'vehGear'>, vehicleId: string | und
 
 export const itemLabel = (it: Pick<VehGearItem, 'kind' | 'ref'>): { label: string; icon: string } => {
   if (it.kind === 'GEAR') return { label: GEAR_LOAD[it.ref]?.label ?? it.ref, icon: GEAR_LOAD[it.ref]?.icon ?? '🧹' };
-  if (it.kind === 'CLOTH') return { label: `Tücher ${it.ref}`, icon: { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' }[it.ref] ?? '🧽' };
+  if (it.kind === 'CLOTH') return { label: `Tücher ${({ ROT: 'Rot', GELB: 'Gelb', BLAU: 'Blau', GRUEN: 'Grün' } as Record<string, string>)[it.ref] ?? it.ref}`, icon: { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' }[it.ref] ?? '🧽' };
   return { label: 'PSA-Set', icon: '🦺' };
 };
 /** Slots/kg eines Zuordnungseintrags (Wagen zählen als Laderaum-Teil). */

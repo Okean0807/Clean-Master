@@ -39,12 +39,12 @@ export default function SpecView() {
             const sp = SPECS[id]; const lv = specLevel(g, id); const on = lv > 0; const pr = specProgress(g, id); const n = SERVICE_TPLS.filter((x) => x.spec === id).length; const full = !on && sl.used >= sl.max;
             return (
               <div key={id} data-testid={`spec-${id}`} data-on={on ? '1' : '0'} className={`subcard p-2.5 ${on ? 'ring-2 ring-emerald-500/60' : ''}`}>
-                <div className="flex items-start gap-2"><span className="text-2xl" aria-hidden>{sp.icon}</span><div className="min-w-0 flex-1"><b className="block break-words text-sm leading-tight">{t(sp.label)}</b><span className="text-[0.6875rem] text-slate-400">{n} {t('Auftragsarten')}</span></div>
+                <div className="flex items-start gap-2"><span className="text-2xl" aria-hidden>{sp.icon}</span><div className="min-w-0 flex-1"><b className="block break-words text-sm leading-tight">{t(sp.label)}</b><span className="text-[0.6875rem] text-slate-400">{t('Auftragsarten: {n}', { n })}</span></div>
                   {on ? <Badge tone="green" title={t('Aktuelle Stufe')}>{`${t('Stufe')} ${lv}`}</Badge> : <Badge tone="slate">{t('inaktiv')}</Badge>}</div>
                 <p className="mt-1.5 text-xs text-slate-300">{t(sp.short)}</p>
                 <p className="mt-1 text-[0.6875rem] text-slate-400">{t(sp.examples)}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1" data-testid={`spec-bonus-${id}`}>
-                  <Badge tone="sky" title={t('Bonus auf die Zuschlag-Chance im Profil')}>{`+${Math.round(SPEC_BID[Math.max(1, lv)] * 100)} % ${t('Zuschlag')}`}</Badge>
+                  <Badge tone="sky" title={t('Bonus auf die Zuschlag-Chance im Profil')}>{t('+{n} % Zuschlag-Chance', { n: Math.round(SPEC_BID[Math.max(1, lv)] * 100) })}</Badge>
                   <Badge tone="amber" title={t('Rabatt beim Profil-Lieferanten im Großmarkt')}>{`−${Math.round(SPEC_DISCOUNT[Math.max(1, lv)] * 100)} % ${t('Einkauf')}`}</Badge>
                 </div>
                 {on && <div className="mt-1.5">{pr ? <Bar value={pr.pct} tone="sky" label={`${t('Weg zu Stufe')} ${lv + 1}`} right={`${pr.have}/${pr.need}`} /> : <div className="text-[0.6875rem] text-emerald-300">★ {t('Höchste Stufe erreicht')}</div>}</div>}

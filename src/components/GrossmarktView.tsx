@@ -5,6 +5,7 @@ import { useUiStore } from '../store/useUiStore';
 import { useT, nf, numLocale } from '../i18n';
 import { notify } from '../store/notify';
 import { purchaseThen } from './PurchaseConfirm';
+import QtyStepper from './QtyStepper';
 import NumInput from './NumInput';
 const MACHINE_TYPE_NAME: Record<string, string> = Object.fromEntries(MACHINE_TYPES.map((x) => [x.id, x.name]));
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur, type Tone } from './ui';
@@ -39,7 +40,7 @@ function Order({ a, onClose, only }: { a: MarketArticle; onClose: () => void; on
     <div data-testid={`order-${a.id}`} className="mt-2 space-y-2 rounded-lg bg-slate-800/70 p-2.5 text-xs">
       <div className="flex flex-wrap gap-1.5">{sups.map((x) => <button key={x} type="button" data-testid={`ord-sup-${x}`} aria-pressed={sup === x} onClick={() => setSup(x)} className={`rounded-full px-2 py-1 ring-1 ring-inset ${sup === x ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900/50 ring-slate-700'}`}>{SUPPLIER_BY_ID[x].icon} {SUPPLIER_BY_ID[x].name}</button>)}</div>
       {a.packs.length > 1 && <div className="flex gap-1.5">{a.packs.map((p, i) => <button key={p.label} type="button" aria-pressed={pk === i} onClick={() => setPk(i)} className={`rounded-full px-2 py-1 ring-1 ring-inset ${pk === i ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900/50 ring-slate-700'}`}>{p.label}</button>)}</div>}
-      <label className="flex items-center gap-2">{t('Packungen')}<NumInput value={qty} onChange={(v) => setQty(Math.max(1, Math.floor(v)))} className="field w-20" /></label>
+      <label className="flex items-center gap-2">{t('Packungen')}<QtyStepper label={t('Packungen')} value={qty} onChange={setQty} testid="mk-qty" /></label>
       {S.staffel && <p className="text-slate-400">{t('Staffelpreise')}: ≥5 −8 % · ≥15 −15 % · ≥30 −22 %{q.staffelPct ? ` → ${t('jetzt')} −${Math.round(q.staffelPct * 100)} %` : ''}</p>}
       {q.canCredit && <label className="flex items-center gap-2"><input type="checkbox" checked={credit} onChange={(e) => setCredit(e.target.checked)} /> {t('Auf Rechnung (14–30 Tage)')}</label>}
       {S.deposit && a.cat === 'CHEM' && a.unit === 'l' && <label className="flex items-center gap-2"><input type="checkbox" checked={cans} onChange={(e) => setCans(e.target.checked)} /> {t('Pfandkanister zurückgeben (−10 %)')} · {marketOf(g).canisters} {t('im Lager')}</label>}

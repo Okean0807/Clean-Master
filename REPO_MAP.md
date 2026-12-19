@@ -24,7 +24,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `Certs.tsx` (1 KB) Zertifikate als Plaketten mit Symbol; `hide` blendet das Basis-Zertifikat aus (Standard).
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
 - `ChemPick.tsx` (4 KB) 
-- `ChemShopView.tsx` (21 KB) 
+- `ChemShopView.tsx` (22 KB) 
 - `CityDiorama.tsx` (12 KB) 
 - `CityMap.tsx` (15 KB) 
 - `ClientExtras.tsx` (4 KB) 
@@ -55,7 +55,8 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `KundenView.tsx` (11 KB) 
 - `LadderCard.tsx` (2 KB) 
 - `LagerPersonalView.tsx` (12 KB) 
-- `LagerView.tsx` (19 KB) 
+- `LagerPlan.tsx` (13 KB) 
+- `LagerView.tsx` (18 KB) 
 - `LegalModal.tsx` (12 KB) v1.41.1 (ClMa_052): Impressum (§ 5 DDG), Datenschutzerklärung (DSGVO), Hinweis & Haftungsausschluss. Rechtstex
 - `LiveOrderPanel.tsx` (5 KB) 
 - `LoadoutPanel.tsx` (8 KB) 
@@ -84,6 +85,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `PriceAdjustCard.tsx` (7 KB) 
 - `ProtocolPanel.tsx` (5 KB) 
 - `PurchaseConfirm.tsx` (3 KB) Beträge mit Cent, wenn nötig – damit Anzeige und Abbuchung exakt übereinstimmen (z. B. Chemie à 38,72 €).
+- `QtyStepper.tsx` (2 KB) v1.65: Mengen-Stepper `− [N] +` (Schritt 1, freie Eingabe, keine künstliche Obergrenze – nur Kasse/Platz begre
 - `QualityChecklist.tsx` (2 KB) v1.50: Faktoren der Einsatzqualität mit Vorzeichen und „Was tun“.
 - `RenewalCard.tsx` (8 KB) 
 - `ReqList.tsx` (2 KB) v1.41: Pflicht-/Empfohlen-Ausstattung einer Auftragsart gegen den Bestand, mit Sprung in den Einkauf.
@@ -97,7 +99,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ShiftLiveCard.tsx` (12 KB) 
 - `ShiftLiveModal.tsx` (7 KB) 
 - `SkillPanel.tsx` (7 KB) v1.20 Entwicklung: Erfahrung je Bereich, Anlagen (Potenzial), Spezialisierung, Gehalt & Position. Stufe 1 komp
-- `SpecView.tsx` (6 KB) 
+- `SpecView.tsx` (7 KB) 
 - `Sprite.tsx` (5 KB) v1.36: 3D-Sprites aus public/assets/ (per scripts/sliceSprites.py geschnitten). Fehlt eine Datei, erscheint da
 - `StaffOpsPanels.tsx` (23 KB) v1.23: Panels der Mitarbeiter-Karte – Entwickeln, Vertrag & Zeit, Disziplin & Trennung, Team & Feedback.
 - `StartGuard.tsx` (4 KB) Zentrale Startfunktion: prüft vor jedem Tageswechsel auf kritische Risiken (v1.10).
@@ -106,7 +108,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `StockRulesCard.tsx` (4 KB) 
 - `SupPick.tsx` (4 KB) 
 - `SupplierBadge.tsx` (2 KB) v1.44: Anbieter-Status (Rabattaktion / Ausverkauf / Neueröffnung / hohe Nachfrage) mit durchgestrichenem Liste
-- `SuppliesShopView.tsx` (17 KB) 
+- `SuppliesShopView.tsx` (19 KB) 
 - `TarifUebersicht.tsx` (2 KB) v1.57: einklappbare Tarif-Übersicht (RTV Gebäudereinigung): Lohngruppen LG 1–9 und Zuschläge. Mobil: Karten st
 - `TaskPicker.tsx` (3 KB) 
 - `TeamsView.tsx` (11 KB) 
@@ -120,9 +122,13 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `UndoBar.tsx` (2 KB) v1.48: „↩ Rückgängig“ für die letzte Einstellung/den letzten Kauf (nur solange seitdem nichts anderes passiert
 - `V135.tsx` (15 KB) 
 - `V158.tsx` (29 KB) 
-- `VehGearPanel.tsx` (8 KB) 
+- `VehGearPanel.tsx` (10 KB) 
 - `Visuals.tsx` (16 KB) 
 - `WeiterbildungView.tsx` (9 KB) 
+
+## src/components/icons
+
+- `ProductIcon.tsx` (13 KB) v1.65: modulare Objekt-Icons (reines SVG, keine Assets) – Chemie-Gebinde mit pH-Farbe, Inventar, Pads, Geräte,
 
 ## src/data
 
@@ -134,7 +140,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `catalogMachines.ts` (6 KB) v1.54 Großmarkt – 16 Maschinentypen (neu & gebraucht) + Tagesmiete. Jede Variante entsteht als echtes `Machine
 - `catalogServices.ts` (17 KB) 
 - `catalogTools.ts` (8 KB) v1.54 Großmarkt – Reinigungszubehör, Verbrauchsmaterial/PSA und Hygiene-Service-Artikel (Weiterverkauf an Büro
-- `chemCatalog.ts` (20 KB) 
+- `chemCatalog.ts` (22 KB) 
 - `chemShops.ts` (5 KB) 
 - `legalConfig.ts` (1 KB) 
 - `marketing.ts` (3 KB) v1.57 Marketing & Marke: Kampagnen-Katalog (rein Daten). Wirkung/Logik in `engine/marketing.ts`.
@@ -161,7 +167,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (781 KB) 
+- `botTest.ts` (787 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -170,7 +176,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `carLoad.ts` (3 KB) 
 - `cashForecast.ts` (8 KB) v1.51: Kassenprognose 30/60/90 Tage (rein, ohne Mutation). Eingänge: offene Rechnungen nach Fälligkeit + künft
 - `challenges.ts` (11 KB) 
-- `chemAdvisor.ts` (9 KB) 
+- `chemAdvisor.ts` (11 KB) 
 - `chemCompat.ts` (9 KB) 
 - `chemOrder.ts` (9 KB) 
 - `cityGenerator.ts` (2 KB) 
@@ -198,6 +204,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `fraud.ts` (20 KB) 
 - `fuzzTest.ts` (16 KB) 
 - `gear.ts` (50 KB) 
+- `gebinde.ts` (5 KB) 
 - `goals.ts` (4 KB) 
 - `growth.ts` (5 KB) 
 - `guide.ts` (12 KB) v1.6 Einsteiger-Führung: Stufen (Progressive Disclosure), Bereitschaft, Ampeln, „Was jetzt?“. Rein, ohne Mutat
@@ -301,10 +308,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (322 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (324 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (8 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (442 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (445 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store

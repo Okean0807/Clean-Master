@@ -1,6 +1,7 @@
 import { MaintRow, AssetCard } from './MaintPanel';
 import SupplierBadge, { ClosedSuppliers } from './SupplierBadge';
-import { VehicleImg } from './Sprite';
+import { CarIcon, type CarKind } from './icons/ProductIcon';
+const carKind = (c: string): CarKind => (c === 'KASTENWAGEN' ? 'CARGO' : c === 'TRANSPORTER_RAMPE' ? 'TRANSPORTER' : 'KOMBI');
 import { confirmThen } from './ConfirmModal';
 import { notify } from '../store/notify';
 import { useState } from 'react';
@@ -73,13 +74,13 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
             {stock.map((o) => (
               <li key={o.id} className="subcard p-2.5 text-sm" data-testid={`car-lot-${o.id}`}>
                 <div className="flex items-start gap-2">
-                  <VehicleImg cls={o.vehicleClass} size={72} />
+                  <CarIcon kind={carKind(o.vehicleClass)} size={64} />
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{o.modelName}</div>
                     <div className="text-xs text-slate-400">{o.dealerName}</div>
                     {o.promo && <div className="mt-1" data-testid={`car-promo-${o.id}`}><SupplierBadge cat="DEALER" k={o.dealerTier} listPrice={o.promo.basePrice} /></div>}
                     {o.insolvency && <div className="mt-1"><span data-testid={`ins-badge-${o.id}`}><Badge tone="amber" title={tr('Firmenwagen aus einer Insolvenz – kurz verfügbar, deutlich unter Händlerpreis.')}>🏚 {tr('Insolvenz-Angebot')} −{o.insolvency.discountPct} %</Badge></span></div>}
-                    <div className="mt-1 flex flex-wrap gap-1"><Badge>{CLASS_LABEL[o.vehicleClass]}</Badge><Badge tone="sky">{VEHICLE_CAP[o.vehicleClass].slots} Slots · {VEHICLE_CAP[o.vehicleClass].kg} kg</Badge><Badge tone={o.initialCondition >= 80 ? 'green' : o.initialCondition >= 60 ? 'amber' : 'red'}>Zustand {o.initialCondition} %</Badge>{o.canCarryHeavyMachines && <Badge tone="violet">Rampe</Badge>}<Badge>⛽ {o.dailyFuel} €/Tag</Badge></div>
+                    <div className="mt-1 flex flex-wrap gap-1"><Badge>{CLASS_LABEL[o.vehicleClass]}</Badge><Badge tone="sky">{VEHICLE_CAP[o.vehicleClass].slots} {VEHICLE_CAP[o.vehicleClass].slots === 1 ? 'Slot' : 'Slots'} · {VEHICLE_CAP[o.vehicleClass].kg} kg</Badge><Badge tone={o.initialCondition >= 80 ? 'green' : o.initialCondition >= 60 ? 'amber' : 'red'}>Zustand {o.initialCondition} %</Badge>{o.canCarryHeavyMachines && <Badge tone="violet">Rampe</Badge>}<Badge>⛽ {o.dailyFuel} €/Tag</Badge></div>
                   </div>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2"><Btn size="sm" data-testid={`car-buy-${o.id}`} onClick={() => askCar(s.cash, o, 'BUY', () => say(s.acquireVehicle(o, 'BUY')))}>Kaufen · {eur(o.buyPrice)}</Btn><Btn size="sm" tone="ghost" data-testid={`car-lease-${o.id}`} onClick={() => askCar(s.cash, o, 'LEASE', () => say(s.acquireVehicle(o, 'LEASE')))}>Leasen · {eur(o.leaseDownPayment)} + {eur(o.monthlyLease)}/M</Btn></div>
@@ -99,7 +100,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                 return (
                   <div key={v.id} className="subcard p-2.5 text-sm">
                     <div className="flex items-start gap-2">
-                      <VehicleImg cls={v.vehicleClass} size={64} broken={v.condition < 25} />
+                      <span className={v.condition < 25 ? 'opacity-60 grayscale' : ''}><CarIcon kind={carKind(v.vehicleClass)} size={56} /></span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1"><b className="truncate">{v.modelName}</b><span className="rounded bg-slate-800 px-1.5 text-[0.6875rem] text-slate-300 ring-1 ring-slate-600">{v.plate ?? '—'}</span></div>
                         <div className="mt-1 flex flex-wrap gap-1"><Badge tone={v.acquisitionType === 'LEASE' ? 'violet' : 'slate'}>{v.acquisitionType === 'LEASE' ? 'Leasing' : 'Eigentum'}</Badge><Badge tone="sky">{cap.slots} Slots · {cap.kg} kg</Badge>{cr ? <Badge tone="green">👥 {cr.name}</Badge> : <Badge>ohne Crew</Badge>}{(v.mileageKm ?? 0) > 0 && <Badge>{(v.mileageKm ?? 0).toLocaleString(numLocale())} km</Badge>}</div>

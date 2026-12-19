@@ -8,6 +8,7 @@ import { PRODUCT_BY_ID, type ChemOffer, type ChemProduct } from '../data/chemCat
 import type { ShopId } from '../data/chemShops';
 import { checkProduct, surfaceTags, type CompatIssue } from './chemCompat';
 import { quoteChem, type ChemQuote, type OrderLine } from './chemOrder';
+import { chemStorageCap } from './suppliers';
 
 export type TierKey = 'BUDGET' | 'EMPFEHLUNG' | 'PROFI';
 export const TIER_META: Record<TierKey, { icon: string; label: string; sub: string }> = {
@@ -39,28 +40,44 @@ export const taskForOffer = (o: Pick<JobOffer, 'serviceType' | 'surface' | 'titl
 };
 const SHOPS_BY_TIER: Record<TierKey, ShopId[]> = { BUDGET: ['DROGERIE', 'BAUMARKT'], EMPFEHLUNG: ['B2B_ONLINE', 'FACHGROSS', 'SPEZIAL'], PROFI: ['FACHGROSS', 'SPEZIAL'] };
 /** Passendes Angebot je Stufe: Budget = kleinste Packung der Drogerie/Baumarkt, Empfehlung = bestes Preis je 100 m², Profi = Nachweise/Öko, größte Eignung. */
-export function pickOffer(p: ChemProduct, tier: TierKey): ChemOffer {
-  const pool = (list: ShopId[]) => p.offers.filter((o) => list.includes(o.shop));
+export function pickOffer(p: ChemProduct, tier: TierKey, small = false): ChemOffer {
+  /* v1.65: kleine Betriebe (Garage/Keller, kleine Aufträge) bekommen handliche Gebinde (0,75/1/2 l, notfalls 5 l) statt 10-l-Kanister. */
+  const pool = (list: ShopId[]) => { const all = p.offers.filter((o) => list.includes(o.shop)); if (!small) return all; const sm = all.filter((o) => o.pack <= 2); if (sm.length) return sm; const mid = all.filter((o) => o.pack <= 5); return mid.length ? mid : all; };
   if (tier === 'BUDGET') { const b = pool(SHOPS_BY_TIER.BUDGET); if (b.length) return [...b].sort((x, y) => x.price - y.price)[0]; }
   if (tier === 'EMPFEHLUNG') { const e = pool(SHOPS_BY_TIER.EMPFEHLUNG); if (e.length) return [...e].sort((x, y) => x.cost100 - y.cost100 || x.price - y.price)[0]; }
-  const pr = pool(SHOPS_BY_TIER.PROFI); if (pr.length) return [...pr].sort((x, y) => (p.appr.length ? 0 : 0) || y.pack - x.pack || x.cost100 - y.cost100)[0];
+  const pr = pool(SHOPS_BY_TIER.PROFI); if (pr.length) return [...pr].sort((x, y) => (small ? x.cost100 - y.cost100 : y.pack - x.pack || x.cost100 - y.cost100))[0];
   return [...p.offers].sort((x, y) => x.cost100 - y.cost100)[0];
 }
 const owned = (s: GameData, p: ChemProduct): number => p.granulate ? (s.chemx?.gran?.[p.granulate.stockId] ?? 0) : (s.chemicals.find((c) => c.brandId === p.serves && c.phGroup === p.ph)?.litersRemaining ?? 0);
 /** „Schon genug im Lager“: ≥ 3 Standard-Liter (≈ 600 m²) bzw. 5 kg Granulat. */
 export const hasEnough = (s: GameData, p: ChemProduct): boolean => owned(s, p) >= (p.granulate ? 5 : 3);
-export interface Bundle { tier: TierKey; task: AdvTask; lines: { product: ChemProduct; offer: ChemOffer; skip: boolean; why: string; issues: CompatIssue[] }[]; order: OrderLine[]; quote: ChemQuote; cost100: number; skipped: number }
+export interface Bundle { fit: boolean; small: boolean; tier: TierKey; task: AdvTask; lines: { product: ChemProduct; offer: ChemOffer; skip: boolean; why: string; issues: CompatIssue[] }[]; order: OrderLine[]; quote: ChemQuote; cost100: number; skipped: number }
+/** 3 Sets für eine Aufgabe (optional mit Auftrag: Eignung wird gegen Oberfläche/Nachweise geprüft). */
+/** Bodenempfindliche Oberflächen → schonendes Produkt statt Universalreiniger (Parkett/Holz, Marmor). */
+export function smartProducts(task: AdvTask, offer?: JobOffer): string[] {
+  const tags = offer ? surfaceTags(offer) : []; let ids = [...task.products];
+  if (task.id === 'wohnung' || task.id === 'buero') {
+    if (tags.includes('PARKETT')) ids = ids.map((id) => (id === 'allzweck' ? 'neutral' : id)).concat(ids.includes('parkett') ? [] : ['parkett']);
+    if (tags.includes('MARMOR')) ids = ids.map((id) => (id === 'allzweck' ? 'neutral' : id)).concat(ids.includes('naturstein') ? [] : ['naturstein']);
+  }
+  return [...new Set(ids)];
+}
+const SPECIFIC_AREA = new Set<string>(['SANITARY', 'KITCHEN']);
 /** 3 Sets für eine Aufgabe (optional mit Auftrag: Eignung wird gegen Oberfläche/Nachweise geprüft). */
 export function bundlesFor(s: GameData, taskId: string, offer?: JobOffer): Bundle[] {
   const task = TASK_BY_ID[taskId]; if (!task) return [];
+  const small = chemStorageCap(s) <= 150 || (!!offer && offer.areaM2 < 200); const ids = smartProducts(task, offer);
   return (['BUDGET', 'EMPFEHLUNG', 'PROFI'] as TierKey[]).map((tier) => {
-    const lines = task.products.map((id) => {
-      const product = PRODUCT_BY_ID[id]; const o = pickOffer(product, tier); const skip = hasEnough(s, product);
-      const issues = offer ? checkProduct(product, offer, { shop: o.shop }).filter((i) => i.level !== 'INFO') : [];
-      return { product, offer: o, skip, why: task.why[id] ?? product.note, issues };
+    const prods = ids.map((id) => PRODUCT_BY_ID[id]);
+    const lines = prods.map((product) => {
+      const o = pickOffer(product, tier, small); const skip = hasEnough(s, product);
+      let issues = offer ? checkProduct(product, offer, { shop: o.shop }).filter((i) => i.level !== 'INFO') : [];
+      /* Sanitär-/Küchenmittel wirken nur im Nassbereich: Boden-Hinweise entfallen, wenn ein eigenes Bodenmittel im Set die Fläche abdeckt. */
+      if (SPECIFIC_AREA.has(product.cat)) issues = issues.filter((i) => { const tg = i.code.startsWith('bad:') ? i.code.slice(4) : ''; return !tg || !['PARKETT', 'MARMOR', 'LINO'].includes(tg) || !prods.some((q) => q !== product && !SPECIFIC_AREA.has(q.cat) && q.ok.includes(tg as never) && !q.bad.includes(tg as never)); });
+      return { product, offer: o, skip, why: task.why[product.id] ?? product.note, issues };
     });
     const order = lines.filter((l) => !l.skip).map((l) => ({ offerId: l.offer.id, qty: 1 }));
-    return { tier, task, lines, order, quote: quoteChem(s, order.length ? order : []), cost100: Math.round(lines.reduce((a, l) => a + l.offer.cost100, 0) * 100) / 100, skipped: lines.filter((l) => l.skip).length };
+    return { tier, task, small, fit: lines.every((l) => l.issues.length === 0), lines, order, quote: quoteChem(s, order.length ? order : []), cost100: Math.round(lines.reduce((a, l) => a + l.offer.cost100, 0) * 100) / 100, skipped: lines.filter((l) => l.skip).length };
   });
 }
 /** Ampel-Badges für den Katalog. */
