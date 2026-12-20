@@ -37,7 +37,7 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
 [data-theme="soft3d"] button[class*="bg-accent-600"], [data-theme="soft3d"] button[class*="bg-sky-600"], [data-theme="soft3d"] button[class*="bg-emerald-600"], [data-theme="soft3d"] button[class*="bg-amber-600"], [data-theme="soft3d"] button[class*="bg-rose-700"], [data-theme="soft3d"] button[class*="bg-violet-600"] { background-image: linear-gradient(180deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .1)); box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 -2px 0 rgba(0, 0, 0, .12) inset, 0 6px 12px -6px rgba(30, 50, 90, .55); text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
 [data-theme="soft3d"] button[class*="bg-slate-800"] { background-image: linear-gradient(180deg, #fff, #eef3f9); box-shadow: 0 1px 0 #fff inset, 0 3px 7px -3px rgba(40, 60, 95, .3); }
 [data-theme="soft3d"] button:active { transform: translateY(1px) scale(.985); }
-[data-theme="soft3d"] header.topbar { background: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(246, 249, 253, .92)) !important; border-bottom-color: #dfe7f0 !important; box-shadow: 0 8px 18px -12px rgba(40, 60, 95, .35); }
+[data-theme="soft3d"] header.topbar { background: linear-gradient(180deg, #ffffff, #f6f9fd) !important; border-bottom-color: #dfe7f0 !important; box-shadow: 0 8px 18px -12px rgba(40, 60, 95, .35); backdrop-filter: none !important; }
 /* Fortschrittsbalken: glänzend, rund, Vertiefung */
 .bar-track { position: relative; }
 [data-theme="soft3d"] .bar-track { background: linear-gradient(180deg, #d9e2ec, #e8eef5) !important; box-shadow: 0 2px 3px rgba(40, 60, 95, .22) inset, 0 1px 0 #fff; }
@@ -94,3 +94,8 @@ body.dialog-open [data-testid='notice-stack'] { display: none; }
 html { scroll-padding-top: 15rem; }
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 @media (min-width: 640px) { html { scroll-padding-top: 8rem; } }
+
+/* v1.68.0 Diorama: Fahrtrichtung der Route (sanft laufende Striche) */
+@keyframes dio-flow { to { stroke-dashoffset: -26; } }
+.dio-flow { animation: dio-flow 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .dio-flow { animation: none; } }

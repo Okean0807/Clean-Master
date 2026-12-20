@@ -26,7 +26,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
 - `ChemPick.tsx` (4 KB) 
 - `ChemShopView.tsx` (22 KB) 
-- `CityDiorama.tsx` (12 KB) 
+- `CityDiorama.tsx` (35 KB) 
 - `CityMap.tsx` (15 KB) 
 - `ClientExtras.tsx` (4 KB) 
 - `ClockChip.tsx` (4 KB) v1.39: Spielzeit + Geschwindigkeit in der TopBar (kompakt, Popover mit allen Modi).
@@ -59,7 +59,9 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `LagerPlan.tsx` (13 KB) 
 - `LagerView.tsx` (18 KB) 
 - `LegalModal.tsx` (15 KB) v1.41.1 (ClMa_052): Impressum (§ 5 DDG), Datenschutzerklärung (DSGVO), Hinweis & Haftungsausschluss. Rechtstex
-- `LiveLeitstand.tsx` (29 KB) 
+- `LeitBar.tsx` (8 KB) 
+- `LeitPanels.tsx` (10 KB) 
+- `LiveLeitstand.tsx` (13 KB) 
 - `LiveOrderPanel.tsx` (5 KB) 
 - `LoadoutPanel.tsx` (8 KB) 
 - `MaintPanel.tsx` (4 KB) 
@@ -82,7 +84,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `PlanCalendar.tsx` (4 KB) 
 - `PlanHintHost.tsx` (3 KB) v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalend
 - `PlanLoad.tsx` (3 KB) 
-- `PlanView.tsx` (13 KB) 
+- `PlanView.tsx` (11 KB) 
 - `PortfolioCard.tsx` (2 KB) Umsatzkonzentration + Meilensteine „2. / 3. Stammkunde“ (v1.51).
 - `PriceAdjustCard.tsx` (7 KB) 
 - `ProtocolPanel.tsx` (5 KB) 
@@ -170,7 +172,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (799 KB) 
+- `botTest.ts` (808 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -196,6 +198,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `crewVisit.ts` (4 KB) 
 - `crises.ts` (12 KB) 
 - `debt.ts` (2 KB) 
+- `dioramaRoad.ts` (12 KB) 
 - `dispatch.ts` (23 KB) 
 - `dynamics.ts` (8 KB) 
 - `economyBot.ts` (23 KB) Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu me
@@ -330,6 +333,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `undo.ts` (5 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
 - `useGameStore.ts` (90 KB) 
+- `useLeitUi.ts` (1 KB) v1.68.0: gemeinsamer UI-Zustand der Dispatcher-Leiste (Live/Mo–So, Filter, Auswahl) für Stadtplan UND Diorama.
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 
 - `useStaffUi.ts` (1 KB) v1.22: UI-Zustand der Mitarbeiter-Seite (nicht persistiert): gewählte Aufgabe, Filter.

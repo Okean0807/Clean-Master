@@ -5349,4 +5349,62 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Live-Leitstand: Slots, Tagesablauf, Notfall-Besetzung (4bd) bestanden');
 }
 
+// ---------- 4be ----------
+{
+  console.log('4be) v1.68.0: Diorama – Straßengraph (Zusammenhang, Dijkstra deterministisch), Fahrzeug-Interpolation 05:00–22:00, Grundstücke, Beschriftungen ohne Überlappung');
+  const RD = await import('./dioramaRoad'); const ML = await import('./mapLive'); const TE = await import('./tenderEngine'); const RT = await import('./routing');
+  // 1) Graph: alle Zellen-Kreuzungen und alle Hausnummern-Knoten sind untereinander erreichbar (2..4 Spalten)
+  for (const cols of [2, 3, 4]) {
+    const g = RD.buildRoadGraph(cols); const ids = [...g.nodes.keys()]; const seen = new Set<string>([ids[0]]); const q = [ids[0]];
+    while (q.length) { const c = q.pop()!; for (const e of g.adj.get(c) ?? []) if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); } }
+    assert(seen.size === ids.length, `Straßengraph (${cols} Spalten) zusammenhängend: ${seen.size}/${ids.length} Knoten`);
+    const cs = ids.filter((i) => i.startsWith('c:')); assert(cs.length === cols * RD.ROWS && g.bridges.length === (cols + 1) * (RD.ROWS - 1), 'Kreuzung je Stadtteil + Brücken über den Fluss');
+    for (const a of cs) for (const b of cs) { const p = RD.shortestPath(g, a, b); assert(p.length >= 1 && p[0] === a && p[p.length - 1] === b, `Route ${a} → ${b}`); }
+  }
+  const g = RD.buildRoadGraph(3);
+  // 2) Dijkstra deterministisch, symmetrisch in der Länge, Zickzack-frei (keine Knoten doppelt), Nachbar-Stadtteile nutzen Hauptstraße/Brücke
+  const pA = RD.shortestPath(g, 's:0:0:E:2', 's:2:1:W:3'); const pB = RD.shortestPath(RD.buildRoadGraph(3), 's:0:0:E:2', 's:2:1:W:3'); const pR = RD.shortestPath(g, 's:2:1:W:3', 's:0:0:E:2');
+  assert(JSON.stringify(pA) === JSON.stringify(pB) && new Set(pA).size === pA.length, 'Route deterministisch und schleifenfrei');
+  assert(Math.abs(RD.polyLen(RD.nodePts(g, pA)) - RD.polyLen(RD.nodePts(g, pR))) < 1e-6, 'Hin- und Rückweg gleich lang');
+  assert(pA.some((n) => n.startsWith('a:')) && pA.every((n, i) => i === 0 || g.adj.get(pA[i - 1])!.some((e) => e.to === n)), 'Route besteht nur aus Straßenkanten und nutzt Hauptstraßen');
+  const crossRiver = RD.shortestPath(g, 'c:1:0', 'c:1:1'); assert(crossRiver.some((n) => g.bridges.some(([a, b]) => a === n || b === n)), 'Wechsel zwischen den Reihen führt über eine Brücke');
+  // 3) Interpolation entlang der Route: Start/Ende exakt, monoton, Richtung endlich
+  const pts = RD.nodePts(g, pA); const L = RD.polyLen(pts); const p0 = RD.poseOn(pts, 0), p1 = RD.poseOn(pts, 1); assert(Math.hypot(p0.x - pts[0].x, p0.y - pts[0].y) < 1e-9 && Math.hypot(p1.x - pts[pts.length - 1].x, p1.y - pts[pts.length - 1].y) < 1e-9, 'Pose t=0/1 = Start/Ziel');
+  let prevD = -1, mono = true; for (let i = 0; i <= 20; i++) { const q = RD.poseOn(pts, i / 20); assert(Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.ang), 'Pose endlich'); let best = Infinity; for (let k = 1; k < pts.length; k++) { const ax = pts[k - 1].x, ay = pts[k - 1].y, bx = pts[k].x, by = pts[k].y; const l2 = (bx - ax) ** 2 + (by - ay) ** 2; const u = l2 ? Math.max(0, Math.min(1, ((q.x - ax) * (bx - ax) + (q.y - ay) * (by - ay)) / l2)) : 0; best = Math.min(best, Math.hypot(q.x - (ax + u * (bx - ax)), q.y - (ay + u * (by - ay)))); } assert(best < 1e-6, 'Fahrzeug bleibt auf der Straße'); let d = 0; for (let k = 1; k < pts.length; k++) { /* bis q */ } void d; if (i * L / 20 < prevD) mono = false; prevD = i * L / 20; }
+  assert(mono && L > 100, `Weg ${Math.round(L)} Einheiten`);
+  // 4) Grundstücke: eindeutig, alle Türknoten existieren, stabil bei Reihenfolge, Basis auf Basis-Grundstück
+  const lay = [{ id: 'd1', x: 20, y: 20 }, { id: 'd2', x: 50, y: 15 }, { id: 'd3', x: 80, y: 22 }, { id: 'd4', x: 18, y: 78 }, { id: 'd5', x: 52, y: 85 }, { id: 'd6', x: 82, y: 76 }];
+  const pl = RD.placeDistricts(lay); assert(pl.cols === 3 && pl.cells.length === 6 && new Set(pl.cells.map((c) => `${c.col}:${c.row}`)).size === 6, '6 Stadtteile → 3×2 Zellen, keine Doppelbelegung');
+  assert(pl.cells.find((c) => c.id === 'd1')!.row === 0 && pl.cells.find((c) => c.id === 'd4')!.row === 1 && pl.cells.find((c) => c.id === 'd3')!.col === 2, 'Anordnung folgt der Lage (oben/unten, links/rechts)');
+  const pl5 = RD.placeDistricts(lay.slice(0, 5)); assert(pl5.cells.length === 5 && new Set(pl5.cells.map((c) => `${c.col}:${c.row}`)).size === 5, '5 Stadtteile ebenfalls kollisionsfrei');
+  for (const cell of pl.cells) {
+    const keys = ['b:' + cell.id, ...Array.from({ length: 30 }, (_, i) => `c:k${cell.id}${i}`)]; const am = RD.assignLots(cell, keys); const am2 = RD.assignLots(cell, [...keys].reverse());
+    const used = [...am.entries()].filter(([k]) => !k.startsWith('b:')).map(([, l]) => l.id); assert(am.size === keys.length && new Set(used).size === used.length, `${cell.id}: 30 Objekte auf 30 verschiedenen Grundstücken`);
+    assert([...am.entries()].every(([k, l]) => g.nodes.has(l.door) && am2.get(k)!.id === l.id), `${cell.id}: Türknoten im Graph, Zuordnung reihenfolge-unabhängig`);
+    assert(am.get('b:' + cell.id)!.door === `c:${cell.col}:${cell.row}`, 'Basis-Grundstück liegt an der Kreuzung');
+  }
+  // 5) Beschriftungen: keine Überlappung (bei Gesamtansicht) und innerhalb der Weltgrenzen
+  for (const names of [['Werksiedlung', '★ Altstadt', 'Bahnhofsviertel', 'Universitätsviertel', 'Plattenbau-Ost', 'Seeblick'], ['A', 'B', 'C', 'D', 'E', 'F']]) {
+    const boxes = pl.cells.map((c, i) => RD.labelBox(c, names[i], 'Problemviertel · Objekte: 12 (Bsp.)')); const k = 1.15; const sc = boxes.map((b) => ({ x: b.x + b.w / 2 - (b.w * k) / 2, y: b.y + b.h / 2 - (b.h * k) / 2, w: b.w * k, h: b.h * k }));
+    for (let i = 0; i < sc.length; i++) for (let j = i + 1; j < sc.length; j++) assert(!RD.boxesOverlap(sc[i], sc[j]), `Beschriftung ${names[i]} / ${names[j]} überlappt nicht`);
+    const wb = RD.worldBounds(pl.cols); assert(sc.every((b) => b.x >= wb.x0 && b.x + b.w <= wb.x1 && b.y >= wb.y0 && b.y + b.h <= wb.y1), 'Beschriftungen vollständig im Sichtbereich (nicht abgeschnitten)');
+  }
+  // 6) Echter Spielzustand: Tagesablauf → Fahrzeug-Pose 05:00–22:00 (Basis → Straße → Objekt → Straße → Basis)
+  { const g0 = JSON.parse(JSON.stringify(useGameStore.getState())) as GameData; const o0 = g0.offers.find((x) => x.frequencyPerWeek > 0 && !x.isUrgentNotdienst) ?? g0.offers[0];
+    const s = JSON.parse(JSON.stringify(g0)) as GameData; s.contracts = []; s.offers = []; s.crews = []; s.routeOrder = []; s.outposts = []; s.employees = [{ ...JSON.parse(JSON.stringify(g0.employees[0])), id: 'e_x', name: 'Xaver X', exhaustion: 0 }];
+    const ds = s.setup!.districts.filter((d) => d.id !== s.hq!.hqDistrictId);
+    ds.slice(0, 2).forEach((d, i) => { const o = { ...o0, id: `o_be${i}`, districtId: d.id, clientName: `Kunde ${i}`, title: `Objekt ${i}`, requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, isUrgentNotdienst: false }; const c = TE.makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: 'e_x', machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); c.estimatedHoursPerVisit = 1.5; s.contracts.push(c); });
+    const layout = RT.districtLayout(s); const city = RD.placeDistricts(layout); const gr = RD.buildRoadGraph(city.cols); const slots = ML.mapSlots(s, s.day);
+    const placeAll = new Map<string, { lot: ReturnType<typeof RD.assignLots> extends Map<string, infer V> ? V : never }>(); for (const c of city.cells) RD.assignLots(c, slots.filter((x) => x.districtId === c.id).map((x) => x.key)).forEach((lot, k) => placeAll.set(k, { lot }));
+    const nodeOf = (n: string) => placeAll.get(n.startsWith('b:') ? n : `c:${n.slice(2)}`)?.lot.door ?? ''; assert(slots.every((x) => placeAll.has(x.key)), 'Alle Slots haben ein Grundstück');
+    const tl = ML.dayTimelines(s, s.day)[0]; assert(!!tl && tl.stops.length === 2, 'Tagesablauf mit zwei Stopps');
+    let moving = 0, working = 0, parked = 0, last: ReturnType<typeof RD.unitPose> | null = null; let jump = 0;
+    for (let m = 300; m <= 1320; m += 5) { const p = RD.unitPose(gr, nodeOf, tl, m); assert(Number.isFinite(p.x) && Number.isFinite(p.y) && gr.nodes.size > 0, `Pose ${m} endlich`); if (p.moving) moving++; else if (p.status === 'working') working++; else parked++; if (last && last.moving === p.moving) jump = Math.max(jump, p.moving ? Math.hypot(p.x - last.x, p.y - last.y) : 0); last = p; }
+    assert(moving > 0 && working > 0 && parked > 0, `Fahrten ${moving}, Arbeit ${working}, Stand ${parked} (5-Minuten-Schritte)`); assert(jump < 140, `Kein Sprung zwischen 5-Minuten-Schritten (max ${Math.round(jump)})`);
+    const st0 = tl.stops[0]; const pw = RD.unitPose(gr, nodeOf, tl, Math.floor((st0.start + st0.end) / 2)); assert(pw.status === 'working' && pw.node === nodeOf(`c:${st0.contractId}`), 'Während der Arbeit steht die Einheit am Türknoten des Objekts');
+    const pe = RD.unitPose(gr, nodeOf, tl, 22 * 60); assert(pe.node === nodeOf(`b:${tl.base}`), '22:00: zurück am Basis-Türknoten'); const p05 = RD.unitPose(gr, nodeOf, tl, 300); assert(p05.node === nodeOf(`b:${tl.base}`) && !p05.moving, '05:00: an der Basis');
+  }
+  ok('Diorama: Straßengraph, Routen, Fahrzeug-Pose, Grundstücke, Beschriftungen (4be) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

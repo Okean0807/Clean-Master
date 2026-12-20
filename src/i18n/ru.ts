@@ -4435,4 +4435,13 @@ export const RU: Record<string, string> = {
   'Hierher abziehen': 'Перебросить сюда',
   'Objekte: {n}': 'Объектов: {n}',
   'Sitz': 'Офис',
+  'Leitstand': 'Диспетчерская',
+  'Ganze Stadt': 'Весь город',
+  'Fokus': 'Фокус',
+  'Vergrößern': 'Приблизить',
+  'Verkleinern': 'Отдалить',
+  'ziehen · zoomen': 'тянуть · масштаб',
+  'Diorama: isometrische Stadt mit Straßen, Objekten und Fahrzeugen': 'Диорама: изометрический город с дорогами, объектами и машинами',
+  '{n} min': '{n} мин',
+  'Wochenplan & Stundenlimits': 'Недельный план и лимиты часов',
 };

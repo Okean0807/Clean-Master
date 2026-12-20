@@ -4435,4 +4435,13 @@ export const EN: Record<string, string> = {
   'Hierher abziehen': 'Pull over',
   'Objekte: {n}': 'Sites: {n}',
   'Sitz': 'HQ',
+  'Leitstand': 'Control room',
+  'Ganze Stadt': 'Whole city',
+  'Fokus': 'Focus',
+  'Vergrößern': 'Zoom in',
+  'Verkleinern': 'Zoom out',
+  'ziehen · zoomen': 'drag · zoom',
+  'Diorama: isometrische Stadt mit Straßen, Objekten und Fahrzeugen': 'Diorama: isometric city with roads, sites and vehicles',
+  '{n} min': '{n} min',
+  'Wochenplan & Stundenlimits': 'Weekly plan & hour limits',
 };
