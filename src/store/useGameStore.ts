@@ -94,6 +94,7 @@ import type { MktId } from '../data/marketing';
 import { requestAid, negotiatePartner, type DealOffer, type DealResult } from '../engine/partnerDeal';
 import { useSettingsStore } from './useSettingsStore';
 import { QUALS, qualOf } from '../engine/qualification';
+import { repCommit, repSnap } from '../engine/reputation2';
 import { advanceShift, buildNeeds, firmSubCut, SHIFTS, chemLitersNeeded } from '../engine/simulation';
 import { planTour } from '../engine/routing';
 import { shiftGear } from '../engine/guide';
@@ -332,7 +333,7 @@ export const useGameStore = create<GameStore>()(
         set({
           ...base,
           setup,
-          germany: initialGermany(setup.germanyMode ? 'DEUTSCHLAND' : 'STADT'), legal: initialLegal(), repPrivOff: trustOffsets(setup).priv, repBizOff: trustOffsets(setup).biz,
+          germany: initialGermany(setup.germanyMode ? 'DEUTSCHLAND' : 'STADT'), legal: initialLegal(), repPrivOff: trustOffsets(setup).priv, repBizOff: trustOffsets(setup).biz, repLog: [], repMark: undefined, repStart: { base: sc.reputation, qual: QUALS[qualOf(setup)].repDelta, qualId: QUALS[qualOf(setup)].id, priv: trustOffsets(setup).priv, biz: trustOffsets(setup).biz },
           hq: { hqDistrictId: setup.hqDistrictId, premiseType: setup.hqPremiseType, installedUpgrades: upgrades },
           cash: startingCash({ ...setup, transport, hqUpgrades: upgrades }),
           debt: sc.cashOverride ? 0 : tier.debt,
@@ -983,3 +984,12 @@ export function useGameMemo<T>(s: object, fn: () => T, extra: readonly unknown[]
 /** v1.62.3: „Alles sofort“ (Einstellung) gilt sofort überall – `GameData.guidance` spiegelt die Einstellung ständig (nicht erst nach dem nächsten Zeitvorlauf). */
 const syncGuidance = () => { const g = useSettingsStore.getState().guidance; if (useGameStore.getState().guidance !== g) useGameStore.setState({ guidance: g } as never); };
 useSettingsStore.subscribe(syncGuidance); useGameStore.subscribe(syncGuidance); syncGuidance();
+
+/* v1.68.1: Reputationsänderungen außerhalb der Simulation (Ziele, Kurse, Kündigungen …) ins Journal – nur Anzeige, ändert keine Spielwerte. */
+useGameStore.subscribe((st, prev) => {
+  if (!st.setup) return; const a = repSnap(st); const m = st.repMark;
+  if (m && a.r === m.r && a.p === m.p && a.b === m.b) return;
+  const tmp = { ...st, repLog: [...(st.repLog ?? [])] } as GameData; const l0 = st.log[0]; const fresh = l0 && l0 !== prev.log[0] && l0.day === st.day;
+  repCommit(tmp, 'Ereignis', fresh ? l0.text.slice(0, 70) : undefined);
+  useGameStore.setState({ repLog: tmp.repLog, repMark: tmp.repMark });
+});

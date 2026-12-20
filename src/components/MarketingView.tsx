@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import RepCard from './RepCard';
 import { useGameStore } from '../store/useGameStore';
 import { useT } from '../i18n';
 import type { GameData } from '../types/state';
@@ -31,6 +32,7 @@ export default function MarketingView() {
   const tot = MKT_ORDER.reduce((a, id) => { const x = statOf(m, id); return { leads: a.leads + x.leads, won: a.won + x.won, revenue: a.revenue + x.revenue, spent: a.spent + x.spent }; }, { leads: 0, won: 0, revenue: 0, spent: 0 });
   return (
     <div className="space-y-3" data-testid="mkt-view">
+      <RepCard />
       <Card title={`📣 ${t('Marketing & Marke')}`} subtitle={t('Kampagnen mit festem Budget und messbarem Ergebnis. Die Marke wächst mit jeder Aktion und klingt ohne Pflege langsam ab.')}>
         <Bar value={brand} tone={brand >= 60 ? 'emerald' : brand >= 25 ? 'amber' : 'slate'} label={`${t('Markenbekanntheit')}: ${t(brandLabel(brand))}`} right={<span data-testid="mkt-brand">{brand} %</span>} />
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs" data-testid="mkt-total">

@@ -756,3 +756,9 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Routen** entlang der Straßen (animierte Striche), Haltestellen 1/2/3 am Kundenhaus, Fahrzeit-Chips `🚐 N min`; Fahrzeuge/Fußgänger bewegen sich live, bei Arbeit Fortschritt 0–100 % über dem Haus; Tippen auf Haus/Pin/Auto öffnet dieselbe Karte (`Hierher abziehen`, Planer, Angebot).
 - Stadtplan-Reiter: `Wochenplan & Stundenlimits` als zugeklapptes Akkordeon; Objektnamen im Wochenplan nicht mehr abgeschnitten.
 - Wirtschaft/Spielstand unverändert (bot-neutral). botTest `4be`. i18n b93.
+
+## v1.68.1 – Transparente Aufschlüsselung des Firmenrufs (★)
+- **Karte «⭐ Firmenruf & Bewertung»** (`components/RepCard.tsx`) als erste Karte im Admin-Reiter `⭐ Ruf & Marke` (vorher «Marke & Kampagnen», Id `mkt` unverändert): ★ X,X / 5,0 mit Balken, Gewerbe-Zuverlässigkeit % und Markenbekanntheit % getrennt; Aufschlüsselung Basiswert + Qualifikation des Gründers + Startvertrauen + Veränderung seit Start = angezeigte ★; «Letzte Änderungen» (bis 8 aus `repLog`, ehrlicher Leerzustand); Chips «Worauf der Ruf wirkt» (echter Gebotsbonus, Anfragefluss).
+- **Header-Klick auf ★** → Büro → Verwaltung → Ruf & Marke, sanftes Scrollen zur Karte + Rahmen-Blitz ~1,3 s.
+- **Engine** (`engine/reputation2.ts`): `repCommit` (Diff gegen `repMark`, Journal max. 15, gleiche Tag+Grund zusammengefasst, Kleinstwerte ignoriert), `repStartOf` (gespeichert oder aus Setup abgeleitet → ältere Spielstände), `repBreakdown`. Hooks nach jedem Einsatz/Schichtende in `advanceShift` und per Store-Subscribe für Aktionen außerhalb der Simulation.
+- Optionale Felder `repLog/repMark/repStart` (Normalisierung in `migrateCore`), `SAVE_VERSION` unverändert. Wirtschaft/RNG unverändert (bot-neutral). botTest `4bf`. i18n b94.

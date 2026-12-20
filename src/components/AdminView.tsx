@@ -15,7 +15,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 export default function AdminView() {
   const sub = useUiStore((u) => u.adminSub); const goAdmin = useUiStore((u) => u.goAdmin);
   const stage = stageOf(useGameStore((s) => s.day), useSettingsStore((x) => x.guidance));
-  const items: { id: AdminSub; label: string; stage: number }[] = [{ id: 'firm', label: '🏛 Firma & Karriere', stage: 1 }, { id: 'spec', label: '🎯 Spezialisierung', stage: 2 }, { id: 'outposts', label: '🏢 Filialen', stage: 3 }, { id: 'mkt', label: '📣 Marke & Kampagnen', stage: 1 }, { id: 'hq', label: '🖥 Büro & Vertrieb', stage: 1 }, { id: 'partner', label: '🤝 Partner', stage: 2 }, { id: 'market', label: '🏆 Konkurrenz & M&A', stage: 3 }];
+  const items: { id: AdminSub; label: string; stage: number }[] = [{ id: 'firm', label: '🏛 Firma & Karriere', stage: 1 }, { id: 'spec', label: '🎯 Spezialisierung', stage: 2 }, { id: 'outposts', label: '🏢 Filialen', stage: 3 }, { id: 'mkt', label: '⭐ Ruf & Marke', stage: 1 }, { id: 'hq', label: '🖥 Büro & Vertrieb', stage: 1 }, { id: 'partner', label: '🤝 Partner', stage: 2 }, { id: 'market', label: '🏆 Konkurrenz & M&A', stage: 3 }];
   const shown = items.filter((i) => stage >= i.stage); const cur = shown.some((i) => i.id === sub) ? sub : 'firm';
   return (
     <div>

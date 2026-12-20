@@ -5,7 +5,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 
 ## src
 
-- `App.tsx` (16 KB) 
+- `App.tsx` (17 KB) 
 - `main.tsx` (1 KB) 
 
 ## src/components
@@ -66,7 +66,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `LoadoutPanel.tsx` (8 KB) 
 - `MaintPanel.tsx` (4 KB) 
 - `MarketBadges.tsx` (2 KB) v1.45: Badges Neueröffnung / Empfehlung aus [Stadtteil] / Übergabereinigung / schwacher Stadtteil-Ruf (Angebot
-- `MarketingView.tsx` (7 KB) 
+- `MarketingView.tsx` (8 KB) 
 - `MarketNews.tsx` (4 KB) 
 - `MarktView.tsx` (8 KB) 
 - `MenuView.tsx` (3 KB) 
@@ -92,6 +92,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `QtyStepper.tsx` (2 KB) v1.65: Mengen-Stepper `− [N] +` (Schritt 1, freie Eingabe, keine künstliche Obergrenze – nur Kasse/Platz begre
 - `QualityChecklist.tsx` (2 KB) v1.50: Faktoren der Einsatzqualität mit Vorzeichen und „Was tun“.
 - `RenewalCard.tsx` (8 KB) 
+- `RepCard.tsx` (5 KB) 
 - `ReqList.tsx` (2 KB) v1.41: Pflicht-/Empfohlen-Ausstattung einer Auftragsart gegen den Bestand, mit Sprung in den Einkauf.
 - `RescueCard.tsx` (2 KB) 
 - `RoomOrderPanel.tsx` (4 KB) 
@@ -172,7 +173,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (808 KB) 
+- `botTest.ts` (813 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -261,7 +262,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `questEngine.ts` (6 KB) 
 - `realCalendar.ts` (4 KB) 
 - `renewals.ts` (12 KB) 
-- `reputation2.ts` (3 KB) 
+- `reputation2.ts` (6 KB) 
 - `restock.ts` (8 KB) 
 - `resume.ts` (6 KB) 
 - `retention.ts` (4 KB) v1.51: Kundenbindung als Prozess – erst Kündigungsgefahr mit Frist und Rettungsoptionen, erst bei Ignorieren d
@@ -315,10 +316,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (327 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (329 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (8 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (449 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (452 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store
@@ -326,13 +327,13 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `freshGame.ts` (1 KB) v1.62: setzt alle flüchtigen UI-/Hilfs-Stores zurück (Undo, Planer, Personal-Filter, Uhr, Dialoge, Toasts, Tab
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (48 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (49 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `navHistory.ts` (3 KB) v1.64: Verlauf der Seiten (Reiter/Unterseiten/Detail-Karten/Dialoge) über die Browser-History: Zurück-Geste sc
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler. v1.66: dazu Ton
 - `saves.ts` (7 KB) 
 - `undo.ts` (5 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
-- `useGameStore.ts` (90 KB) 
+- `useGameStore.ts` (91 KB) 
 - `useLeitUi.ts` (1 KB) v1.68.0: gemeinsamer UI-Zustand der Dispatcher-Leiste (Live/Mo–So, Filter, Auswahl) für Stadtplan UND Diorama.
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 
@@ -342,4 +343,4 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/types
 
 - `game.ts` (26 KB) 
-- `state.ts` (11 KB) 
+- `state.ts` (12 KB) 

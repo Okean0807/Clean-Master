@@ -57,6 +57,8 @@ export interface GameData {
   /** v1.35: Ganz Deutschland – Filialen in weiteren Städten. */
   germany?: import('../engine/branches').GermanyState;
   repBizOff?: number;
+  /** v1.68.1: Reputations-Journal (max. 15), Marke der letzten Verbuchung, Startwerte (nur Anzeige – kein Einfluss auf die Berechnung). */
+  repLog?: import('../engine/reputation2').RepEntry[]; repMark?: import('../engine/reputation2').RepSnap; repStart?: import('../engine/reputation2').RepStart;
   vatLiability: number;
   monthRevenue: number;
   monthMarketing: number;

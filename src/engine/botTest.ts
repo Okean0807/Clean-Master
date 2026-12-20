@@ -5407,4 +5407,39 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Diorama: Straßengraph, Routen, Fahrzeug-Pose, Grundstücke, Beschriftungen (4be) bestanden');
 }
 
+// ---------- 4bf ----------
+{
+  console.log('4bf) v1.68.1: Reputations-Journal (repLog ≤ 15), Aufschlüsselung = Kopfzeile, alte Spielstände ohne Journal');
+  const RP = await import('./reputation2'); const { migrateCore } = await import('../store/migrate'); const cdd = <T,>(x: T): T => structuredClone(x);
+  const g0 = freshState(); assert(!!g0.setup, '4bf: Ausgangszustand');
+  // 1) Aufschlüsselung summiert sich exakt zur angezeigten Zahl (neu und mit Offsets)
+  for (const mod of [{}, { reputation: 66.4, repPrivOff: 3.3 }, { reputation: 12, repPrivOff: -7 }, { reputation: 99.5, repPrivOff: 12 }]) {
+    const s = { ...cdd(g0), ...mod } as GameData; const bd = RP.repBreakdown(s, RP.repStartOf(s)); const sum = Math.round((bd.rows.reduce((a, q) => a + q.stars, 0) + bd.delta) * 100) / 100;
+    assert(Math.abs(sum - bd.total) < 0.0051, `Zeilen + Veränderung = Gesamt (${sum} vs ${bd.total})`); assert(Math.round(bd.total * 10) / 10 === bd.shown || Math.abs(bd.total - bd.shown) <= 0.05, `Gesamt ≈ Kopfzeile ★ ${bd.shown} (${bd.total})`);
+    assert(bd.shown === RP.starsOf(RP.repPrivate(s)), 'Kopfzeile = starsOf(repPrivate)');
+  }
+  { const s = cdd(g0); s.repStart = undefined; const a = RP.repStartOf(s); assert(a.base === 40 && Number.isFinite(a.qual) && Number.isFinite(a.priv), 'Ältere Partie: Startwert deterministisch aus Setup abgeleitet'); }
+  // 2) repCommit: Marke setzen, Eintrag bei Änderung, Zusammenfassung gleicher Gründe, Kleinstwerte ignoriert, Limit 15
+  { const s = cdd(g0); s.repLog = []; s.repMark = undefined; s.reputation = 40; RP.repCommit(s, 'Ereignis'); assert(s.repLog.length === 0 && !!s.repMark, 'Erste Verbuchung setzt nur die Marke (ältere Spielstände)');
+    s.reputation += 0.4; RP.repCommit(s, 'Einsatz: {t}', 'Haus A'); assert(s.repLog.length === 1 && s.repLog[0].dStars > 0 && s.repLog[0].arg === 'Haus A', 'Guter Einsatz → Eintrag mit +★');
+    const before = s.reputation; s.reputation -= 0.8; RP.repCommit(s, 'Einsatz: {t}', 'Haus B'); assert(s.repLog.length === 2 && s.repLog[0].dStars < 0 && before > s.reputation, 'Schlechter Einsatz/Beschwerde → Eintrag mit −★ (neueste zuerst)');
+    s.reputation += 0.001; RP.repCommit(s, 'Ereignis'); assert(s.repLog.length === 2, 'Kleinstwerte unter der Anzeige-Schwelle werden nicht protokolliert');
+    s.reputation += 0.5; RP.repCommit(s, 'Ereignis', 'x'); s.reputation += 0.5; RP.repCommit(s, 'Ereignis', 'x'); assert(s.repLog.length === 3 && Math.abs(s.repLog[0].dStars - 0.04) < 0.011, 'Gleicher Tag + Grund werden zusammengefasst');
+    for (let i = 0; i < 40; i++) { s.day += 1; s.reputation += 1; RP.repCommit(s, 'Ereignis', `e${i}`); } assert(s.repLog.length === RP.REP_LOG_MAX && s.repLog[0].arg === 'e39', 'Journal auf 15 Einträge begrenzt, neueste zuerst');
+    const sb = cdd(g0); sb.repLog = []; sb.repMark = RP.repSnap(sb); sb.repBizOff = (sb.repBizOff ?? 0) - 2; RP.repCommit(sb, 'Ereignis', 'Bußgeld'); assert(sb.repLog[0].dBiz < 0 && Math.abs(sb.repLog[0].dStars) < 0.01, 'Nur Gewerbe-Zuverlässigkeit betroffen → deltaB2B, keine Sterne'); }
+  // 3) Integration: Schichten der Simulation schreiben ins Journal; Summe der Einträge = Sterne-Differenz
+  { const s = freshState(); s.cash = 25000; const emp = applicantToEmployee(generateApplicant(mulberry32(5), 0), 'VOLLZEIT'); s.employees.push(emp);
+    const offer = { ...generateOffer(mulberry32(8), s.setup!.districts), requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, surface: 'MARMOR_NATURSTEIN' as const, serviceType: 'UNTERHALT' as const, areaM2: 200, requiresRki: false, requiresEco: false };
+    const c = makeContract(s, offer, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'SAUER', employeeId: emp.id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); s.contracts.push(c);
+    s.repLog = []; s.repMark = RP.repSnap(s); const startStars = RP.starsExact(RP.repPrivate(s)); let st = s; const rr = mulberry32(4242); for (let i = 0; i < 3 * 20; i++) st = advanceShift(st, rr);
+    const lg = st.repLog ?? []; const sum = lg.reduce((a, e) => a + e.dStars, 0); const diff = RP.starsExact(RP.repPrivate(st)) - startStars;
+    assert(lg.length <= 15 && lg.every((e) => Number.isFinite(e.dStars) && Number.isFinite(e.dBiz) && e.label.length > 0), 'Journal gültig und ≤ 15');
+    assert(lg.length === 15 ? true : Math.abs(sum - diff) < 0.02 + 0.006 * lg.length, `Summe der Einträge (${sum.toFixed(3)}) = Sterne-Veränderung (${diff.toFixed(3)})`); }
+  // 4) Alte Spielstände: ohne repLog/repMark/repStart → leer, kein Fehler; kaputte Einträge werden bereinigt
+  { const old = cdd(g0) as Partial<GameData>; delete old.repLog; delete old.repMark; delete old.repStart; const m = migrateCore(old, cdd(g0)); assert(Array.isArray(m.repLog) && m.repLog.length === 0 && m.repMark === undefined, 'Alter Spielstand: repLog = []');
+    const bad = cdd(g0) as Partial<GameData>; bad.repLog = Array.from({ length: 40 }, (_, i) => ({ day: i, label: 'x', dStars: i === 3 ? Number.NaN : 0.1, dBiz: 0 })); (bad.repLog as unknown[])[5] = null; bad.repMark = { r: Number.NaN, p: 0, b: 0 }; const m2 = migrateCore(bad, cdd(g0));
+    assert((m2.repLog ?? []).length <= 15 && (m2.repLog ?? []).every((e) => Number.isFinite(e.dStars)) && m2.repMark === undefined, 'Kaputtes Journal bereinigt, ≤ 15, ungültige Marke verworfen'); }
+  ok('Reputations-Journal, Aufschlüsselung, Altsave-Kompatibilität (4bf) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

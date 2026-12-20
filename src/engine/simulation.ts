@@ -83,7 +83,7 @@ import { torchApply } from './torch';
 import { applyS35a, legalTick } from './legal';
 import { backofficeTick } from './backoffice';
 import { branchMonthly } from './branches';
-import { nudgeSeg, visitRep, privFlowFactor, repPrivate } from './reputation2';
+import { nudgeSeg, visitRep, privFlowFactor, repPrivate, repCommit } from './reputation2';
 import { applyMicro, microFatigue, microHours } from './micro';
 import { vehBaseCar } from './vehGear';
 import { liveCompetitor, marketPressure, pickRival, updateCompetitors } from './competitors';
@@ -585,7 +585,7 @@ function executeShift(s: GameData, r: Rng) {
     if (emp.childrenCount > 0 && chance(r, 0.03 * emp.childrenCount)) { c.satisfaction -= 6; emp.morale = clamp(emp.morale - 3, 0, 100); addLog(s, 'WARNING', `${emp.name}: Familien-Notfall (Kind krank) – ${o.title} ausgefallen.`); continue; }
     busy.add(emp.id); workers.push(emp.id);
     if (emp.childrenCount > 0 && s.shift === 'SPAET') emp.morale = clamp(emp.morale - 0.5, 0, 100); // Schichtwunsch: Spätschicht ist mit Kinderbetreuung unbeliebt
-    runVisit(s, c, emp, r, ctx);
+    repCommit(s, 'Ereignis'); runVisit(s, c, emp, r, ctx); repCommit(s, 'Einsatz: {t}', c.offer.title); // v1.68.1: Reputations-Journal (nur Anzeige)
     if (oneTime) done.push(c.id);
   }
   s.contracts = s.contracts.filter((c) => !done.includes(c.id));
@@ -858,5 +858,6 @@ export function advanceShift(data: GameData, r: Rng = Math.random): GameData {
   }
   if (s.cash < -10000) s.gameOver = 'Insolvenz: Dein Konto ist mehr als 10.000 € im Minus.';
   else if (s.founder.stressLevel >= 100) s.gameOver = 'Burnout: Du kannst nicht mehr.';
+  { const l0 = s.log[0]; repCommit(s, 'Ereignis', l0 && l0.day === s.day ? l0.text.slice(0, 70) : undefined); } // v1.68.1
   return s;
 }
