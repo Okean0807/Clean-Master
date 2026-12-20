@@ -20,6 +20,7 @@ import { BUNDLES, bundleOrder } from '../engine/bundles';
 import { useMemo, useRef } from 'react';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
 import { runStaffOp, bookCourseChecked, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
+import * as mapLiveEngine from '../engine/mapLive';
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, unassignContract as unassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
@@ -257,6 +258,8 @@ interface GameActions {
   reassignContract: (contractId: string, empId: string) => ActionResult;
   planContract: (p: import('../engine/dispatch').PlanInput) => ActionResult;
   setSubstitute: (contractId: string, day: number, empId: string | null) => ActionResult;
+  /** v1.67: Notdienst/Vertretung direkt von der Karte besetzen (optional Übernahme aus einem Slot-Konflikt). */
+  emergencyAssign: (contractId: string, day: number, empId: string, takeOver?: boolean) => ActionResult;
   assignRecommendedKit: (contractId: string) => ActionResult;
   setContractMachine: (contractId: string, machineId: string | null) => ActionResult;
   founderLeave: (from: number, days: number) => ActionResult;
@@ -765,6 +768,7 @@ export const useGameStore = create<GameStore>()(
       unassignContract: (contractId) => { const d = cloneData(get() as GameData); const res = unassignEngine(d, contractId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       planContract: (p) => { const d = cloneData(get() as GameData); const res = dispatchEngine.planContract(d, p); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setSubstitute: (contractId, day, empId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.setSubstitute(d, contractId, day, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      emergencyAssign: (contractId, day, empId, takeOver = false) => { const d = cloneData(get() as GameData); const res = mapLiveEngine.emergencyAssign(d, contractId, day, empId, takeOver); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       assignRecommendedKit: (contractId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.assignRecommended(d, contractId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setContractMachine: (contractId, machineId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.setContractMachine(d, contractId, machineId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       founderLeave: (from, days) => { const d = cloneData(get() as GameData); const res = dispatchEngine.founderLeave(d, from, days); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },

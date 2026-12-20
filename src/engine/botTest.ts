@@ -4061,7 +4061,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     assert(tourSaving(s, opt, 15, false).fuel === 0, 'Touren: ohne Fahrzeug kein Kraftstoff');
     const x = cl(s); x.routeMode = 'OPT'; x.monthTourSaveMin = 0; x.monthTourSaveEur = 0; x.day = 7 * 4; x.shift = 'FRUEH'; const rr = mulberry32(5); for (let i = 0; i < 3 && !x.gameOver; i++) Object.assign(x, advanceShift(x, rr)); assert((x.monthTourSaveMin ?? 0) >= 0 && Number.isFinite(x.monthTourSaveEur ?? 0), 'Touren: Monatszähler gebucht (endlich)');
     assert(daySaving(s, 7).stops >= 5 && daySaving(s, 7).savedMin >= 0, 'Touren: Tagessumme für Kalender');
-    const pv = readFileSync('src/components/PlanView.tsx', 'utf8'), cv = readFileSync('src/components/CalendarView.tsx', 'utf8'), ep = readFileSync('src/components/EinsatzPlaner.tsx', 'utf8'); assert(/tour-optimize/.test(pv) && /tour-saving/.test(pv) && /TourSavingChip/.test(cv) && /TourSavingChip/.test(ep), 'UI: Tour optimieren + Ersparnis in Stadtplan, Kalender, Planer');
+    const pv = readFileSync('src/components/PlanView.tsx', 'utf8'), cv = readFileSync('src/components/CalendarView.tsx', 'utf8'), ep = readFileSync('src/components/EinsatzPlaner.tsx', 'utf8'); assert(/LiveLeitstand/.test(pv) && !/tour-optimize/.test(pv) && /TourSavingChip/.test(cv) && /TourSavingChip/.test(ep), 'UI: Tour optimieren + Ersparnis in Stadtplan, Kalender, Planer');
     ok('Touren: Optimierung, Ersparnis, Monatszähler'); }
 
   // 2) Wartung: Vorwarnung mit Frist, keine stillen Ausfälle, Sperre, Wartung bucht über das Journal
@@ -5300,6 +5300,53 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   const n = pl.office!.length; assert(A.nextIndex(0, n) === 1 && A.nextIndex(1, n) === 0 && A.nextIndex(A.nextIndex(0, n), n) === 0 && A.nextIndex(0, 1) === 0, 'Office-Rotation: office → office2 → office');
   assert(Object.keys(A.parseManifest({ tracks: {} })).length === 0 && Object.keys(A.parseManifest(null)).length === 0, 'Leeres Manifest → keine Musik');
   ok('Audio-Sicherheit, Klemmung, Kontext-Wahl, Manifest (4bc) bestanden');
+}
+
+// ---------- 4bd ----------
+{
+  console.log('4bd) v1.67.0: Live-Leitstand (mapLive): dynamische Slots, Tagesablauf Basis→Fahrt→Arbeit→Rückfahrt→Basis, Notfall-Besetzung nach Nähe');
+  const ML = await import('./mapLive'); const TE = await import('./tenderEngine');
+  const g0 = JSON.parse(JSON.stringify(useGameStore.getState())) as GameData; const o0 = g0.offers.find((x) => x.frequencyPerWeek > 0 && !x.isUrgentNotdienst) ?? g0.offers[0];
+  assert(!!g0.setup && !!g0.hq && !!o0 && g0.employees.length >= 1, '4bd: Ausgangszustand mit Stadt, Sitz, Angebot und Mitarbeiter');
+  const ds = g0.setup!.districts; const hq = g0.hq!.hqDistrictId; const far = ds.filter((d) => d.id !== hq);
+  const mkEmp = (id: string, name: string) => ({ ...JSON.parse(JSON.stringify(g0.employees[0])), id, name, exhaustion: 0, sickFrom: undefined, sickUntil: undefined, leaveFrom: undefined, leaveUntil: undefined, suspendedFrom: undefined, suspendedUntil: undefined }) as GameData['employees'][number];
+  const fresh = (): GameData => { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.contracts = []; s.offers = []; s.crews = []; s.routeOrder = []; s.outposts = []; s.employees = [mkEmp('e_a', 'Anna A'), mkEmp('e_b', 'Bernd B'), mkEmp('e_c', 'Cem C')]; return s; };
+  const addC = (s: GameData, i: number, dist: string, emp: string, shift: 'FRUEH' | 'TAG' | 'SPAET', extra: Partial<GameData['offers'][number]> = {}, days = [0, 1, 2, 3, 4, 5, 6]) => {
+    const o = { ...o0, id: `o_bd${i}`, districtId: dist, clientName: `Kunde ${i}`, title: `Objekt ${i}`, requiredShift: shift, frequencyPerWeek: days.length || 0, isUrgentNotdienst: false, ...extra };
+    const c = TE.makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp, machineId: null, scheduledDays: days, effectiveRate: 30 }); c.estimatedHoursPerVisit = 1.5; s.contracts.push(c); return c; };
+  // 1) Dynamische Slots: ohne Geschäft nur Basis – keine leeren Gebäude; wachsen und verschwinden mit Verträgen/Anfragen
+  { const s = fresh(); const day = s.day; let sl = ML.mapSlots(s, day); assert(sl.length === 1 && sl[0].kind === 'base' && sl[0].districtId === hq, 'Leere Firma: nur der Firmensitz-Slot (keine Deko-Häuser)');
+    const c1 = addC(s, 1, far[0].id, 'e_a', 'FRUEH'); sl = ML.mapSlots(s, day); assert(sl.some((x) => x.kind === 'job' && x.contractId === c1.id && x.hot && x.districtId === far[0].id), 'Neuer Vertrag → Slot im richtigen Stadtteil (heute fällig)');
+    s.offers.push({ ...o0, id: 'o_open1', districtId: far[0].id, isUrgentNotdienst: false }, { ...o0, id: 'o_open2', districtId: far[0].id, isUrgentNotdienst: false });
+    sl = ML.mapSlots(s, day); const q = sl.find((x) => x.kind === 'offers'); assert(!!q && q.count === 2 && q.districtId === far[0].id, 'Offene Anfragen = ein Sammel-Marker mit Anzahl');
+    s.offers.push({ ...o0, id: 'o_nd1', districtId: far[1].id, isUrgentNotdienst: true }); sl = ML.mapSlots(s, day); assert(sl.some((x) => x.kind === 'alarm' && x.alarm === 'NOTDIENST' && x.offerId === 'o_nd1'), 'Notdienst-Anfrage → roter Alarm-Slot');
+    s.contracts = s.contracts.filter((x) => x.id !== c1.id); s.offers = []; sl = ML.mapSlots(s, day); assert(sl.length === 1, 'Vertrag beendet / Anfragen weg → Slots verschwinden');
+    const many = Array.from({ length: 8 }, (_, i) => i); assert(ML.splitSlots(many.slice(0, 5)).more === 0 && ML.splitSlots(many).shown.length === 4 && ML.splitSlots(many).more === 4 && ML.splitSlots(many, true).more === 0, 'Mehr als 5 Slots → 4 + Sammelfeld „+N“, aufklappbar'); }
+  // 2) Tagesablauf: 05:00 Basis → Fahrt → Arbeit → Rückfahrt → Basis (deterministisch)
+  { const s = fresh(); const c = addC(s, 2, far[0].id, 'e_a', 'FRUEH'); const day = s.day; const tl = ML.dayTimelines(s, day); assert(tl.length === 1 && tl[0].stops.length === 1 && tl[0].stops[0].contractId === c.id, 'Eine Einheit mit einem Stopp');
+    const t = tl[0]; const st = t.stops[0]; const at = (m: number) => ML.unitStateAt(t, m);
+    assert(at(300).status === 'idle' && at(300).from === `b:${t.base}`, '05:00: wartet an der Basis');
+    const mid = (st.start + 300) / 2 + 150; void mid; const driveM = Math.floor((300 + st.start) / 2); const dr = at(driveM); assert(dr.status === 'driving' && dr.t >= 0 && dr.t <= 1 && dr.to === `c:${c.id}`, `Unterwegs zum Objekt (t=${dr.t.toFixed(2)})`);
+    const wk = at(Math.floor((st.start + st.end) / 2)); assert(wk.status === 'working' && wk.progress > 0 && wk.progress < 100 && wk.contractId === c.id, `Arbeit auf dem Objekt (${wk.progress} %)`);
+    assert(at(st.end + 1).status === 'returning', 'Nach der Arbeit: Rückfahrt'); assert(at(22 * 60).status === 'idle' && at(22 * 60).from.startsWith('b:'), '22:00: wieder an der Basis');
+    assert(JSON.stringify(ML.dayTimelines(s, day)) === JSON.stringify(tl), 'Tagesablauf deterministisch');
+    const pts = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]; const mp = ML.pointOn(pts, 0.5); assert(mp.x === 10 && mp.y === 0 && ML.pointOn(pts, 0).x === 0 && ML.pointOn(pts, 1).y === 10, 'pointOn: Position entlang des Wegs');
+    const s2 = fresh(); addC(s2, 3, far[0].id, 'e_a', 'FRUEH'); addC(s2, 4, far[1].id, 'e_a', 'FRUEH'); const t2 = ML.dayTimelines(s2, s2.day)[0]; assert(t2.stops.length === 2 && t2.stops[1].start >= t2.stops[0].end, 'Zwei Stopps nacheinander, kein Überlappen'); }
+  // 3) Notfall: Vertretung nötig → Kandidaten nach Fahrzeit, Besetzung direkt von der Karte
+  { const s = fresh(); const day = s.day; const c1 = addC(s, 5, far[0].id, 'e_a', 'TAG'); addC(s, 6, far[1].id, 'e_b', 'FRUEH'); s.employees = s.employees.map((e) => (e.id === 'e_a' ? { ...e, sickFrom: day, sickUntil: day + 3 } : e));
+    assert(ML.alarmOf(s, c1, day) === 'VERTRETUNG', 'Stammkraft krank → „Vertretung nötig“'); assert(ML.mapSlots(s, day).some((x) => x.contractId === c1.id && x.kind === 'alarm' && x.alarm === 'VERTRETUNG'), 'Alarm-Slot für den Vertrag');
+    const cands = ML.dispatchCandidates(s, { contractId: c1.id, districtId: far[0].id, day, minute: 12 * 60 }); const ok1 = cands.filter((x) => !x.err);
+    assert(ok1.every((x, i) => i === 0 || ok1[i - 1].etaMin <= x.etaMin), `Kandidaten nach Fahrzeit sortiert (${ok1.map((x) => x.etaMin).join(',')})`); assert(cands[cands.length - 1].emp.id === 'e_a' && !!cands[cands.length - 1].err, 'Kranke Person steht unten und ist nicht einsetzbar');
+    const free = ok1.find((x) => x.free)!; assert(!!free, 'Mindestens eine freie Person'); const r = ML.emergencyAssign(s, c1.id, day, free.emp.id); assert(r.ok && s.contracts[0].subs?.[day] === free.emp.id && ML.alarmOf(s, s.contracts[0], day) === undefined, 'Besetzung per Karte setzt die Tagesvertretung, Alarm verschwindet');
+    assert(!ML.emergencyAssign(fresh(), 'nix', day, 'e_b').ok, 'Unbekannter Vertrag → Fehler'); }
+  // 4) Notdienst ohne Besetzung (Termin offen) → planContract; Konflikt nur mit Übernahme und Ersatz
+  { const s = fresh(); const day = s.day; const nd = addC(s, 7, far[1].id, 'e_a', 'TAG', { isUrgentNotdienst: true, frequencyPerWeek: 0 }, []); nd.assignedEmployeeId = ''; nd.plannedDay = undefined; nd.pricingPackage = 'NOTDIENST_EXPRESS';
+    assert(ML.alarmOf(s, nd, day) === 'NOTDIENST', 'Aktiver Notdienst → Alarm'); const r = ML.emergencyAssign(s, nd.id, day, 'e_b'); assert(r.ok && nd.assignedEmployeeId === 'e_b' && nd.plannedDay === day, `Notdienst direkt besetzt: ${r.message}`);
+    const s3 = fresh(); const busy = addC(s3, 8, far[0].id, 'e_b', 'TAG'); const nd3 = addC(s3, 9, far[1].id, 'e_a', 'TAG', { isUrgentNotdienst: true, frequencyPerWeek: 0 }, []); nd3.assignedEmployeeId = ''; nd3.plannedDay = undefined; nd3.pricingPackage = 'NOTDIENST_EXPRESS';
+    assert(!ML.emergencyAssign(s3, nd3.id, day, 'e_b').ok, 'Besetzte Person ohne Übernahme → abgelehnt'); const rt = ML.emergencyAssign(s3, nd3.id, day, 'e_b', true); assert(rt.ok && nd3.assignedEmployeeId === 'e_b' && !!busy.subs?.[day] && busy.subs[day] !== 'e_b', 'Übernahme: bisheriger Einsatz geht an freie Ersatzperson');
+    const s4 = fresh(); s4.employees = s4.employees.slice(0, 2); const busy4 = addC(s4, 10, far[0].id, 'e_b', 'TAG'); const nd4 = addC(s4, 11, far[1].id, 'e_a', 'TAG', { isUrgentNotdienst: true, frequencyPerWeek: 0 }, []); nd4.assignedEmployeeId = ''; nd4.plannedDay = undefined; nd4.pricingPackage = 'NOTDIENST_EXPRESS'; void busy4; addC(s4, 12, far[2].id, 'e_a', 'TAG');
+    assert(!ML.emergencyAssign(s4, nd4.id, day, 'e_b', true).ok && nd4.assignedEmployeeId === '', 'Ohne Ersatzperson bleibt alles unverändert'); const kit = ML.emergencyKit(fresh()); assert(Number.isFinite(kit.psa) && Number.isFinite(kit.chemL), 'Notfall-Kit ohne NaN'); }
+  ok('Live-Leitstand: Slots, Tagesablauf, Notfall-Besetzung (4bd) bestanden');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

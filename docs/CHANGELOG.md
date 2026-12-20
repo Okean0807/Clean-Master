@@ -741,3 +741,10 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `docs/ASSET_LOG.md` (Herkunft, Prüfstatus, Checkliste).
 - `cash`-SFX in `purchaseThen`; Einstellungen RU/EN («Alles sofort…», «Rundgang neu starten»); Status-Hinweis ohne technischen Pfad.
 - botTest `4bc`: Playlist-Rotation, `string | string[]`. Balance unverändert.
+
+## v1.67.0 – Live-Leitstand (Stadtplan)
+- Neue Karte `components/LiveLeitstand.tsx`: feste 2×3-Kacheln (nichts am Rand abgeschnitten), je Kachel getrennte Zonen Kopf / Slots / Fahrspur; keine Deko-Häuser mehr. Slots nur für Reales: Basis/Stützpunkt, Verträge, Sammel-Marker offener Anfragen (orange), Notdienst/„Vertretung nötig“ (rot, pulsierend); > 5 Slots → 4 + «+N» (Tippen auf Stadtteil klappt die Liste auf).
+- `engine/mapLive.ts` (rein, bot-neutral): Tagesablauf je Mitarbeiter/Crew (Basis → Fahrt → Arbeit → Rückfahrt → Basis) aus Live-Uhr bzw. Wochentag + Zeitregler; Marker laufen entlang des Straßennetzes (Mittelstraße + Fahrspuren), Fortschrittsbalken bei der Arbeit.
+- Oberfläche: `Live` + Mo–So (Punkt = Einsätze, rot = Notfall), Filter nur für real existierende Personen/Crews, Legende hinter `?`, Uhr ▶/⏸, Stadtplan/Diorama-Umschalter. Entfernt: Automatisch/Optimiert/Manuell, Tour 1–3; Reihenfolge ▲/▼ in der Marker-Karte.
+- Notfall: Panel «Sofort entsenden» (Kandidaten nach Fahrzeit ab aktueller Position, Frische, PSA/Chemie); Besetzung per `emergencyAssign` (Store) – frei = 1 Tipp, belegt = Bestätigung + Ersatzperson für den bisherigen Einsatz.
+- Kein Format-/Balance-Eingriff (`routeMode` unverändert). botTest `4bd`.

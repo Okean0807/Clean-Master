@@ -59,6 +59,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `LagerPlan.tsx` (13 KB) 
 - `LagerView.tsx` (18 KB) 
 - `LegalModal.tsx` (15 KB) v1.41.1 (ClMa_052): Impressum (§ 5 DDG), Datenschutzerklärung (DSGVO), Hinweis & Haftungsausschluss. Rechtstex
+- `LiveLeitstand.tsx` (29 KB) 
 - `LiveOrderPanel.tsx` (5 KB) 
 - `LoadoutPanel.tsx` (8 KB) 
 - `MaintPanel.tsx` (4 KB) 
@@ -81,7 +82,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `PlanCalendar.tsx` (4 KB) 
 - `PlanHintHost.tsx` (3 KB) v1.38: nach jedem neu angenommenen Auftrag (Angebote, Gegenangebote, Ausschreibung …) Schnellsprung „Im Kalend
 - `PlanLoad.tsx` (3 KB) 
-- `PlanView.tsx` (21 KB) 
+- `PlanView.tsx` (13 KB) 
 - `PortfolioCard.tsx` (2 KB) Umsatzkonzentration + Meilensteine „2. / 3. Stammkunde“ (v1.51).
 - `PriceAdjustCard.tsx` (7 KB) 
 - `ProtocolPanel.tsx` (5 KB) 
@@ -169,7 +170,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (790 KB) 
+- `botTest.ts` (799 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -230,6 +231,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `loadout.ts` (11 KB) v1.5 Rucksack & Fahrzeug-Beladung (RPG-Slots). Rein: Kapazitäten, Auto-Packen, Prüfung pro Einsatz.
 - `logView.ts` (1 KB) Klemmt die Höhe auf 120–900 px; 0 = unbegrenzt; Müll → Standard.
 - `maintenance.ts` (8 KB) 
+- `mapLive.ts` (14 KB) 
 - `market.ts` (26 KB) 
 - `marketFx.ts` (3 KB) 
 - `marketing.ts` (11 KB) 
@@ -310,10 +312,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (325 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (327 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (8 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (446 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (449 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store
