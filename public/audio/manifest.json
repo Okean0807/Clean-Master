@@ -1,0 +1,8 @@
+{
+  "tracks": {
+    "menu": "./audio/menu.mp3",
+    "office": ["./audio/office.mp3", "./audio/office2.mp3"],
+    "tension": "./audio/tension.mp3",
+    "closing": "./audio/closing.mp3"
+  }
+}

@@ -1,3 +1,4 @@
+import { SoundButton } from './AudioUi';
 import { QUESTS } from '../data/scenarios';
 import { LegacyHallButton } from './V158';
 import { useT } from '../i18n';
@@ -82,7 +83,7 @@ export default function TitleScreen() {
       {askNew && <NewGameModal game={dataOf(useGameStore.getState())} onProceed={begin} onCancel={() => setAskNew(false)} />}
       <Scene />
       <main className="relative z-10 w-full max-w-sm text-center">
-        <div className="text-6xl" aria-hidden>🧹</div>
+        <div className="absolute right-3 top-3"><SoundButton /></div><div className="text-6xl" aria-hidden>🧹</div>
         <h1 className="mt-2 text-4xl font-extrabold tracking-tight">{tr(`Clean-Master`)}</h1>
         <p className="mt-1 text-sm text-slate-400">{t('Das Gebäudereinigungs-Business-Spiel')} · v{APP_VERSION}</p>
         <nav className="mt-8 flex flex-col gap-2.5" aria-label={tr(`Hauptmenü`)}>

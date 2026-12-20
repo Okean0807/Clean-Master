@@ -5279,4 +5279,27 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Katalog, Set in 1 Klick, Gebinde, Zonen, Schritt-1-Kauf (4bb) bestanden');
 }
 
+// ---------- 4bc ----------
+{
+  console.log('4bc) v1.66.0: audio.ts in Node sicher (No-op), Lautstärke-Klemmung, Persistenz, Musik-Kontext, Manifest');
+  const A = await import('./audio');
+  assert(typeof document === 'undefined', 'Node ohne document (Audio = No-op)');
+  A.initAudio(); A.sfx('click'); A.sfx('cash'); A.sfx('monthClose'); A.setMusicContext('office'); A.setMusicContext('tension'); ok('Alle Audio-Aufrufe in Node ohne Fehler (No-op)');
+  assert(JSON.stringify(A.parseSettings(null)) === JSON.stringify(A.DEFAULTS) && A.DEFAULTS.musicVolume === 0.35 && A.DEFAULTS.sfxVolume === 0.65 && !A.DEFAULTS.muted, 'Standardwerte 0,35 / 0,65 / nicht stumm');
+  const bad = A.parseSettings('{"muted":"x","musicVolume":7,"sfxVolume":-3}'); assert(bad.musicVolume === 1 && bad.sfxVolume === 0 && bad.muted === false, 'Klemmung 0..1, ungültiges muted → Standard');
+  assert(A.parseSettings('kaputt{').sfxVolume === 0.65 && A.parseSettings('{"musicVolume":NaN}').musicVolume === 0.35, 'Kaputtes JSON / NaN → Standard');
+  const set = A.setAudioSettings({ muted: true, musicVolume: 2, sfxVolume: Number.NaN }); assert(set.muted && set.musicVolume === 1 && set.sfxVolume === 0.65, 'setAudioSettings klemmt (NaN behält Wert)');
+  const mem = new Map<string, string>(); A.__setStorage({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, v); } });
+  A.setAudioSettings({ muted: false, musicVolume: 0.2, sfxVolume: 0.9 }); assert(JSON.parse(mem.get(A.AUDIO_KEY) ?? '{}').musicVolume === 0.2, 'Persistenz unter cm_audio_v1');
+  A.setAudioSettings({ musicVolume: 0.5 }); const re = A.reloadAudioSettings(); assert(re.musicVolume === 0.5 && re.sfxVolume === 0.9 && !re.muted, 'Neu laden liefert gespeicherte Werte'); A.__setStorage(null);
+  const ctxs: [object, string][] = [[{ inGame: false }, 'menu'], [{ inGame: true, cash: 5000 }, 'office'], [{ inGame: true, cash: 499 }, 'tension'], [{ inGame: true, cash: 5000, urgentNotdienst: true }, 'tension'], [{ inGame: true, cash: 5000, negotiating: true }, 'tension'], [{ inGame: true, cash: 0, closing: true }, 'closing'], [{ inGame: false, closing: true }, 'menu']];
+  for (const [i, e] of ctxs) assert(A.pickMusicContext(i as never) === e, `Musik-Kontext ${JSON.stringify(i)} → ${e}`);
+  const m = A.parseManifest({ tracks: { menu: 'menu.mp3', office: '../x.mp3', tension: 7, closing: 'closing.mp3', evil: 'a.mp3' } }); assert(m.menu?.[0] === 'menu.mp3' && m.closing?.[0] === 'closing.mp3' && !m.office && !m.tension && Object.keys(m).length === 2, 'Manifest: nur bekannte Kontexte und sichere .mp3-Namen');
+  const pl = A.parseManifest({ tracks: { menu: './audio/menu.mp3', office: ['./audio/office.mp3', './audio/office2.mp3', 'http://x/y.mp3', './audio/office.mp3'], tension: './audio/tension.mp3', closing: './audio/closing.mp3' } });
+  assert(pl.menu?.join() === 'menu.mp3' && pl.office?.join() === 'office.mp3,office2.mp3' && pl.tension?.join() === 'tension.mp3' && pl.closing?.join() === 'closing.mp3', 'Manifest: string | string[], ./audio/-Pfade, externe URLs/Dubletten verworfen');
+  const n = pl.office!.length; assert(A.nextIndex(0, n) === 1 && A.nextIndex(1, n) === 0 && A.nextIndex(A.nextIndex(0, n), n) === 0 && A.nextIndex(0, 1) === 0, 'Office-Rotation: office → office2 → office');
+  assert(Object.keys(A.parseManifest({ tracks: {} })).length === 0 && Object.keys(A.parseManifest(null)).length === 0, 'Leeres Manifest → keine Musik');
+  ok('Audio-Sicherheit, Klemmung, Kontext-Wahl, Manifest (4bc) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -4,6 +4,7 @@ import { GUIDANCE_LABEL, ACCENT_LABEL, FONT_LABEL, SIZE_LABEL, THEME_LABEL, useS
 import { useUiStore } from '../store/useUiStore';
 import Dialog from './Dialog';
 import { Btn } from './ui';
+import { AudioSettingsSection } from './AudioUi';
 
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void }) {
   return (
@@ -24,6 +25,7 @@ export default function SettingsDialog() {
   return (
     <Dialog title={`⚙️ ${t('Einstellungen')}`} onClose={() => setDialog(null)}>
       <div className="mb-4"><LangSwitch /></div>
+      <AudioSettingsSection />
       <fieldset className="mb-3"><legend className="label">{t('Live-Uhr')}</legend>
         <label className="flex min-h-[40px] items-center gap-2 text-sm"><input type="checkbox" data-testid="set-autopause" checked={st.autoPause} onChange={(e) => st.set({ autoPause: e.target.checked })} />{t('Auto-Pause bei Ereignissen')}</label>
         <p className="mt-1 text-xs text-slate-400">{t('Stoppt die Uhr, sobald ein neues Ereignis (Krankmeldung, Panne, Notdienst …) eintrifft, damit du reagieren kannst.')}</p>
@@ -31,9 +33,9 @@ export default function SettingsDialog() {
       <fieldset className="mb-4">
         <legend className="label">{t('Spielhilfe (Freischaltung der Bereiche)')}</legend>
         <div className="flex flex-wrap gap-1.5">{(Object.keys(GUIDANCE_LABEL) as GuidanceId[]).map((k) => <button key={k} type="button" aria-pressed={st.guidance === k} onClick={() => st.set({ guidance: k })} className={`min-h-[40px] rounded-lg px-3 text-sm ring-1 ${st.guidance === k ? 'bg-accent-600 text-white ring-accent-500' : 'bg-slate-950 text-slate-300 ring-slate-700 hover:bg-slate-800'}`}>{GUIDANCE_LABEL[k].label}</button>)}</div>
-        <p className="mt-1 text-xs text-slate-400">{GUIDANCE_LABEL[st.guidance].hint}. „Alles sofort“ ist für Fortgeschrittene.</p>
+        <p className="mt-1 text-xs text-slate-400">{GUIDANCE_LABEL[st.guidance].hint}. {t('„Alles sofort“ ist für Fortgeschrittene.')}</p>
       </fieldset>
-      <div className="mb-4"><div className="label">{t('Rundgang')}</div><button type="button" className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700" onClick={() => { st.set({ tutorial: 'RUN', tutorialStep: 0 }); setDialog(null); }}>▶ Rundgang neu starten</button><p className="mt-1 text-xs text-slate-400">Kurze Einführung mit Hervorhebung der wichtigsten Bereiche.</p></div>
+      <div className="mb-4"><div className="label">{t('Rundgang')}</div><button type="button" className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700" onClick={() => { st.set({ tutorial: 'RUN', tutorialStep: 0 }); setDialog(null); }}>{t('▶ Rundgang neu starten')}</button><p className="mt-1 text-xs text-slate-400">Kurze Einführung mit Hervorhebung der wichtigsten Bereiche.</p></div>
       <Choice<FontFamilyId> label={t('Schriftart')} value={st.font} options={FONT_LABEL} onChange={(font) => st.set({ font })} />
       <Choice<FontSizeId> label={t('Textgröße')} value={st.size} options={SIZE_LABEL} onChange={(size) => st.set({ size })} />
       <Choice<ThemeId> label={t('Farbschema / Hintergrund')} value={st.theme} options={THEME_LABEL} onChange={(theme) => st.set({ theme })} />

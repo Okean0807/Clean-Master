@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { sfx } from '../engine/audio';
 import { Btn, eur } from './ui';
 import { tr, numLocale } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
@@ -13,7 +14,7 @@ const usePurchase = create<St>(() => ({ req: null }));
 export function askPurchase(req: PurchaseReq): Promise<boolean> {
   return new Promise((resolve) => { usePurchase.getState().req?.resolve(false); usePurchase.setState({ req: { ...req, resolve } }); });
 }
-export function purchaseThen(req: PurchaseReq, fn: () => void) { void askPurchase(req).then((ok) => { if (ok) fn(); }); }
+export function purchaseThen(req: PurchaseReq, fn: () => void) { void askPurchase(req).then((ok) => { if (ok) { fn(); sfx('cash'); } }); }
 
 export function PurchaseHost() {
   const req = usePurchase((x) => x.req);

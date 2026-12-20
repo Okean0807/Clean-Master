@@ -727,3 +727,17 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Icons:** `components/icons/ProductIcon.tsx` (ChemIcon pH-Farbe, GearIcon, PadIcon rund farbig, ApplianceIcon, CarIcon, ChannelBadge als Text statt Emoji); Texte «Klingen», «Tücher Grün», «1 Slot».
 - **RU-Politur:** `neu`→`новое`, «Видов заказов: N», «+N % шанс заказа», Dauer-Badge nowrap/NBSP.
 - **Tests:** botTest `4bb`.
+
+## v1.66.0 – Ton & Musik
+- `src/engine/audio.ts`: AudioManager (Einstellungen `cm_audio_v1`: muted, musicVolume 0,35, sfxVolume 0,65; lazy AudioContext nach erster Geste; Pause bei hidden; in Node No-op).
+- Prozedurale SFX: click, cash, success, notify, warn, emergency, pack, monthClose. `notify()` löst success/warn aus.
+- Musik: `public/audio/manifest.json` (leer = keine Requests/404), Kontexte menu/office/tension/closing, Crossfade 1,2 s.
+- UI: `SoundButton` (Kopfzeile + Titelbild), Einstellungen «Ton & Musik» (Schalter, Musik-/SFX-Regler, Test). `AudioDirector` reagiert auf Store-Ereignisse.
+- botTest `4bc`. Wirtschaft/Balance unverändert; kein SAVE_VERSION-Wechsel.
+
+## v1.66.1 – Musik-Tracks, Legal, ASSET_LOG
+- `public/audio/`: menu/office/office2/tension/closing.mp3 (lokal); `manifest.json` mit `string | string[]`; Office-Playlist office → office2 → office (Kreuzblende), menu/tension Loop, closing einmalig.
+- `LegalModal`: Impressum «Audio, Musik & KI-Hinweis (Credits)», Datenschutz (`cm_audio_v1`, «Audio & Medien»), Hinweis (KI-Inhalte, Notice & Takedown); RU/EN-Erläuterungen.
+- `docs/ASSET_LOG.md` (Herkunft, Prüfstatus, Checkliste).
+- `cash`-SFX in `purchaseThen`; Einstellungen RU/EN («Alles sofort…», «Rundgang neu starten»); Status-Hinweis ohne technischen Pfad.
+- botTest `4bc`: Playlist-Rotation, `string | string[]`. Balance unverändert.

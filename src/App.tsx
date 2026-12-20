@@ -1,5 +1,6 @@
 import { AnnualDialog, ExitDialog, QuestEndDialog } from './components/V158';
 import ClockChip from './components/ClockChip';
+import { AudioDirector, SoundButton } from './components/AudioUi';
 import ClockDriver from './components/ClockDriver';
 import { ConfirmHost } from './components/ConfirmModal';
 import { PurchaseHost } from './components/PurchaseConfirm';
@@ -120,7 +121,7 @@ export default function App() {
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
   const dialogs = <Suspense fallback={null}><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <><RunEndDialog /><ExitDialog /><QuestEndDialog /><AnnualDialog /></>}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-[66] flex flex-col items-center gap-2 px-3 sm:bottom-4" data-testid="notice-stack"><Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</div></Suspense>;
-  if (screen === 'title') return <><TitleScreen />{dialogs}</>;
+  if (screen === 'title') return <><AudioDirector /><TitleScreen />{dialogs}</>;
   if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← {tr('Hauptmenü')}</Btn></div><Suspense fallback={<div className="p-6 text-center text-sm text-slate-500">…</div>}><StartWizard /></Suspense>{dialogs}</>;
   const hqDistrictName = setup.districts.find((d) => d.id === hqId)?.name ?? '';
   const badge = (id: PageId) => id === 'offers' && pendingCounters > 0 ? <span className="ml-1 rounded-full bg-violet-600 px-1.5 text-[0.625rem] font-bold text-white" title="Gegenangebote">{pendingCounters}</span> : (id === 'events' && pendingEvents > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentEvents ? 'bg-rose-600' : 'bg-amber-600'}`}>{pendingEvents}</span> : (id === 'comms' && asks > 0 ? <span className={`ml-1 rounded-full px-1.5 text-[0.625rem] font-bold text-white ${urgentAsks ? 'bg-rose-600' : 'bg-violet-600'}`} title="Offene Anfragen">{asks}</span> : null));
@@ -130,11 +131,11 @@ export default function App() {
     return <span className={`${cls} rounded-full px-1.5 text-[0.625rem] font-bold text-white ${hot ? 'bg-rose-600' : 'bg-amber-600'}`} data-testid={`badge-${id}`}>{n}</span>;
   };
   return (
-    <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4">
+    <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4"><AudioDirector />
       <header className="topbar sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="min-w-0 basis-full min-[430px]:basis-auto">
-            <div className="flex items-center gap-1.5">{navDepth > 0 && <button type="button" className="select-none rounded-lg bg-slate-800 px-2 py-0.5 text-base leading-none text-slate-200 ring-1 ring-slate-700" aria-label={tr('Zurück')} title={tr('Zurück')} data-testid="nav-back" onClick={() => navBack()}>←</button>}<h1 className="min-w-0 truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1><SaveBadge /></div>
+            <div className="flex items-center gap-1.5">{navDepth > 0 && <button type="button" className="select-none rounded-lg bg-slate-800 px-2 py-0.5 text-base leading-none text-slate-200 ring-1 ring-slate-700" aria-label={tr('Zurück')} title={tr('Zurück')} data-testid="nav-back" onClick={() => navBack()}>←</button>}<h1 className="min-w-0 truncate text-base font-bold sm:text-lg">🧹 {setup.companyName}</h1><SoundButton className="ml-auto" /><SaveBadge /></div>
             <div className="truncate text-[0.6875rem] text-slate-400"><span data-testid="topbar-place" title={tr("Firmensitz: Stadtteil, Stadt")}>{hqDistrictName ? `${hqDistrictName}, ` : ''}{setup.cityName}</span> · <span data-testid="topbar-date">{fmtDate(day)}</span> · {tr('Tag {n} · Abschluss in {d} T', { n: day + 1, d: DAYS_PER_MONTH - (day % DAYS_PER_MONTH) })}</div>
           </div>
           <button type="button" onClick={() => { setTab('books'); window.setTimeout(() => document.querySelector('[data-testid="cash-forecast"],[data-testid="fixkosten"]')?.scrollIntoView({ block: 'start' }), 80); }} className={`select-none flex items-center gap-1 whitespace-nowrap rounded-xl px-2 py-0.5 text-sm font-bold ring-1 ring-inset ${cash < 0 ? 'bg-rose-950 text-rose-300 ring-rose-800' : 'bg-slate-900 text-emerald-300 ring-slate-700'}`} title={t("Kasse")} data-testid="topbar-cash"><Sprite name="kasse" size={26} fallback="💶" />{eur(cash)}</button>
