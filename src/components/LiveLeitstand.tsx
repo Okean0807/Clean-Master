@@ -3,6 +3,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useLeitUi } from '../store/useLeitUi';
 import { useLeitData } from './LeitBar';
 import { useT } from '../i18n';
+import { allPlaces } from '../engine/cityBind';
 import { spriteUrl, buildingSprite, type SpriteName } from './Sprite';
 import { stateText } from './LeitPanels';
 import { Card, Empty } from './ui';
@@ -32,10 +33,10 @@ const Shell = ({ fullscreen, title, children }: { fullscreen: boolean; title: st
 export default function LiveLeitstand({ fullscreen = false }: { fullscreen?: boolean } = {}) {
   const t = useT(); const s = useGameStore(); const { sel, setSel, who } = useLeitUi(); const [open, setOpen] = useState<string[]>([]);
   const { day, minute, slots, tls, alarms } = useLeitData(); void alarms; void day;
-  const districts = s.setup?.districts ?? []; const hqId = s.hq?.hqDistrictId ?? '';
+  const districts = allPlaces(s.setup); const hqId = s.hq?.hqDistrictId ?? '';
 
   const order = useMemo(() => {
-    const hqRow = districts.find((d) => d.id === hqId); const rest = districts.filter((d) => d.id !== hqId).sort((a, b) => (s.setup?.travelMatrix[hqId]?.[a.id] ?? 20) - (s.setup?.travelMatrix[hqId]?.[b.id] ?? 20) || (a.id < b.id ? -1 : 1));
+    const hqRow = districts.find((d) => d.id === hqId); const rest = districts.filter((d) => d.id !== hqId).sort((a, b) => Number(!!a.suburb) - Number(!!b.suburb) ||  (s.setup?.travelMatrix[hqId]?.[a.id] ?? 20) - (s.setup?.travelMatrix[hqId]?.[b.id] ?? 20) || (a.id < b.id ? -1 : 1));
     return hqRow ? [hqRow, ...rest] : rest;
   }, [districts, hqId, s.setup]);
   const rows = Math.ceil(order.length / 2); const VBH = M * 2 + rows * (TH + GAP) - GAP;
@@ -73,13 +74,13 @@ export default function LiveLeitstand({ fullscreen = false }: { fullscreen?: boo
             const rep = Math.round(districtRepOf(s, d.id)); const nJobs = s.contracts.filter((c) => c.offer.districtId === d.id).length; const sd = sel?.t === 'district' && sel.id === d.id;
             return (
               <g key={d.id} data-testid={`map-d-${d.id}`}>
-                <rect x={tile.x} y={tile.y} width={TW} height={TH} rx="3" fill={tint.fill} stroke={sd ? '#1d4ed8' : tint.stroke} strokeWidth={sd ? 1.2 : 0.7} />
+                <rect x={tile.x} y={tile.y} width={TW} height={TH} rx="3" fill={tint.fill} stroke={sd ? '#1d4ed8' : tint.stroke} strokeWidth={sd ? 1.2 : 0.7} strokeDasharray={d.suburb ? '2.4 1.6' : undefined} data-suburb={d.suburb ? '1' : '0'} />
                 <rect x={tile.x + 57} y={tile.y + 58} width={0} height={0} />
                 <rect x={tile.x + 1.5} y={tile.y + 58} width={TW - 3} height={9} rx="2" fill="#cfd8e3" opacity=".7" data-testid={`lane-${d.id}`} />
                 <g role="button" tabIndex={0} className="cursor-pointer" aria-label={`${d.name}: ${t('Objekte: {n}', { n: nJobs })}`} data-testid={`map-hd-${d.id}`} onClick={() => setSel({ t: 'district', id: d.id })} onKeyDown={(e) => { if (e.key === 'Enter') setSel({ t: 'district', id: d.id }); }}>
                   <rect x={tile.x + 0.5} y={tile.y + 0.5} width={TW - 1} height={HEAD} rx="2.6" fill="#fff" opacity=".72" />
                   <text x={tile.x + 3} y={tile.y + 6.4} fontSize="5.6" fontWeight="800" fill="#0f172a" data-testid={`map-lbl-${d.id}`}>{cut(d.name, 20)}</text>
-                  <text x={tile.x + 3} y={tile.y + 11.8} fontSize="4.2" fill="#334155">{cut(t(DISTRICT_LABEL[d.incomeClass]), 11)} · {t('Objekte: {n}', { n: nJobs })}</text>
+                  <text x={tile.x + 3} y={tile.y + 11.8} fontSize="4.2" fill="#334155">{d.suburb ? t('Umland') : cut(t(DISTRICT_LABEL[d.incomeClass]), 11)} · {t('Objekte: {n}', { n: nJobs })}</text>
                   <text x={tile.x + TW - 3} y={tile.y + 11.8} textAnchor="end" fontSize="4.4" fontWeight="800" fill={REP_FILL[repLevel(rep)]} data-testid={`rep-${d.id}`}>{t('Ruf')} {rep}</text>
                 </g>
                 {shown.map((sl, k) => <SlotCell key={sl.key} sl={sl} pos={cellPos(tile, k)} s={s} dim={who !== 'all' && sl.kind === 'job' && !tls.some((x) => x.unit.id === who && x.stops.some((p) => p.contractId === sl.contractId))} selected={(sel?.t === 'slot' || sel?.t === 'dispatch') && sel.key === sl.key} onClick={() => clickSlot(sl)} t={t} premise={s.hq?.premiseType ?? 'HOMEOFFICE_GARAGE'} hq={isHq} />)}

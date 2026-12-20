@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { distOf } from '../engine/cityBind';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore, type TabId } from '../store/useUiStore';
 import { Badge, Btn, Card, Empty } from './ui';
@@ -30,7 +31,7 @@ export function UnitCard({ s, tl, minute, t, onClose }: { s: GameData; tl?: Time
       <ol className="mt-2 space-y-1.5">
         {tl.stops.map((p, i) => { const c = s.contracts.find((x) => x.id === p.contractId); if (!c) return null; const sameSlotPrev = i > 0 && tl.stops[i - 1].slot === p.slot; const sameSlotNext = i < tl.stops.length - 1 && tl.stops[i + 1].slot === p.slot;
           return (<li key={p.contractId} className="subcard flex items-center gap-2 p-2 text-sm"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">{i + 1}</span>
-            <div className="min-w-0 flex-1"><div className="truncate font-medium">{c.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{fmtClock(p.start)}–{fmtClock(p.end)} · {s.setup?.districts.find((d) => d.id === p.districtId)?.name}</div></div>
+            <div className="min-w-0 flex-1"><div className="truncate font-medium">{c.offer.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{fmtClock(p.start)}–{fmtClock(p.end)} · {distOf(s.setup, p.districtId)?.name}</div></div>
             {(sameSlotPrev || sameSlotNext) && <div className="flex gap-1"><Btn size="sm" tone="ghost" aria-label={t('Früher')} disabled={!sameSlotPrev} data-testid={`stop-up-${i}`} onClick={() => move(p.contractId, -1)}>▲</Btn><Btn size="sm" tone="ghost" aria-label={t('Später')} disabled={!sameSlotNext} data-testid={`stop-down-${i}`} onClick={() => move(p.contractId, 1)}>▼</Btn></div>}</li>); })}
         <li className="px-2 text-[0.6875rem] text-slate-500">↩ {t('Rückfahrt zur Basis')}: {fmtClock(tl.segs[tl.segs.length - 1]?.t0 ?? DAY_START)}–{fmtClock(tl.segs[tl.segs.length - 1]?.t1 ?? DAY_START)}</li>
       </ol>
@@ -40,13 +41,13 @@ export function UnitCard({ s, tl, minute, t, onClose }: { s: GameData; tl?: Time
 export function DispatchPanel({ sl, s, day, minute, t, onClose, setTab }: { sl?: MapSlot; s: GameData; day: number; minute: number; t: T; onClose: () => void; setTab: (x: TabId) => void }) {
   const [msg, setMsg] = useState<string | null>(null); const openOffer = useUiStore((u) => u.openOffer);
   const cands = useMemo(() => (sl ? dispatchCandidates(s, { contractId: sl.contractId, districtId: sl.districtId, day, minute }) : []), [sl, s, day, minute]);
-  if (!sl) return null; const kit = emergencyKit(s); const dn = s.setup?.districts.find((x) => x.id === sl.districtId)?.name ?? '';
+  if (!sl) return null; const kit = emergencyKit(s); const dn = distOf(s.setup, sl.districtId)?.name ?? '';
   const apply = (empId: string, takeOver: boolean) => {
     if (!sl.contractId) return;
     const r = useGameStore.getState().emergencyAssign(sl.contractId, day, empId, takeOver);
     if (r.ok) { notify(t(r.message), true); setMsg(null); onClose(); } else setMsg(t(r.message));
   };
-  const etaText = (c: (typeof cands)[number]) => c.etaMin === 0 ? t('{n} min — schon im Stadtteil', { n: 0 }) : c.origin === 'base' ? t('{n} min — von der Basis', { n: c.etaMin }) : t('{n} min — aus {d}', { n: c.etaMin, d: s.setup?.districts.find((x) => x.id === c.fromDistrict)?.name ?? '' });
+  const etaText = (c: (typeof cands)[number]) => c.etaMin === 0 ? t('{n} min — schon im Stadtteil', { n: 0 }) : c.origin === 'base' ? t('{n} min — von der Basis', { n: c.etaMin }) : t('{n} min — aus {d}', { n: c.etaMin, d: distOf(s.setup, c.fromDistrict)?.name ?? '' });
   return (
     <Card title={`🚨 ${t('Sofort entsenden')} · ${sl.title}`} subtitle={`${dn} · ${t(sl.alarm === 'VERTRETUNG' ? 'Vertretung nötig' : 'Notdienst')}`} right={<Close onClose={onClose} t={t} />} tone="red">
       <div className="mb-2 flex flex-wrap gap-1.5 text-[0.6875rem]" data-testid="kit"><Badge tone={kit.psa > 0 ? 'green' : 'amber'}>🦺 PSA {kit.psa > 0 ? `✓ ${kit.psa}` : '✗'}</Badge><Badge tone={kit.chemL > 0 ? 'green' : 'amber'}>🧪 {t('Chemie')} {kit.chemL} l</Badge></div>

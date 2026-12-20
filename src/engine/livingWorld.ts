@@ -5,6 +5,7 @@
  * Reine Funktionen auf `GameData` (mutieren die übergebene Kopie wie `worldTick`).
  */
 import { churnTick } from './retention';
+import { distOf } from './cityBind';
 import type { Applicant, CompetitorFirm, DealerOffer, Employee, EmployeeStats } from '../types/game';
 import type { GameData } from '../types/state';
 import { APPLICANT_FIRST } from '../data/names';
@@ -362,7 +363,7 @@ export function startupFirm(s: GameData, r: Rng, founder: CityWorker | undefined
   closeStint(f0, s.day, f0.employerId === null && f0.workHistory.length && f0.workHistory[f0.workHistory.length - 1].reasonLeft !== 'ACTIVE' ? f0.workHistory[f0.workHistory.length - 1].reasonLeft : 'FOUNDED_FIRM');
   const fr = activeFirms(s).find((x) => x.id === wf.id)!; const lf = (s.liveFirms![wf.id] = newLiveFirm(s, fr)); lf.cash = 9000 + rint(r, 0, 6000); lf.founderId = f0.id; lf.founderName = f0.name;
   for (const w of [f0, ...crew]) { w.employerId = wf.id; w.wage = Math.round(marketWage(fr) * 100) / 100; w.listedDay = undefined; w.freeSince = undefined; histOpen(w, wf.name, s.day); lf.workerIds.push(w.id); s.applicants = s.applicants.filter((a) => a.cityWorkerId !== w.id); }
-  const d = s.setup.districts.find((x) => x.id === wf.districtId)?.name ?? 'der Stadt';
+  const d = distOf(s.setup, wf.districtId)?.name ?? 'der Stadt';
   addNews(s, r, 'STARTUP', '🚀', 'Neu am Markt: {firm}', founder ? '{name}, bisher {qual} mit {years} J. Erfahrung, hat sich selbstständig gemacht ({district}, {n} MA).' : '{name} gründet {firm} in {district} ({n} MA) – Profil {profile}.', { firm: wf.name, name: f0.name, qual: QUAL_LABEL[f0.qual], years: Math.floor(f0.experienceMonths / 12), district: d, n: wf.employees, profile: PROFILE[profile].label }, wf.id, [{ label: 'Konkurrenz', tab: 'admin' }]);
   return wf;
 }

@@ -27,6 +27,10 @@ export interface District {
   priceMultiplier: number;
   complaintSensitivity: number;
   notdienstFrequency: number;
+  /** v1.70.0 Zone der lokalen Stadtkarte (`public/maps`); ohne = fiktive Stadt. */
+  zoneId?: string;
+  /** v1.70.0 Umland-Gemeinde (nicht in `setup.districts`, sondern `setup.suburbs`). */
+  suburb?: boolean;
 }
 
 export type CustomerSegment = 'PRIVAT' | 'KLEINGEWERBE' | 'HAUSVERWALTUNG' | 'MITTELSTAND' | 'GROSSKONZERN';
@@ -579,6 +583,10 @@ export interface FounderSetup {
   cityName: string;
   districts: District[];
   travelMatrix: Record<string, Record<string, number>>;
+  /** v1.70.0 Kartenpaket (hannover|hamburg|berlin|muenchen|koeln); ohne = fiktive Stadt. */
+  cityMapId?: string;
+  /** v1.70.0 Umland (4 Gemeinden); `travelMatrix` enthält auch ihre Schlüssel. */
+  suburbs?: District[];
 }
 
 export interface DailyLogEntry {

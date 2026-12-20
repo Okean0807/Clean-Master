@@ -1,4 +1,5 @@
 import type { ActiveContract, FleetVehicle, ShiftType } from '../types/game';
+import { distOf } from './cityBind';
 import { oneOffDay, oneOffReady } from './planDue';
 import type { GameData } from '../types/state';
 import { clamp } from './rng';
@@ -96,7 +97,7 @@ export function districtLayout(s: Pick_<GameData, 'setup' | 'hq' | 'outposts'>):
   const br = new Set((s.outposts ?? []).map((o) => o.districtId));
   const hq = s.hq.hqDistrictId; const others = s.setup.districts.filter((d) => d.id !== hq);
   const times = others.map((d) => s.setup!.travelMatrix[hq]?.[d.id] ?? 20); const max = Math.max(1, ...times), min = Math.min(...times, max);
-  const out: { id: string; name: string; x: number; y: number; isHq: boolean; isBranch?: boolean }[] = [{ id: hq, name: s.setup.districts.find((d) => d.id === hq)?.name ?? 'Sitz', x: 50, y: 50, isHq: true }];
+  const out: { id: string; name: string; x: number; y: number; isHq: boolean; isBranch?: boolean }[] = [{ id: hq, name: distOf(s.setup, hq)?.name ?? 'Sitz', x: 50, y: 50, isHq: true }];
   others.forEach((d, i) => {
     const t = s.setup!.travelMatrix[hq]?.[d.id] ?? 20; const rad = 20 + (max === min ? 0.5 : (t - min) / (max - min)) * 22;
     const ang = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2;

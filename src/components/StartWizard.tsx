@@ -14,6 +14,8 @@ import { resetTransientState } from '../store/freshGame';
 import { readSlots } from '../store/saves';
 import { SlotSaveRow } from './NewGameModal';
 import { generateCity, DISTRICT_LABEL } from '../engine/cityGenerator';
+import { bindRealCity, hasCityMap, DEFAULT_CITY, CITY_META, CITY_IDS } from '../engine/cityBind';
+import type { District } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { MODE_INFO, BOSS_COMPANIES, BOSS_START, bossChief, type ModeId } from '../engine/hardcore';
@@ -47,7 +49,9 @@ export default function StartWizard() { useLang();
   const [seed, setSeed] = useState(0);
   const [step, setStep] = useState(0); const [expert, setExpert] = useState(false);
   const guidance = useSettingsStore((x) => x.guidance); const setSettings = useSettingsStore((x) => x.set);
-  const city = useMemo(() => generateCity(Math.random), [seed]);
+  const [cityKey, setCityKey] = useState<string>(DEFAULT_CITY); const [cityRename, setCityRename] = useState('');
+  const city0 = useMemo(() => generateCity(Math.random), [seed]);
+  const city = useMemo(() => { const b = hasCityMap(cityKey) ? bindRealCity(city0, cityKey) : { ...city0, cityMapId: 'random', suburbs: [] as District[] }; const nm = cityRename.trim(); return nm.length >= 2 ? { ...b, cityName: nm.slice(0, 28) } : b; }, [city0, cityKey, cityRename]); // v1.70.0: echte Stadtkarte (5 Städte) oder fiktiv
   const [scenarioId, setScenarioId] = useState<ScenarioId>('FREIES_SPIEL');
   const [hard, setHard] = useState<boolean>(false);
   const [modeId, setModeId] = useState<ModeId>('KALTSTART');
@@ -92,7 +96,7 @@ export default function StartWizard() { useLang();
     startGame({
       scenarioId: hard || quest ? 'FREIES_SPIEL' : scenarioId, companyName: effCompany.trim(), founderName: founderName.trim(), face: face ?? undefined, hasAusbildung, qualification: qual, hasExperience,
       capitalTier, germanLevel, taxStatus, legalForm, germanyMode, hqDistrictId: districtId, hqPremiseType, transport, hqUpgrades: mods,
-      cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix, legacy: legOn ? legPick : [],
+      cityName: city.cityName, districts: city.districts, travelMatrix: city.travelMatrix, cityMapId: city.cityMapId, suburbs: city.suburbs, legacy: legOn ? legPick : [],
     }, hard ? modeId : undefined, { quest: !hard && quest ? quest : undefined });
   };
 
@@ -167,6 +171,14 @@ export default function StartWizard() { useLang();
         <p className="mt-2 text-xs text-slate-500">{tr(`Begriffe:`)} <Term k="Kleinunternehmer" /> · <Term k="Regelbesteuerung" /> · <Term k="Privatentnahme" /></p>
       </Card>}
       {st === 2 && <Card title={boss ? `3 · Einsatzgebiet in ${city.cityName}` : `3 · Stadt ${city.cityName}`} subtitle={boss ? 'Hier liegen deine Objekte (dein Stadtteil plus der nächste Nachbar).' : 'Dein Standort bestimmt die Anfahrt (Wegezeit) zu jedem Auftrag.'} right={<Btn size="sm" tone="ghost" onClick={() => setSeed((x) => x + 1)}>{tr(`🎲 Neue Stadt`)}</Btn>}>
+        <div className="mb-3" data-testid="wiz-citypick">
+          <div className="mb-1 text-xs font-semibold text-slate-300">🗺️ {tr(`Stadt wählen`)}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[...CITY_IDS.map((id) => [id, tr(CITY_META[id].name)] as const), ['random', tr('Fiktiv (Zufall)')] as const].map(([id, nm]) => <button key={id} type="button" aria-pressed={cityKey === id} data-testid={`wiz-city-${id}`} onClick={() => { setCityKey(id); setHqD(''); }} className={`rounded-full border px-3 py-1.5 text-xs ${cityKey === id ? 'border-emerald-500 bg-emerald-950/70 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>{nm}</button>)}
+          </div>
+          {hasCityMap(cityKey) ? <p className="mt-1.5 text-xs text-slate-400" data-testid="wiz-city-preview">{tr(CITY_META[cityKey].blurb)} · {tr(`6 Stadtteile + 4 Umland-Gemeinden`)}: {CITY_META[cityKey].zones.filter((z) => z.sub).map((z) => z.name).join(', ')}</p> : <p className="mt-1.5 text-xs text-slate-400">{tr(`Zufällige fiktive Stadt ohne Karte (wie bisher).`)}</p>}
+          <label className="mt-2 block text-xs text-slate-400">{tr(`Stadtname (optional)`)}<input data-testid="wiz-city-name" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-slate-100" value={cityRename} maxLength={28} placeholder={hasCityMap(cityKey) ? CITY_META[cityKey].name : ''} onChange={(e) => setCityRename(e.target.value)} /></label>
+        </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {city.districts.map((d) => {
             const avg = Math.round(city.districts.reduce((a, o) => a + city.travelMatrix[d.id][o.id], 0) / city.districts.length);

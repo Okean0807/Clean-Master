@@ -4,6 +4,7 @@
  * mit Bereichsbudget, KPI-Prüfungen und „Vertrauen des Chefs“. Reine Funktionen auf dem Spielzustand (in-place in der Simulation).
  */
 import { hasRole, isSpec } from './skills';
+import { distOf } from './cityBind';
 import type { GameData } from '../types/state';
 import type { Employee } from '../types/game';
 import { generateApplicant, applicantToEmployee } from './applicantGenerator';
@@ -118,7 +119,7 @@ function initBoss(s: GameData, r: Rng): void {
     const days = [0, 2, 4, 1, 3].slice(0, Math.max(1, Math.min(3, o.frequencyPerWeek)));
     const emp = crew.find((e) => !s.contracts.some((c) => c.assignedEmployeeId === e.id && c.offer.requiredShift === o.requiredShift && c.scheduledDays.some((d) => days.includes(d))) && s.contracts.filter((c) => c.assignedEmployeeId === e.id).length < 2);
     if (!emp) continue;
-    const district = s.setup!.districts.find((d) => d.id === o.districtId);
+    const district = distOf(s.setup, o.districtId);
     s.contracts.push(makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp.id, machineId: null, scheduledDays: days, effectiveRate: Math.round(marketRate(o, district) * 100) / 100 }));
   }
 }

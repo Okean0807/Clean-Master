@@ -1,4 +1,5 @@
 import { seasonDemand } from './season';
+import { distOf } from './cityBind';
 import { maintTick, maintWarned, maintExpired, MAINT } from './maintenance';
 import { crisisTick } from './crises';
 import { restockTick } from './restock';
@@ -728,7 +729,7 @@ export function staticCosts(s: GameData, wages: number): StaticCosts {
   const legal = own ? legalMonthly(s) : 0;
   const bg = wages * ECON.bgRate;
   const office = s.officeStaff.reduce((a, o) => a + o.monthlySalaryGross * 1.21, 0);
-  const premise = (own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (s.setup.districts.find((d) => d.id === s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0) + (own ? outpostRent(s) : 0); // v1.57: + Stützpunkt-Mieten
+  const premise = (own && s.hq && s.setup ? HQ_PREMISES[s.hq.premiseType].baseRent * (distOf(s.setup, s.hq!.hqDistrictId)?.priceMultiplier ?? 1) : 0) + (own ? outpostRent(s) : 0); // v1.57: + Stützpunkt-Mieten
   const lease = s.fleet.filter((v) => v.acquisitionType === 'LEASE').reduce((a, v) => a + v.monthlyLease, 0);
   const vehicles = s.fleet.reduce((a, v) => a + 25 + (v.acquisitionType === 'BUY' ? v.buyPrice * 0.004 : 0), 0);
   const machines = s.machines.reduce((a, m) => a + m.maintenanceCostMonthly, 0);

@@ -4,6 +4,7 @@
  * Rein: arbeitet auf einer Kopie.
  */
 import type { Employee } from '../types/game';
+import { distOf } from './cityBind';
 import type { GameData } from '../types/state';
 import { MACHINE_CATALOG, marketRate } from '../data/catalog';
 import { generateOffer } from './jobGenerator';
@@ -50,7 +51,7 @@ export function acquireWorldFirm(data: GameData, firmId: string, r: Rng): { stat
     let o = generateOffer(r, s.setup!.districts);
     for (let t = 0; t < 6 && (o.isUrgentNotdienst || o.isSubcontractFromCorp || o.frequencyPerWeek === 0 || o.requiresRki); t++) o = generateOffer(r, s.setup!.districts);
     if (o.isUrgentNotdienst || o.isSubcontractFromCorp || o.frequencyPerWeek === 0 || o.requiresRki) continue;
-    const district = s.setup!.districts.find((d) => d.id === o.districtId);
+    const district = distOf(s.setup, o.districtId);
     const days = [0, 2, 4, 1, 3].slice(0, Math.max(1, Math.min(5, o.frequencyPerWeek)));
     const ct = makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: hired[i].id, machineId: null, scheduledDays: days, effectiveRate: Math.round(marketRate(o, district) * 0.98 * 100) / 100 });
     s.contracts.push(ct); k++;

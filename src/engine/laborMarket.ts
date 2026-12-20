@@ -4,6 +4,7 @@
  * Der Bot nutzt keine Suchaufträge, keine Zeitarbeit und keine Vorlagen-Aufträge (nur dort gelten LG-Differenz/Zuschläge).
  */
 import type { Applicant, CertificateType, Employee, JobOffer } from '../types/game';
+import { distOf } from './cityBind';
 import type { GameData } from '../types/state';
 import { TPL_BY_ID } from '../data/catalogServices';
 import { FULLTIME, OVERTIME_HOURS, SURCHARGE, lgOf, lgRate } from '../data/tarifRtv';
@@ -41,7 +42,7 @@ export const CHANNEL_LIST = Object.values(CHANNELS);
 /** Fachkräftemangel: Sommer, Frühling und teure Stadtteile → Kandidaten fordern mehr (bis +15 % über Tarif). */
 export function shortage(s: Pick<GameData, 'day' | 'setup' | 'hq'>): number {
   const se = seasonOf(s.day); let x = se === 'SOMMER' ? 0.07 : se === 'FRUEHLING' ? 0.03 : 0;
-  const d = s.setup?.districts.find((q) => q.id === s.hq?.hqDistrictId)?.incomeClass; if (d === 'LUXUS') x += 0.08; else if (d === 'GEHOBEN') x += 0.04;
+  const d = distOf(s.setup, s.hq?.hqDistrictId)?.incomeClass; if (d === 'LUXUS') x += 0.08; else if (d === 'GEHOBEN') x += 0.04;
   return Math.min(0.15, Math.round(x * 100) / 100);
 }
 export const channelLocked = (s: Pick<GameData, 'guidance' | 'day' | 'reputation' | 'employees' | 'crews'>, stage: 1 | 2 | 3): string | null =>

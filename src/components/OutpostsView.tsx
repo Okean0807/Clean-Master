@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { distOf, allPlaces } from '../engine/cityBind';
 import { useGameStore } from '../store/useGameStore';
 import { useT } from '../i18n';
 import type { GameData } from '../types/state';
@@ -14,9 +15,9 @@ export default function OutpostsView() {
   const s = useGameStore(); const guidance = useSettingsStore((x) => x.guidance); const g = { ...(s as unknown as GameData), guidance }; const t = useT();
   const list = outpostsOf(g); const lock = outpostLocked(g); const mgrs = managerCandidates(g);
   const [dist, setDist] = useState(''); const [mgr, setMgr] = useState('');
-  const bases = baseDistricts(g); const free = (g.setup?.districts ?? []).filter((d) => !bases.includes(d.id));
+  const bases = baseDistricts(g); const free = allPlaces(g.setup).filter((d) => !bases.includes(d.id));
   const dsel = dist && free.some((d) => d.id === dist) ? dist : free[0]?.id ?? ''; const msel = mgr && mgrs.some((e) => e.id === mgr) ? mgr : mgrs[0]?.id ?? '';
-  const name = (id: string) => g.setup?.districts.find((d) => d.id === id)?.name ?? id; const mName = (id: string) => g.employees.find((e) => e.id === id)?.name ?? t('(frei)');
+  const name = (id: string) => distOf(g.setup, id)?.name ?? id; const mName = (id: string) => g.employees.find((e) => e.id === id)?.name ?? t('(frei)');
   const costs = dsel ? outpostCosts(g, dsel) : null; const err = dsel && msel ? canOpenOutpost(g, dsel, msel) : (mgrs.length ? null : t('Leitung: Objektleiter (Weiterbildung) oder Inhaber mit Meistertitel nötig.'));
   const save = weeklySavingMin(g);
   const open = () => { if (!costs) return; confirmThen({ title: `🏢 ${t('Stützpunkt eröffnen')}: ${name(dsel)}`, cost: eur(costs.total), okLabel: t('Eröffnen'), lines: [`${t('Kaution')} ${eur(costs.deposit)} (${t('bei Schließung zurück')}) + ${t('Einrichtung')} ${eur(costs.setup)}`, `${t('Miete')} ${eur(costs.rent)}/${t('Monat')}`, `${t('Leitung')}: ${mName(msel)}`], effects: [`+${OUTPOST.chem} l ${t('Chemie-Lager')}`, `+${OUTPOST.gear} ${t('Inventar-Plätze')}`, `+${OUTPOST.machines} ${t('Geräte-Plätze')}`] }, () => { const r = s.openOutpost(dsel, msel); notify(r.message, r.ok); }); };

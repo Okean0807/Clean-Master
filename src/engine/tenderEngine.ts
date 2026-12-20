@@ -3,6 +3,7 @@
  * Alle Funktionen sind rein (Eingabe-Zustand wird nie mutiert).
  */
 import { livingPressure } from './livingWorld';
+import { distOf } from './cityBind';
 import { SKILLS, heightRelevant } from './bidPlan';
 import { foundationBidBonus } from './foundation';
 import { specBidBonus } from './specialization';
@@ -106,7 +107,7 @@ export const QUICK_BID = { base: 0.5, priceSlope: 2.5, min: 0.03, max: 0.9, repW
 export function priceEffect(ratio: number, offer: Pick<JobOffer, 'districtId' | 'segment'>, s: GameData): number {
   if (ratio >= 1) return -(ratio - 1) * QUICK_BID.priceSlope;
   const disc = 1 - ratio; const gain = QUICK_BID.priceSlope * disc * (1 - QUICK_BID.discSat * clamp(disc / QUICK_BID.discRef, 0, 1));
-  const cls = s.setup?.districts.find((d) => d.id === offer.districtId)?.incomeClass;
+  const cls = distOf(s.setup, offer.districtId)?.incomeClass;
   const premium = cls === 'LUXUS' || cls === 'GEHOBEN' ? 0.5 : 0; const doubt = premium * Math.max(0, disc - 0.08) * 1.2; // Premiumkunden: >8 % Rabatt = Qualitätszweifel
   return gain - doubt;
 }
@@ -115,7 +116,7 @@ export const discountNote = (ratio: number): string | null => ratio < 0.88 ? 'St
 export function quickBidWinProbability(s: GameData, offer: JobOffer, effectiveRate: number, partner?: CompetitorFirm): number {
   if (offer.isSubcontractFromCorp) return 0.95;
   const starterBonus = offer.starter ? 0.32 : 0; // v1.47: Einsteiger-Auftrag ≈ 80 % zum Marktpreis
-  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId)) * rateIdx(s);
+  const market = marketRate(offer, distOf(s.setup, offer.districtId)) * rateIdx(s);
   const ratio = effectiveRate / (market * (offer.isUrgentNotdienst ? 1.6 : 1));
   const repBonus = bidRepBonus(s, offer.segment); // v1.35: Privat- bzw. Gewerbe-Reputation
   const sales = offer.segment === 'HAUSVERWALTUNG' || offer.segment === 'MITTELSTAND' ? s.officeStaff.filter((o) => o.role === 'VERTRIEB').reduce((a, o) => a + o.efficiencyBonus, 0) : 0;
@@ -209,7 +210,7 @@ export function startTender(s: GameData, offer: JobOffer, input: TenderInput, r:
   const err = validateAssignment(s, offer, { ...input, unassigned: !!input.plan && !input.employeeId });
   if (err) return { error: err };
   if (!isPublicTender(offer)) return { error: 'Für diese Anfrage gibt es keine Ausschreibung.' };
-  const district = s.setup!.districts.find((d) => d.id === offer.districtId);
+  const district = distOf(s.setup, offer.districtId);
   const market = marketRate(offer, district) * rateIdx(s);
   const partner = input.partnerId ? liveCompetitor(s, input.partnerId) : undefined;
   const big = offer.segment === 'GROSSKONZERN' || offer.areaM2 >= 800;
@@ -232,7 +233,7 @@ export interface TenderResult { won: boolean; winner: TenderBid; message: string
 
 /** Nächste Runde: Spieler passt Gebot an, Konkurrenz reagiert, schwächster Bieter scheidet aus. Runde 3 entscheidet. */
 export function advanceTender(s: GameData, session: ActiveTenderSession, update: Partial<TenderInput>, r: Rng): { session: ActiveTenderSession; result: TenderResult | null } {
-  const district = s.setup!.districts.find((d) => d.id === session.offer.districtId);
+  const district = distOf(s.setup, session.offer.districtId);
   const market = marketRate(session.offer, district) * rateIdx(s);
   const next = withInput({ ...session, round: Math.min(3, session.round + 1) as 1 | 2 | 3 }, update);
   const emp = s.employees.find((e) => e.id === next.employeeId);
@@ -279,7 +280,7 @@ export function applyTenderOutcome(s: GameData, session: ActiveTenderSession, re
   n.tender = null;
   n.offers = n.offers.filter((x) => x.id !== o.id);
   const log = (type: 'SUCCESS' | 'WARNING', text: string) => { n.log = [{ day: n.day, type, text }, ...n.log].slice(0, 120); };
-  const district = n.setup?.districts.find((d) => d.id === o.districtId);
+  const district = distOf(n.setup, o.districtId);
   const mkt = marketRate(o, district) * rateIdx(n);
   const cLog = (t: 'INFO' | 'WARNING', text: string) => { n.log = [{ day: n.day, type: t, text }, ...n.log].slice(0, 120); };
   if (!result.won) {

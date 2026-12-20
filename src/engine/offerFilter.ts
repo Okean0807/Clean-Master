@@ -1,5 +1,6 @@
 /** v1.41: Filter der Anfragen im Büro → Angebote (rein). Ein Angebot kann in mehreren Gruppen liegen (z. B. öffentlich + regelmäßig). */
 import type { JobOffer } from '../types/game';
+import { distOf } from './cityBind';
 import { isNewService, type NewService, SERVICE_META, SERVICE_REQ } from '../data/services2';
 import { isPublicTender } from './tenderEngine';
 import { offerSpec } from './specialization';
@@ -37,12 +38,12 @@ export const OFFER_SORTS: readonly (readonly [OfferSort, string])[] = [['EXPIRY'
 /** Suchtext: Kunde, Titel, Stadtteil, Auftragsart (Name + Rohwert). */
 export function offerSearch(s: Pick<GameData, 'setup'>, o: JobOffer, q: string): boolean {
   const n = q.trim().toLowerCase(); if (!n) return true;
-  const d = s.setup?.districts.find((x) => x.id === o.districtId)?.name ?? '';
+  const d = distOf(s.setup, o.districtId)?.name ?? '';
   return [o.clientName, o.title, d, SERVICES[o.serviceType]?.label ?? '', o.serviceType].some((x) => String(x).toLowerCase().includes(n));
 }
 /** Erwartete Marge (%) bei Marktpreis mit Standard-Besetzung – dieselbe Rechnung wie das Angebotsformular. */
 export function offerMarginPct(s: GameData, o: JobOffer): number {
-  const district = s.setup?.districts.find((d) => d.id === o.districtId);
+  const district = distOf(s.setup, o.districtId);
   const xm = o.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : 1; const market = marketRate(o, district) * rateIdx(s);
   try { return quote(s, o, { empId: undefined, brandId: o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER', ph: recommendedPh(o.surface), rate: market * xm, pkg: o.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS', options: [], plan: { ...DEFAULT_PLAN, skill: o.requiresRki || o.requiresHeightCert ? 'FACHKRAFT' : 'HELFER' } }).marginPct; } catch { return 0; }
 }

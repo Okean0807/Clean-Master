@@ -1,4 +1,5 @@
 import OfferTags from './MarketBadges';
+import { distOf } from '../engine/cityBind';
 import { useRef, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -44,14 +45,14 @@ function GoneBody({ onClose }: { onClose: () => void }) {
 
 function Facts({ offer, rate }: { offer: JobOffer; rate?: number }) {
   const t = useT(); const s = useGameStore();
-  const district = s.setup!.districts.find((x) => x.id === offer.districtId);
+  const district = distOf(s.setup, offer.districtId);
   const wd = [0, 2, 4, 1, 3, 5].slice(0, offer.frequencyPerWeek).sort().map((x) => WEEKDAY_NAMES[x]).join(' ');
   return (
     <div className="space-y-2 text-sm" data-testid="offer-facts">
       <div className="flex items-start gap-2"><RoomScene type={offer.serviceType} size={56} />
         <div className="min-w-0 flex-1"><div className="font-semibold">{offer.title}</div>
           <div className="text-xs text-slate-400">{offer.clientName} · {t(SEG[offer.segment] ?? offer.segment)}</div>
-          <div className="text-xs text-slate-400">{district ? `${district.name} (${t(DISTRICT_LABEL[district.incomeClass])})` : '–'}</div></div></div>
+          <div className="text-xs text-slate-400">{district ? `${district.name} (${t(DISTRICT_LABEL[district.incomeClass])})` : '–'}{district?.suburb && <> <Badge tone="violet"><span data-testid="offer-umland">{t('Umland')}</span></Badge></>}</div></div></div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
         <dt className="text-slate-400">{t('Auftragsart')}</dt><dd>{tr(SERVICES[offer.serviceType].label)}</dd>
         <dt className="text-slate-400">{t('Fläche')}</dt><dd>{offer.areaM2} m² · {t(SURFACE_LABEL[offer.surface])}</dd>

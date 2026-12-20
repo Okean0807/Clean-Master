@@ -4,6 +4,7 @@
  * Uhrzeit nur als Anzeige/Protokoll. Auflösung über `events.resolveEvent` (Kind `INCIDENT`). Texte über `incText` (DE/EN/RU).
  */
 import type { ActiveContract, Employee, ShiftType } from '../types/game';
+import { distOf } from './cityBind';
 import type { GameData } from '../types/state';
 import type { PendingEvent } from './events';
 import { iso } from './dynamics';
@@ -87,7 +88,7 @@ export function buildIncident(s: GameData, kind: IncidentKind, c: ActiveContract
   if (kind === 'NOTDIENST') {
     const ds = s.setup!.districts; const r = mulberry32(Math.floor(iso(`nd|${day}`) * 1e9)); const o0 = generateOffer(r, ds);
     const offer = { ...o0, id: `nd_${day}`, isUrgentNotdienst: true, frequencyPerWeek: 0, requiredShift: slot, requiresRki: false, requiresHeightCert: false, requiresEco: false, title: `Spontaner Notdienst – ${o0.clientName}` };
-    const d = s.setup!.districts.find((x) => x.id === offer.districtId); const rate = Math.round(marketRate(offer, d) * 1.45 * 100) / 100;
+    const d = distOf(s.setup, offer.districtId); const rate = Math.round(marketRate(offer, d) * 1.45 * 100) / 100;
     const sl = slot === 'FRUEH' ? 'Früh' : slot === 'TAG' ? 'Tag' : 'Abend';
     return { ...base, title: it('nd.title', { client: offer.clientName }), text: it('nd.text', { time, client: offer.clientName, slot: sl, rate: rate.toFixed(0) }), amount: rate, offer, options: [opt('PLAN', it('nd.o.PLAN'), it('nd.h.PLAN')), opt('DECLINE', it('nd.o.DECLINE'), it('nd.h.DECLINE'))] };
   }

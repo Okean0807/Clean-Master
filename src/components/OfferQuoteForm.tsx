@@ -1,4 +1,5 @@
 import NumInput from './NumInput';
+import { distOf } from '../engine/cityBind';
 import OfferTags from './MarketBadges';
 import { rateIdx } from '../engine/livingMarket';
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +43,7 @@ export interface BidResult { ok: boolean; message: string; contractId?: string; 
 export default function OfferQuoteForm({ offer, embedded = false, onResult }: { offer: JobOffer; embedded?: boolean; onResult?: (r: BidResult) => void }) {
   const t = useT(); const s = useGameStore();
   const focus = useUiStore((u) => u.focusOffer); const setFocus = useUiStore((u) => u.setFocusOffer); const rowRef = useRef<HTMLDivElement>(null);
-  const district = s.setup!.districts.find((d) => d.id === offer.districtId)!;
+  const district = distOf(s.setup, offer.districtId)!;
   const market = marketRate(offer, district) * rateIdx(s);
   const xm = offer.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : 1; // v1.49: Notdienst – Eingabe = Endpreis (Express inklusive), Basissatz = Eingabe / xm
   const [open, setOpen] = useState(embedded);
@@ -104,7 +105,7 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
       </div>
       <div className="mt-1 space-y-0.5 break-words">
           <div className="font-semibold" data-testid="of-title">{offer.title}<Hint title={t('Anfrage')} text="Der Betrag ist der Umsatz pro Einsatz bei deinem Stundensatz. Davon gehen Lohn, Chemie und Fahrzeit ab." /></div>
-          <div className="text-xs text-slate-400">{offer.clientName} · {t(SEG[offer.segment] ?? offer.segment)} · {district.name} ({t(DISTRICT_LABEL[district.incomeClass])})</div>
+          <div className="text-xs text-slate-400">{offer.clientName} · {t(SEG[offer.segment] ?? offer.segment)} · {district.name}{district.suburb ? ` · ${t('Umland')}` : ''} ({t(DISTRICT_LABEL[district.incomeClass])})</div>
           <div className="text-xs text-slate-400">{tr(SERVICES[offer.serviceType].label)} · {t(SURFACE_LABEL[offer.surface])}</div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
@@ -183,10 +184,10 @@ export default function OfferQuoteForm({ offer, embedded = false, onResult }: { 
           <div className="mt-2 rounded-lg bg-slate-900/60 p-2" data-testid="qf-pass">
             <div className="mb-1 text-xs font-semibold text-slate-300">🧾 {t('Nebenkosten weiterberechnen')} <span className="font-normal text-slate-500">({t('An Kunden berechnen')})</span></div>
             <ul className="space-y-1">
-              {([['travel', 'Fahrtlohn', 'Anfahrt / Fahrtlohn', q.travelStaff], ['fuel', 'Kraftstoff', 'Fahrtkosten / Kraftstoff', q.fuel], ['chem', 'Chemie', 'Chemie & Material', q.chem], ...(q.callFee > 0 ? [['call', q.callKind === 'NOTDIENST' ? 'Notdienst-Pauschale' : q.callKind === 'MINDEST' ? 'Mindestsumme' : 'Anfahrtspauschale', 'Einsatz-/Anfahrtspauschale', q.callFee] as const] : [])] as const).map(([k, lab, , amt]) => (
+              {([['travel', 'Fahrtlohn', 'Anfahrt / Fahrtlohn', q.travelStaff], ['fuel', 'Kraftstoff', 'Fahrtkosten / Kraftstoff', q.fuel], ['chem', 'Chemie', 'Chemie & Material', q.chem], ...(q.callFee > 0 ? [['call', q.callKind === 'NOTDIENST' ? 'Notdienst-Pauschale' : q.callKind === 'MINDEST' ? 'Mindestsumme' : q.callKind === 'UMLAND' ? 'Anfahrtspauschale Umland' : 'Anfahrtspauschale', 'Einsatz-/Anfahrtspauschale', q.callFee] as const] : [])] as const).map(([k, lab, , amt]) => (
                 <li key={k} className="flex items-center justify-between gap-2 text-xs text-slate-300">
-                  <label className="flex min-w-0 items-center gap-1.5" title={t('An Kunden berechnen')}><input type="checkbox" className="shrink-0" data-testid={`qf-pass-${k}`} checked={!!plan.pass?.[k]} onChange={(e) => setPlan({ ...plan, pass: { ...plan.pass, [k]: e.target.checked } })} /><span className="truncate">{t(lab)}</span></label>
-                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums">{plan.pass?.[k] && amt > 0 && <span data-testid={`qf-pass-badge-${k}`}><Badge tone="green">+{amt < 10 ? nf(amt, 1) : Math.round(amt)} € {t('in Rechnung')}</Badge></span>}<span>{eur(amt)}</span></span>
+                  <label className="flex min-w-0 items-center gap-1.5" title={t('An Kunden berechnen')}><input type="checkbox" className="shrink-0" data-testid={`qf-pass-${k}`} checked={!!plan.pass?.[k] || (k === 'call' && q.callKind === 'UMLAND')} disabled={k === 'call' && q.callKind === 'UMLAND'} onChange={(e) => setPlan({ ...plan, pass: { ...plan.pass, [k]: e.target.checked } })} /><span className="truncate">{t(lab)}</span></label>
+                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums">{(plan.pass?.[k] || (k === 'call' && q.callKind === 'UMLAND')) && amt > 0 && <span data-testid={`qf-pass-badge-${k}`}><Badge tone="green">+{amt < 10 ? nf(amt, 1) : Math.round(amt)} € {t('in Rechnung')}</Badge></span>}<span>{eur(amt)}</span></span>
                 </li>
               ))}
             </ul>

@@ -5349,62 +5349,85 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Live-Leitstand: Slots, Tagesablauf, Notfall-Besetzung (4bd) bestanden');
 }
 
-// ---------- 4be ----------
+// ---------- 4bh ----------
 {
-  console.log('4be) v1.68.0: Diorama – Straßengraph (Zusammenhang, Dijkstra deterministisch), Fahrzeug-Interpolation 05:00–22:00, Grundstücke, Beschriftungen ohne Überlappung');
-  const RD = await import('./dioramaRoad'); const ML = await import('./mapLive'); const TE = await import('./tenderEngine'); const RT = await import('./routing');
-  // 1) Graph: alle Zellen-Kreuzungen und alle Hausnummern-Knoten sind untereinander erreichbar (2..4 Spalten)
-  for (const cols of [2, 3, 4]) {
-    const g = RD.buildRoadGraph(cols); const ids = [...g.nodes.keys()]; const seen = new Set<string>([ids[0]]); const q = [ids[0]];
-    while (q.length) { const c = q.pop()!; for (const e of g.adj.get(c) ?? []) if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); } }
-    assert(seen.size === ids.length, `Straßengraph (${cols} Spalten) zusammenhängend: ${seen.size}/${ids.length} Knoten`);
-    const cs = ids.filter((i) => i.startsWith('c:')); assert(cs.length === cols * RD.ROWS && g.bridges.length === (cols + 1) * (RD.ROWS - 1), 'Kreuzung je Stadtteil + Brücken über den Fluss');
-    for (const a of cs) for (const b of cs) { const p = RD.shortestPath(g, a, b); assert(p.length >= 1 && p[0] === a && p[p.length - 1] === b, `Route ${a} → ${b}`); }
+  console.log('4bh) v1.70.0: Echte Stadtkarten (5 Kartenpakete), Straßengraph/Dijkstra km+min, Adressen im Stadtteil, Umland-Pauschale, Stützpunkt im Umland, Migration v1.69 → v1.70');
+  const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as unknown as { readFileSync(p: string, e: string): string; statSync(p: string): { size: number } }; const RG = await import('./realMapGraph'); const CB = await import('./cityBind'); const CP = await import('./cityPlaces'); const UM = await import('./umland'); const OP = await import('./outposts'); const RT = await import('./routing'); const TE = await import('./tenderEngine'); const AB = await import('./angebot'); const ML = await import('./mapLive');
+  const { migrateCore } = await import('../store/migrate'); const { CITY_META, CITY_IDS } = await import('../data/cityZones'); const cdd = <T,>(x: T): T => structuredClone(x);
+  type RM = import('../types/realMap').RealMap; const maps: Record<string, RM> = {};
+  // 1) Gültigkeit der 5 Kartenpakete
+  const IDS: readonly string[] = CITY_IDS; assert(IDS.length === 5 && ['hannover', 'hamburg', 'berlin', 'muenchen', 'koeln'].every((c) => IDS.includes(c)), '5 Städte');
+  for (const id of CITY_IDS) {
+    const m = JSON.parse(fs.readFileSync(`public/maps/${id}.json`, 'utf8')) as RM; maps[id] = m; const kb = fs.statSync(`public/maps/${id}.json`).size / 1024;
+    assert(m.v === 1 && m.id === id && kb > 20 && kb < 400, `${id}: Format v1, Größe ${kb.toFixed(0)} KB im Rahmen`);
+    assert(m.zones.filter((z) => !z.isSuburb).length === 6 && m.zones.filter((z) => z.isSuburb).length === 4, `${id}: 6 Stadtteile + 4 Umland-Gemeinden`);
+    assert(m.zones.every((z) => z.polygon.length >= 3 && z.streets.length >= 1 && z.anchor >= 0 && z.anchor < m.roads.nodes.length), `${id}: Polygone, Straßen, Anker vorhanden`);
+    assert(RG.isConnected(m), `${id}: Straßengraph ist eine zusammenhängende Komponente`);
+    assert(m.roads.edges.some((e) => e[2] === 0) && m.roads.edges.some((e) => e[2] === 1) && m.roads.edges.some((e) => e[2] === 2) && m.roads.edges.some((e) => e[2] === 3) && m.roads.refs.length > 0, `${id}: Straßenhierarchie + Refs`);
+    assert(m.water.length > 0 && m.parks.length > 0 && m.stadtgrenze.length > 0, `${id}: Wasser, Parks, Stadtgrenze`);
+    const meta = CITY_META[id]; const cls = meta.zones.filter((z) => !z.sub).map((z) => z.cls).sort().join(','); assert(cls === ['LUXUS', 'GEHOBEN', 'BUERGERLICH', 'BUERGERLICH', 'ARBEITER', 'BRENNPUNKT'].sort().join(','), `${id}: Einkommensklassen wie die Stadtgenerierung`);
+    // 2) Dijkstra deterministisch + symmetrisch, Fahrzeit-Kalibrierung
+    const net = RG.netOf(m); const net2 = RG.netOf(JSON.parse(JSON.stringify(m)) as RM); let cityMax = 0, cityMin = 999, subMax = 0, subMin = 999;
+    m.zones.forEach((za, i) => m.zones.forEach((zb, j) => { if (j <= i) return;
+      const a = RG.routeInfo(net, za.anchor, zb.anchor), b = RG.routeInfo(net2, za.anchor, zb.anchor), r = RG.routeInfo(net, zb.anchor, za.anchor);
+      assert(a.km > 0 && a.min > 0 && JSON.stringify(a.path) === JSON.stringify(b.path) && a.km === b.km && a.min === b.min, `${id}: Dijkstra deterministisch ${za.id}→${zb.id}`);
+      assert(Math.abs(a.km - r.km) < 0.15 && Math.abs(a.min - r.min) <= 1, `${id}: Hin-/Rückweg ${za.id}↔${zb.id} gleich (${a.km} km)`);
+      const tm = meta.travel[i][j]; assert(tm === meta.travel[j][i] && tm >= 8 && tm <= 45, `${id}: Matrix ${za.id}↔${zb.id} = ${tm} min im Rahmen`);
+      if (za.isSuburb || zb.isSuburb) { subMax = Math.max(subMax, tm); subMin = Math.min(subMin, tm); } else { cityMax = Math.max(cityMax, tm); cityMin = Math.min(cityMin, tm); } }));
+    assert(cityMin >= 8 && cityMax <= 30 && subMin >= 8 && subMax <= 45, `${id}: Stadtwege ${cityMin}–${cityMax} min, Umland ${subMin}–${subMax} min`);
+    // 3) Adressen strikt im eigenen Stadtteil/Umland, echte Straßennamen, deterministisch
+    for (const z of m.zones) for (let k = 0; k < 25; k++) {
+      const a = RG.addressFor(net, z.id, `c:t${k}`)!; const a2 = RG.addressFor(net2, z.id, `c:t${k}`)!; assert(!!a && a.zoneId === z.id && RG.inPoly(z.polygon, a.pt), `${id}/${z.id}: Adresse ${k} liegt im eigenen Polygon`);
+      assert(a.street.length > 1 && a.no >= 1 && a.node >= 0 && JSON.stringify(a) === JSON.stringify(a2), `${id}/${z.id}: Straße „${a.street}“ ${a.no}, deterministisch`); }
+    // 7) Bindung an die Stadtgenerierung
+    const city = generateCity(mulberry32(7)); const b = CB.bindRealCity(city, id);
+    assert(new Set(b.districts.map((d) => d.zoneId)).size === 6 && b.districts.every((d) => !!d.zoneId && meta.zones.find((z) => z.id === d.zoneId)!.cls === d.incomeClass), `${id}: Stadtteile → echte Zonen gleicher Klasse`);
+    assert(b.suburbs.length === 4 && b.suburbs.every((d) => d.suburb && d.id.startsWith('u')) && b.cityMapId === id && b.cityName === meta.name, `${id}: 4 Umland-Gemeinden, Name`);
+    const all = [...b.districts, ...b.suburbs]; assert(all.every((a) => all.every((c) => b.travelMatrix[a.id][c.id] > 0 && b.travelMatrix[a.id][c.id] === b.travelMatrix[c.id][a.id])), `${id}: Fahrzeit-Matrix (inkl. Umland) symmetrisch`);
   }
-  const g = RD.buildRoadGraph(3);
-  // 2) Dijkstra deterministisch, symmetrisch in der Länge, Zickzack-frei (keine Knoten doppelt), Nachbar-Stadtteile nutzen Hauptstraße/Brücke
-  const pA = RD.shortestPath(g, 's:0:0:E:2', 's:2:1:W:3'); const pB = RD.shortestPath(RD.buildRoadGraph(3), 's:0:0:E:2', 's:2:1:W:3'); const pR = RD.shortestPath(g, 's:2:1:W:3', 's:0:0:E:2');
-  assert(JSON.stringify(pA) === JSON.stringify(pB) && new Set(pA).size === pA.length, 'Route deterministisch und schleifenfrei');
-  assert(Math.abs(RD.polyLen(RD.nodePts(g, pA)) - RD.polyLen(RD.nodePts(g, pR))) < 1e-6, 'Hin- und Rückweg gleich lang');
-  assert(pA.some((n) => n.startsWith('a:')) && pA.every((n, i) => i === 0 || g.adj.get(pA[i - 1])!.some((e) => e.to === n)), 'Route besteht nur aus Straßenkanten und nutzt Hauptstraßen');
-  const crossRiver = RD.shortestPath(g, 'c:1:0', 'c:1:1'); assert(crossRiver.some((n) => g.bridges.some(([a, b]) => a === n || b === n)), 'Wechsel zwischen den Reihen führt über eine Brücke');
-  // 3) Interpolation entlang der Route: Start/Ende exakt, monoton, Richtung endlich
-  const pts = RD.nodePts(g, pA); const L = RD.polyLen(pts); const p0 = RD.poseOn(pts, 0), p1 = RD.poseOn(pts, 1); assert(Math.hypot(p0.x - pts[0].x, p0.y - pts[0].y) < 1e-9 && Math.hypot(p1.x - pts[pts.length - 1].x, p1.y - pts[pts.length - 1].y) < 1e-9, 'Pose t=0/1 = Start/Ziel');
-  let prevD = -1, mono = true; for (let i = 0; i <= 20; i++) { const q = RD.poseOn(pts, i / 20); assert(Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.ang), 'Pose endlich'); let best = Infinity; for (let k = 1; k < pts.length; k++) { const ax = pts[k - 1].x, ay = pts[k - 1].y, bx = pts[k].x, by = pts[k].y; const l2 = (bx - ax) ** 2 + (by - ay) ** 2; const u = l2 ? Math.max(0, Math.min(1, ((q.x - ax) * (bx - ax) + (q.y - ay) * (by - ay)) / l2)) : 0; best = Math.min(best, Math.hypot(q.x - (ax + u * (bx - ax)), q.y - (ay + u * (by - ay)))); } assert(best < 1e-6, 'Fahrzeug bleibt auf der Straße'); let d = 0; for (let k = 1; k < pts.length; k++) { /* bis q */ } void d; if (i * L / 20 < prevD) mono = false; prevD = i * L / 20; }
-  assert(mono && L > 100, `Weg ${Math.round(L)} Einheiten`);
-  // 4) Grundstücke: eindeutig, alle Türknoten existieren, stabil bei Reihenfolge, Basis auf Basis-Grundstück
-  const lay = [{ id: 'd1', x: 20, y: 20 }, { id: 'd2', x: 50, y: 15 }, { id: 'd3', x: 80, y: 22 }, { id: 'd4', x: 18, y: 78 }, { id: 'd5', x: 52, y: 85 }, { id: 'd6', x: 82, y: 76 }];
-  const pl = RD.placeDistricts(lay); assert(pl.cols === 3 && pl.cells.length === 6 && new Set(pl.cells.map((c) => `${c.col}:${c.row}`)).size === 6, '6 Stadtteile → 3×2 Zellen, keine Doppelbelegung');
-  assert(pl.cells.find((c) => c.id === 'd1')!.row === 0 && pl.cells.find((c) => c.id === 'd4')!.row === 1 && pl.cells.find((c) => c.id === 'd3')!.col === 2, 'Anordnung folgt der Lage (oben/unten, links/rechts)');
-  const pl5 = RD.placeDistricts(lay.slice(0, 5)); assert(pl5.cells.length === 5 && new Set(pl5.cells.map((c) => `${c.col}:${c.row}`)).size === 5, '5 Stadtteile ebenfalls kollisionsfrei');
-  for (const cell of pl.cells) {
-    const keys = ['b:' + cell.id, ...Array.from({ length: 30 }, (_, i) => `c:k${cell.id}${i}`)]; const am = RD.assignLots(cell, keys); const am2 = RD.assignLots(cell, [...keys].reverse());
-    const used = [...am.entries()].filter(([k]) => !k.startsWith('b:')).map(([, l]) => l.id); assert(am.size === keys.length && new Set(used).size === used.length, `${cell.id}: 30 Objekte auf 30 verschiedenen Grundstücken`);
-    assert([...am.entries()].every(([k, l]) => g.nodes.has(l.door) && am2.get(k)!.id === l.id), `${cell.id}: Türknoten im Graph, Zuordnung reihenfolge-unabhängig`);
-    assert(am.get('b:' + cell.id)!.door === `c:${cell.col}:${cell.row}`, 'Basis-Grundstück liegt an der Kreuzung');
-  }
-  // 5) Beschriftungen: keine Überlappung (bei Gesamtansicht) und innerhalb der Weltgrenzen
-  for (const names of [['Werksiedlung', '★ Altstadt', 'Bahnhofsviertel', 'Universitätsviertel', 'Plattenbau-Ost', 'Seeblick'], ['A', 'B', 'C', 'D', 'E', 'F']]) {
-    const boxes = pl.cells.map((c, i) => RD.labelBox(c, names[i], 'Problemviertel · Objekte: 12 (Bsp.)')); const k = 1.15; const sc = boxes.map((b) => ({ x: b.x + b.w / 2 - (b.w * k) / 2, y: b.y + b.h / 2 - (b.h * k) / 2, w: b.w * k, h: b.h * k }));
-    for (let i = 0; i < sc.length; i++) for (let j = i + 1; j < sc.length; j++) assert(!RD.boxesOverlap(sc[i], sc[j]), `Beschriftung ${names[i]} / ${names[j]} überlappt nicht`);
-    const wb = RD.worldBounds(pl.cols); assert(sc.every((b) => b.x >= wb.x0 && b.x + b.w <= wb.x1 && b.y >= wb.y0 && b.y + b.h <= wb.y1), 'Beschriftungen vollständig im Sichtbereich (nicht abgeschnitten)');
-  }
-  // 6) Echter Spielzustand: Tagesablauf → Fahrzeug-Pose 05:00–22:00 (Basis → Straße → Objekt → Straße → Basis)
-  { const g0 = JSON.parse(JSON.stringify(useGameStore.getState())) as GameData; const o0 = g0.offers.find((x) => x.frequencyPerWeek > 0 && !x.isUrgentNotdienst) ?? g0.offers[0];
-    const s = JSON.parse(JSON.stringify(g0)) as GameData; s.contracts = []; s.offers = []; s.crews = []; s.routeOrder = []; s.outposts = []; s.employees = [{ ...JSON.parse(JSON.stringify(g0.employees[0])), id: 'e_x', name: 'Xaver X', exhaustion: 0 }];
-    const ds = s.setup!.districts.filter((d) => d.id !== s.hq!.hqDistrictId);
-    ds.slice(0, 2).forEach((d, i) => { const o = { ...o0, id: `o_be${i}`, districtId: d.id, clientName: `Kunde ${i}`, title: `Objekt ${i}`, requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, isUrgentNotdienst: false }; const c = TE.makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: 'e_x', machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); c.estimatedHoursPerVisit = 1.5; s.contracts.push(c); });
-    const layout = RT.districtLayout(s); const city = RD.placeDistricts(layout); const gr = RD.buildRoadGraph(city.cols); const slots = ML.mapSlots(s, s.day);
-    const placeAll = new Map<string, { lot: ReturnType<typeof RD.assignLots> extends Map<string, infer V> ? V : never }>(); for (const c of city.cells) RD.assignLots(c, slots.filter((x) => x.districtId === c.id).map((x) => x.key)).forEach((lot, k) => placeAll.set(k, { lot }));
-    const nodeOf = (n: string) => placeAll.get(n.startsWith('b:') ? n : `c:${n.slice(2)}`)?.lot.door ?? ''; assert(slots.every((x) => placeAll.has(x.key)), 'Alle Slots haben ein Grundstück');
-    const tl = ML.dayTimelines(s, s.day)[0]; assert(!!tl && tl.stops.length === 2, 'Tagesablauf mit zwei Stopps');
-    let moving = 0, working = 0, parked = 0, last: ReturnType<typeof RD.unitPose> | null = null; let jump = 0;
-    for (let m = 300; m <= 1320; m += 5) { const p = RD.unitPose(gr, nodeOf, tl, m); assert(Number.isFinite(p.x) && Number.isFinite(p.y) && gr.nodes.size > 0, `Pose ${m} endlich`); if (p.moving) moving++; else if (p.status === 'working') working++; else parked++; if (last && last.moving === p.moving) jump = Math.max(jump, p.moving ? Math.hypot(p.x - last.x, p.y - last.y) : 0); last = p; }
-    assert(moving > 0 && working > 0 && parked > 0, `Fahrten ${moving}, Arbeit ${working}, Stand ${parked} (5-Minuten-Schritte)`); assert(jump < 140, `Kein Sprung zwischen 5-Minuten-Schritten (max ${Math.round(jump)})`);
-    const st0 = tl.stops[0]; const pw = RD.unitPose(gr, nodeOf, tl, Math.floor((st0.start + st0.end) / 2)); assert(pw.status === 'working' && pw.node === nodeOf(`c:${st0.contractId}`), 'Während der Arbeit steht die Einheit am Türknoten des Objekts');
-    const pe = RD.unitPose(gr, nodeOf, tl, 22 * 60); assert(pe.node === nodeOf(`b:${tl.base}`), '22:00: zurück am Basis-Türknoten'); const p05 = RD.unitPose(gr, nodeOf, tl, 300); assert(p05.node === nodeOf(`b:${tl.base}`) && !p05.moving, '05:00: an der Basis');
-  }
-  ok('Diorama: Straßengraph, Routen, Fahrzeug-Pose, Grundstücke, Beschriftungen (4be) bestanden');
+  // Echter Spielzustand (Hannover)
+  const g0 = freshState(); const city0 = generateCity(mulberry32(11)); const bound = CB.bindRealCity(city0, 'hannover'); const hq = bound.districts[0].id;
+  const base = (): GameData => { const s = cdd(g0); s.setup = { ...s.setup!, cityName: bound.cityName, districts: bound.districts, suburbs: bound.suburbs, travelMatrix: bound.travelMatrix, cityMapId: 'hannover', hqDistrictId: hq } as never; s.hq = { ...s.hq!, hqDistrictId: hq }; s.contracts = []; s.offers = []; s.outposts = []; s.world = initialWorld(); return s; };
+  const o0 = g0.offers.find((x) => x.frequencyPerWeek > 0 && !x.isUrgentNotdienst) ?? g0.offers[0];
+  // 4) Anfahrtspauschale Umland im Angebot
+  { const s = base(); const q = (did: string) => AB.quote(s, { ...o0, id: `o_um_${did}`, districtId: did, frequencyPerWeek: 2, isUrgentNotdienst: false, isSubcontractFromCorp: false }, { machineId: null, brandId: 'KIEFER', ph: 'NEUTRAL', rate: 28, pkg: 'BASIS', options: [], plan: { persons: 1, skill: 'HELFER', extra: 'NONE' } as never });
+    const qs = q(bound.suburbs[0].id), qc = q(bound.districts[1].id);
+    assert(qs.callKind === 'UMLAND' && qs.callFee >= AB.umlandFeeOf(s.setup!.travelMatrix[hq][bound.suburbs[0].id]) - 0 && qs.callFee > 0, `Umland-Objekt: Anfahrtspauschale Umland ${qs.callFee} €`);
+    assert((qs.passAmt as { call?: number }).call === qs.callFee && qs.passNet >= qs.callFee, 'Umland-Pauschale automatisch in passAmt/Netto enthalten (ohne Häkchen)');
+    assert(qc.callKind !== 'UMLAND', 'Stadtteil-Objekt: keine Umland-Pauschale'); assert(AB.umlandFeeOf(5) === AB.UMLAND_FEE.base && AB.umlandFeeOf(500) === AB.UMLAND_FEE.cap, 'Pauschale: Sockel/Deckel'); }
+  // 5) Stützpunkt im Umland spart Kilometer und Minuten
+  { const s = base(); const sub = bound.suburbs[1]; const o = { ...o0, id: 'o_sub', districtId: sub.id, requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, isUrgentNotdienst: false, clientName: 'Logistik Umland' };
+    const mgr = s.employees[0]; mgr.id = mgr.id || 'e0'; s.cash = 80000; s.guidance = 'VOLL'; s.employees = [mgr];
+    const c = TE.makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s.employees[0].id, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 } as never); s.contracts = [c];
+    const net = RG.netOf(maps.hannover); const place = (key: string, did: string) => CP.placeKey(net, s, key, did)!;
+    const before = OP.nearestBase(s, sub.id); const minBefore = RT.legMinutes(s, before, sub.id); const kmBefore = RG.routeInfo(net, place(`b:${before}`, before).node, place('c:' + c.id, sub.id).node).km;
+    const err = OP.canOpenOutpost(s, sub.id, s.employees[0].id); assert(err === null || /Leitung|Budget|Gesperrt|sperr|Stufe/i.test(err), `Stützpunkt im Umland eröffenbar (${err ?? 'ok'})`);
+    s.outposts = [{ id: `op_${sub.id}`, districtId: sub.id, openedDay: 0, managerId: s.employees[0].id, rent: 600, deposit: 1200 }];
+    const after = OP.nearestBase(s, sub.id); const minAfter = RT.legMinutes(s, after, sub.id); const kmAfter = RG.routeInfo(net, place(`b:${after}`, after).node, place('c:' + c.id, sub.id).node).km;
+    assert(before === hq && after === sub.id && minAfter < minBefore && kmAfter < kmBefore, `Stützpunkt Umland: ${kmBefore} → ${kmAfter} km, ${minBefore} → ${minAfter} min`);
+    const slots = ML.mapSlots(s, s.day); const pl = CP.placeSlots(net, s, slots); assert(slots.some((x) => x.key === `b:${sub.id}`) && pl.has(`b:${sub.id}`) && pl.get(`b:${sub.id}`)!.suburb, 'Stützpunkt erscheint als Basis auf der Karte (im Umland)');
+    // Tagesablauf: Fahrzeug-Posen endlich, Route auf dem Straßengraphen
+    const tl = ML.dayTimelines(s, s.day).find((x) => x.stops.length > 0); if (tl) { for (let m = 300; m <= 1320; m += 15) { const p = CP.unitPoseReal(net, pl, tl, m); assert(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.ang), `Pose ${m} endlich`); }
+      const legs = CP.legRoutes(net, pl, tl); assert(legs.length > 0 && legs.every((l) => l.pts.length >= 2 && l.info.km >= 0 && l.min >= 1), 'Fahrt-Teilstrecken mit km + min'); } }
+  // 6) Umland-Anfragen: organisch, bot-neutral, deterministisch
+  { const s = base(); s.day = 28; s.contracts = Array.from({ length: 3 }, (_, i) => TE.makeContract(s, { ...o0, id: `o_u${i}`, districtId: bound.districts[i].id, isUrgentNotdienst: false }, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s.employees[0].id, machineId: null, scheduledDays: [0, 2, 4], effectiveRate: 30 } as never));
+    const run = (st: GameData) => { for (let d = 21; d <= 120; d += 7) { st.day = d; UM.umlandWeekly(st); if (st.offers.filter((o) => o.mktSrc === 'UMLAND').length >= UM.UMLAND.maxOpen) break; } return st.offers.filter((o) => o.mktSrc === 'UMLAND'); };
+    const a = run(cdd(s)), b2 = run(cdd(s)); assert(a.length >= 1 && a.length <= UM.UMLAND.maxOpen, `Umland-Anfragen entstehen (${a.length}, max ${UM.UMLAND.maxOpen})`);
+    assert(JSON.stringify(a) === JSON.stringify(b2), 'Umland-Anfragen deterministisch (Hash-Zufall)'); assert(a.every((o) => bound.suburbs.some((d) => d.id === o.districtId) && !o.isUrgentNotdienst && o.clientName.length > 3), 'Umland-Anfragen nur in Umland-Gemeinden');
+    const n = cdd(s); n.setup = { ...n.setup!, suburbs: undefined } as never; assert(run(n).length === 0, 'Ohne Umland (Bot/fiktive Stadt) entsteht nichts → bot-neutral');
+    const e = cdd(s); e.contracts = e.contracts.slice(0, 2); assert(run(e).length === 0, 'Erst ab 3 Verträgen'); }
+  // 8) Migration v1.69.0 → v1.70.0: kein Verlust an Verträgen/Objektlager, idempotent
+  { const s = base(); s.day = 40; s.contracts = [TE.makeContract(s, { ...o0, id: 'o_m1', districtId: s.setup!.districts[2].id, isUrgentNotdienst: false }, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s.employees[0].id, machineId: null, scheduledDays: [1, 3], effectiveRate: 30 } as never)];
+    s.chemicals = [{ ...s.chemicals[0], brandId: 'KIEFER' as never, litersRemaining: 40 }]; { const OLx = await import('./objektlager'); const r = OLx.chemToObject(s, s.contracts[0].id, 'KIEFER', s.chemicals[0].phGroup, 10); assert(r.ok, `Objektlager befüllt (${r.message})`); }
+    const old = cdd(s); const od = old.setup!.districts.map((d) => ({ id: d.id, cls: d.incomeClass })); const oldTm = cdd(old.setup!.travelMatrix); delete (old.setup as { cityMapId?: string }).cityMapId; delete (old.setup as { suburbs?: unknown }).suburbs; old.setup!.districts = old.setup!.districts.map((d) => { const { zoneId, ...r } = d; void zoneId; return r; });
+    const m = migrateCore(cdd(old) as never, freshState()); const m2 = migrateCore(cdd(m) as never, freshState());
+    assert(m.setup!.cityMapId === 'hannover' && m.setup!.cityName === 'Hannover' && m.setup!.districts.length === 6 && m.setup!.suburbs!.length === 4, 'Altsave → Hannover, 6 Stadtteile + 4 Umland');
+    assert(m.setup!.districts.every((d, i) => d.id === od[i].id && d.incomeClass === od[i].cls && !!d.zoneId) && new Set(m.setup!.districts.map((d) => d.zoneId)).size === 6, 'Stadtteil-IDs/Klassen bleiben, echte Zonen zugeordnet');
+    assert(m.setup!.districts.every((a) => m.setup!.districts.every((c) => m.setup!.travelMatrix[a.id][c.id] === oldTm[a.id][c.id])), 'Alte 6×6-Fahrzeiten bleiben unverändert');
+    assert(m.contracts.length === 1 && m.contracts[0].id === s.contracts[0].id && m.contracts[0].offer.districtId === s.contracts[0].offer.districtId && JSON.stringify(m.objectStock) === JSON.stringify(s.objectStock), 'Verträge und Objektlager unverändert');
+    assert(JSON.stringify(m.setup) === JSON.stringify(m2.setup), 'Migration idempotent');
+    const rnd = cdd(old); rnd.setup = { ...rnd.setup!, cityMapId: 'random' } as never; assert(migrateCore(cdd(rnd) as never, freshState()).setup!.cityMapId === 'random', 'Fiktive Stadt bleibt fiktiv'); }
+  ok('Echte Stadtkarten: Pakete, Graph, Adressen, Umland-Pauschale, Umland-Stützpunkt, Migration (4bh) bestanden');
 }
 
 // ---------- 4bf ----------

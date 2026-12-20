@@ -39,10 +39,12 @@ import { clampLg } from '../data/tarifRtv';
 
 /** Ergänzt fehlende Felder (alte Spielstände) mit Standardwerten. */
 const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE']; // v1.29: SPITZE (v1.28) nicht mehr verwerfen
+import { allPlaces, migrateSetupToMap } from '../engine/cityBind';
 export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   const d = { ...base, ...raw } as GameData;
   d.founder = { ...base.founder, ...(raw.founder ?? {}) };
   for (const k of ['events', 'eventHistory', 'inspections', 'counters', 'ledger', 'shiftResults', 'employees', 'contracts', 'offers', 'invoices', 'zusatz', 'poaching', 'machines', 'chemicals', 'fleet', 'officeStaff', 'applicants', 'log'] as const) if (!Array.isArray(d[k])) (d as unknown as Record<string, unknown>)[k] = [];
+  if (d.setup && Array.isArray(d.setup.districts) && d.setup.districts.length) d.setup = migrateSetupToMap(d.setup); // v1.70.0: Kartenpaket (Hannover) + Umland, sanft
   if (!d.customers || typeof d.customers !== 'object') d.customers = {};
   if (!d.market || typeof d.market !== 'object') d.market = {};
   if (typeof d.monthTravelWages !== 'number') d.monthTravelWages = 0;
@@ -57,12 +59,12 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
     const raw = (d as { outposts?: unknown }).outposts;
     if (Array.isArray(raw)) {
-      const ids = new Set(d.setup?.districts.map((x) => x.id) ?? []); const seen = new Set<string>();
+      const ids = new Set(allPlaces(d.setup).map((x) => x.id)); const seen = new Set<string>();
       const list = raw.filter((o): o is Outpost => !!o && typeof o === 'object' && typeof (o as Outpost).districtId === 'string' && ids.has((o as Outpost).districtId) && ok((o as Outpost).rent) && !seen.has((o as Outpost).districtId) && !!seen.add((o as Outpost).districtId)).slice(0, OUTPOST.max)
         .map((o) => ({ ...o, id: o.id || `op_${o.districtId}`, openedDay: ok(o.openedDay) ? o.openedDay : 0, rent: Math.max(0, o.rent), deposit: ok(o.deposit) ? Math.max(0, o.deposit) : 0, managerId: typeof o.managerId === 'string' ? o.managerId : '' }));
       if (list.length) d.outposts = list; else delete d.outposts;
     } else delete d.outposts;
-    for (const o of d.offers ?? []) if (o.mktSrc && o.mktSrc !== 'OUTPOST' && !(o.mktSrc in MKT)) { delete o.mktSrc; delete o.mktBonus; }
+    for (const o of d.offers ?? []) if (o.mktSrc && o.mktSrc !== 'OUTPOST' && o.mktSrc !== 'UMLAND' && !(o.mktSrc in MKT)) { delete o.mktSrc; delete o.mktBonus; }
     const mk = (d as { mkt?: unknown }).mkt as Partial<MktState> | undefined;
     if (mk && typeof mk === 'object') {
       const fleetIds = new Set((d.fleet ?? []).map((v) => v.id)); const stats: MktState['stats'] = {};

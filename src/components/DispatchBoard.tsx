@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
+import { distOf } from '../engine/cityBind';
 import { useGameStore } from '../store/useGameStore';
 import { usePlanUi } from '../store/usePlanUi';
 import { useUiStore } from '../store/useUiStore';
@@ -133,7 +134,7 @@ export function OpenOffersPanel() {
     <Card title={<>📥 {t('Verfügbare Angebote')}</>} subtitle={t('Tippe einen Auftrag für Details und um ein Angebot abzugeben.')} right={<Badge tone={list.length ? 'sky' : 'slate'}><span data-testid="offers-count">{list.length}</span></Badge>}>
       {list.length === 0 ? <p className="text-xs text-slate-400" data-testid="offers-empty">{t('Keine offenen Anfragen.')}</p> : (
         <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" data-testid="offers-list">{list.slice(0, 12).map((o) => {
-          const d = s.setup?.districts.find((x) => x.id === o.districtId); const est = estimateHours(o, undefined, undefined) * marketRate(o, d);
+          const d = distOf(s.setup, o.districtId); const est = estimateHours(o, undefined, undefined) * marketRate(o, d);
           return (<li key={o.id}><button type="button" data-testid={`offer-open-${o.id}`} onClick={() => openOffer(o.id)} className="subcard flex min-h-[48px] w-full cursor-pointer items-center gap-2 p-2 text-left text-sm hover:ring-1 hover:ring-sky-400 active:bg-slate-800">
             <div className="min-w-0 flex-1"><div className="truncate font-medium">{o.isUrgentNotdienst ? '🚨 ' : ''}{o.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{o.clientName} · {o.areaM2} m² · ≈ {Math.round(est)} € · ⏳ {o.expiresInDays} {t('Tage')}</div></div><span aria-hidden className="text-slate-400">›</span></button></li>);
         })}</ul>)}

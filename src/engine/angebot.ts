@@ -4,6 +4,7 @@
  * Grundlage: aktuelle Marktpreise (Katalog × Konkurrenz-/Lieferantenindex). Rein, ohne Mutation.
  */
 import { rateIdx, matIdx } from './livingMarket';
+import { distOf, isSuburb } from './cityBind';
 import { districtPressure } from './growth';
 import { taxFit, limitStatus, isKU } from './tax';
 import { SKILLS, EXTRAS, crewCoord, planWin, difficultyOf } from './bidPlan';
@@ -31,7 +32,12 @@ export function parteienOf(offer: Pick<JobOffer, 'serviceType' | 'areaM2' | 'id'
 /** Richtwert Treppenhaus: 10–14 € je Partei und Monat (Markt). */
 export const PARTEI_REF = { low: 10, high: 14 } as const;
 /** v1.63: Einsatz-/Anfahrtspauschale: Notdienst 65–120 €, Einzelauftrag ≤ 2 h: Anfahrt bzw. Auffüllung auf den Mindestauftragswert. */
-export function callFeeOf(offer: JobOffer, billedHours: number, travelMin: number, revenueNet: number): { fee: number; kind: 'NOTDIENST' | 'ANFAHRT' | 'MINDEST' | null } {
+/** v1.70.0: `umland` → zusätzlich „Anfahrtspauschale Umland“ (Kartenpaket-Fahrzeit über 12 min), nie unter der normalen Pauschale. */
+export const UMLAND_FEE = { freeMin: 12, perMin: 1.1, base: 4, cap: 60 } as const;
+export const umlandFeeOf = (travelMin: number): number => Math.min(UMLAND_FEE.cap, Math.round(Math.max(0, travelMin - UMLAND_FEE.freeMin) * UMLAND_FEE.perMin + UMLAND_FEE.base));
+export function callFeeOf(offer: JobOffer, billedHours: number, travelMin: number, revenueNet: number, umland = false): { fee: number; kind: 'NOTDIENST' | 'ANFAHRT' | 'MINDEST' | 'UMLAND' | null } {
+  if (umland && !offer.isUrgentNotdienst) { const base = callFeeOf(offer, billedHours, travelMin, revenueNet, false); const u = umlandFeeOf(travelMin); return u > base.fee ? { fee: u, kind: 'UMLAND' } : base; }
+  if (umland) { const b = callFeeOf(offer, billedHours, travelMin, revenueNet, false); return { fee: b.fee + umlandFeeOf(travelMin), kind: 'UMLAND' }; }
   if (offer.isUrgentNotdienst) return { fee: Math.round(Math.min(120, 65 + offer.areaM2 * 0.9)), kind: 'NOTDIENST' };
   if (offer.frequencyPerWeek === 0 && billedHours <= 2 && !offer.isSubcontractFromCorp) {
     const anfahrt = Math.min(35, Math.round(12 + travelMin * 0.4)); const fill = Math.max(0, Math.round(MIN_ORDER_NET - revenueNet));
@@ -56,14 +62,14 @@ export interface Quote {
   passNet: number; netTotal: number; passAmt: { travel: number; fuel: number; chem: number }; passNote: string;
   /** v1.63: Lohn-Transparenz: bezahlte Stunden, Rüstzeit, Stundenlohn inkl. SV, Lohn/Fahrtlohn mit Mitarbeiter (immer) – `labor`/`travel` sind 0 bei Eigenleistung */
   wageRate: number; setupH: number; paidHours: number; laborStaff: number; travelStaff: number; marginStaff: number; marginSelf: number; selfWork: boolean;
-  /** v1.63: Einsatz-/Anfahrtspauschale bzw. Mindestauftragswert (0 = keine) und Treppenhaus-Parteien */ callFee: number; callKind: 'NOTDIENST' | 'ANFAHRT' | 'MINDEST' | null; parteien: number; perParty: number;
+  /** v1.63: Einsatz-/Anfahrtspauschale bzw. Mindestauftragswert (0 = keine) und Treppenhaus-Parteien */ callFee: number; callKind: 'NOTDIENST' | 'ANFAHRT' | 'MINDEST' | 'UMLAND' | null; parteien: number; perParty: number;
   /** v1.63: EINE Vergleichsbasis aller Prozentangaben: Marktsatz dieses Tarifs (Notdienst/Paket/Umfang eingerechnet) */ marketBase: number;
   winProb: number | null; winParts: { label: string; value: number }[]; rivals: RivalRate[]; lines: QuoteLine[]; warnings: string[]; chemLiters: number;
 }
 
 /** Erwartete Stundensätze der stärksten Konkurrenz (Katalog + Weltfirmen) für den Leistungsumfang. */
 export function rivalRates(s: GameData, offer: JobOffer, scopePct: number): RivalRate[] {
-  const market = marketRate(offer, s.setup?.districts.find((d) => d.id === offer.districtId)) * rateIdx(s) * (offer.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : 1); // v1.63: Notdienst-Rivalen auf Notdienst-Basis
+  const market = marketRate(offer, distOf(s.setup, offer.districtId)) * rateIdx(s) * (offer.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : 1); // v1.63: Notdienst-Rivalen auf Notdienst-Basis
   const cat = liveCompetitors(s).filter((f) => !f.acquiredBy && !s.ownedFirms.includes(f.id)).map((f) => ({ name: f.tier === 'DUMPING' ? `${f.name} (Dumping)` : f.name, rate: market * f.priceMultiplier * (1 + scopePct * (f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 1 : f.tier === 'DUMPING' ? 0.4 : 0.7)) }));
   const wld = activeWorldFirms(s).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * 0.7) }));
   return [...cat, ...wld].map((x) => ({ ...x, rate: Math.round(x.rate * 100) / 100 })).sort((a, b) => a.rate - b.rate).slice(0, 3);
@@ -73,7 +79,7 @@ const SENS: Record<string, number> = { PRIVAT: 0.9, KLEINGEWERBE: 0.6, HAUSVERWA
 
 export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const offer = withOptions(offer0, i.options);
-  const district = s.setup?.districts.find((d) => d.id === offer.districtId);
+  const district = distOf(s.setup, offer.districtId);
   const market = marketRate(offer, district) * rateIdx(s);
   const scope = optionPriceFactor(i.options); const pk = PRICING_PACKAGES[i.pkg];
   const emp = i.partnerId ? undefined : s.employees.find((e) => e.id === i.empId);
@@ -104,8 +110,8 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const costStaff = laborStaff + travelStaff + chem + fuel + partnerCut + rent;
   // v1.46: Nebenkosten einzeln weiterberechnen (zum Selbstkostenpreis, nur eigene Besetzung, keine Konzern-Subaufträge)
   const pf = !i.partnerId && !sub ? plan?.pass : undefined;
-  const cf = !i.partnerId && !sub ? callFeeOf(offer, billedHours, trav * 60, revenueNet) : { fee: 0, kind: null };
-  const passAmt = { travel: pf?.travel ? Math.round(travelStaff * 100) / 100 : 0, fuel: pf?.fuel ? Math.round(fuel * 100) / 100 : 0, chem: pf?.chem ? Math.round(chem * 100) / 100 : 0, ...(pf?.call && cf.fee > 0 ? { call: cf.fee } : {}) };
+  const cf = !i.partnerId && !sub ? callFeeOf(offer, billedHours, trav * 60, revenueNet, isSuburb(s.setup, offer.districtId)) : { fee: 0, kind: null };
+  const passAmt = { travel: pf?.travel ? Math.round(travelStaff * 100) / 100 : 0, fuel: pf?.fuel ? Math.round(fuel * 100) / 100 : 0, chem: pf?.chem ? Math.round(chem * 100) / 100 : 0, ...((pf?.call || cf.kind === 'UMLAND') && cf.fee > 0 ? { call: cf.fee } : {}) };
   const passNet = Math.round((passAmt.travel + passAmt.fuel + passAmt.chem + (passAmt.call ?? 0)) * 100) / 100;
   const netTotal = revenueNet + passNet;
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? netTotal * VAT_RATE : 0;

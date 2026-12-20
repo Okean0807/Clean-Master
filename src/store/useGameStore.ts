@@ -1,4 +1,5 @@
 import { askUpsell } from '../engine/specializationOffers';
+import { distOf } from '../engine/cityBind';
 import { chooseSpec, dropSpec, specOf } from '../engine/specialization';
 import { tplBlock } from '../engine/specializationReady';
 import type { SpecId } from '../data/specializations';
@@ -510,7 +511,7 @@ export const useGameStore = create<GameStore>()(
         if (err) return fail(err);
         if (b.partnerId && !hasSubContract(s, b.partnerId)) return fail('Noch kein Subunternehmer-Vertrag mit diesem Partner – bitte zuerst unter Büro → Verwaltung → Partner abschließen.');
 
-        const district = s.setup.districts.find((d) => d.id === offer.districtId);
+        const district = distOf(s.setup, offer.districtId);
         const market = marketRate(offer, district) * rateIdx(s);
         // Subunternehmer-Auftrag eines Konzerns: Festpreis mit Konzern-Abzug, keine Konkurrenz
         const corpCut = liveCompetitor(s, 'c7')?.subcontractorCutPercent ?? 35;

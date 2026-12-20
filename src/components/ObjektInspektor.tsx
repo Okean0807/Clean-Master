@@ -1,4 +1,8 @@
 import { useMemo, useState } from 'react';
+import { distOf } from '../engine/cityBind';
+import { useCityPlace } from './useCityPlace';
+import { kmText } from '../engine/cityPlaces';
+import { umlandFeeOf } from '../engine/angebot';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -45,7 +49,7 @@ const Sec = ({ title, children, testid }: { title: string; children: React.React
 
 /* ─────────── Tab 1: Objekt ─────────── */
 function TabObject({ c, s, t, day, minute, setTab }: { c: ActiveContract; s: GameData; t: T; day: number; minute: number; setTab: (x: 'staff' | 'mat' | 'alarm') => void }) {
-  const o = c.offer; const d = s.setup?.districts.find((x) => x.id === o.districtId); const ks = keyState(s, c); const fc = visitForecast(s, c); const svc = SERVICES[o.serviceType]?.label ?? o.serviceType;
+  const o = c.offer; const d = distOf(s.setup, o.districtId); const cp = useCityPlace(s, `c:${c.id}`, o.districtId); const ks = keyState(s, c); const fc = visitForecast(s, c); const svc = SERVICES[o.serviceType]?.label ?? o.serviceType;
   const alarm = useLeitData().slots.find((x) => x.contractId === c.id && x.kind === 'alarm')?.alarm; const emergency = useMemo(() => (alarm ? swapRows(s, c.id, day, minute).filter((r) => !r.err && !r.isCurrent).slice(0, 3) : []), [alarm, s, c.id, day, minute]);
   const apply = (empId: string) => { const r = useGameStore.getState().emergencyAssign(c.id, one0(s, c, day), empId, false); notify(t(r.message), r.ok); };
   const flags: [boolean, string, 'red' | 'amber'][] = [[!!c.ending, 'läuft aus', 'amber'], [c.skipDay === day, 'heute abgesagt', 'amber'], [(c.hygieneMiss ?? 0) > 0, 'Hygiene-Vorfälle', 'red'], [(c.torch?.fail ?? 0) > 0, 'Taschenlampen-Kontrolle: Mängel', 'amber'], [c.satisfaction < 45, 'Kunde unzufrieden', 'red']];
@@ -58,8 +62,10 @@ function TabObject({ c, s, t, day, minute, setTab }: { c: ActiveContract; s: Gam
       <div className="flex flex-wrap items-center gap-1.5"><b className="text-base">{o.clientName || o.title}</b><Badge tone={c.customerStatus === 'VIP_PARTNER' ? 'violet' : c.customerStatus === 'STAMMKUNDE' ? 'green' : 'slate'}>{t(c.customerStatus === 'VIP_PARTNER' ? 'VIP-Partner' : c.customerStatus === 'STAMMKUNDE' ? 'Stammkunde' : 'Neukunde')}</Badge></div>
       <div className="text-xs text-slate-400">{t(svc)} · {o.title}</div>
       <Sec title={t('Lage & Fläche')}>
-        <Row k={t('Stadtteil')}>{d?.name ?? '–'} · {t(DISTRICT_LABEL[d?.incomeClass ?? 'BUERGERLICH'])}</Row>
-        <Row k={t('Anfahrt')}><span data-testid="insp-travel">🚐 {t('{n} min', { n: baseTravelMin(s, c) })}</span></Row>
+        <Row k={t(cp.suburb ? 'Gemeinde' : 'Stadtteil')}>{d?.name ?? '–'} · {cp.suburb ? <Badge tone="violet"><span data-testid="insp-umland">{t('Umland')}</span></Badge> : t(DISTRICT_LABEL[d?.incomeClass ?? 'BUERGERLICH'])}</Row>
+        {cp.place && <Row k={t('Adresse')}><span data-testid="insp-address">📍 {cp.place.label}</span></Row>}
+        <Row k={t('Anfahrt')}><span data-testid="insp-travel">🚐 {cp.km != null ? `${t('{km} km', { km: kmText(cp.km) })} · ` : ''}{t('{n} min', { n: baseTravelMin(s, c) })}</span></Row>
+        {cp.suburb && <Row k={t('Anfahrtspauschale Umland')}><span data-testid="insp-umland-fee">+ {eur(umlandFeeOf(baseTravelMin(s, c)))}</span></Row>}
         <Row k={t('Fläche')}>{nfm(o.areaM2)} m²</Row>
         <Row k={t('Flächen')}>{t(SURFACE_LABEL[o.surface] ?? o.surface)}</Row>
         <Row k={t('Verschmutzung')}>{t(o.pollution === 'LEICHT' ? 'leicht' : o.pollution === 'STARK' ? 'stark' : 'mittel')}</Row>
@@ -180,10 +186,11 @@ export function ObjektInspektor({ contractId, startTab }: { contractId: string; 
 
 /* ─────────── Basis / Anfragen / Stadtteil ─────────── */
 function BaseCard({ sl, s, t }: { sl: MapSlot; s: GameData; t: T }) {
-  const setTab = useUiStore((u) => u.setTab); const d = s.setup?.districts.find((x) => x.id === sl.districtId); const home = sl.districtId === s.hq?.hqDistrictId;
-  const emps = s.employees; const free = emps.length; const cars = s.fleet.length;
+  const setTab = useUiStore((u) => u.setTab); const d = distOf(s.setup, sl.districtId); const home = sl.districtId === s.hq?.hqDistrictId;
+  const emps = s.employees; const free = emps.length; const cars = s.fleet.length; const cp = useCityPlace(s, sl.key, sl.districtId);
   return (
-    <div data-testid="base-card"><div className="flex items-center gap-1.5"><b className="text-base">🏠 {t(sl.title)}</b><Badge tone="amber">{d?.name}</Badge></div>
+    <div data-testid="base-card"><div className="flex items-center gap-1.5"><b className="text-base">🏠 {t(sl.title)}</b><Badge tone="amber">{d?.name}</Badge>{cp.suburb && <Badge tone="violet">{t('Umland')}</Badge>}</div>
+      {cp.place && <div className="text-xs text-slate-300" data-testid="base-address">📍 {cp.place.label}</div>}
       <div className="text-xs text-slate-400">{home ? t('Hier starten und enden alle Touren.') : t('Stützpunkt: kürzere Anfahrt und zusätzlicher Lagerplatz.')}</div>
       <Sec title={t('Lager')}>
         <Row k={t('Chemie')}>{Math.round(s.chemicals.reduce((a, x) => a + x.litersRemaining, 0)).toLocaleString('de-DE')} {t('L')} · {s.chemicals.filter((x) => x.litersRemaining > 0).length} {t('Sorten')}</Row>
@@ -195,22 +202,27 @@ function BaseCard({ sl, s, t }: { sl: MapSlot; s: GameData; t: T }) {
       <div className="mt-3 flex flex-wrap gap-2"><Btn size="sm" data-testid="base-goto-lager" onClick={() => { useLeitUi.getState().setSel(null); closeMapFull(); setTab('st_chem'); }}>📦 {t('Zum Lager')}</Btn><Btn size="sm" tone="ghost" data-testid="base-goto-pack" onClick={() => { useLeitUi.getState().setSel(null); closeMapFull(); useUiStore.getState().goPlan('pack'); }}>🎒 {t('Beladung')}</Btn></div>
     </div>);
 }
+function OfferAddr({ s, t, id, district }: { s: GameData; t: T; id: string; district: string }) {
+  const cp = useCityPlace(s, `o:${id}`, district);
+  return <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[0.6875rem] text-slate-300">{cp.place && <span data-testid="offer-address">📍 {cp.place.label}{cp.km != null ? ` · ${t('{km} km', { km: kmText(cp.km) })}` : ''}</span>}{cp.suburb && <Badge tone="violet"><span data-testid="offer-umland">{t('Umland')}</span></Badge>}</div>;
+}
 function OffersCard({ sl, s, t }: { sl: MapSlot; s: GameData; t: T }) {
-  const openOffer = useUiStore((u) => u.openOffer); const setTab = useUiStore((u) => u.setTab); const d = s.setup?.districts.find((x) => x.id === sl.districtId)?.name ?? '';
+  const openOffer = useUiStore((u) => u.openOffer); const setTab = useUiStore((u) => u.setTab); const d = distOf(s.setup, sl.districtId)?.name ?? '';
   return (
     <div data-testid="offers-card"><b className="text-base">✉ {t('Offene Anfragen')} · {d}</b>
       <ul className="mt-2 space-y-1.5">{(sl.offerIds ?? []).map((id) => { const o = s.offers.find((x) => x.id === id); if (!o) return null; return (
         <li key={id} className="subcard p-2 text-sm"><div className="truncate font-medium">{o.clientName || o.title}</div>
           <div className="text-[0.6875rem] text-slate-400">{t(SERVICES[o.serviceType]?.label ?? o.serviceType)} · {nfm(o.areaM2)} m² · {t(o.frequencyPerWeek === 0 ? 'Einzelauftrag' : '{n}×/Woche', { n: o.frequencyPerWeek })}</div>
+          <OfferAddr s={s} t={t} id={id} district={o.districtId} />
           <div className="mt-1 flex flex-wrap gap-1 text-[0.625rem]"><Badge>{t(o.requiredShift === 'FRUEH' ? 'Früh' : o.requiredShift === 'SPAET' ? 'Spät' : 'Tag')}</Badge>{o.requiresRki && <Badge tone="red">RKI</Badge>}{o.requiresEco && <Badge tone="green">Öko</Badge>}{o.requiresHeightCert && <Badge tone="amber">{t('Höhenschein')}</Badge>}</div>
           <Btn size="sm" className="mt-1.5" data-testid={`open-offer-${id}`} onClick={() => { closeMapFull(); setTab('offers'); openOffer(id); }}>{t('Angebot berechnen')}</Btn></li>); })}</ul></div>);
 }
 function DistrictSummary({ id, slots, s, t, onPick }: { id: string; slots: MapSlot[]; s: GameData; t: T; onPick: (k: string) => void }) {
-  const d = s.setup?.districts.find((x) => x.id === id); if (!d) return null;
+  const d = distOf(s.setup, id); if (!d) return null;
   const rep = Math.round(districtRepOf(s, id)); const jobs = slots.filter((x) => x.kind === 'job' || x.kind === 'alarm'); const offers = s.offers.filter((o) => o.districtId === id).length;
   const rivals = (s.world?.firms ?? []).filter((f) => f.status !== 'INSOLVENT' && !f.acquiredBy && f.districtId === id).length;
   return (
-    <div data-testid="district-card"><b className="text-base">📍 {d.name}{id === s.hq?.hqDistrictId ? ` (${t('Firmensitz')})` : baseDistricts(s).includes(id) ? ` (${t('Stützpunkt')})` : ''}</b>
+    <div data-testid="district-card"><b className="text-base">📍 {d.name}{d.suburb ? <> <Badge tone="violet"><span data-testid="district-umland">{t('Umland')}</span></Badge></> : null}{id === s.hq?.hqDistrictId ? ` (${t('Firmensitz')})` : baseDistricts(s).includes(id) ? ` (${t('Stützpunkt')})` : ''}</b>
       <Sec title={t('Überblick')}><Row k={t('Einkommensklasse')}>{t(DISTRICT_LABEL[d.incomeClass])}</Row><Row k={t('Ruf im Stadtteil')}><b data-testid="district-rep">{rep}</b></Row><Row k={t('Unsere Objekte')}>{jobs.length}</Row><Row k={t('Offene Anfragen')}>{offers}</Row>{rivals > 0 && <Row k={t('Konkurrenten aktiv')}>{rivals}</Row>}</Sec>
       {slots.length === 0 ? <Empty icon="🏘">{t('Hier gibt es noch keine Objekte.')}</Empty> : <ul className="mt-2 space-y-1.5">{slots.map((sl) => <li key={sl.key}><button type="button" onClick={() => onPick(sl.key)} className={`subcard flex min-h-[40px] w-full items-center gap-2 p-2 text-left text-sm ${sl.kind === 'alarm' ? '!border-rose-600' : ''}`}><span className="min-w-0 flex-1 truncate">{sl.kind === 'offers' ? `✉ ${sl.count} ${t('Anfragen')}` : sl.kind === 'base' ? `🏠 ${t(sl.title)}` : sl.title}</span>{sl.alarm && <Badge tone="red">{t(sl.alarm === 'NOTDIENST' ? 'Notdienst' : 'Vertretung nötig')}</Badge>}</button></li>)}</ul>}
     </div>);
@@ -224,7 +236,7 @@ export function MapSheet() {
   let body: React.ReactNode = null; let title = '';
   if (sel.t === 'unit') { const tl = tls.find((x) => x.unit.id === sel.id); const st = tl ? unitStateAt(tl, minute) : null; const cid = st?.contractId ?? tl?.stops[0]?.contractId; title = tl?.unit.label ?? '';
     body = <div data-testid="unit-sheet"><UnitCard s={s} tl={tl} minute={minute} t={t} onClose={() => u.setSel(null)} />{cid && <Btn size="sm" className="mt-2" data-testid="unit-goto-obj" onClick={() => { const sl = slots.find((x) => x.contractId === cid); if (sl) pick(sl.key); }}>🏢 {t('Zum aktuellen Objekt')}</Btn>}</div>; }
-  else if (sel.t === 'district') { title = s.setup?.districts.find((x) => x.id === sel.id)?.name ?? ''; body = <DistrictSummary id={sel.id} slots={slots.filter((x) => x.districtId === sel.id)} s={s} t={t} onPick={pick} />; }
+  else if (sel.t === 'district') { title = distOf(s.setup, sel.id)?.name ?? ''; body = <DistrictSummary id={sel.id} slots={slots.filter((x) => x.districtId === sel.id)} s={s} t={t} onPick={pick} />; }
   else { const sl = slotByKey(sel.key); if (!sl) body = null; else { title = sl.title;
     if (sl.kind === 'base') body = <BaseCard sl={sl} s={s} t={t} />; else if (sl.kind === 'offers') body = <OffersCard sl={sl} s={s} t={t} />;
     else if (sl.contractId) body = <ObjektInspektor key={sl.contractId} contractId={sl.contractId} />;

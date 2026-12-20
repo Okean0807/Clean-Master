@@ -6,7 +6,8 @@ import { useGameStore, useGameMemo } from '../store/useGameStore';
 import { SHIFTS, DAYS_PER_MONTH, ECON } from '../engine/simulation';
 import { SERVICES } from '../data/catalog';
 import { MINIJOB_LIMIT } from '../engine/tenderEngine';
-import { CityDiorama } from './CityDiorama';
+import { RealCityMap } from './RealCityMap';
+import { hasCityMap } from '../engine/cityBind';
 import LiveLeitstand from './LiveLeitstand';
 import { LeitBar } from './LeitBar';
 import { MapFullscreen, FullscreenButton } from './MapFullscreen';
@@ -25,17 +26,16 @@ type Sub = 'map' | 'week' | 'month' | 'pack';
 const short = (c: ActiveContract) => c.offer.title;
 
 function MapPanel() {
-  const s = useGameStore(); const full = useUiStore((u) => u.mapFull);
-  const [view, setView] = useState<'map' | 'dio'>('map');
-  const baseLayout = useMemo(() => districtLayout(s), [s.setup, s.hq, s.outposts]);
-  const tabBtn = (id: 'map' | 'dio', label: string) => <button type="button" data-testid={`view-${id}`} aria-pressed={view === id} onClick={() => setView(id)} className={`min-h-[34px] rounded-md px-3 text-xs ring-1 ${view === id ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{label}</button>;
-  const body = (fs: boolean) => (view === 'map' ? <LiveLeitstand fullscreen={fs} /> : <CityDiorama layout={baseLayout} fullscreen={fs} />);
+  const s = useGameStore(); const full = useUiStore((u) => u.mapFull); const real = hasCityMap(s.setup?.cityMapId);
+  const [view, setView] = useState<'real' | 'map'>('real'); const eff = real ? view : 'map';
+  const tabBtn = (id: 'real' | 'map', label: string) => <button type="button" data-testid={`view-${id}`} aria-pressed={eff === id} onClick={() => setView(id)} className={`min-h-[34px] rounded-md px-3 text-xs ring-1 ${eff === id ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{label}</button>;
+  const body = (fs: boolean) => (eff === 'real' ? <RealCityMap fullscreen={fs} /> : <LiveLeitstand fullscreen={fs} />);
   return (
     <div className="space-y-3">
       <LeitBar />
-      <div className="flex items-center gap-1.5" data-testid="view-switch">{tabBtn('map', `🗺 ${tr('Stadtplan')}`)}{tabBtn('dio', `🏙 ${tr('Diorama')}`)}<FullscreenButton className="ml-auto" /></div>
+      <div className="flex items-center gap-1.5" data-testid="view-switch">{real && tabBtn('real', `🗺️ ${tr('Karte')}`)}{tabBtn('map', real ? tr('Schema') : `🗺 ${tr('Stadtplan')}`)}<FullscreenButton className="ml-auto" /></div>
       {!full && body(false)}
-      <MapFullscreen view={view} setView={setView}>{body(true)}</MapFullscreen>
+      <MapFullscreen view={eff} setView={setView} real={real}>{body(true)}</MapFullscreen>
       <MapSheet />
     </div>
   );

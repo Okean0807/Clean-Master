@@ -4,6 +4,7 @@
  * für Oberflächenschaden/Kreuzkontamination. Ohne Zufallseinfluss und ohne Zwischenfall ist Prognose = Ergebnis.
  */
 import { visitPay } from './laborMarket';
+import { distOf } from './cityBind';
 import { plannedId } from './rotationCore';
 import { activeSwap } from './crew';
 import { oneOffReady } from './planDue';
@@ -51,7 +52,7 @@ function buildShiftPreviewCore(s: GameData, c: ActiveContract, commit: boolean):
   const o = c.offer;
   const emp = activeSwap(s, c) ?? s.employees.find((e) => e.id === plannedId(c, s.day)) ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
   const brand = CHEMICAL_BY_ID[c.selectedBrand];
-  const district = s.setup?.districts.find((d) => d.id === o.districtId)?.name ?? '–';
+  const district = distOf(s.setup, o.districtId)?.name ?? '–';
   const partner = c.subcontractedToPartner || !emp;
   // v1.33: Ausfallgründe wie im Schichtlauf (deterministisch): Kurs, Abwesenheit, Erschöpfung ≥ 95 → Einsatz fällt aus
   const outage = !partner && emp ? (c.skipDay === s.day ? 'abgesagt' : trainingOf(s, emp.id, s.day) ? 'im Kurs' : absentOf(emp, s.day) ? ABSENCE_LABEL[absentOf(emp, s.day)!] : emp.exhaustion >= 95 ? 'erschöpft (meldet sich krank)' : undefined) : undefined;

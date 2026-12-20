@@ -5,6 +5,7 @@
  * Alles rein: arbeitet auf einer Kopie (`cloneData`). Öffentliche Ausschreibungen verhandeln bereits in 3 Runden und bekommen keine Gegenangebote.
  */
 import { rateIdx } from './livingMarket';
+import { distOf } from './cityBind';
 import type { ChemicalBrandId, CompetitorFirm, JobOffer, PhGroup, PricingPackageId } from '../types/game';
 import type { GameData } from '../types/state';
 import { marketRate } from '../data/catalog';
@@ -114,7 +115,7 @@ export function counterOptions(co: CounterOffer): CounterOption[] {
 export function signQuickBid(s: GameData, offer: JobOffer, a: CounterAssignment, o: { rate: number; extraCost?: number; loyaltyBonus?: number; satisfactionBonus?: number; logText?: string }): GameData {
   const n = cloneData(s);
   const log = (type: 'SUCCESS' | 'WARNING' | 'INFO', text: string) => { n.log = [{ day: n.day, type, text }, ...n.log].slice(0, 120); };
-  const district = n.setup?.districts.find((d) => d.id === offer.districtId);
+  const district = distOf(n.setup, offer.districtId);
   const market = marketRate(offer, district) * rateIdx(s);
   const partner: CompetitorFirm | undefined = a.partnerId ? liveCompetitor(n, a.partnerId) : undefined;
   const c = makeContract(n, offer, { ...a, scheduledDays: a.scheduledDays, effectiveRate: o.rate, loyaltyBonus: o.loyaltyBonus });

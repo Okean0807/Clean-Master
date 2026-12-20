@@ -5,6 +5,7 @@
  * Reine Funktionen auf einer Kopie; Katalog-Konkurrenz bleibt über `liveCompetitors` erreichbar.
  */
 import { lgOf, lgRate } from '../data/tarifRtv';
+import { distOf } from './cityBind';
 import { modeMods, bossAllows } from './hardcore';
 import { changeRole } from './career';
 import { GROW, SIZE_INFO, applyGrowth, fleetOf, growChance, MERGER, canBuy, canBeTarget, applyMerger } from './growth';
@@ -94,7 +95,7 @@ export function worldTick(s: GameData, r: Rng, log: Log) {
   const active = activeWorldFirms(s);
   if (s.day >= 8 && active.length < MAX_ACTIVE_FIRMS && s.world.founded < MAX_FOUNDED && firmCount(s) < 12 && chance(r, 0.03)) {
     const f = newFirm(s, r); s.world.firms.push(f);
-    const d = s.setup.districts.find((x) => x.id === f.districtId)?.name ?? 'der Stadt';
+    const d = distOf(s.setup, f.districtId)?.name ?? 'der Stadt';
     news(s, r, PROFILE[f.profile].icon, `Neue Firma: ${f.name}`, `${f.name} (${f.employees} MA) startet in ${d}. Profil: ${PROFILE[f.profile].label} – ${PROFILE[f.profile].text}`, 'market', f.id);
     log('INFO', `${PROFILE[f.profile].icon} Neu am Markt: ${f.name} (${PROFILE[f.profile].label}).`);
   }
@@ -138,7 +139,7 @@ export function growthTick(s: GameData, r: Rng, log: Log) {
     const { from, to } = applyGrowth(f, randInt(r, 1, 2), randInt(r, GROW.strainMin, GROW.strainMax)); f.lastGrowth = s.day;
     if (f.health < GROW.overstretch && chance(r, 0.4)) { f.health = Math.max(0, f.health - 8); news(s, r, '⚖️', `${f.name} wächst zu schnell`, `${f.name} hat sich übernommen (${f.employees} MA, ${fleetOf(f)} Fahrzeuge) – Qualität und Liquidität wackeln.`, 'market', f.id); }
     if (from === to) continue;
-    const d = s.setup.districts.find((x) => x.id === f.districtId)?.name ?? 'der Stadt'; const info = SIZE_INFO[to];
+    const d = distOf(s.setup, f.districtId)?.name ?? 'der Stadt'; const info = SIZE_INFO[to];
     if (relOf(s, f.id) >= 0) {
       const hot = releaseWork(s, r, f.name, 1, 0);
       news(s, r, info.icon, `${f.name}: jetzt ${info.label}`, `${f.name} wächst auf ${f.employees} MA und ${fleetOf(f)} Fahrzeuge. Gute Beziehung zahlt sich aus: ${hot ? 'Überlauf-Auftrag im Aufträge-Tab (🔥).' : 'Partnerschaft oder Subaufträge sind denkbar.'}`, hot ? 'jobs' : 'market', f.id);
@@ -156,7 +157,7 @@ export function mergerTick(s: GameData, r: Rng, log: Log) {
   if (!chance(r, target.status === 'KRISE' ? MERGER.pCrisis : MERGER.pSmall)) return;
   const buyers = w.firms.filter((f) => f.id !== target.id && canBuy(f)).sort((a, b) => Number(b.districtId === target.districtId) - Number(a.districtId === target.districtId) || b.health - a.health);
   const buyer = buyers[0]; if (!buyer) return;
-  const dName = s.setup.districts.find((x) => x.id === buyer.districtId)?.name ?? 'der Stadt'; const rel = relOf(s, target.id);
+  const dName = distOf(s.setup, buyer.districtId)?.name ?? 'der Stadt'; const rel = relOf(s, target.id);
   const { taken, released } = applyMerger(buyer, target, s.day); w.mergers = (w.mergers ?? 0) + 1; w.lastMerger = s.day;
   if (rel > (w.rel[buyer.id] ?? -999)) w.rel[buyer.id] = Math.round((rel + relOf(s, buyer.id)) / 2);
   const hot = releaseWork(s, r, `${target.name} (Umstrukturierung)`, 1 + (released > 1 ? 1 : 0), released > 0 && chance(r, 0.6) ? 1 : 0);

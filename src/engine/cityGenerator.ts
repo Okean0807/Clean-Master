@@ -43,3 +43,6 @@ export function generateCity(r: Rng) {
   }
   return { cityName: pick(r, CITY_NAMES), districts, travelMatrix };
 }
+
+/** v1.70.0: Klassen-Kennzahlen für gebundene Kartenstädte (kein RNG-Verbrauch). */
+export const classMeta = (cls: DistrictClass): { mult: number; complaint: number; notdienst: number } => { const m = CLASS_META[cls]; return { mult: m.mult, complaint: m.complaint, notdienst: m.notdienst }; };

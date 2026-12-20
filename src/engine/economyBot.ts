@@ -1,5 +1,6 @@
 /** Wirtschafts-Bot: spielt eine "vernünftige, nicht optimale" Strategie, um die Ökonomie über mehrere Seeds zu messen. */
 import { maintWarned, serviceVehicleEngine, serviceMachineEngine } from './maintenance';
+import { distOf } from './cityBind';
 import { rescueContract } from './retention';
 import { rateIdx, canAskPrice, requestPriceAdjust, answerPriceCounter } from './livingMarket';
 import { firmCount } from './livingWorld';
@@ -177,7 +178,7 @@ function botDecisions(s: GameData, r: Rng, state: { missedForCapacity: number; l
     const emp = [...free].sort((a, b) => b.stats.sorgfalt - a.stats.sorgfalt)[0];
     const brandId: ChemicalBrandId = o.requiresRki ? 'ECOLAB_MED' : o.requiresEco ? 'OEKOFROSCH' : 'KIEFER';
     const ph = recommendedPh(o.surface);
-    const market = marketRate(o, s.setup!.districts.find((d) => d.id === o.districtId)) * rateIdx(s);
+    const market = marketRate(o, distOf(s.setup, o.districtId)) * rateIdx(s);
     const rate = Math.round(market * 0.97 * 100) / 100;
     s.offers = s.offers.filter((x) => x.id !== o.id);
     if (r() > quickBidWinProbability(s, o, rate)) continue;

@@ -7,6 +7,7 @@
  * Alle Zufälle: eigener Hash-Strom (`mulberry32(hashStr(...))`) bzw. `iso` – das Spiel-RNG bleibt unberührt. Importiert nichts aus `livingWorld` (kein Zirkelbezug).
  */
 import type { ActiveContract, District, DistrictClass, JobOffer, ServiceType } from '../types/game';
+import { distOf } from './cityBind';
 import { WEEKS_PER_MONTH } from './tenderEngine';
 import type { GameData } from '../types/state';
 import { COMPETITORS, SERVICES, marketRate } from '../data/catalog';
@@ -35,7 +36,7 @@ export interface MacroEconomy { year: number; mindestlohn: number; matIndex: num
 export interface PriceAsk { day: number; pct: number; outcome: 'ZUGESTIMMT' | 'GEGENVORSCHLAG' | 'ABGELEHNT' | 'ANGENOMMEN' | 'VERFALLEN'; oldRate: number; newRate: number }
 export interface PriceCounter { pct: number; newRate: number; day: number; expiresDay: number }
 
-export const districtOf = (s: Pick<GameData, 'setup'>, id: string): District | undefined => s.setup?.districts.find((d) => d.id === id);
+export const districtOf = (s: Pick<GameData, 'setup'>, id: string): District | undefined => distOf(s.setup, id);
 
 // ---------- Makro ----------
 export function ensureMacro(s: GameData): MacroEconomy {

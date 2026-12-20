@@ -4,6 +4,7 @@
  * Zufall nur über `iso`/Hash-Ströme; Anfragen tragen `mktSrc` (vor dem 24er-Limit und den `offers.length`-Schwellen geschützt, wie `tpl`).
  */
 import type { JobOffer } from '../types/game';
+import { distOf } from './cityBind';
 import type { GameData } from '../types/state';
 import { MKT, MKT_MAX_ACTIVE, MKT_ORDER, type MktId } from '../data/marketing';
 import { SERVICE_TPLS } from '../data/catalogServices';
@@ -78,7 +79,7 @@ export function stopCampaign(s: GameData, campaignId: string): { ok: boolean; me
 }
 export function targetName(s: GameData, id: MktId, target: string): string {
   const d = MKT[id];
-  if (d.target === 'DISTRICT') return s.setup?.districts.find((x) => x.id === target)?.name ?? target;
+  if (d.target === 'DISTRICT') return distOf(s.setup, target)?.name ?? target;
   if (d.target === 'SPEC') return SPECS[target as SpecId]?.label ?? target;
   if (d.target === 'VEHICLE') { const v = s.fleet.find((x) => x.id === target); return v ? `${v.modelName}${v.plate ? ` ${v.plate}` : ''}` : target; }
   return target;

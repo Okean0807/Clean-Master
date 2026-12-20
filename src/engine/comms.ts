@@ -6,6 +6,7 @@ import { marketingDaily } from './marketing';
 import { annualDay } from './annualReport';
 import { questDaily } from './questEngine';
 import { outpostWeekly } from './outposts';
+import { umlandWeekly } from './umland';
 import type { GameData } from '../types/state';
 import { addCommsHistory, initialComms, pruneInfos, isAsk, type Message } from './commsCore';
 import { cloneData } from './clone';
@@ -89,7 +90,7 @@ export function expireMessages(s: GameData, r: Rng, log: Log) {
 export function commsDaily(s: GameData, r: Rng, log: Log) {
   s.comms = s.comms ?? initialComms();
   finishCourses(s, r, log);
-  certTick(s, log); laborDaily(s, log); ausbildungDaily(s, log); marketingDaily(s, log); if (s.day % 7 === 0) outpostWeekly(s); annualDay(s); questDaily(s); // v1.56/v1.57
+  certTick(s, log); laborDaily(s, log); ausbildungDaily(s, log); marketingDaily(s, log); if (s.day % 7 === 0) { outpostWeekly(s); umlandWeekly(s); } annualDay(s); questDaily(s); // v1.56/v1.57
   worldTick(s, r, log);
   teamTick(s, r, log);
   unionTick(s, r, log);

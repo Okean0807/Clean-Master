@@ -1,4 +1,5 @@
 import { tr } from '../i18n';
+import { distOf } from '../engine/cityBind';
 import { askConfirm, confirmThen } from './ConfirmModal';
 import { concernRows } from '../engine/concern';
 import { useGameStore } from '../store/useGameStore';
@@ -143,7 +144,7 @@ export function BossPanel() {
           <div className="subcard p-2"><div className="text-xs text-slate-400">Vorgemerkte Prämien</div><b>{eur(b.bonus)}</b><div className="text-xs text-slate-500">{b.reviews} Wochenprüfungen</div></div>
         </div>
         <p className="mt-2 text-xs text-slate-400">Keine Firmenkasse, kein Verkauf, keine Kredite, keine Steuerwahl – Fixkosten, Miete und Gehalt trägt die Zentrale. Überschreitest du das Budget oder reißt du Normen, sinkt das Vertrauen.</p>
-        {bossLevel(s) >= 4 && b.focus && <div className="subcard mt-3 p-2 text-xs" data-testid="focus-districts"><b>🗺 Fokus-Stadtteile (Endspiel)</b><ul className="mt-1 flex flex-wrap gap-1.5">{b.focus.map((d) => { const has = s.contracts.some((c) => c.offer.districtId === d); return <li key={d} className={`rounded px-2 py-0.5 ${has ? 'bg-emerald-900 text-emerald-200' : 'bg-rose-950 text-rose-200'}`}>{has ? '✅' : '⬜'} {s.setup?.districts.find((x) => x.id === d)?.name ?? d}</li>; })}</ul><p className="mt-1 text-slate-400">Aufträge von oben kommen bevorzugt in noch nicht abgedeckten Fokus-Stadtteilen.</p></div>}
+        {bossLevel(s) >= 4 && b.focus && <div className="subcard mt-3 p-2 text-xs" data-testid="focus-districts"><b>🗺 Fokus-Stadtteile (Endspiel)</b><ul className="mt-1 flex flex-wrap gap-1.5">{b.focus.map((d) => { const has = s.contracts.some((c) => c.offer.districtId === d); return <li key={d} className={`rounded px-2 py-0.5 ${has ? 'bg-emerald-900 text-emerald-200' : 'bg-rose-950 text-rose-200'}`}>{has ? '✅' : '⬜'} {distOf(s.setup, d)?.name ?? d}</li>; })}</ul><p className="mt-1 text-slate-400">Aufträge von oben kommen bevorzugt in noch nicht abgedeckten Fokus-Stadtteilen.</p></div>}
         {bossLevel(s) >= 5 && <div className="subcard mt-3 p-2 text-xs" data-testid="concern-panel"><b>🏢 Konzern-Kennzahlen (Vorstand)</b><ul className="mt-1 space-y-0.5">{concernRows(s).map((x) => <li key={x.label} className={`flex justify-between gap-2 ${x.done ? 'text-emerald-300' : 'text-slate-300'}`}><span>{x.done ? '✔' : '○'} {x.label}</span><span>{x.have} / {x.need}</span></li>)}</ul><p className="mt-1 text-slate-500">Vorstand und Betriebsrat ziehen in verschiedene Richtungen: Ergebnis und Betriebsfrieden müssen beide stimmen. Niederlassungen integrierst du über Konzern-Entscheidungen im Ereignisse-Tab.</p></div>}
         {b.seat && <p className="mt-2 text-xs text-emerald-300">🏢 Du sitzt im Vorstand – Wochenprämie 200 €.</p>}
         {b.region && <p className="mt-2 text-xs text-emerald-300">👑 Du leitest die Region dauerhaft – Wochenprüfung und Prämien laufen weiter.</p>}
