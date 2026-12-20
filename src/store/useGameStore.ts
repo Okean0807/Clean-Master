@@ -21,6 +21,7 @@ import { useMemo, useRef } from 'react';
 import { giveRaise as giveRaiseEngine, changeRole as changeRoleEngine } from '../engine/career';
 import { runStaffOp, bookCourseChecked, type StaffOpName, type StaffOpArgs } from '../engine/staffOps';
 import * as mapLiveEngine from '../engine/mapLive';
+import { chemToObject, chemFromObject, gearToObject, gearFromObject, machineToObject, machineFromObject, sweepObjectStock } from '../engine/objektlager';
 import { talkTo as talkEngine, giveBonus as bonusEngine, assignMentor as assignEngine, reassignContract as reassignEngine, unassignContract as unassignEngine, raiseSideEffects, type TalkTopic } from '../engine/staffHub';
 import type { StaffRole } from '../types/game';
 import { answerFraud as answerFraudEngine, trainFraud as trainFraudEngine, buyInsurance as buyInsuranceEngine, cancelInsurance as cancelInsuranceEngine, type FraudChoice } from '../engine/fraud';
@@ -261,6 +262,8 @@ interface GameActions {
   setSubstitute: (contractId: string, day: number, empId: string | null) => ActionResult;
   /** v1.67: Notdienst/Vertretung direkt von der Karte besetzen (optional Übernahme aus einem Slot-Konflikt). */
   emergencyAssign: (contractId: string, day: number, empId: string, takeOver?: boolean) => ActionResult;
+  /** v1.69.0: Objektlager – Chemie/Inventar/Geräte zwischen Hauptlager und Objekt verschieben. */
+  objectStockMove: (contractId: string, kind: 'CHEM' | 'GEAR' | 'MACHINE', ref: string, qty: number, dir: 'TO' | 'FROM') => ActionResult;
   assignRecommendedKit: (contractId: string) => ActionResult;
   setContractMachine: (contractId: string, machineId: string | null) => ActionResult;
   founderLeave: (from: number, days: number) => ActionResult;
@@ -769,6 +772,7 @@ export const useGameStore = create<GameStore>()(
       unassignContract: (contractId) => { const d = cloneData(get() as GameData); const res = unassignEngine(d, contractId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       planContract: (p) => { const d = cloneData(get() as GameData); const res = dispatchEngine.planContract(d, p); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setSubstitute: (contractId, day, empId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.setSubstitute(d, contractId, day, empId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
+      objectStockMove: (contractId, kind, ref, qty, dir) => { const d = cloneData(get() as GameData); const res = kind === 'CHEM' ? (dir === 'TO' ? chemToObject : chemFromObject)(d, contractId, ref.split('|')[0], ref.split('|')[1], qty) : kind === 'GEAR' ? (dir === 'TO' ? gearToObject : gearFromObject)(d, contractId, ref, qty) : (dir === 'TO' ? machineToObject : machineFromObject)(d, contractId, ref); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       emergencyAssign: (contractId, day, empId, takeOver = false) => { const d = cloneData(get() as GameData); const res = mapLiveEngine.emergencyAssign(d, contractId, day, empId, takeOver); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       assignRecommendedKit: (contractId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.assignRecommended(d, contractId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
       setContractMachine: (contractId, machineId) => { const d = cloneData(get() as GameData); const res = dispatchEngine.setContractMachine(d, contractId, machineId); if (res.ok) set(d); return res.ok ? ok(res.message) : fail(res.message); },
@@ -992,4 +996,10 @@ useGameStore.subscribe((st, prev) => {
   const tmp = { ...st, repLog: [...(st.repLog ?? [])] } as GameData; const l0 = st.log[0]; const fresh = l0 && l0 !== prev.log[0] && l0.day === st.day;
   repCommit(tmp, 'Ereignis', fresh ? l0.text.slice(0, 70) : undefined);
   useGameStore.setState({ repLog: tmp.repLog, repMark: tmp.repMark });
+});
+
+/* v1.69.0: Objektlager beendeter/aufgelöster Verträge sofort zurück ins Hauptlager (auch bei Aktionen außerhalb der Simulation). */
+useGameStore.subscribe((st) => {
+  if (!st.objectStock || !Object.keys(st.objectStock).some((id) => !st.contracts.some((c) => c.id === id))) return;
+  const d = cloneData(st as GameData); if (sweepObjectStock(d) > 0) useGameStore.setState(d as never);
 });

@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useClockStore } from '../store/useClockStore';
-import { useUiStore } from '../store/useUiStore';
 import { useLeitUi } from '../store/useLeitUi';
 import { useT } from '../i18n';
 import { wdShort } from '../i18n/weekday';
@@ -9,7 +8,6 @@ import { dueOn } from '../engine/dispatch';
 import { fmtClock, DAY_START, DAY_END } from '../engine/clock';
 import { dayTimelines, mapSlots, type MapSlot, type Timeline } from '../engine/mapLive';
 import { Badge, Btn, Card } from './ui';
-import { DispatchPanel, DistrictCard, SlotCard, UnitCard } from './LeitPanels';
 
 /** v1.68.0: gemeinsame Daten (Tag/Minute/Slots/Tagesablauf) für Stadtplan und Diorama – eine Quelle, synchron. */
 export function useLeitData(): { day: number; minute: number; slots: MapSlot[]; tls: Timeline[]; alarms: MapSlot[]; live: boolean } {
@@ -55,22 +53,4 @@ export function LeitBar() {
           : <div className="mt-2 flex gap-3 text-[0.6875rem] text-slate-400" data-testid="legend-mini"><span><b className="text-emerald-400">●</b> {t('läuft')}</span><span><b className="text-rose-400">●</b> {t('Notfall')}</span><span><b className="text-amber-400">●</b> {t('Anfragen')}</span></div>}
       </div>
     </Card>);
-}
-
-/** Aktions-Karten (Einheit / Objekt / Stadtteil / Sofort entsenden) – für beide Ansichten identisch. */
-export function LeitPanels() {
-  const t = useT(); const s = useGameStore(); const setTab = useUiStore((x) => x.setTab); const u = useLeitUi(); const { day, minute, slots, tls } = useLeitData();
-  const ref = useRef<HTMLDivElement>(null); const sel = u.sel;
-  useEffect(() => { if (sel && ref.current) ref.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [sel]);
-  const slotByKey = (k: string) => slots.find((x) => x.key === k);
-  const slotsIn = (id: string) => slots.filter((x) => x.districtId === id);
-  const close = () => u.setSel(null);
-  const pick = (k: string) => { const sl = slotByKey(k); if (sl) u.setSel(sl.kind === 'alarm' ? { t: 'dispatch', key: sl.key } : { t: 'slot', key: sl.key }); };
-  return (
-    <div ref={ref} className="space-y-3" data-testid="leit-panels">
-      {sel?.t === 'unit' && <UnitCard s={s} tl={tls.find((x) => x.unit.id === sel.id)} minute={minute} t={t} onClose={close} />}
-      {sel?.t === 'dispatch' && <DispatchPanel key={sel.key} sl={slotByKey(sel.key)} s={s} day={day} minute={minute} t={t} onClose={close} setTab={setTab} />}
-      {sel?.t === 'slot' && <SlotCard sl={slotByKey(sel.key)} s={s} day={day} t={t} onClose={close} setTab={setTab} />}
-      {sel?.t === 'district' && <DistrictCard id={sel.id} slots={slotsIn(sel.id)} s={s} t={t} onPick={pick} onClose={close} />}
-    </div>);
 }

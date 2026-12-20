@@ -26,8 +26,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
 - `ChemPick.tsx` (4 KB) 
 - `ChemShopView.tsx` (22 KB) 
-- `CityDiorama.tsx` (35 KB) 
-- `CityMap.tsx` (15 KB) 
+- `CityDiorama.tsx` (39 KB) 
 - `ClientExtras.tsx` (4 KB) 
 - `ClockChip.tsx` (4 KB) v1.39: Spielzeit + Geschwindigkeit in der TopBar (kompakt, Popover mit allen Modi).
 - `ClockDriver.tsx` (2 KB) 
@@ -59,12 +58,13 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `LagerPlan.tsx` (13 KB) 
 - `LagerView.tsx` (18 KB) 
 - `LegalModal.tsx` (15 KB) v1.41.1 (ClMa_052): Impressum (§ 5 DDG), Datenschutzerklärung (DSGVO), Hinweis & Haftungsausschluss. Rechtstex
-- `LeitBar.tsx` (8 KB) 
-- `LeitPanels.tsx` (10 KB) 
-- `LiveLeitstand.tsx` (13 KB) 
+- `LeitBar.tsx` (6 KB) 
+- `LeitPanels.tsx` (7 KB) 
+- `LiveLeitstand.tsx` (14 KB) 
 - `LiveOrderPanel.tsx` (5 KB) 
 - `LoadoutPanel.tsx` (8 KB) 
 - `MaintPanel.tsx` (4 KB) 
+- `MapFullscreen.tsx` (6 KB) 
 - `MarketBadges.tsx` (2 KB) v1.45: Badges Neueröffnung / Empfehlung aus [Stadtteil] / Übergabereinigung / schwacher Stadtteil-Ruf (Angebot
 - `MarketingView.tsx` (8 KB) 
 - `MarketNews.tsx` (4 KB) 
@@ -75,6 +75,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `NewGameModal.tsx` (4 KB) v1.62: Slot-Wahl (frei oder überschreibbar) + Speichern einer Partie – gemeinsam für „Neues Spiel“ und die Grü
 - `NextActionBanner.tsx` (6 KB) 
 - `NumInput.tsx` (1 KB) Zahlenfeld ohne „klebrige Null“: hält den getippten Text (`draft`) selbst, erlaubt leeres Feld, Punkt und Komm
+- `ObjektInspektor.tsx` (31 KB) 
 - `OfferDetailModal.tsx` (8 KB) 
 - `OfferQuoteForm.tsx` (31 KB) 
 - `OutpostsView.tsx` (7 KB) 
@@ -173,7 +174,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (813 KB) 
+- `botTest.ts` (823 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -243,6 +244,8 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `minijobForecast.ts` (2 KB) 
 - `nav.ts` (1 KB) v1.26 (ClMa_030): 7 Ordner-Reiter von links nach rechts – jede Seite genau an einem Ort.
 - `nodeShim.ts` (1 KB) Nur für Node-Tests: einfacher localStorage-Ersatz, damit zustand/persist ohne Browser läuft.
+- `objektInspektor.ts` (8 KB) 
+- `objektlager.ts` (10 KB) 
 - `offerFilter.ts` (5 KB) v1.41: Filter der Anfragen im Büro → Angebote (rein). Ein Angebot kann in mehreren Gruppen liegen (z. B. öffen
 - `opening.ts` (2 KB) v1.62: Eröffnungsbuchungen – das Journal erklärt das Startkapital (Summe = Kasse an Tag 1). Rein, ohne RNG.
 - `orphans.ts` (2 KB) 
@@ -277,7 +280,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `season.ts` (8 KB) 
 - `serviceOptions.ts` (4 KB) 
 - `serviceReq.ts` (5 KB) 
-- `shiftVisualizer.ts` (13 KB) 
+- `shiftVisualizer.ts` (14 KB) 
 - `sickness.ts` (8 KB) 
 - `simulation.ts` (74 KB) 
 - `skills.ts` (17 KB) 
@@ -316,10 +319,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (329 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (333 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (8 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (452 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (458 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store
@@ -327,13 +330,13 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `freshGame.ts` (1 KB) v1.62: setzt alle flüchtigen UI-/Hilfs-Stores zurück (Undo, Planer, Personal-Filter, Uhr, Dialoge, Toasts, Tab
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (49 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (50 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `navHistory.ts` (3 KB) v1.64: Verlauf der Seiten (Reiter/Unterseiten/Detail-Karten/Dialoge) über die Browser-History: Zurück-Geste sc
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler. v1.66: dazu Ton
 - `saves.ts` (7 KB) 
 - `undo.ts` (5 KB) v1.48: Rückgängig für die letzte Einstellung/den letzten Kauf – nur solange seitdem nichts anderes am Spielsta
 - `useClockStore.ts` (1 KB) v1.39: Zustand der Live-Uhr (nicht Teil des Spielstands). Nur die gewählte Geschwindigkeit liegt in localStora
-- `useGameStore.ts` (91 KB) 
+- `useGameStore.ts` (93 KB) 
 - `useLeitUi.ts` (1 KB) v1.68.0: gemeinsamer UI-Zustand der Dispatcher-Leiste (Live/Mo–So, Filter, Auswahl) für Stadtplan UND Diorama.
 - `usePlanUi.ts` (1 KB) v1.38: UI-Zustand des Einsatz-Planers (nicht persistiert).
 - `useSettingsStore.ts` (4 KB) 

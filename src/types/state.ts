@@ -59,6 +59,8 @@ export interface GameData {
   repBizOff?: number;
   /** v1.68.1: Reputations-Journal (max. 15), Marke der letzten Verbuchung, Startwerte (nur Anzeige – kein Einfluss auf die Berechnung). */
   repLog?: import('../engine/reputation2').RepEntry[]; repMark?: import('../engine/reputation2').RepSnap; repStart?: import('../engine/reputation2').RepStart;
+  /** v1.69.0: Objektlager je Vertrag (Chemie/Inventar physisch verschoben, Geräte als Markierung). */
+  objectStock?: Record<string, ObjectStock>;
   vatLiability: number;
   monthRevenue: number;
   monthMarketing: number;
@@ -165,3 +167,6 @@ export interface GameData {
   kits?: OwnedKit[]; // v1.15: gekaufte Geräte-Pakete, Fahrzeug/Crew zugeordnet
   victory?: string | null; // Szenario-Ziel erreicht (Spiel läuft weiter)
 }
+
+/** v1.69.0: Objektlager („Putzkammer vor Ort“) eines Vertrags. */
+export interface ObjectStock { chem: import('./game').ChemicalStock[]; gear: Record<string, number>; machines: string[] }

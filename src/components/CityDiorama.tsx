@@ -74,7 +74,7 @@ const GroundLayer = memo(function GroundLayer({ cols, cells, clsOf }: { cols: nu
   out.push(<polygon key="bank1" points={quad(-BIG, riverY0 - 3, W + BIG, riverY0)} fill="#d9d2b4" />, <polygon key="bank2" points={quad(-BIG, riverY1, W + BIG, riverY1 + 3)} fill="#d9d2b4" />);
   for (let i = -6; i < cols * 4 + 6; i++) { const x = i * 40 + (i % 2) * 9; out.push(<polyline key={`rp${i}`} points={pts([P(x, riverY0 + 12), P(x + 14, riverY0 + 12 + (i % 3))])} stroke="#fff" strokeOpacity=".55" strokeWidth="1.2" fill="none" />, <polyline key={`rq${i}`} points={pts([P(x + 20, riverY0 + 30), P(x + 32, riverY0 + 30)])} stroke="#fff" strokeOpacity=".4" strokeWidth="1" fill="none" />); }
   for (const c of cells) { const lk = LOOK[clsOf[c.id]] ?? LOOK.BUERGERLICH;
-    out.push(<polygon key={`g${c.id}`} points={quad(c.x0, c.y0, c.x0 + CELL, c.y0 + CELL)} fill={lk.ground} stroke={lk.edge} strokeWidth="1.2" />); }
+    out.push(<polygon key={`g${c.id}`} points={quad(c.x0, c.y0, c.x0 + CELL, c.y0 + CELL)} fill={lk.ground} stroke={lk.edge} strokeWidth="1.2" data-cell={c.id} />); }
   // Straßen
   const road = (key: string, x0: number, y0: number, x1: number, y1: number, hw: number, fill = '#6f7683') => {
     const horiz = y0 === y1; const q = horiz ? quad(x0, y0 - hw, x1, y0 + hw) : quad(x0 - hw, y0, x0 + hw, y1);
@@ -109,7 +109,7 @@ const CarShape = memo(function CarShape({ color, ang, car, label, working }: { c
     </g>);
 });
 
-export function CityDiorama({ layout }: { layout: DioLayout[] }) {
+export function CityDiorama({ layout, fullscreen = false }: { layout: DioLayout[]; fullscreen?: boolean }) {
   const t = useT(); const s = useGameStore(); const { sel, setSel, who } = useLeitUi(); const { day, minute, slots, tls, alarms, live } = useLeitData();
   const mode = useLeitUi((u) => u.mode);
   const { cols, cells } = useMemo(() => placeDistricts(layout), [layout]);
@@ -133,16 +133,16 @@ export function CityDiorama({ layout }: { layout: DioLayout[] }) {
     const all: Item[] = [];
     for (const c of cells) {
       const cls = clsOf[c.id] ?? 'BUERGERLICH'; const { lots, base, plazas } = cellLots(c); const used = place.taken.get(c.id) ?? new Set<string>();
-      for (const l of lots) if (!used.has(l.id)) all.push(...bgBuilding(c, cls, l));
-      if (!used.has('base')) all.push({ depth: base.x + base.y, el: <g key={`pb${c.id}`}><polygon points={quad(base.x - 6, base.y - 6, base.x + 6, base.y + 6)} fill="#c9c4b0" /></g> });
-      plazas.forEach((p, i) => all.push({ depth: p.x + p.y - 3, el: <g key={`pz${c.id}${i}`}><polygon points={quad(p.x - 6, p.y - 6, p.x + 6, p.y + 6)} fill="#b6d79b" /><Tree x={p.x} y={p.y} s={0.8} /></g> }));
+      for (const l of lots) if (!used.has(l.id)) all.push(...bgBuilding(c, cls, l).map((it) => ({ depth: it.depth, el: <g key={`bg-${c.id}-${l.id}-${it.depth}`} data-cell={c.id}>{it.el}</g> })));
+      if (!used.has('base')) all.push({ depth: base.x + base.y, el: <g key={`pb${c.id}`} data-cell={c.id}><polygon points={quad(base.x - 6, base.y - 6, base.x + 6, base.y + 6)} fill="#c9c4b0" /></g> });
+      plazas.forEach((p, i) => all.push({ depth: p.x + p.y - 3, el: <g key={`pz${c.id}${i}`} data-cell={c.id}><polygon points={quad(p.x - 6, p.y - 6, p.x + 6, p.y + 6)} fill="#b6d79b" /><Tree x={p.x} y={p.y} s={0.8} /></g> }));
     }
     for (const sl of slots) {
       const p = place.m.get(sl.key); if (!p) continue; const { lot } = p; const base = sl.kind === 'base'; const o = lot.x + lot.y;
-      if (sl.kind === 'offers') { all.push(...bgBuilding(p.cell, clsOf[p.cell.id] ?? 'BUERGERLICH', lot)); continue; }
+      if (sl.kind === 'offers') { all.push(...bgBuilding(p.cell, clsOf[p.cell.id] ?? 'BUERGERLICH', lot).map((it) => ({ depth: it.depth, el: <g key={`of-${sl.key}-${it.depth}`} data-slot={sl.key}>{it.el}</g> }))); continue; }
       const img = base ? spriteUrl(HQ_BY_PREMISE[premise] ?? 'hq_1_garage') : sl.serviceType ? spriteUrl(buildingSprite(sl.serviceType, sl.seed ?? '', sl.clientName)) : '';
       const pos = P(lot.x, lot.y); const sz = base ? 40 : 34;
-      all.push({ depth: o + 3, el: <g key={`sp${sl.key}`} opacity={sl.kind === 'job' && !sl.hot ? 0.88 : 1}><polygon points={quad(lot.x - 7.5, lot.y - 7.5, lot.x + 7.5, lot.y + 7.5)} fill={base ? '#fdecb5' : sl.alarm ? '#fecdd3' : sl.hot ? '#bbf7d0' : '#e5e7eb'} stroke={base ? '#e8a21b' : sl.alarm ? '#e11d48' : sl.hot ? '#16a34a' : '#cbd5e1'} strokeWidth="1.2" />
+      all.push({ depth: o + 3, el: <g key={`sp${sl.key}`} data-slot={sl.kind === 'base' ? undefined : sl.key} data-base={sl.kind === 'base' ? sl.key : undefined} opacity={sl.kind === 'job' && !sl.hot ? 0.88 : 1}><polygon points={quad(lot.x - 7.5, lot.y - 7.5, lot.x + 7.5, lot.y + 7.5)} fill={base ? '#fdecb5' : sl.alarm ? '#fecdd3' : sl.hot ? '#bbf7d0' : '#e5e7eb'} stroke={base ? '#e8a21b' : sl.alarm ? '#e11d48' : sl.hot ? '#16a34a' : '#cbd5e1'} strokeWidth="1.2" />
         {img && <image href={img} x={pos.x - sz / 2} y={pos.y + 7 - sz} width={sz} height={sz} style={sl.hot || base || sl.alarm ? { filter: `drop-shadow(0 0 3px ${base ? '#f5b324' : sl.alarm ? '#e11d48' : '#22c55e'})` } : undefined} />}</g> });
     }
     return all.sort((a, b) => a.depth - b.depth);
@@ -161,6 +161,30 @@ export function CityDiorama({ layout }: { layout: DioLayout[] }) {
   const zoomBy = (f: number) => go({ ...cam, z: cam.z * f });
   const fit = () => { touched.current = false; setAnim(true); setCam(fitCam()); };
   const zoomBox = (pts2: P2[], padPx = 44, maxZ = 3) => { const sp = pts2.map((p) => P(p.x, p.y)); const x0 = Math.min(...sp.map((p) => p.x)), x1 = Math.max(...sp.map((p) => p.x)), y0 = Math.min(...sp.map((p) => p.y)) - 20, y1 = Math.max(...sp.map((p) => p.y)); const z = Math.min(maxZ, (size.w - padPx * 2) / Math.max(40, x1 - x0), (size.h - padPx * 2) / Math.max(40, y1 - y0)); go({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z }); };
+
+  /* v1.69.0: Auswahl → Kamera fährt sanft zum Objekt; sichtbarer Bereich = Karte minus Schublade (Objekt bleibt darüber/daneben sichtbar) */
+  const visCenter = useCallback((): { vx: number; vy: number } => {
+    let vx = size.w / 2, vy = size.h / 2; const el = box.current; const sh = document.querySelector('[data-testid="map-sheet"]'); if (!el || !sh) return { vx, vy };
+    const cr = el.getBoundingClientRect(); const sr = sh.getBoundingClientRect(); const top = fullscreen ? 100 : 0;
+    if (sr.left > cr.left + cr.width * 0.4) vx = Math.max(60, sr.left - cr.left) / 2; else if (sr.top > cr.top + 40) { const bottom = Math.max(top + 120, Math.min(cr.height, sr.top - cr.top)); vy = top + (bottom - top) / 2; }
+    return { vx, vy };
+  }, [size, fullscreen]);
+  const focusPoint = useCallback((pt: P2, z?: number) => { const q = P(pt.x, pt.y, 10); const zz = Math.max(0.01, Math.min(zMax, z ?? Math.max(cam.z, Math.min(2.8, fitZ * 2.6)))); const { vx, vy } = visCenter(); go({ x: q.x - (vx - size.w / 2) / zz, y: q.y - (vy - size.h / 2) / zz, z: zz }); }, [cam.z, fitZ, zMax, visCenter, size, go]);
+  const selId = sel ? JSON.stringify(sel) : '';
+  useEffect(() => {
+    if (!sel) return; const h = window.setTimeout(() => {
+      if (sel.t === 'slot' || sel.t === 'dispatch') { const p = lotPos(sel.key); if (p) focusPoint(p); }
+      else if (sel.t === 'unit') { const q = posOfUnit.get(sel.id); if (q) focusPoint(q); }
+      else if (sel.t === 'district') { const c = cellById.get(sel.id); if (c) focusPoint({ x: c.cx, y: c.cy }, Math.min(zMax, Math.max(fitZ * 2, 1.6))); }
+    }, 70); return () => window.clearTimeout(h);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selId]);
+  const onWorld = (e: React.MouseEvent) => {
+    if (moved.current) return; const el = (e.target as Element).closest('[data-slot],[data-base],[data-cell]'); if (!el) return;
+    const sk = el.getAttribute('data-slot') ?? el.getAttribute('data-base'); const sl = sk ? slots.find((x) => x.key === sk) : undefined;
+    if (sl) { setSel(sl.kind === 'alarm' ? { t: 'dispatch', key: sl.key } : { t: 'slot', key: sl.key }); return; }
+    const cid = el.getAttribute('data-cell'); if (cid) setSel({ t: 'district', id: cid });
+  };
 
   /* Routen */
   const showUnits = tls.filter((x) => who === 'all' || x.unit.id === who);
@@ -206,14 +230,14 @@ export function CityDiorama({ layout }: { layout: DioLayout[] }) {
   const stopsToShow = who !== 'all' || routes.length <= 2 || !!selUnit;
 
   return (
-    <div className="space-y-2" data-testid="dio-wrap">
-      <div ref={box} data-testid="city-diorama" data-z={cam.z.toFixed(2)} data-fit={fitZ.toFixed(2)} data-cx={Math.round(cam.x)} data-cy={Math.round(cam.y)} className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-slate-700 bg-[#bfdca4]" style={{ aspectRatio: sel ? '1 / 0.6' : '1 / 0.7', maxHeight: '64vh', minHeight: 250 }}
+    <div className={fullscreen ? 'h-full' : 'space-y-2'} data-testid="dio-wrap">
+      <div ref={box} data-testid="city-diorama" data-z={cam.z.toFixed(2)} data-fit={fitZ.toFixed(2)} data-cx={Math.round(cam.x)} data-cy={Math.round(cam.y)} className={`relative w-full touch-none select-none overflow-hidden bg-[#bfdca4] ${fullscreen ? 'h-full' : 'rounded-xl border border-slate-700'}`} data-sheet={sel ? 'open' : 'closed'} style={fullscreen ? undefined : { aspectRatio: '1 / 0.9', maxHeight: '72vh', minHeight: 320 }}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}>
         <svg width={size.w} height={size.h} className="absolute inset-0 block" role="img" aria-label={t('Diorama: isometrische Stadt mit Straßen, Objekten und Fahrzeugen')}>
           <rect width={size.w} height={size.h} fill="#bfdca4" />
           <g data-testid="dio-world" style={{ transform: `translate(${tx}px, ${ty}px) scale(${cam.z})`, transformOrigin: '0 0', transition: anim ? 'transform .55s cubic-bezier(.22,.7,.2,1)' : 'none' }}>
-            <GroundLayer cols={cols} cells={cells} clsOf={clsOf} />
-            {items.map((i) => i.el)}
+            <g onClick={onWorld} data-testid="dio-ground"><GroundLayer cols={cols} cells={cells} clsOf={clsOf} />
+            {items.map((i) => i.el)}</g>
             {/* Routen entlang der Straßen */}
             {routes.map(({ tl, legs }) => { const isSel = !selUnit || selUnit === tl.unit.id; return (
               <g key={`rt-${tl.unit.id}`} data-testid={`dio-route-${tl.unit.id}`} opacity={isSel ? 1 : 0.35} pointerEvents="none">
@@ -221,7 +245,7 @@ export function CityDiorama({ layout }: { layout: DioLayout[] }) {
               </g>); })}
             {/* Stadtteil-Beschriftung */}
             {cells.map((c) => { const lay = nameOf[c.id]; if (!lay) return null; const cls = clsOf[c.id] ?? 'BUERGERLICH'; const n = s.contracts.filter((x) => x.offer.districtId === c.id).length; const sub = `${t(DISTRICT_LABEL[cls as keyof typeof DISTRICT_LABEL] ?? '')} · ${t('Objekte: {n}', { n })}`; const lb = labelBox(c, (lay.isHq ? '★ ' : '') + lay.name, sub); const on = sel?.t === 'district' && sel.id === c.id; const ctr = labelCenter(c);
-              const go2 = tap(() => { setSel({ t: 'district', id: c.id }); focusCell(c); });
+              const go2 = tap(() => { setSel({ t: 'district', id: c.id }); });
               return <g key={`lb${c.id}`} role="button" tabIndex={0} className="cursor-pointer" data-testid={`dio-d-${c.id}`} aria-label={`${lay.name}: ${t('Objekte: {n}', { n })}`} onClick={go2} onKeyDown={(e) => { if (e.key === 'Enter') go2(); }} transform={`translate(${ctr.x},${ctr.y}) scale(${kLab})`}>
                 <rect x={-lb.w / 2} y={-lb.h / 2} width={lb.w} height={lb.h} rx="9" fill="#fff" fillOpacity=".92" stroke={on ? '#1d4ed8' : lay.isHq ? '#e8a21b' : (LOOK[cls] ?? LOOK.BUERGERLICH).edge} strokeWidth={on ? 3 : 2} data-testid={`dio-lbl-${c.id}`} />
                 <text y="-3" textAnchor="middle" fontSize="16" fontWeight="800" fill="#0f172a">{(lay.isHq ? '★ ' : '') + (lay.name.length > 18 ? lay.name.slice(0, 17) + '…' : lay.name)}</text>
@@ -233,14 +257,14 @@ export function CityDiorama({ layout }: { layout: DioLayout[] }) {
                 <g key={tl.unit.id}>
                   <g data-testid={`unit-${tl.unit.id}`} data-status={p.status} data-x={Math.round(p.x)} data-y={Math.round(p.y)} role="button" tabIndex={0} className="cursor-pointer" aria-label={tl.unit.label} onClick={tap(() => setSel({ t: 'unit', id: tl.unit.id }))} onKeyDown={(e) => { if (e.key === 'Enter') setSel({ t: 'unit', id: tl.unit.id }); }}
                     style={{ transform: `translate(${q.x + off}px, ${q.y}px) scale(${Math.max(0.8, Math.min(2.4, kPin * 0.6)) * (isSel ? 1.15 : 1)})`, transition: live && anim === false ? 'transform .3s linear' : 'none' }}>
-                    <circle r="12" fill="transparent" /><CarShape color={tl.unit.color} ang={p.ang} car={car} label={tl.unit.short} working={p.status === 'working'} /></g>
+                    <circle r={Math.max(12, 19 / (cam.z * Math.max(0.8, Math.min(2.4, kPin * 0.6))))} fill="transparent" />{isSel && <circle r="15" fill="none" stroke="#1d4ed8" strokeWidth="2" />}<CarShape color={tl.unit.color} ang={p.ang} car={car} label={tl.unit.short} working={p.status === 'working'} /></g>
                   {pr && <g transform={`translate(${pr.x},${pr.y}) scale(${kPin * 0.7})`} pointerEvents="none"><rect x="-17" y="-4" width="34" height="8" rx="4" fill="#fff" stroke="#64748b" strokeWidth=".8" /><rect x="-16" y="-3" width={32 * p.progress / 100} height="6" rx="3" fill="#16a34a" data-testid="work-progress" /><text y="-7" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">{p.progress} %</text></g>}
                 </g>); })}
             {/* Pins: Notdienst, Anfragen, Firmensitz */}
             {slots.map((sl) => { const p = place.m.get(sl.key); if (!p) return null; const q = P(p.lot.x, p.lot.y, sl.kind === 'offers' ? 18 : 32); const on = selKey === sl.key; const k = on ? kPin * 1.1 : kPin; const key = sl.key.replace(':', '-');
               const click = tap(() => { if (sl.kind === 'alarm') setSel({ t: 'dispatch', key: sl.key }); else setSel({ t: 'slot', key: sl.key }); });
               const ring = P(p.lot.x, p.lot.y);
-              const hit = <circle cx={ring.x} cy={ring.y - 8} r={PLOT_SIZE * 0.85} fill="transparent" />;
+              const hit = <circle cx={ring.x} cy={ring.y - 8} r={Math.max(PLOT_SIZE * 0.85, 19 / cam.z)} fill="transparent" />;
               if (sl.kind === 'alarm') return <g key={`pin${sl.key}`} role="button" tabIndex={0} aria-label={`${sl.title} – ${t(sl.alarm === 'NOTDIENST' ? 'Notdienst' : 'Vertretung nötig')}`} data-testid={`slot-${key}`} data-kind="alarm" data-alarm={sl.alarm} className="cursor-pointer" onClick={click} onKeyDown={(e) => { if (e.key === 'Enter') click(); }} opacity={dim(sl.key, sl) ? 0.4 : 1}>{hit}
                 <circle cx={ring.x} cy={ring.y} r={PLOT_SIZE * 0.9} fill="none" stroke="#e11d48" strokeWidth="1.6" className="animate-pulse" />
                 <g transform={`translate(${q.x},${q.y}) scale(${k})`}><circle r="13" fill="#e11d48" stroke="#fff" strokeWidth="2" className="animate-pulse" /><text y="5" textAnchor="middle" fontSize="14">🚨</text><polygon points="-4,11 4,11 0,18" fill="#e11d48" /></g></g>;
@@ -249,7 +273,7 @@ export function CityDiorama({ layout }: { layout: DioLayout[] }) {
               if (sl.kind === 'base') { const tag = sl.title === 'Firmensitz' ? 'CLEAN-MASTER' : t('Stützpunkt'); return <g key={`pin${sl.key}`} role="button" tabIndex={0} aria-label={t(sl.title)} data-testid={sl.title === 'Firmensitz' ? 'dio-hq' : `slot-${key}`} data-kind="base" className="cursor-pointer" onClick={click} onKeyDown={(e) => { if (e.key === 'Enter') click(); }}>{hit}
                 <g transform={`translate(${P(p.lot.x, p.lot.y).x},${P(p.lot.x, p.lot.y).y + 14 * k}) scale(${k * 0.7})`}><rect x={-tag.length * 3.4 - 8} y="-9" width={tag.length * 6.8 + 16} height="18" rx="9" fill="#f5b324" stroke="#fff" strokeWidth="1.6" /><text y="4" textAnchor="middle" fontSize="10" fontWeight="800" fill="#3b2a05">{tag}</text></g></g>; }
               return <g key={`pin${sl.key}`} role="button" tabIndex={0} aria-label={sl.title} data-testid={`slot-${key}`} data-kind="job" data-hot={sl.hot ? '1' : '0'} className="cursor-pointer" onClick={click} onKeyDown={(e) => { if (e.key === 'Enter') click(); }} opacity={dim(sl.key, sl) ? 0.4 : 1}>{hit}
-                {(on || (selKey === '' && false)) && <circle cx={ring.x} cy={ring.y} r={PLOT_SIZE * 0.85} fill="none" stroke="#1d4ed8" strokeWidth="1.8" />}
+                {on && <circle cx={ring.x} cy={ring.y} r={PLOT_SIZE * 0.85} fill="none" stroke="#1d4ed8" strokeWidth="1.8" />}
                 {sl.hot && !sl.partner && <g transform={`translate(${q.x + 6},${q.y + 10}) scale(${kPin * 0.55})`}><circle r="5" fill="#10b981" stroke="#fff" strokeWidth="1.6" /></g>}</g>; })}
             {/* Haltestellen 1, 2, 3 */}
             {stopsToShow && routes.map(({ tl, stops }) => (selUnit && selUnit !== tl.unit.id) ? null : stops.map((st) => { const lp = lotPos(st.key); if (!lp) return null; const q = P(lp.x, lp.y, 34); return (
@@ -260,14 +284,15 @@ export function CityDiorama({ layout }: { layout: DioLayout[] }) {
           </g>
           {night > 0 && <rect width={size.w} height={size.h} fill="#0b1b4a" opacity={night} pointerEvents="none" />}
         </svg>
-        <div className="pointer-events-none absolute left-2 top-2 rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold" style={{ background: "rgba(15,23,42,.82)", color: "#fff" }} data-testid="dio-time">{live ? t('Live · {time}', { time: fmtClock(minute) }) : `${wdShort(mode as number)} · ${fmtClock(minute)}`}{minute < DAY_START || minute > DAY_END ? '' : ''}</div>
+        {!fullscreen && <div className="pointer-events-none absolute left-2 top-2 rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold" style={{ background: "rgba(15,23,42,.82)", color: "#fff" }} data-testid="dio-time">{live ? t('Live · {time}', { time: fmtClock(minute) }) : `${wdShort(mode as number)} · ${fmtClock(minute)}`}{minute < DAY_START || minute > DAY_END ? '' : ''}</div>}
+        {fullscreen && <FullCamButtons sheet={!!sel} zoomIn={() => zoomBy(1.4)} zoomOut={() => zoomBy(1 / 1.4)} fit={fit} focus={focus} t={t} />}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" data-testid="dio-cam">
+      {!fullscreen && <div className="flex flex-wrap items-center gap-1.5" data-testid="dio-cam">
         <CamBtn label="+" aria={t('Vergrößern')} testid="dio-zoom-in" onClick={() => zoomBy(1.4)} /><CamBtn label="−" aria={t('Verkleinern')} testid="dio-zoom-out" onClick={() => zoomBy(1 / 1.4)} />
         <CamBtn wide label={`⤢ ${t('Ganze Stadt')}`} aria={t('Ganze Stadt')} testid="dio-fit" onClick={fit} /><CamBtn wide label={`🎯 ${t('Fokus')}`} aria={t('Fokus')} testid="dio-focus" onClick={focus} />
         <span className="ml-auto text-[0.625rem] text-slate-500">↔ {t('ziehen · zoomen')}</span>
-      </div>
-      {tls.length === 0 && <div className="text-center text-[0.6875rem] text-slate-500">{t('Für diesen Tag sind keine Einsätze geplant.')}</div>}
+      </div>}
+      {!fullscreen && tls.length === 0 && <div className="text-center text-[0.6875rem] text-slate-500">{t('Für diesen Tag sind keine Einsätze geplant.')}</div>}
     </div>
   );
 }
@@ -275,3 +300,10 @@ const CamBtn = ({ label, aria, testid, onClick, wide }: { label: string; aria: s
   <button type="button" data-testid={testid} aria-label={aria} onClick={onClick} onPointerDown={(e) => e.stopPropagation()} style={{ background: 'rgba(15,23,42,.88)', color: '#fff' }} className={`grid min-h-[36px] place-items-center rounded-lg text-sm font-bold shadow ring-1 ring-slate-500 ${wide ? 'px-2.5 text-xs' : 'min-w-[36px] text-lg'}`}>{label}</button>);
 function poseOn2(p: P2[]): P2 { let tot = 0; for (let i = 1; i < p.length; i++) tot += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); let w = tot / 2; for (let i = 1; i < p.length; i++) { const l = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); if (w <= l) { const k = l ? w / l : 0; return { x: p[i - 1].x + (p[i].x - p[i - 1].x) * k, y: p[i - 1].y + (p[i].y - p[i - 1].y) * k }; } w -= l; } return p[p.length - 1]; }
 void GAP; void boxesOverlap;
+function FullCamButtons({ sheet, zoomIn, zoomOut, fit, focus, t }: { sheet: boolean; zoomIn: () => void; zoomOut: () => void; fit: () => void; focus: () => void; t: (d: string) => string }) {
+  const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 640px)').matches;
+  const bottom = sheet && !wide ? 'calc(54dvh + 0.5rem)' : 'max(0.75rem, env(safe-area-inset-bottom))'; const right = sheet && wide ? 'calc(380px + 0.75rem)' : '0.75rem';
+  return (<>
+    <div className="absolute left-3 flex gap-1.5" style={{ bottom }} data-testid="dio-cam-left"><CamBtn label="+" aria={t('Vergrößern')} testid="dio-zoom-in" onClick={zoomIn} /><CamBtn label="−" aria={t('Verkleinern')} testid="dio-zoom-out" onClick={zoomOut} /></div>
+    <div className="absolute flex gap-1.5" style={{ bottom, right }} data-testid="dio-cam-right"><CamBtn wide label={`⤢ ${t('Ganze Stadt')}`} aria={t('Ganze Stadt')} testid="dio-fit" onClick={fit} /><CamBtn wide label={`🎯 ${t('Fokus')}`} aria={t('Fokus')} testid="dio-focus" onClick={focus} /></div></>);
+}

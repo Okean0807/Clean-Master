@@ -8,7 +8,9 @@ import { SERVICES } from '../data/catalog';
 import { MINIJOB_LIMIT } from '../engine/tenderEngine';
 import { CityDiorama } from './CityDiorama';
 import LiveLeitstand from './LiveLeitstand';
-import { LeitBar, LeitPanels } from './LeitBar';
+import { LeitBar } from './LeitBar';
+import { MapFullscreen, FullscreenButton } from './MapFullscreen';
+import { MapSheet } from './ObjektInspektor';
 import { conflicts, districtLayout, weekGrid } from '../engine/routing';
 import type { ActiveContract, ShiftType } from '../types/game';
 import { Badge, Bar, Btn, Card, Empty, PageHeader, eur } from './ui';
@@ -23,17 +25,18 @@ type Sub = 'map' | 'week' | 'month' | 'pack';
 const short = (c: ActiveContract) => c.offer.title;
 
 function MapPanel() {
-  const s = useGameStore();
+  const s = useGameStore(); const full = useUiStore((u) => u.mapFull);
   const [view, setView] = useState<'map' | 'dio'>('map');
   const baseLayout = useMemo(() => districtLayout(s), [s.setup, s.hq, s.outposts]);
-  const tabBtn = (id: 'map' | 'dio', label: string) => <button type="button" data-testid={`view-${id}`} aria-pressed={view === id} onClick={() => setView(id)} className={`min-h-[34px] rounded-md px-3 text-xs ring-1 ${view === id ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-800'}`}>{label}</button>;
+  const tabBtn = (id: 'map' | 'dio', label: string) => <button type="button" data-testid={`view-${id}`} aria-pressed={view === id} onClick={() => setView(id)} className={`min-h-[34px] rounded-md px-3 text-xs ring-1 ${view === id ? 'bg-slate-700 text-white ring-slate-500' : 'bg-slate-900 text-slate-300 ring-slate-700'}`}>{label}</button>;
+  const body = (fs: boolean) => (view === 'map' ? <LiveLeitstand fullscreen={fs} /> : <CityDiorama layout={baseLayout} fullscreen={fs} />);
   return (
     <div className="space-y-3">
       <LeitBar />
-      <div className="flex gap-1.5" data-testid="view-switch">{tabBtn('map', `🗺 ${tr('Stadtplan')}`)}{tabBtn('dio', `🏙 ${tr('Diorama')}`)}</div>
-      {view === 'map' && <LiveLeitstand />}
-      {view === 'dio' && <CityDiorama layout={baseLayout} />}
-      <LeitPanels />
+      <div className="flex items-center gap-1.5" data-testid="view-switch">{tabBtn('map', `🗺 ${tr('Stadtplan')}`)}{tabBtn('dio', `🏙 ${tr('Diorama')}`)}<FullscreenButton className="ml-auto" /></div>
+      {!full && body(false)}
+      <MapFullscreen view={view} setView={setView}>{body(true)}</MapFullscreen>
+      <MapSheet />
     </div>
   );
 }

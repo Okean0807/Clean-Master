@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore, type TabId } from '../store/useUiStore';
-import { usePlanUi } from '../store/usePlanUi';
 import { Badge, Btn, Card, Empty } from './ui';
 import { confirmThen } from './ConfirmModal';
 import { notify } from '../store/notify';
@@ -36,28 +35,6 @@ export function UnitCard({ s, tl, minute, t, onClose }: { s: GameData; tl?: Time
         <li className="px-2 text-[0.6875rem] text-slate-500">↩ {t('Rückfahrt zur Basis')}: {fmtClock(tl.segs[tl.segs.length - 1]?.t0 ?? DAY_START)}–{fmtClock(tl.segs[tl.segs.length - 1]?.t1 ?? DAY_START)}</li>
       </ol>
     </Card>);
-}
-
-export function SlotCard({ sl, s, day, t, onClose, setTab }: { sl?: MapSlot; s: GameData; day: number; t: T; onClose: () => void; setTab: (x: TabId) => void }) {
-  const openOffer = useUiStore((u) => u.openOffer); const openPlanner = usePlanUi((u) => u.openPlanner);
-  if (!sl) return null; const c = sl.contractId ? s.contracts.find((x) => x.id === sl.contractId) : undefined; const d = s.setup?.districts.find((x) => x.id === sl.districtId)?.name ?? '';
-  if (sl.kind === 'offers') return (
-    <Card title={`✉ ${t('Offene Anfragen')} · ${d}`} right={<Close onClose={onClose} t={t} />} tone="amber"><ul className="space-y-1.5">{(sl.offerIds ?? []).map((id) => { const o = s.offers.find((x) => x.id === id); if (!o) return null; return <li key={id} className="subcard flex items-center gap-2 p-2 text-sm"><span className="min-w-0 flex-1 truncate">{o.title}</span><Btn size="sm" data-testid={`open-offer-${id}`} onClick={() => { setTab('offers'); openOffer(id); }}>{t('Angebot öffnen')}</Btn></li>; })}</ul></Card>);
-  if (sl.kind === 'base') return <Card title={`🏠 ${t(sl.title)} · ${d}`} right={<Close onClose={onClose} t={t} />}><div className="text-sm text-slate-300">{t('Hier starten und enden alle Touren.')}</div></Card>;
-  if (!c) return null;
-  return (
-    <Card title={`🏢 ${c.offer.title}`} subtitle={`${c.offer.clientName} · ${d}`} right={<Close onClose={onClose} t={t} />}>
-      <div className="flex flex-wrap gap-1.5 text-xs"><Badge tone={sl.hot ? 'green' : 'slate'}>{sl.hot ? t('Einsatz am gewählten Tag') : t('Heute kein Einsatz')}</Badge>{sl.partner && <Badge tone="violet">{t('Partner')}</Badge>}<Badge>{Math.round(c.satisfaction)} %</Badge></div>
-      <div className="mt-2"><Btn size="sm" data-testid="open-planner" onClick={() => { openPlanner({ contractId: c.id, day }); setTab('cal'); }}>{t('Im Planer öffnen')}</Btn></div>
-    </Card>);
-}
-
-export function DistrictCard({ id, slots, s, t, onPick, onClose }: { id: string; slots: MapSlot[]; s: GameData; t: T; onPick: (k: string) => void; onClose: () => void }) {
-  const d = s.setup?.districts.find((x) => x.id === id); if (!d) return null;
-  return (
-    <div data-testid="district-card"><Card title={`📍 ${d.name}${id === s.hq?.hqDistrictId ? ` (${t('Firmensitz')})` : ''}`} right={<Close onClose={onClose} t={t} />}>
-      {slots.length === 0 ? <Empty icon="🏘">{t('Hier gibt es noch keine Objekte.')}</Empty> : <ul className="space-y-1.5">{slots.map((sl) => <li key={sl.key}><button type="button" onClick={() => onPick(sl.key)} className={`subcard flex min-h-[40px] w-full items-center gap-2 p-2 text-left text-sm ${sl.kind === 'alarm' ? '!border-rose-600' : ''}`}><span className="min-w-0 flex-1 truncate">{sl.kind === 'offers' ? `✉ ${sl.count} ${t('Anfragen')}` : sl.kind === 'base' ? `🏠 ${t(sl.title)}` : sl.title}</span>{sl.alarm && <Badge tone="red">{t(sl.alarm === 'NOTDIENST' ? 'Notdienst' : 'Vertretung nötig')}</Badge>}</button></li>)}</ul>}
-    </Card></div>);
 }
 
 export function DispatchPanel({ sl, s, day, minute, t, onClose, setTab }: { sl?: MapSlot; s: GameData; day: number; minute: number; t: T; onClose: () => void; setTab: (x: TabId) => void }) {

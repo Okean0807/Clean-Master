@@ -6,7 +6,7 @@ interface Snap { tab: string; adminSub: string; planSub: string; modal: string |
 const MAX = 40;
 let stack: Snap[] = []; let restoring = false; let installed = false;
 export const useNavStore = create<{ depth: number }>(() => ({ depth: 0 }));
-const modalOf = (u: ReturnType<typeof useUiStore.getState>): string | null => u.offerDetail ? `offer:${u.offerDetail.id}` : u.dialog ? `dialog:${u.dialog}` : u.feedback ? 'feedback' : u.legal ? `legal:${u.legal}` : null;
+const modalOf = (u: ReturnType<typeof useUiStore.getState>): string | null => u.mapFull ? 'mapfull' : u.offerDetail ? `offer:${u.offerDetail.id}` : u.dialog ? `dialog:${u.dialog}` : u.feedback ? 'feedback' : u.legal ? `legal:${u.legal}` : null;
 const snapOf = (): Snap => { const u = useUiStore.getState(); return { tab: u.tab, adminSub: u.adminSub, planSub: u.planSub, modal: modalOf(u) }; };
 const same = (a: Snap, b: Snap) => a.tab === b.tab && a.modal === b.modal && (a.tab !== 'admin' || a.adminSub === b.adminSub) && (a.tab !== 'plan' || a.planSub === b.planSub);
 const sync = () => useNavStore.setState({ depth: Math.max(0, stack.length - 1) });
@@ -26,7 +26,9 @@ export function installNavHistory(): void {
     const u = useUiStore.getState(); if (u.screen !== 'game') return;
     if (stack.length <= 1) { window.history.pushState({ cm: 1 }, ''); return; } // Wurzel: im Spiel bleiben
     stack.pop(); const t = stack[stack.length - 1]; restoring = true;
-    useUiStore.setState({ tab: t.tab as never, adminSub: t.adminSub as never, planSub: t.planSub as never, offerDetail: null, dialog: null, feedback: false, legal: null });
+    useUiStore.setState({ tab: t.tab as never, adminSub: t.adminSub as never, planSub: t.planSub as never, offerDetail: null, dialog: null, feedback: false, legal: null, mapFull: t.modal === 'mapfull' });
     restoring = false; sync(); if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0 });
   });
 }
+/** v1.69.0: Vollbild-Karte schließen – über die History, damit „Zurück“ und ✕ dasselbe tun. */
+export function closeMapFull(): void { if (!useUiStore.getState().mapFull) return; if (!navBack()) useUiStore.getState().setMapFull(false); }

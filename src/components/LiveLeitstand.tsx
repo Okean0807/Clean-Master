@@ -28,7 +28,8 @@ const cellPos = (t: { x: number; y: number }, k: number) => ({ x: t.x + 2 + (k %
 
 type Pt = { x: number; y: number };
 
-export default function LiveLeitstand() {
+const Shell = ({ fullscreen, title, children }: { fullscreen: boolean; title: string; children: React.ReactNode }) => fullscreen ? <div className="h-full w-full bg-[#e6eedc] px-1 pb-2 pt-[104px]">{children}</div> : <Card title={title}>{children}</Card>;
+export default function LiveLeitstand({ fullscreen = false }: { fullscreen?: boolean } = {}) {
   const t = useT(); const s = useGameStore(); const { sel, setSel, who } = useLeitUi(); const [open, setOpen] = useState<string[]>([]);
   const { day, minute, slots, tls, alarms } = useLeitData(); void alarms; void day;
   const districts = s.setup?.districts ?? []; const hqId = s.hq?.hqDistrictId ?? '';
@@ -61,9 +62,9 @@ export default function LiveLeitstand() {
 
   const clickSlot = (sl: MapSlot) => { if (sl.kind === 'alarm') setSel({ t: 'dispatch', key: sl.key }); else setSel({ t: 'slot', key: sl.key }); };
   return (
-    <div className="space-y-3" data-testid="leitstand">
-      <Card title={`🗺 ${t('Stadtplan')}`}>
-        <svg viewBox={`0 0 200 ${VBH}`} role="img" aria-label={t('Stadtplan mit Stadtteilen, Straßen und Firmensitz')} data-testid="city-map" className="block w-full rounded-xl border border-slate-300 bg-[#e6eedc]" style={{ touchAction: 'manipulation' }}>
+    <div className={fullscreen ? 'h-full' : 'space-y-3'} data-testid="leitstand">
+      <Shell fullscreen={fullscreen} title={`🗺 ${t('Stadtplan')}`}>
+        <svg viewBox={`0 0 200 ${VBH}`} role="img" aria-label={t('Stadtplan mit Stadtteilen, Straßen und Firmensitz')} data-testid="city-map" className={fullscreen ? 'block h-full w-full' : 'block w-full rounded-xl border border-slate-300 bg-[#e6eedc]'} preserveAspectRatio="xMidYMid meet" style={{ touchAction: 'manipulation' }}>
           <rect width="200" height={VBH} fill="#e6eedc" />
           <rect x={STREET_X - 4} y="0" width="8" height={VBH} fill="#fff" opacity=".9" />
           {Array.from({ length: rows - 1 }, (_, r) => <rect key={r} x="0" y={M + (r + 1) * (TH + GAP) - GAP} width="200" height={GAP} fill="#fff" opacity=".9" />)}
@@ -101,10 +102,10 @@ export default function LiveLeitstand() {
                 {st.status === 'working' && <g><rect x="-5" y="4.2" width="10" height="1.6" rx=".8" fill="#fff" stroke="#94a3b8" strokeWidth=".2" /><rect x="-5" y="4.2" width={10 * st.progress / 100} height="1.6" rx=".8" fill="#16a34a" data-testid="work-progress" /></g>}
               </g>); }); })()}
         </svg>
-      </Card>
+      </Shell>
 
-      {tls.length === 0 && !sel && <Empty icon="🛋">{t('Für diesen Tag sind keine Einsätze geplant.')}</Empty>}
-      {!sel && tls.length > 0 && <div className="text-center text-[0.6875rem] text-slate-500">{t('Tippe auf einen Marker, ein Objekt oder einen Stadtteil.')}</div>}
+      {!fullscreen && tls.length === 0 && !sel && <Empty icon="🛋">{t('Für diesen Tag sind keine Einsätze geplant.')}</Empty>}
+      {!fullscreen && !sel && tls.length > 0 && <div className="text-center text-[0.6875rem] text-slate-500">{t('Tippe auf einen Marker, ein Objekt oder einen Stadtteil.')}</div>}
     </div>
   );
 }

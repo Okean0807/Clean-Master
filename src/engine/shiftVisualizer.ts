@@ -13,6 +13,7 @@ import { smallManual, consumeCarriedSup, roofKey } from './carLoad';
 import { hasCert, trainingOf } from './training';
 import { absentOf, ABSENCE_LABEL } from './absence';
 import { cloneData } from './clone';
+import { objBorrow, objSettle } from './objektlager';
 import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -41,6 +42,12 @@ export function contractsInCurrentShift(s: GameData): ActiveContract[] {
 
 /** `commit` (nur auf einem Klon!): wendet die deterministischen Folgen des Einsatzes an (Chemie, Erschöpfung, Inventarverschleiß, Gerätezustand als Erwartungswert, Gepäck) – Grundlage des sequentiellen Tagesprognose. */
 export function buildShiftPreview(s: GameData, c: ActiveContract, commit = false): LiveShiftPreview {
+  // v1.69.0: Objektlager wie in runVisit berücksichtigen (ohne Objektlager unverändert); Ansicht ohne `commit` arbeitet auf einem Klon
+  if (!s.objectStock?.[c.id]) return buildShiftPreviewCore(s, c, commit);
+  if (commit) { const bw = objBorrow(s, c.id); try { return buildShiftPreviewCore(s, c, commit); } finally { objSettle(s, bw); } }
+  const d = cloneData(s); objBorrow(d, c.id); return buildShiftPreviewCore(d, d.contracts.find((x) => x.id === c.id) ?? c, false);
+}
+function buildShiftPreviewCore(s: GameData, c: ActiveContract, commit: boolean): LiveShiftPreview {
   const o = c.offer;
   const emp = activeSwap(s, c) ?? s.employees.find((e) => e.id === plannedId(c, s.day)) ?? s.employees.find((e) => e.id === c.assignedEmployeeId);
   const brand = CHEMICAL_BY_ID[c.selectedBrand];

@@ -311,6 +311,16 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   // v1.35: getrennte Reputation (alte Stände: Privat = Gewerbe = bisherige Reputation), Recht, Filialen
   { // v1.68.1: Reputations-Journal normalisieren (alt: fehlt → leer, Marke wird beim ersten Buchen gesetzt)
     const fin = (v: unknown, dflt = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
+    // v1.69.0: Objektlager – nur gültige Mengen; verwaiste Einträge (Vertrag weg) kehren ins Hauptlager zurück (siehe sweepObjectStock)
+    if (d.objectStock && typeof d.objectStock === 'object') {
+      const out: NonNullable<typeof d.objectStock> = {}; const fin = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+      for (const [id, o] of Object.entries(d.objectStock)) { if (!o || typeof o !== 'object') continue;
+        const chem = Array.isArray(o.chem) ? o.chem.filter((c) => c && typeof c.brandId === 'string' && typeof c.phGroup === 'string' && fin(c.litersRemaining)).map((c) => ({ ...c, litersRemaining: Math.min(100000, Math.round(c.litersRemaining * 100) / 100) })) : [];
+        const gear: Record<string, number> = {}; for (const [k, n] of Object.entries(o.gear && typeof o.gear === 'object' ? o.gear : {})) if (fin(n)) gear[k] = Math.min(100000, Math.floor(n as number));
+        const machines = Array.isArray(o.machines) ? [...new Set(o.machines.filter((m): m is string => typeof m === 'string' && d.machines.some((x) => x.id === m)))] : [];
+        if (chem.length || Object.keys(gear).length || machines.length) out[id] = { chem, gear, machines }; }
+      d.objectStock = Object.keys(out).length ? out : undefined;
+    } else if (d.objectStock !== undefined) d.objectStock = undefined;
     d.repLog = Array.isArray(d.repLog) ? d.repLog.filter((e) => e && typeof e.label === 'string').slice(0, 15).map((e) => ({ day: fin(e.day), label: String(e.label).slice(0, 80), ...(typeof e.arg === 'string' ? { arg: e.arg.slice(0, 80) } : {}), dStars: fin(e.dStars), dBiz: fin(e.dBiz) })) : [];
     if (d.repMark && !(Number.isFinite(d.repMark.r) && Number.isFinite(d.repMark.p) && Number.isFinite(d.repMark.b))) d.repMark = undefined;
     if (d.repStart && !(Number.isFinite(d.repStart.base) && Number.isFinite(d.repStart.qual) && Number.isFinite(d.repStart.priv) && Number.isFinite(d.repStart.biz))) d.repStart = undefined;

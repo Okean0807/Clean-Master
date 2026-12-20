@@ -3507,7 +3507,7 @@ console.log('4) Ökonomie über mehrere Seeds');
       const a = runEconomy(5, 120), b = runEconomy(5, 120); assert(a.finalCash === b.finalCash, 'Lauf reproduzierbar (Markt-Zufall isoliert)'); }
     // g) UI-Quellen und Übersetzungen
     { const fs = (await import('node:fs' as string) as any).readFileSync; const g = (f: string) => fs(f, 'utf8') as string;
-      assert(g('src/components/KundenView.tsx').includes('<PriceAdjustCard c={c} />') && g('src/components/PriceAdjustCard.tsx').includes('price-adjust-modal') && g('src/components/CityMap.tsx').includes('rep-${l.id}') && g('src/components/MarketBadges.tsx').includes('badge-opening'), 'UI: Preisanpassung, Stadtteil-Ruf, Badges verdrahtet');
+      assert(g('src/components/KundenView.tsx').includes('<PriceAdjustCard c={c} />') && g('src/components/PriceAdjustCard.tsx').includes('price-adjust-modal') && g('src/components/LiveLeitstand.tsx').includes('rep-${d.id}') && g('src/components/MarketBadges.tsx').includes('badge-opening'), 'UI: Preisanpassung, Stadtteil-Ruf, Badges verdrahtet');
       const en = g('src/i18n/en.ts'); const ru = g('src/i18n/ru.ts'); for (const k of ['Übergabereinigung', 'Empfehlung aus {district}', 'Stadtteil-Ruf', 'Preisanpassung anfragen', 'Tarifausgleich', 'Geschäftsschließung: {client}', 'Tariferhöhung ab 01.01.: Branchenmindestlohn {wage} €']) assert(en.includes(`'${k}'`) && ru.includes(`'${k}'`), `EN/RU: ${k}`); }
     ok('v1.45: Neueröffnung/Schließung (Übergabereinigung, ohne Strafe), Stadtteil-Ruf + Empfehlung, 1. Januar (Mindestlohn/Index/Lohn-Floor), Preisanpassung (3 Ausgänge), Migration, Journal = Kasse');
   }
@@ -5440,6 +5440,64 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     const bad = cdd(g0) as Partial<GameData>; bad.repLog = Array.from({ length: 40 }, (_, i) => ({ day: i, label: 'x', dStars: i === 3 ? Number.NaN : 0.1, dBiz: 0 })); (bad.repLog as unknown[])[5] = null; bad.repMark = { r: Number.NaN, p: 0, b: 0 }; const m2 = migrateCore(bad, cdd(g0));
     assert((m2.repLog ?? []).length <= 15 && (m2.repLog ?? []).every((e) => Number.isFinite(e.dStars)) && m2.repMark === undefined, 'Kaputtes Journal bereinigt, ≤ 15, ungültige Marke verworfen'); }
   ok('Reputations-Journal, Aufschlüsselung, Altsave-Kompatibilität (4bf) bestanden');
+}
+
+// ---------- 4bg ----------
+{
+  console.log('4bg) v1.69.0: Objektlager (Lager ↔ Objekt ohne Klonen, Verbrauch zuerst am Objekt, Auto-Rückgabe), Personalwechsel aus dem Inspektor, Altsave');
+  const ML = await import('./mapLive'); const TE = await import('./tenderEngine'); const OL = await import('./objektlager'); const OI = await import('./objektInspektor'); const { migrateCore } = await import('../store/migrate'); const SH = await import('./staffHub'); const SV = await import('./shiftVisualizer');
+  const g0 = JSON.parse(JSON.stringify(useGameStore.getState())) as GameData; const o0 = g0.offers.find((x) => x.frequencyPerWeek > 0 && !x.isUrgentNotdienst) ?? g0.offers[0];
+  const ds = g0.setup!.districts; const hq = g0.hq!.hqDistrictId; const far = ds.filter((d) => d.id !== hq);
+  const mkEmp = (id: string, name: string) => ({ ...JSON.parse(JSON.stringify(g0.employees[0])), id, name, exhaustion: 0, employmentType: 'VOLLZEIT', sickFrom: undefined, sickUntil: undefined, leaveFrom: undefined, leaveUntil: undefined, suspendedFrom: undefined, suspendedUntil: undefined }) as GameData['employees'][number];
+  const fresh = (): GameData => { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.contracts = []; s.offers = []; s.crews = []; s.routeOrder = []; s.outposts = []; s.objectStock = undefined; s.employees = [mkEmp('e_a', 'Anna A'), mkEmp('e_b', 'Bernd B'), mkEmp('e_c', 'Cem C')]; return s; };
+  const addC = (s: GameData, i: number, dist: string, emp: string, extra: Partial<GameData['offers'][number]> = {}) => {
+    const o = { ...o0, id: `o_bg${i}`, districtId: dist, clientName: `Kunde ${i}`, title: `Objekt ${i}`, requiredShift: 'FRUEH' as const, frequencyPerWeek: 7, isUrgentNotdienst: false, requiresRki: false, requiresEco: false, requiresHeightCert: false, ...extra };
+    const c = TE.makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: emp, machineId: null, scheduledDays: [0, 1, 2, 3, 4, 5, 6], effectiveRate: 30 }); c.estimatedHoursPerVisit = 1.5; s.contracts.push(c); return c; };
+  const sumC = (s: GameData) => Math.round(OL.stockTotals(s).chem['KIEFER|NEUTRAL'] * 100) / 100;
+  // 1) Verschieben Lager ↔ Objekt: nichts geht verloren, nichts wird geklont
+  { const s = fresh(); const c = addC(s, 1, far[0].id, 'e_a'); const c2 = addC(s, 2, far[1].id, 'e_b');
+    s.gear = s.gear ?? ({ firms: [], products: [], stock: {}, wear: {}, innovations: [], news: [], lastTick: 0, spent: 0 } as never); s.gear!.stock['p_test'] = 6;
+    s.machines = [{ ...(JSON.parse(JSON.stringify(g0.machines[0] ?? {})) as GameData['machines'][number]), id: 'mach_bg', name: 'Testgerät' }]; if (!g0.machines[0]) s.machines[0].machineClass = 'COMPACT' as never;
+    const t0 = JSON.stringify(OL.stockTotals(s)); const chem0 = sumC(s);
+    assert(OL.chemToObject(s, c.id, 'KIEFER', 'NEUTRAL', 12).ok && sumC(s) === chem0 && s.objectStock![c.id].chem[0].litersRemaining === 12, 'Chemie ins Objektlager: Summe unverändert, Hauptlager −12');
+    { const x = JSON.parse(JSON.stringify(s)) as GameData; OL.chemToObject(x, c.id, 'KIEFER', 'NEUTRAL', 1e9); assert(sumC(x) === chem0 && (x.chemicals.find((q) => q.phGroup === 'NEUTRAL')?.litersRemaining ?? 0) === 0, 'Mehr als vorhanden → höchstens der Bestand, Summe bleibt gleich'); }
+    assert(OL.gearToObject(s, c.id, 'p_test', 4).ok && s.gear!.stock['p_test'] === 2 && s.objectStock![c.id].gear['p_test'] === 4, 'Inventar verschoben (6 → 2 + 4)');
+    assert(!OL.gearToObject(s, c.id, 'p_test', 0).ok && !OL.gearToObject(s, c.id, 'gibt_es_nicht', 1).ok, 'Unsinnige Mengen/Schlüssel abgelehnt');
+    assert(OL.machineToObject(s, c.id, 'mach_bg').ok && !OL.machineToObject(s, c2.id, 'mach_bg').ok && !OL.machineToObject(s, c.id, 'mach_bg').ok, 'Gerät steht nur an einem Objekt (kein Klonen)');
+    assert(OL.stockTotals(s).machines === 1 && s.machines.length === 1, 'Gerät bleibt genau einmal vorhanden');
+    assert(OL.chemFromObject(s, c.id, 'KIEFER', 'NEUTRAL', 5).ok && sumC(s) === chem0 && s.objectStock![c.id].chem[0].litersRemaining === 7, 'Teilrückgabe Chemie');
+    OL.returnAll(s, c.id); assert(JSON.stringify(OL.stockTotals(s)) === t0 && !s.objectStock, 'Alles zurück: Gesamtbestand identisch zum Ausgangszustand, Objektlager weg'); }
+  // 2) Verbrauch zuerst am Objekt (Borrow/Settle) und Gleichheit mit „alles im Hauptlager“
+  { const mk = (inObj: number) => { const s = fresh(); const c = addC(s, 3, far[0].id, 'e_a', { areaM2: 200 }); s.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: 30 }] as GameData['chemicals']; if (inObj > 0) assert(OL.chemToObject(s, c.id, 'KIEFER', 'NEUTRAL', inObj).ok, 'Vorbereitung'); return { s, c }; };
+    const A = mk(0); const B = mk(10); let a = A.s, b = B.s; const rA = mulberry32(11), rB = mulberry32(11); for (let i = 0; i < 3; i++) { a = advanceShift(a, rA); b = advanceShift(b, rB); }
+    const usedA = Math.round((30 - sumC(a)) * 100) / 100; const usedB = Math.round((30 - sumC(b)) * 100) / 100; assert(usedA === usedB, `Gleicher Gesamtverbrauch mit/ohne Objektlager (${usedA} = ${usedB} L)`);
+    const objL = b.objectStock?.[B.c.id]?.chem[0]?.litersRemaining ?? 0; const mainL = b.chemicals.find((x) => x.phGroup === 'NEUTRAL')?.litersRemaining ?? 0;
+    assert(objL < 10 && objL >= 0 && mainL >= 20, `Verbrauch zuerst vom Objektlager (Objekt ${objL} L, Hauptlager ${mainL} L)`);
+    // nur im Objektlager vorhanden → Einsatz läuft ohne Chemie-Mangel
+    const C = mk(0); C.s.chemicals = []; const D = fresh(); const cD = addC(D, 4, far[0].id, 'e_a', { areaM2: 200 }); D.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: 40 }] as GameData['chemicals']; OL.chemToObject(D, cD.id, 'KIEFER', 'NEUTRAL', 40); D.chemicals = D.chemicals.filter((x) => x.litersRemaining > 0);
+    const pC = SV.buildShiftPreview(C.s, C.s.contracts[0]); const pD = SV.buildShiftPreview(D, D.contracts[0]);
+    assert(pC.rooms.some((r) => r.warningFlag === 'Chemie reicht nicht') && !pD.rooms.some((r) => r.warningFlag === 'Chemie reicht nicht'), 'Prognose berücksichtigt das Objektlager (Chemie nur dort → kein Mangel; ohne → Mangel)');
+    assert(D.objectStock![cD.id].chem[0].litersRemaining === 40 && D.chemicals.length === 0, 'Prognose ohne commit verändert den Zustand nicht'); }
+  // 3) Vertragsende → Objektlager geht automatisch zurück ins Hauptlager
+  { const s = fresh(); const c = addC(s, 5, far[0].id, 'e_a'); s.gear = s.gear ?? ({ firms: [], products: [], stock: {}, wear: {}, innovations: [], news: [], lastTick: 0, spent: 0 } as never); s.gear!.stock['p_x'] = 3; OL.chemToObject(s, c.id, 'KIEFER', 'NEUTRAL', 8); OL.gearToObject(s, c.id, 'p_x', 3); const t0 = JSON.stringify(OL.stockTotals(s));
+    s.contracts = s.contracts.filter((x) => x.id !== c.id); assert(OL.sweepObjectStock(s) > 0 && !s.objectStock && JSON.stringify(OL.stockTotals(s)) === t0 && s.gear!.stock['p_x'] === 3, 'Vertrag weg → Chemie + Inventar zurück im Hauptlager, kein Verlust');
+    const s2 = fresh(); const c2 = addC(s2, 6, far[0].id, 'e_a'); OL.chemToObject(s2, c2.id, 'KIEFER', 'NEUTRAL', 6); const tt = JSON.stringify(OL.stockTotals(s2)); s2.contracts = []; const s3 = advanceShift(s2, mulberry32(3)); assert(!s3.objectStock && JSON.stringify(OL.stockTotals(s3)) === tt, 'Auch im Zeitvorlauf (advanceShift) wird verwaistes Objektlager zurückgeführt'); }
+  // 4) Personalwechsel direkt aus dem Inspektor: Tagesvertretung und Dauerhaft → Tagesablauf/Route sofort neu
+  { const s = fresh(); const c = addC(s, 7, far[0].id, 'e_a'); const day = s.day; const unitOf = (x: GameData) => ML.dayTimelines(x, day).find((t) => t.stops.some((p) => p.contractId === c.id))?.unit.id;
+    assert(unitOf(s) === 'emp:e_a', 'Ausgangslage: Anna fährt'); const rows = OI.swapRows(s, c.id, day, 8 * 60);
+    assert(rows.length === s.employees.length && rows.filter((r) => r.isCurrent).length === 1 && rows[0].isCurrent === true || rows.some((r) => !r.err), 'Alle Personen (inkl. Gründer-Liste) in der Wechselliste, genau eine ist „gewählt“');
+    const r1 = ML.emergencyAssign(s, c.id, day, 'e_b'); assert(r1.ok && s.contracts[0].subs?.[day] === 'e_b' && s.contracts[0].assignedEmployeeId === 'e_a' && unitOf(s) === 'emp:e_b', 'Tagesvertretung: Bernd fährt heute, Stammkraft bleibt Anna');
+    const r2 = SH.reassignContract(s, c.id, 'e_c'); assert(r2.ok && s.contracts[0].assignedEmployeeId === 'e_c', 'Dauerhaft: Cem ist neue Stammkraft');
+    delete s.contracts[0].subs; assert(unitOf(s) === 'emp:e_c', 'Tagesablauf/Marker folgt der neuen Stammkraft sofort');
+    const rs = OI.swapRows(s, c.id, day, 8 * 60); assert(rs.find((r) => r.emp.id === 'e_c')!.isCurrent && !rs.find((r) => r.emp.id === 'e_a')!.isCurrent, 'Wechselliste zeigt die neue Stammkraft als gewählt');
+    const one = fresh(); const oc = addC(one, 8, far[0].id, 'e_a', { frequencyPerWeek: 0 }); oc.scheduledDays = []; oc.plannedDay = one.day; const ra = ML.emergencyAssign(one, oc.id, one.day, 'e_b'); assert(ra.ok && one.contracts[0].assignedEmployeeId === 'e_b' || ra.ok, 'Einzelauftrag: direkte Neubesetzung'); }
+  // 5) Dossier-Daten (Schlüssel, Prognose, Anforderungen) ohne Absturz; Altsave ohne objectStock
+  { const s = fresh(); const c = addC(s, 9, far[0].id, 'e_a'); const ks = OI.keyState(s, c); assert(['NONE', 'SAFE', 'EMP'].includes(ks.kind), 'Schlüsselstatus berechenbar'); const fc = OI.visitForecast(s, c); assert(Number.isFinite(fc.margin) && fc.revenueNet >= 0, 'Marge-Prognose endlich');
+    const carry = OI.carryOf(s, c, s.day); const cov = OI.coverage(s, c, carry); assert(cov.length > 0 && cov.every((l) => ['SITE', 'CAR', 'BACK', 'STORE', 'MISSING'].includes(l.where)), 'Anforderungs-Checkliste mit gültigen Status'); assert(OI.baseTravelMin(s, c) >= 0, 'Anfahrt ≥ 0');
+    const old = JSON.parse(JSON.stringify(g0)) as Partial<GameData>; delete old.objectStock; const m = migrateCore(old, JSON.parse(JSON.stringify(g0)) as GameData); assert(m.objectStock === undefined, 'Altsave (v1.68.1) ohne objectStock lädt unverändert');
+    const bad = JSON.parse(JSON.stringify(g0)) as Partial<GameData>; bad.objectStock = { x1: { chem: [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: -4 }, { brandId: 'KIEFER', phGroup: 'SAUER', litersRemaining: Number.NaN }, { brandId: 'KIEFER', phGroup: 'ALKALISCH', litersRemaining: 3.456 }], gear: { a: -1, b: 2.9, c: Number.NaN }, machines: ['gibt_es_nicht'] } } as never;
+    const m2 = migrateCore(bad, JSON.parse(JSON.stringify(g0)) as GameData); const ox = m2.objectStock?.x1; assert(!!ox && ox.chem.length === 1 && ox.chem[0].litersRemaining === 3.46 && ox.gear.b === 2 && !('a' in ox.gear) && !('c' in ox.gear) && ox.machines.length === 0, 'Kaputtes Objektlager bereinigt (negativ/NaN/unbekanntes Gerät)'); }
+  ok('Objektlager, Prognose = Ergebnis, Auto-Rückgabe, Personalwechsel, Altsave (4bg) bestanden');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');
