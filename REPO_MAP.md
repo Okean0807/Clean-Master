@@ -23,7 +23,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `CalendarView.tsx` (16 KB) 
 - `CashForecastCard.tsx` (4 KB) Kassenprognose 30/60/90 Tage: erwartete Eingänge (offene Rechnungen + Verträge) gegen Ausgaben (v1.51).
 - `Certs.tsx` (1 KB) Zertifikate als Plaketten mit Symbol; `hide` blendet das Basis-Zertifikat aus (Standard).
-- `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
+- `CharacterAvatar.tsx` (3 KB) v1.71: illustriertes Porträt (WebP, 48er-Katalog, eindeutige Zuteilung je Firma) + dynamische Spiel-Indikatore
 - `ChemPick.tsx` (4 KB) 
 - `ChemShopView.tsx` (22 KB) 
 - `cityCanvas.ts` (22 KB) 
@@ -42,7 +42,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `EreignisseView.tsx` (8 KB) 
 - `ErrorBoundary.tsx` (4 KB) 
 - `EventLog.tsx` (6 KB) 
-- `FaceEditor.tsx` (2 KB) 
+- `FaceEditor.tsx` (2 KB) Porträt-Auswahl (Gründer): passende Bilder des Geschlechts, „Zufällig“ springt zum nächsten.
 - `FeedbackDialog.tsx` (3 KB) 
 - `FinanzExtras.tsx` (4 KB) 
 - `FirmaView.tsx` (11 KB) 
@@ -128,6 +128,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ui.tsx` (11 KB) 
 - `UndoBar.tsx` (2 KB) v1.48: „↩ Rückgängig“ für die letzte Einstellung/den letzten Kauf (nur solange seitdem nichts anderes passiert
 - `useCityPlace.ts` (1 KB) 
+- `usePortraitPool.ts` (2 KB) v1.71: weist allen aktiven Personen (Team → Bewerber → Kunden) einmal pro Änderung eindeutige Porträts zu. Rei
 - `V135.tsx` (15 KB) 
 - `V158.tsx` (29 KB) 
 - `VehGearPanel.tsx` (10 KB) 
@@ -155,6 +156,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `marketing.ts` (3 KB) v1.57 Marketing & Marke: Kampagnen-Katalog (rein Daten). Wirkung/Logik in `engine/marketing.ts`.
 - `names.ts` (2 KB) v1.36.3: Vornamen-Pools MIT explizitem Geschlecht (Quelle für Generatoren und Porträts).
 - `passports.ts` (12 KB) 
+- `portraitCatalog.ts` (4 KB) .webp, Skript scripts/slicePortraits.py). Rein statische Daten.
 - `scenarios.ts` (5 KB) 
 - `services2.ts` (16 KB) 
 - `specializations.ts` (9 KB) 
@@ -177,7 +179,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (832 KB) 
+- `botTest.ts` (835 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -262,6 +264,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `plain.ts` (1 KB) v1.10: Klare, lebendige Formulierungen statt Kanzleideutsch. Rein.
 - `planDue.ts` (1 KB) Einzelauftrag darf an `day` ausgeführt werden (geplanter Tag erreicht).
 - `portfolio.ts` (5 KB) v1.51: Diversifikation – Umsatzkonzentration bei regelmäßigen Kunden, Mittelspiel-Ziele „2./3. Stammkunde“ und
+- `portraitPick.ts` (6 KB) v1.71: Porträt-Auswahl aus dem Katalog (48 Bilder): harte Filter (Geschlecht, Gruppe Firma/Kunde, Spezialrolle
 - `prestige.ts` (5 KB) 
 - `priceCanon.ts` (2 KB) v1.53.1: Angebotspreis – eine kanonische Summe (Endpreis netto), drei Darstellungen.
 - `protocol.ts` (3 KB) 

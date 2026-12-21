@@ -4,11 +4,14 @@
  */
 import type { CustomerSegment } from '../types/game';
 import { mulberry32 } from './rng';
+import { PORTRAIT_BY_ID } from '../data/portraitCatalog';
 import { CONTACT_FIRST, salutationSex } from '../data/names';
 
 export interface FaceSpec {
   skin: number; hairStyle: number; hairColor: number; eyes: number; brows: number; mouth: number;
   glasses: number; beard: number; outfit: number; accessory: number; head: number; age: number;
+  /** v1.71: vom Spieler gewähltes Porträt (Katalog-ID, nur Gründer). */
+  portrait?: string;
 }
 export const FACE_OPTIONS = {
   skin: ['#f5d7c3', '#eac09f', '#d9a577', '#b9825a', '#8d5a3b', '#5f3b27'],
@@ -43,6 +46,7 @@ export function normalizeFace(f: Partial<FaceSpec> | null | undefined, seed: str
   const clampIdx = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.round(Number.isFinite(v) ? v : 0)));
   o.skin = clampIdx(o.skin, FACE_OPTIONS.skin.length); o.hairColor = clampIdx(o.hairColor, FACE_OPTIONS.hairColor.length); o.hairStyle = clampIdx(o.hairStyle, FACE_OPTIONS.hairStyle.length);
   o.glasses = clampIdx(o.glasses, 3); o.beard = clampIdx(o.beard, 3); o.outfit = clampIdx(o.outfit, 6); o.accessory = clampIdx(o.accessory, 4);
+  if (o.portrait !== undefined && !PORTRAIT_BY_ID[o.portrait]) delete o.portrait;
   o.eyes = clampIdx(o.eyes, 3); o.brows = clampIdx(o.brows, 3); o.mouth = clampIdx(o.mouth, 3); o.head = clampIdx(o.head, 3);
   return o;
 }

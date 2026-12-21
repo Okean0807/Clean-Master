@@ -4598,4 +4598,6 @@ export const EN: Record<string, string> = {
   'Domstadt am Rhein – Grüngürtel, Ringe, A1/A3/A4/A57': 'Cathedral city on the Rhine – green belt, ring roads, A1/A3/A4/A57',
   '{km} km': '{km} km',
   'netto': 'net',
+  '🎲 Zufällig': '🎲 Random',
+  'Porträt wählen': 'Choose portrait',
 };

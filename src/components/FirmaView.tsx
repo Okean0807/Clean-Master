@@ -40,7 +40,7 @@ export default function FirmaView() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="👤 Profil" right={<Btn size="sm" tone="ghost" onClick={() => setEdit(!edit)}>{edit ? 'Fertig' : 'Aussehen ändern'}</Btn>}>
           {edit ? <FaceEditor name={name} face={s.founderFace} onChange={s.setFounderFace} /> : (
-            <div className="flex items-center gap-3"><Avatar name={name} face={face} neutral size={72} age={34} /><div><div className="text-lg font-semibold">{name}</div><div className="text-sm text-slate-400">Inhaber · {setup?.companyName}</div><div className="mt-1 flex flex-wrap gap-1"><Badge tone="sky">⭐ Ruf {Math.round(s.reputation)} %</Badge><Badge>{s.contracts.length} Verträge</Badge><Badge>{staff.length} Personen</Badge></div></div></div>
+            <div className="flex items-center gap-3"><Avatar name={name} face={face} neutral size={72} age={34} personRole="OWNER" /><div><div className="text-lg font-semibold">{name}</div><div className="text-sm text-slate-400">Inhaber · {setup?.companyName}</div><div className="mt-1 flex flex-wrap gap-1"><Badge tone="sky">⭐ Ruf {Math.round(s.reputation)} %</Badge><Badge>{s.contracts.length} Verträge</Badge><Badge>{staff.length} Personen</Badge></div></div></div>
           )}
           {setup && !edit && (() => { const q = QUALS[qualOf(setup)]; const fe = s.employees.find((e) => e.id === 'founder'); return (
             <div className="mt-2 rounded-lg bg-slate-950/60 p-2 text-xs ring-1 ring-slate-800" data-testid="founder-qual">

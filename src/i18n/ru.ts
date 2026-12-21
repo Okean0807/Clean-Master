@@ -4598,4 +4598,6 @@ export const RU: Record<string, string> = {
   'Domstadt am Rhein – Grüngürtel, Ringe, A1/A3/A4/A57': 'Город собора на Рейне – Зелёный пояс, кольца, A1/A3/A4/A57',
   '{km} km': '{km} км',
   'netto': 'нетто',
+  '🎲 Zufällig': '🎲 Случайно',
+  'Porträt wählen': 'Выбрать портрет',
 };

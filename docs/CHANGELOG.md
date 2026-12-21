@@ -793,3 +793,11 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - Tween (Stadt/Umland/Fokus/Objekt) wird bei erster Nutzereingabe sofort abgebrochen (Eingabe startet von der angezeigten Kamera, `grab()`); Fahrzeug-Transition nur im Ruhezustand. Canvas + SVG aus demselben `view`.
 - ResizeObserver: Autofit nur beim ersten Laden / Stadtwechsel / Buttons Stadt/Umland; Resize behält Zoom und Weltmitte.
 - Keine Änderung an Spiellogik/Balance.
+
+## v1.71.0 – Illustrierte Porträts (48)
+- `scripts/slicePortraits.py` (Pillow; `sharp` ist nicht installiert, keine neuen Dependencies) schneidet 4 Sheets (4×3) aus `assets_raw/portraits/` in 48 quadratische 256×256-WebP (`public/assets/portraits/{staff,client}_{m,f}_NN.webp`, 4,6–8,4 KB).
+- `data/portraitCatalog.ts`: id/src/gender/ageGroup (young ≤26, mid 27–49, senior 50+)/roleTags/originHint/hasGlasses.
+- `engine/portraitPick.ts`: harte Filter (Geschlecht via `genderOf`, Firma ↔ Kunde, Headset nur Dispo, Arztkittel nur `KUNDE_MED`), Scoring Alter → Rolle → Herkunft (Name) → Brille, Hash-Tiebreak; Registry mit Sticky je Schlüssel, eindeutig innerhalb Team + Bewerber + Kunden (Doppelte erst bei erschöpftem Pool). `usePortraitPool` (App) weist Prioritäts-Reihenfolge Team → Bewerber → Kunden zu und gibt Gesichter ausgeschiedener Personen frei.
+- `CharacterAvatar`: `<img loading=lazy decoding=async object-cover object-top>`, Rahmen/Stimmungsring, Rollen-Plakette (★/T/F/N/Büro), Initialen-Fallback. Alte SVG-Zeichnung entfernt; `portraitOf` bleibt (Geschlecht/Alter/Brille).
+- Gründer: `FaceEditor` = Porträtwahl (passendes Geschlecht), gespeichert in `founderFace.portrait` (optional, normalisiert in `normalizeFace`; kein Formatwechsel, `SAVE_VERSION` unverändert).
+- botTest `4bj`. i18n b102. Keine Spiel-/Balance-Änderung.

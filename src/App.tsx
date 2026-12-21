@@ -7,6 +7,7 @@ import { PurchaseHost } from './components/PurchaseConfirm';
 import { ModeEndDialog } from './components/ModeCard';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useGameStore } from './store/useGameStore';
+import { usePortraitPool } from './components/usePortraitPool';
 import { useUiStore, type PageId, type TabId } from './store/useUiStore';
 import { installNavHistory, navBack, resetNav, useNavStore } from './store/navHistory';
 import DashboardView from './components/DashboardView';
@@ -94,6 +95,7 @@ function scrollBelowTopbar(el: Element): void {
 }
 export default function App() {
   const t = useT();
+  usePortraitPool();
   const setup = useGameStore((s) => s.setup);
   const hqId = useGameStore((s) => s.hq?.hqDistrictId ?? '');
   const repState = useGameStore(useShallow((s) => ({ reputation: s.reputation, repPrivOff: s.repPrivOff, repBizOff: s.repBizOff })));

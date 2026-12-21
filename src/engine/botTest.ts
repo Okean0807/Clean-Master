@@ -5555,4 +5555,31 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Stadtgewebe: deterministisch, Häuser frei von Wasser/Park/Hauptstraßen, Typen je Klasse, Umland-Rand, Bahn/Park (4bi) bestanden');
 }
 
+// ---------- 4bj ----------
+{
+  console.log('4bj) v1.71: Porträt-Katalog (48), Geschlecht strikt, Gruppen (Arzt nur Kunde-Med, Headset nur Dispo), Eindeutigkeit, Determinismus');
+  const { PORTRAITS } = await import('../data/portraitCatalog');
+  const pp = await import('./portraitPick');
+  assert(PORTRAITS.length === 48 && new Set(PORTRAITS.map((x) => x.id)).size === 48, '48 eindeutige Porträts');
+  assert(PORTRAITS.filter((x) => x.gender === 'M').length === 24 && PORTRAITS.every((x) => x.src === `/assets/portraits/${x.id}.webp`), '24 M / 24 F, src-Muster');
+  const staffRoles = ['OWNER', 'LEADER', 'SKILLED', 'NEWBIE', 'DISPATCH', 'ACCOUNTING', 'SALES'] as const;
+  for (const g of ['m', 'f'] as const) for (const r of staffRoles) for (const age of [20, 35, 58]) {
+    const d = pp.pickPortrait({ seed: `t${g}${r}${age}`, name: g === 'f' ? 'Anna X' : 'Max X', gender: g, age, role: r });
+    assert(d.gender === (g === 'f' ? 'F' : 'M'), `Geschlecht ${g}/${r}/${age}`);
+    assert(d.roleTags.some((t) => !t.startsWith('KUNDE_')), `Personal ${r} nur mit Firmen-Porträt (kein Arztkittel)`);
+    assert(!(d.roleTags.length === 1 && d.roleTags[0] === 'DISPO') || r === 'DISPATCH', `Headset nur Dispo ${r}`);
+    if (r === 'SKILLED') assert(d.ageGroup === (age >= 50 ? 'senior' : age <= 26 ? 'young' : 'mid'), `Alter passt ${g}/${age}`);
+  }
+  const med = pp.pickPortrait({ seed: 'client:Praxis', name: 'Karin Test', gender: 'f', age: 40, outfit: 'COAT' }); assert(med.roleTags.includes('KUNDE_MED'), 'Arzt-Kunde → KUNDE_MED');
+  const priv = pp.pickPortrait({ seed: 'client:Fr. Nowak', name: 'Karin Test', gender: 'f', age: 40, outfit: 'CASUAL' }); assert(!priv.roleTags.includes('KUNDE_MED') && priv.roleTags.every((t) => t.startsWith('KUNDE_')), 'Privatkunde ohne Kittel, nur Kunden-Porträt');
+  const dis = pp.pickPortrait({ seed: 'd1', name: 'Max X', gender: 'm', age: 30, role: 'DISPATCH' }); assert(dis.roleTags.includes('DISPO'), 'Dispo → Headset-Porträt');
+  const young = pp.pickPortrait({ seed: 'az', name: 'Max X', gender: 'm', age: 19, role: 'NEWBIE' }); assert(young.ageGroup === 'young' && young.roleTags.includes('AZUBI'), 'Azubi → junger Typ');
+  assert(pp.pickPortrait({ seed: 'z', name: 'Max X', gender: 'm', age: 30, role: 'SKILLED' }).id === pp.pickPortrait({ seed: 'z', name: 'Max X', gender: 'm', age: 30, role: 'SKILLED' }).id, 'deterministisch');
+  const items = Array.from({ length: 10 }, (_, i) => ({ seed: `emp${i}`, name: 'Max X', gender: 'm' as const, age: 24 + i * 3, role: 'SKILLED' as const }));
+  pp.assignPortraits(items); const ids = items.map((x) => pp.portraitFor(x).id); assert(new Set(ids).size === 10, 'zehn Mitarbeiter ohne Doppelgesicht');
+  pp.assignPortraits(items.slice(1)); assert(pp.portraitFor(items[5]).id === ids[5], 'Sticky: Entlassung ändert andere Gesichter nicht');
+  pp.resetPortraitPool();
+  ok('Porträt-Katalog, Auswahl, Eindeutigkeit (4bj) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');
