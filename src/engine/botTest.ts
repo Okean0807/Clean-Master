@@ -5523,4 +5523,36 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Objektlager, Prognose = Ergebnis, Auto-Rückgabe, Personalwechsel, Altsave (4bg) bestanden');
 }
 
+// ---------- 4bi ----------
+{
+  console.log('4bi) v1.70.0-Nachtrag: Stadtgewebe (cityFabric): deterministisch, Häuser nie in Wasser/Park/auf Hauptstraßen, Bebauungstypen je Einkommensklasse, Umland-Ränder, Bahn');
+  const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as unknown as { readFileSync(p: string, e: string): string };
+  const { fabricOf, TILE } = await import('./cityFabric'); const { inPoly } = await import('./realMapGraph'); type RM = import('../types/realMap').RealMap;
+  const segDist = (px: number, py: number, a: [number, number], b: [number, number]): number => { const dx = b[0] - a[0], dy = b[1] - a[1]; const l2 = dx * dx + dy * dy; const k = l2 > 0 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2)) : 0; return Math.hypot(a[0] + dx * k - px, a[1] + dy * k - py); };
+  for (const id of ['hannover', 'hamburg', 'berlin', 'muenchen', 'koeln']) {
+    const m = JSON.parse(fs.readFileSync(`public/maps/${id}.json`, 'utf8')) as RM; const F = fabricOf(m); const F2 = fabricOf(JSON.parse(JSON.stringify(m)) as RM);
+    let total = 0; const kinds = new Set<number>(); let bad = 0, onRoad = 0, nStreets = 0; const byZone = new Map<string, Set<number>>(); const waterA = m.water.filter((w) => w.kind === 'area');
+    const major = m.roads.edges.filter((e) => e[2] <= 1);
+    for (const z of m.zones) { const xs = z.polygon.map((q) => q[0]), ys = z.polygon.map((q) => q[1]); const x0 = Math.floor(Math.min(...xs) / TILE), x1 = Math.floor(Math.max(...xs) / TILE), y0 = Math.floor(Math.min(...ys) / TILE), y1 = Math.floor(Math.max(...ys) / TILE); const stp = Math.max(1, Math.ceil(Math.max(x1 - x0, y1 - y0) / 6)); const tl: [number, number][] = [];
+      for (let ty = y0; ty <= y1; ty += stp) for (let tx = x0; tx <= x1; tx += stp) if (inPoly(z.polygon, [(tx + 0.5) * TILE, (ty + 0.5) * TILE]) && Math.hypot((tx + 0.5) * TILE - z.center[0], (ty + 0.5) * TILE - z.center[1]) < (z.isSuburb ? 1500 : 9000)) tl.push([tx, ty]);
+      for (const [tx, ty] of tl) {
+        const t1 = F.tile(tx, ty), t2 = F2.tile(tx, ty);
+        assert(t1.bk.length === t2.bk.length && t1.bld.every((v, i) => v === t2.bld[i]) && t1.streets.length === t2.streets.length, `${id}: Kachel ${tx},${ty} deterministisch`);
+        total += t1.bk.length; nStreets += t1.streets.length;
+        for (let n = 0; n < t1.bk.length; n++) { const o = n * 8; const px = (t1.bld[o] + t1.bld[o + 4]) / 2, py = (t1.bld[o + 1] + t1.bld[o + 5]) / 2; kinds.add(t1.bk[n]); const zs = byZone.get(z.id) ?? new Set<number>(); zs.add(t1.bk[n]); byZone.set(z.id, zs);
+          for (let q = 0; q < 8; q += 2) { const P: [number, number] = [t1.bld[o + q], t1.bld[o + q + 1]]; if (waterA.some((w) => inPoly(w.pts, P)) || m.parks.some((p) => inPoly(p.pts, P))) bad++; }
+          for (const e of major) { const A = m.roads.nodes[e[0]], B = m.roads.nodes[e[1]]; if (Math.abs((A[0] + B[0]) / 2 - px) > 3000 && Math.abs(A[0] - px) > 3000) continue; if (segDist(px, py, A, B) < 6) { onRoad++; break; } } } } }
+    assert(total >= 1500, `${id}: ≥ 1.500 Häuser in den Stichproben-Kacheln (${total})`);
+    assert(bad === 0, `${id}: kein Haus (Ecke) in Wasser oder Park (${bad})`); assert(onRoad === 0, `${id}: kein Haus auf Autobahn/Hauptstraße (${onRoad})`); assert(nStreets > 100, `${id}: lokale Straßen vorhanden (${nStreets})`);
+    assert(F.rail.length >= 3 && F.rail.length <= 5 && F.parkTrees.length > 300 && F.parkPaths.length >= 3, `${id}: 3–5 Bahnstrecken, Parkbäume und -wege`);
+    const zk = (cls: string): Set<number> => { const z = m.zones.find((q) => !q.isSuburb && q.incomeClass === cls); return (z && byZone.get(z.id)) ?? new Set<number>(); };
+    assert(zk('LUXUS').has(2), `${id}: Luxus-Viertel mit Villen`); assert(zk('BRENNPUNKT').has(4), `${id}: Brennpunkt mit Zeilenbau/Türmen`); assert(zk('ARBEITER').has(3), `${id}: Arbeiterviertel mit Hallen`);
+    const old = m.zones.find((q) => !q.isSuburb && /Altstadt|Mitte|Innenstadt/i.test(q.name)); assert(!!old && byZone.get(old.id)?.has(1), `${id}: Altstadt mit Blockrand-Bebauung`);
+    /* Umland: Bebauung nur um das Zentrum, außen Felder/Wälder */
+    for (const z of m.zones.filter((q) => q.isSuburb)) { const far = F.urb(z.center[0] + 6000, z.center[1]); const near = F.urb(z.center[0], z.center[1]); assert(near.u > 0.8 && (far.zi !== m.zones.indexOf(z) || far.u < 0.1), `${id}/${z.id}: Siedlungskern innen, Feld außen`); }
+    const nb = F.nearestBuilding(m.zones[0].center[0], m.zones[0].center[1], 400); assert(!!nb && nb.pts.length === 8, `${id}: nächstes Haus für die Hervorhebung auffindbar`);
+  }
+  ok('Stadtgewebe: deterministisch, Häuser frei von Wasser/Park/Hauptstraßen, Typen je Klasse, Umland-Rand, Bahn/Park (4bi) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

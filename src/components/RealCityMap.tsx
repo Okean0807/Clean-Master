@@ -1,4 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { fabricOf } from '../engine/cityFabric';
+import { drawBase, palette, rectOf, type HL, type Rect } from './cityCanvas';
 import { useGameStore } from '../store/useGameStore';
 import { useLeitUi } from '../store/useLeitUi';
 import { useRealMap } from '../store/realMapCache';
@@ -25,17 +28,16 @@ const HQ_BY_PREMISE: Record<string, SpriteName> = { HOMEOFFICE_GARAGE: 'hq_1_gar
 const REP_STOPS: [number, number, number][] = [[242, 140, 130], [246, 214, 120], [140, 205, 140]];
 const repColor = (rep: number): string => { const k = Math.max(0, Math.min(1, rep / 100)) * 2; const a = REP_STOPS[Math.min(1, Math.floor(k))], b = REP_STOPS[Math.min(2, Math.floor(k) + 1)]; const f = k - Math.min(1, Math.floor(k)); return `rgb(${a.map((v, n) => Math.round(v + (b[n] - v) * f)).join(',')})`; };
 const poly = (p: RmPt[]): string => p.map((q) => `${Math.round(q[0])},${Math.round(q[1])}`).join(' ');
-const path = (list: RmPt[][]): string => list.map((l) => 'M' + l.map((q) => `${Math.round(q[0])} ${Math.round(q[1])}`).join('L')).join('');
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
-interface Layers { dKind: string[]; dBridge: string; dBridgeLocal: string; shields: { x: number; y: number; ref: string; kind: number }[]; local: { x: number; y: number; ang: number; name: string; len: number; kind: number }[]; b: RealMap['bounds']; city: { x0: number; y0: number; x1: number; y1: number }; all: { x0: number; y0: number; x1: number; y1: number } }
+interface Layers { shields: { x: number; y: number; ref: string; kind: number }[]; local: { x: number; y: number; ang: number; name: string; len: number; kind: number }[]; b: RealMap['bounds']; city: { x0: number; y0: number; x1: number; y1: number }; all: { x0: number; y0: number; x1: number; y1: number } }
 function buildLayers(m: RealMap): Layers {
-  const n = m.roads.nodes; const byKind: RmPt[][][] = [[], [], [], []]; const br: RmPt[][] = []; const brL: RmPt[][] = []; const refEdges = new Map<string, number[]>(); const lab: Layers['local'] = [];
-  m.roads.edges.forEach((e, i) => { const a = n[e[0]], b = n[e[1]]; byKind[e[2]].push([a, b]); if (e[5]) (e[2] === 3 ? brL : br).push([a, b]); if (e[4] >= 0 && e[2] <= 1) { const r = m.roads.refs[e[4]]; refEdges.set(r, [...(refEdges.get(r) ?? []), i]); }
+  const n = m.roads.nodes; const refEdges = new Map<string, number[]>(); const lab: Layers['local'] = [];
+  m.roads.edges.forEach((e, i) => { const a = n[e[0]], b = n[e[1]]; if (e[4] >= 0 && e[2] <= 1) { const r = m.roads.refs[e[4]]; refEdges.set(r, [...(refEdges.get(r) ?? []), i]); }
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (e[3] >= 0 && e[2] >= 2 && len > 140) { let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180; lab.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, ang, name: m.roads.names[e[3]], len, kind: e[2] }); } });
   const shields: Layers['shields'] = []; refEdges.forEach((ids, ref) => { const k = ids.length; for (const f of [0.2, 0.55, 0.85]) { const e = m.roads.edges[ids[Math.min(k - 1, Math.floor(f * k))]]; const a = n[e[0]], b = n[e[1]]; shields.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, ref, kind: e[2] }); } });
   const cz = m.zones.filter((z) => !z.isSuburb); const xs = cz.flatMap((z) => z.polygon.map((p) => p[0])), ys = cz.flatMap((z) => z.polygon.map((p) => p[1]));
-  return { dKind: byKind.map(path), dBridge: path(br), dBridgeLocal: path(brL), shields, local: lab, b: m.bounds, city: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, all: (() => { const ax = m.zones.flatMap((z) => z.polygon.map((p) => p[0])), ay = m.zones.flatMap((z) => z.polygon.map((p) => p[1])); const x0 = Math.min(...ax), x1 = Math.max(...ax), y0 = Math.min(...ay), y1 = Math.max(...ay); const px = (x1 - x0) * 0.03, py = (y1 - y0) * 0.03; return { x0: x0 - px, y0: y0 - py, x1: x1 + px, y1: y1 + py }; })() };
+  return { shields, local: lab, b: m.bounds, city: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, all: (() => { const ax = m.zones.flatMap((z) => z.polygon.map((p) => p[0])), ay = m.zones.flatMap((z) => z.polygon.map((p) => p[1])); const x0 = Math.min(...ax), x1 = Math.max(...ax), y0 = Math.min(...ay), y1 = Math.max(...ay); const px = (x1 - x0) * 0.03, py = (y1 - y0) * 0.03; return { x0: x0 - px, y0: y0 - py, x1: x1 + px, y1: y1 + py }; })() };
 }
 
 const Car = memo(function Car({ color, ang, car, label, working }: { color: string; ang: number; car: boolean; label: string; working: boolean }) {
@@ -58,6 +60,8 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
   const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 340, h: 320 });
   const L = useMemo(() => (map ? buildLayers(map) : null), [map]);
   const net = useMemo(() => (map ? netOf(map) : null), [map]);
+  const F = useMemo(() => (map ? fabricOf(map) : null), [map]); const themeId = useSettingsStore((x) => x.theme); const isDark = themeId === 'graphit' || themeId === 'blau' || themeId === 'kontrast';
+  const cv = useRef<HTMLCanvasElement>(null);
   const places = useMemo(() => (net && s.setup ? placeSlots(net, s, slots) : new Map()), [net, s.setup, slots]); // eslint-disable-line react-hooks/exhaustive-deps
   const zoneDistrict = useMemo(() => new Map(allPlaces(s.setup).map((d) => [d.zoneId ?? '', d])), [s.setup]);
   const hqId = s.hq?.hqDistrictId ?? ''; const premise = s.hq?.premiseType ?? 'HOMEOFFICE_GARAGE';
@@ -66,6 +70,12 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
   const b = map?.bounds ?? { x0: -1000, y0: -1000, x1: 1000, y1: 1000 };
   const fb = L?.all ?? b; const fitZ = Math.min(size.w / (fb.x1 - fb.x0), size.h / (fb.y1 - fb.y0)); const zMin = fitZ * 0.9, zMax = Math.max(fitZ * 40, 0.6);
   const [cam, setCam] = useState({ x: 0, y: 0, z: 0.01 }); const [anim, setAnim] = useState(false); const touched = useRef(false);
+  const [tween, setTween] = useState<{ x: number; y: number; z: number } | null>(null); const view = tween ?? cam; const viewRef = useRef(view); viewRef.current = view;
+  useEffect(() => {
+    if (!anim) { setTween(null); return; } const from = viewRef.current; if (from.x === cam.x && from.y === cam.y && from.z === cam.z) return; const t0 = performance.now(); let raf = 0;
+    const step = (now: number) => { const p = Math.min(1, (now - t0) / 550); if (p >= 1) { setTween(null); return; } const e = 1 - Math.pow(1 - p, 3); setTween({ x: from.x + (cam.x - from.x) * e, y: from.y + (cam.y - from.y) * e, z: from.z * Math.pow(cam.z / from.z, e) }); raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
+  }, [cam, anim]);
   const cityBox = L?.city ?? b;
   const zoomFor = useCallback((x0: number, y0: number, x1: number, y1: number, pad = 28, maxZ = zMax) => Math.min(maxZ, (size.w - pad * 2) / Math.max(200, x1 - x0), (size.h - pad * 2) / Math.max(200, y1 - y0)), [size, zMax]);
   const fitCam = useCallback(() => ({ x: (fb.x0 + fb.x1) / 2, y: (fb.y0 + fb.y1) / 2, z: fitZ }), [fb, fitZ]);
@@ -73,7 +83,7 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
   useEffect(() => { if (map && !touched.current) { setAnim(false); setCam(fitCam()); } }, [map, fitCam]);
   const clampCam = useCallback((c: { x: number; y: number; z: number }) => ({ z: Math.max(zMin, Math.min(zMax, c.z)), x: Math.max(b.x0, Math.min(b.x1, c.x)), y: Math.max(b.y0, Math.min(b.y1, c.y)) }), [zMin, zMax, b]);
   const go = useCallback((c: { x: number; y: number; z: number }, animate = true) => { touched.current = true; setAnim(animate); setCam(clampCam(c)); }, [clampCam]);
-  const zoomBy = (f: number) => go({ ...cam, z: cam.z * f });
+  const zoomBy = (f: number) => { const { vx, vy } = visCenter(); const wx = cam.x + (vx - size.w / 2) / cam.z, wy = cam.y + (vy - size.h / 2) / cam.z; const nz = Math.max(zMin, Math.min(zMax, cam.z * f)); go({ x: wx - (vx - size.w / 2) / nz, y: wy - (vy - size.h / 2) / nz, z: nz }); }; // Zoom um die sichtbare Mitte (bei offenem Sheet)
   const fit = () => { touched.current = true; setAnim(true); setCam(clampCam(fitCam())); };
   const showCity = () => go({ x: (cityBox.x0 + cityBox.x1) / 2, y: (cityBox.y0 + cityBox.y1) / 2, z: zoomFor(cityBox.x0, cityBox.y0, cityBox.x1, cityBox.y1) });
   const zoomPts = (pts: RmPt[], pad = 44, maxZ = 0.5) => { const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1])); go({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: zoomFor(x0, y0, x1, y1, pad, maxZ) }); };
@@ -84,7 +94,7 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
     if (sr.left > cr.left + cr.width * 0.4) vx = Math.max(60, sr.left - cr.left) / 2; else if (sr.top > cr.top + 40) { const bottom = Math.max(top + 120, Math.min(cr.height, sr.top - cr.top)); vy = top + (bottom - top) / 2; }
     return { vx, vy };
   }, [size, fullscreen]);
-  const focusPoint = useCallback((pt: RmPt, z?: number) => { const zz = Math.max(0.0001, Math.min(zMax, z ?? Math.max(cam.z, fitZ * 3.6))); const { vx, vy } = visCenter(); go({ x: pt[0] - (vx - size.w / 2) / zz, y: pt[1] - (vy - size.h / 2) / zz, z: zz }); }, [cam.z, fitZ, zMax, visCenter, size, go]);
+  const focusPoint = useCallback((pt: RmPt, z?: number) => { const zz = Math.max(0.0001, Math.min(zMax, z ?? Math.max(cam.z, fitZ * 3.6, 0.28))); const { vx, vy } = visCenter(); go({ x: pt[0] - (vx - size.w / 2) / zz, y: pt[1] - (vy - size.h / 2) / zz, z: zz }); }, [cam.z, fitZ, zMax, visCenter, size, go]);
 
   /* Einheiten */
   const routes = useMemo(() => (net ? tls.filter((x) => who === 'all' || x.unit.id === who).map((tl) => ({ tl, legs: legRoutes(net, places, tl) })) : []), [net, tls, who, places]);
@@ -121,63 +131,78 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
   const onWheel = (e: React.WheelEvent) => { e.preventDefault(); go({ ...cam, z: cam.z * (e.deltaY < 0 ? 1.18 : 1 / 1.18) }, false); };
   const tap = (fn: () => void) => () => { if (!moved.current) fn(); };
 
+  /* Hervorhebung: unser Objekt = nächstgelegenes Haus der Bebauung */
+  const hlList: HL[] = useMemo(() => {
+    if (!F || !map) return []; const sel2 = sel?.t === 'slot' || sel?.t === 'dispatch' ? sel.key : ''; const out: HL[] = []; const seen = new Set<string>();
+    for (const sl of slots) { const p = places.get(sl.key); if (!p || sl.kind === 'offers') continue; const bld = F.nearestBuilding(p.pt[0], p.pt[1], sl.kind === 'base' ? 140 : 95); if (!bld) continue; const id = `${Math.round(bld.cx)},${Math.round(bld.cy)}`; if (seen.has(id)) continue; seen.add(id);
+      const color = sl.kind === 'alarm' ? '#e11d48' : sl.kind === 'base' ? '#f5b324' : sl.hot ? '#22c55e' : allPlaces(s.setup).find((q) => q.id === sl.districtId)?.suburb ? '#8b5cf6' : '#3b82f6'; out.push({ pts: bld.pts, color, sel: sel2 === sl.key }); }
+    return out;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [F, map, places, slots, sel]);
+  const drawRef = useRef<{ w: number; h: number; view: { x: number; y: number; z: number }; fitZ: number; tint: ((zi: number) => string | null) | null; tintKey: string; hl: HL[]; occ: Rect[]; dark: boolean } | null>(null); const lastKey = useRef('');
+  const rafRef = useRef(0); const moreRef = useRef(false);
+  useLayoutEffect(() => {
+    const a = drawRef.current; const c = cv.current; if (!a || !c || !map || !F || !L) return;
+    const key = [a.w, a.h, a.view.x.toFixed(1), a.view.y.toFixed(1), a.view.z.toExponential(4), a.dark, a.tintKey, a.hl.map((o) => o.color + o.sel + o.pts[0].toFixed(0)).join(), a.occ.map((o) => `${o.x0 | 0},${o.y0 | 0},${o.x1 | 0}`).join(';')].join('|'); if (key === lastKey.current && !moreRef.current) return; lastKey.current = key; cancelAnimationFrame(rafRef.current);
+    const run = (): void => { const ctx = c.getContext('2d'); if (!ctx) return; const dpr = Math.min(2.5, window.devicePixelRatio || 1); const bw = Math.round(a.w * dpr), bh = Math.round(a.h * dpr); if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
+      const st = drawBase({ ctx, map, F, G: L, pal: palette(a.dark), w: a.w, h: a.h, dpr, view: a.view, fitZ: a.fitZ, tint: a.tint, hl: a.hl, occ: a.occ, budget: 10 });
+      c.dataset.level = st.level; c.dataset.tiles = String(st.tiles); c.dataset.blocks = String(st.blocks); c.dataset.buildings = String(st.buildings); c.dataset.streets = String(st.streets); c.dataset.labels = String(st.labels); c.dataset.dark = a.dark ? '1' : '0';
+      moreRef.current = st.more; if (st.more) rafRef.current = requestAnimationFrame(run); };
+    run();
+  });
+  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
   if (!s.setup?.cityMapId || (!map && !loading && !failed)) return null;
   if (!map || !L || !net) return <div className="grid h-64 place-items-center rounded-xl border border-slate-700 text-sm text-slate-400" data-testid="rm-loading">{failed ? t('Kartenpaket konnte nicht geladen werden.') : t('Karte wird geladen …')}</div>;
 
-  const z = cam.z; const lodK = Math.max(0.5, Math.min(1, 0.5 + (z / fitZ) * 0.1)); const k = (px: number) => px / z; const tx = size.w / 2 - cam.x * z, ty = size.h / 2 - cam.y * z;
-  const rel = z / fitZ; const showLocal = rel > 2.2, showSec = rel > 0.9, showStreets = rel > 6, showShield = rel > 1.1;
-  const vx0 = cam.x - size.w / 2 / z, vx1 = cam.x + size.w / 2 / z, vy0 = cam.y - size.h / 2 / z, vy1 = cam.y + size.h / 2 / z;
+  const z = view.z; const lodK = Math.max(0.5, Math.min(1, 0.5 + (z / fitZ) * 0.1)); const k = (px: number) => px / z; const tx = size.w / 2 - view.x * z, ty = size.h / 2 - view.y * z;
+  const rel = z / fitZ;
+  const vx0 = view.x - size.w / 2 / z, vx1 = view.x + size.w / 2 / z, vy0 = view.y - size.h / 2 / z, vy1 = view.y + size.h / 2 / z;
   const inView = (x: number, y: number, pad = 0) => x > vx0 - pad && x < vx1 + pad && y > vy0 - pad && y < vy1 + pad;
   const night = Math.max(0, Math.min(0.2, minute < 330 ? (330 - minute) / 150 : minute > 1170 ? (minute - 1170) / 500 : 0));
   const selKey = sel?.t === 'slot' || sel?.t === 'dispatch' ? sel.key : '';
   const dim = (key: string, sl?: { kind: string }) => who !== 'all' && sl?.kind === 'job' && !tls.some((x) => x.unit.id === who && x.stops.some((p) => `c:${p.contractId}` === key));
   const fillOf = (zn: RealMap['zones'][number]): string => { const d = zoneDistrict.get(zn.id); if (ov === 'rep') return repColor(d ? districtRepOf(s, d.id) : 50); if (ov === 'inc') return INC_FILL[zn.incomeClass]; return zn.isSuburb ? '#e6ebd6' : STD_FILL[zn.incomeClass]; };
-  const kinds = [{ w: 7, c: 5.6, fill: '#f2b24a', cas: '#b97a1a' }, { w: 5.2, c: 4.2, fill: '#ffe08a', cas: '#c9a33a' }, { w: 3.6, c: 2.6, fill: '#ffffff', cas: '#c9c4b4' }, { w: 2.2, c: 1.4, fill: '#ffffff', cas: '#d6d1c2' }] as const;
   const poseKey = new Map<string, number>(); const parkN = new Map<string, number>(); poses.forEach(({ p }) => { if (!p.moving) parkN.set(p.key, (parkN.get(p.key) ?? 0) + 1); });
   const stopsToShow = who !== 'all' || routes.length <= 2 || !!selUnit;
   const wideScr = typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 640px)').matches; const camBottom = sel && !wideScr ? 'calc(54dvh + 0.5rem)' : 'max(1.4rem, env(safe-area-inset-bottom))';
   const dWarn = (d: string) => { const x = allPlaces(s.setup).find((q) => q.id === d); return !!x?.suburb; };
+
+  /* Beschriftungs-Priorität: 1 Pins/Fahrzeuge/Basis · 2 Stadtteil-Namen · (Canvas: 3 Schilder, 4 Straßen) */
+  const dk = isDark; const hit = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const scr = (x: number, y: number): [number, number] => [(x - view.x) * z + size.w / 2, (y - view.y) * z + size.h / 2];
+  const occPins: Rect[] = []; for (const sl of slots) { const p = places.get(sl.key); if (!p) continue; const [sx, sy] = scr(p.pt[0], p.pt[1]); occPins.push(sl.kind === 'base' ? rectOf(sx, sy - 14, 88, 50) : rectOf(sx, sy - 14, 30, 42)); }
+  for (const { p } of poses) { const [sx, sy] = scr(p.x, p.y); occPins.push(rectOf(sx, sy - 8, 34, 34)); }
+  const zlabels = map.zones.map((zn) => { const d = zoneDistrict.get(zn.id); const n = d ? s.contracts.filter((c) => c.offer.districtId === d.id).length : 0; if (zn.isSuburb && rel <= 0.9) return null; const hq = d?.id === hqId; const on = !!(sel?.t === 'district' && d && sel.id === d.id);
+    const sub = rel < 2.2 ? '' : zn.isSuburb ? `${t('Umland')} · ${t('Objekte: {n}', { n })}` : `${t(DISTRICT_LABEL[zn.incomeClass])} · ${t('Objekte: {n}', { n })}`; const nm = (hq ? '★ ' : '') + cut(rel < 2.2 ? zn.name.split(/[ \/]/)[0] : zn.name, 20) + (rel < 2.2 && n > 0 ? ` · ${n}` : ''); const lw = Math.max(nm.length * 7.6, sub.length * 5.8) + 14; const lh = sub ? 27 : 17; const sc = rel < 2.2 ? 0.62 : rel > 6 ? 0.8 : 0.9;
+    const [sx, sy] = scr(zn.labelAnchor[0], zn.labelAnchor[1]); return { zn, d, n, hq, on, nm, sub, lw, lh, sc, sx, sy, dy: 0 }; }).filter((q): q is NonNullable<typeof q> => !!q);
+  const shownZ = new Set<string>(); const zoneOcc: Rect[] = []; [...zlabels].sort((a, b) => Number(b.on) - Number(a.on) || Number(b.hq) - Number(a.hq) || b.n - a.n).forEach((q) => { for (const off of [0, -26, 26, -52, 52]) { const r = rectOf(q.sx, q.sy + off, q.lw * q.sc + 4, q.lh * q.sc + 4); if ((q.on || !occPins.some((o) => hit(o, r))) && !zoneOcc.some((o) => hit(o, r))) { q.dy = off; shownZ.add(q.zn.id); zoneOcc.push(r); break; } } });
+  const tintFn = ov === 'std' ? null : (zi: number): string | null => fillOf(map.zones[zi]);
+  drawRef.current = { w: size.w, h: size.h, view, fitZ, tint: tintFn, tintKey: ov === 'std' ? '' : ov + map.zones.map((zn) => fillOf(zn)).join(''), hl: hlList, occ: [...occPins, ...zoneOcc], dark: isDark };
 
   return (
     <div className={fullscreen ? 'h-full' : 'space-y-2'} data-testid="rm-wrap">
       <div ref={box} data-testid="real-map" data-city={map.id} data-z={cam.z.toExponential(3)} data-fit={fitZ.toExponential(3)} data-cx={Math.round(cam.x)} data-cy={Math.round(cam.y)} data-ov={ov} data-sheet={sel ? 'open' : 'closed'}
         className={`relative w-full touch-none select-none overflow-hidden bg-[#dfe9d3] ${fullscreen ? 'h-full' : 'rounded-xl border border-slate-700'}`} style={fullscreen ? undefined : { aspectRatio: '1 / 1', maxHeight: '72vh', minHeight: 320 }}
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}>
+        <canvas ref={cv} data-testid="rm-canvas" className="absolute inset-0 block" style={{ width: size.w, height: size.h }} aria-hidden="true" />
         <svg width={size.w} height={size.h} className="absolute inset-0 block" role="img" aria-label={t('Stadtkarte {city} mit Stadtteilen, Umland, Straßen, Objekten und Fahrzeugen', { city: map.name })}>
-          <rect width={size.w} height={size.h} fill="#dfe9d3" />
-          <g data-testid="rm-world" style={{ transform: `translate(${tx}px, ${ty}px) scale(${z})`, transformOrigin: '0 0', transition: anim ? 'transform .55s cubic-bezier(.22,.7,.2,1)' : 'none' }}>
-            {/* Flächen: Umland + Stadtteile */}
+          <g data-testid="rm-world" style={{ transform: `translate(${tx}px, ${ty}px) scale(${z})`, transformOrigin: '0 0' }}>
+            {/* Klickflächen der Stadtteile (Füllung/Straßen/Häuser liegen im Canvas darunter) */}
             <g data-testid="rm-zones">{map.zones.map((zn) => { const d = zoneDistrict.get(zn.id); const on = sel?.t === 'district' && d && sel.id === d.id;
-              return <polygon key={zn.id} points={poly(zn.polygon)} fill={fillOf(zn)} stroke={on ? '#1d4ed8' : '#9aa38a'} strokeWidth={on ? 3 : 1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-zone={zn.id} data-suburb={zn.isSuburb ? '1' : '0'} className="cursor-pointer"
+              return <polygon key={zn.id} points={poly(zn.polygon)} fill="transparent" stroke={on ? '#1d4ed8' : 'none'} strokeWidth={on ? 3 : 0} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-zone={zn.id} data-suburb={zn.isSuburb ? '1' : '0'} className="cursor-pointer"
                 onClick={tap(() => { if (d) setSel({ t: 'district', id: d.id }); })} />; })}</g>
-            {map.parks.map((p, i) => <polygon key={`pk${i}`} points={poly(p.pts)} fill="#b9dca0" stroke="#8fbf74" strokeWidth=".8" vectorEffect="non-scaling-stroke" opacity=".9" pointerEvents="none" />)}
-            {map.water.map((w, i) => w.kind === 'area' ? <polygon key={`w${i}`} points={poly(w.pts)} fill="#9fd0ea" stroke="#7fb9d9" strokeWidth=".8" vectorEffect="non-scaling-stroke" pointerEvents="none" /> : <polyline key={`w${i}`} points={poly(w.pts)} fill="none" stroke="#9fd0ea" strokeWidth={Math.max(2.2, (w.w ?? 60) * z)} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
-            {/* Stadtgrenze */}
-            <path d={map.stadtgrenze.map((q) => `M${Math.round(q[0])} ${Math.round(q[1])}L${Math.round(q[2])} ${Math.round(q[3])}`).join('')} fill="none" stroke="#475569" strokeWidth="2" strokeDasharray="8 5" vectorEffect="non-scaling-stroke" data-testid="rm-stadtgrenze" pointerEvents="none" />
-            {/* Straßen: Hülle, dann Füllung; Anliegerstraßen erst bei Zoom */}
-            <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round" fill="none">
-              {([3, 2, 1, 0] as const).map((kk) => (kk === 3 && !showLocal) || (kk === 2 && !showSec) ? null : <g key={kk}><path d={L.dKind[kk]} stroke={kinds[kk].cas} strokeWidth={rel < 1.5 ? kinds[kk].c + 0.8 : kinds[kk].w + 1.4} vectorEffect="non-scaling-stroke" /><path d={L.dKind[kk]} stroke={kinds[kk].fill} strokeWidth={rel < 1.5 ? kinds[kk].c : kinds[kk].w} vectorEffect="non-scaling-stroke" data-testid={`rm-roads-${kk}`} /></g>)}
-              <path d={showLocal ? L.dBridge + L.dBridgeLocal : L.dBridge} stroke="#9a5b3c" strokeWidth={kinds[2].w + 2.6} vectorEffect="non-scaling-stroke" opacity=".55" data-testid="rm-bridges" /><path d={showLocal ? L.dBridge + L.dBridgeLocal : L.dBridge} stroke="#fff" strokeWidth={kinds[2].w} vectorEffect="non-scaling-stroke" />
-            </g>
-            {/* Schilder A2/B6 */}
-            {showShield && L.shields.filter((q) => inView(q.x, q.y, 400)).map((q, i) => <g key={`sh${i}`} transform={`translate(${q.x},${q.y}) scale(${k(1)})`} pointerEvents="none"><rect x={-q.ref.length * 3.4 - 5} y="-8" width={q.ref.length * 6.8 + 10} height="16" rx="3" fill={q.kind === 0 ? '#1d4ed8' : '#facc15'} stroke="#fff" strokeWidth="1.2" /><text y="4" textAnchor="middle" fontSize="10" fontWeight="800" fill={q.kind === 0 ? '#fff' : '#1f2937'}>{q.ref}</text></g>)}
-            {showStreets && L.local.filter((q) => inView(q.x, q.y, 200) && (q.kind === 2 || rel > 11)).slice(0, 70).map((q, i) => <text key={`st${i}`} transform={`translate(${q.x},${q.y}) rotate(${q.ang}) scale(${k(1)})`} textAnchor="middle" fontSize="9.5" fill="#475569" stroke="#fff" strokeWidth="2.4" paintOrder="stroke" pointerEvents="none">{cut(q.name, 22)}</text>)}
-            {/* Wasser-/Park-Namen */}
-            {rel > 1.4 && map.water.filter((w) => w.name).map((w, i) => { const m = w.pts[Math.floor(w.pts.length / 2)]; return inView(m[0], m[1], 800) ? <text key={`wn${i}`} transform={`translate(${m[0]},${m[1]}) scale(${k(1)})`} textAnchor="middle" fontSize="10.5" fontStyle="italic" fill="#2b6a8f" stroke="#fff" strokeWidth="2.4" paintOrder="stroke" pointerEvents="none">{w.name}</text> : null; })}
-            {rel > 2 && map.parks.filter((p) => p.name).map((p, i) => { const cx = p.pts.reduce((a, q) => a + q[0], 0) / p.pts.length, cy = p.pts.reduce((a, q) => a + q[1], 0) / p.pts.length; return inView(cx, cy, 800) ? <text key={`pn${i}`} transform={`translate(${cx},${cy}) scale(${k(1)})`} textAnchor="middle" fontSize="10" fill="#3f7a35" stroke="#fff" strokeWidth="2.2" paintOrder="stroke" pointerEvents="none">🌳 {p.name}</text> : null; })}
             {/* Routen */}
             {routes.map(({ tl, legs }) => { const isSel = !selUnit || selUnit === tl.unit.id; return (
               <g key={`rt-${tl.unit.id}`} data-testid={`rm-route-${tl.unit.id}`} opacity={isSel ? 1 : 0.35} pointerEvents="none">
                 {legs.map((l, i) => l.pts.length > 1 && <g key={i}><polyline points={poly(l.pts)} fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" opacity=".9" /><polyline points={poly(l.pts)} fill="none" stroke={tl.unit.color} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="8 6" vectorEffect="non-scaling-stroke" className="dio-flow" /></g>)}
               </g>); })}
-            {/* Stadtteil-Namen */}
-            {map.zones.map((zn) => { const d = zoneDistrict.get(zn.id); const n = d ? s.contracts.filter((c) => c.offer.districtId === d.id).length : 0; const small = zn.isSuburb ? rel > 0.9 : true; if (!small) return null; const hq = d?.id === hqId; const on = sel?.t === 'district' && d && sel.id === d.id;
-              const sub = rel < 2.2 ? '' : zn.isSuburb ? `${t('Umland')} · ${t('Objekte: {n}', { n })}` : `${t(DISTRICT_LABEL[zn.incomeClass])} · ${t('Objekte: {n}', { n })}`; const nm = (hq ? '★ ' : '') + cut(rel < 2.2 ? zn.name.split(/[ \/]/)[0] : zn.name, 20) + (rel < 2.2 && n > 0 ? ` · ${n}` : ''); const lw = Math.max(nm.length * 7.6, sub.length * 5.8) + 14; const lh = sub ? 27 : 17;
-              return <g key={`lb${zn.id}`} transform={`translate(${zn.labelAnchor[0]},${zn.labelAnchor[1]}) scale(${k(rel < 2.2 ? 0.62 : rel > 6 ? 0.8 : 0.9)})`} role="button" tabIndex={0} className="cursor-pointer" data-testid={`rm-d-${d?.id ?? zn.id}`} aria-label={`${zn.name}: ${t('Objekte: {n}', { n })}`} onClick={tap(() => { if (d) setSel({ t: 'district', id: d.id }); })} onKeyDown={(e) => { if (e.key === 'Enter' && d) setSel({ t: 'district', id: d.id }); }}>
-                <rect x={-lw / 2} y={sub ? -13 : -9} width={lw} height={lh} rx="8" fill="#fff" fillOpacity=".9" stroke={on ? '#1d4ed8' : hq ? '#e8a21b' : zn.isSuburb ? '#7c8f5a' : '#94a3b8'} strokeWidth={on ? 2.6 : 1.4} strokeDasharray={zn.isSuburb ? '4 3' : undefined} />
-                <text y={sub ? -1 : 4} textAnchor="middle" fontSize="12" fontWeight="800" fill="#0f172a">{nm}</text>{sub && <text y="10.5" textAnchor="middle" fontSize="8.6" fill="#475569">{sub}</text>}</g>; })}
+            {/* Stadtteil-Namen (Bounding-Box-Entzerrung: nur sichtbar, wenn frei) */}
+            {zlabels.filter((q) => shownZ.has(q.zn.id)).map(({ zn, d, n, hq, on, nm, sub, lw, lh, sc, dy }) =>
+              <g key={`lb${zn.id}`} data-native="" transform={`translate(${zn.labelAnchor[0]},${zn.labelAnchor[1] + dy / z}) scale(${k(sc)})`} role="button" tabIndex={0} className="cursor-pointer" data-testid={`rm-d-${d?.id ?? zn.id}`} aria-label={`${zn.name}: ${t('Objekte: {n}', { n })}`} onClick={tap(() => { if (d) setSel({ t: 'district', id: d.id }); })} onKeyDown={(e) => { if (e.key === 'Enter' && d) setSel({ t: 'district', id: d.id }); }}>
+                <rect x={-lw / 2} y={sub ? -13 : -9} width={lw} height={lh} rx="8" fill={dk ? '#0f172a' : '#fff'} fillOpacity=".78" stroke={on ? '#1d4ed8' : hq ? '#e8a21b' : zn.isSuburb ? '#7c8f5a' : '#94a3b8'} strokeWidth={on ? 2.6 : 1.2} strokeDasharray={zn.isSuburb ? '4 3' : undefined} />
+                <text y={sub ? -1 : 4} textAnchor="middle" fontSize="12" fontWeight="800" fill={dk ? '#f1f5f9' : '#0f172a'}>{nm}</text>{sub && <text y="10.5" textAnchor="middle" fontSize="8.6" fill={dk ? '#cbd5e1' : '#475569'}>{sub}</text>}</g>)}
             {/* Pins */}
-            {slots.map((sl) => { const p = places.get(sl.key); if (!p) return null; const on = selKey === sl.key; const key = sl.key.replace(':', '-'); const kk = on ? 1.12 : 1; const sub = dWarn(sl.districtId);
+            {slots.map((sl) => { const p = places.get(sl.key); if (!p) return null; const on = selKey === sl.key; const key = sl.key.replace(':', '-'); const kk = (on ? 1.12 : 1) * 0.86; const sub = dWarn(sl.districtId);
               const click = tap(() => { if (sl.kind === 'alarm') setSel({ t: 'dispatch', key: sl.key }); else setSel({ t: 'slot', key: sl.key }); });
               const common = { role: 'button', tabIndex: 0, className: 'cursor-pointer', onClick: click, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') click(); } } as const;
               const T = `translate(${p.pt[0]},${p.pt[1]}) scale(${k(kk * lodK)})`;

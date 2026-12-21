@@ -26,6 +26,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `CharacterAvatar.tsx` (20 KB) v1.37.1: Haar in zwei Ebenen – hinten (hinter Kopf/Nacken) und vorn (Haaransatz, Schläfen, Pony überlappen den
 - `ChemPick.tsx` (4 KB) 
 - `ChemShopView.tsx` (22 KB) 
+- `cityCanvas.ts` (22 KB) 
 - `ClientExtras.tsx` (4 KB) 
 - `ClockChip.tsx` (4 KB) v1.39: Spielzeit + Geschwindigkeit in der TopBar (kompakt, Popover mit allen Modi).
 - `ClockDriver.tsx` (2 KB) 
@@ -91,7 +92,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `PurchaseConfirm.tsx` (3 KB) Beträge mit Cent, wenn nötig – damit Anzeige und Abbuchung exakt übereinstimmen (z. B. Chemie à 38,72 €).
 - `QtyStepper.tsx` (2 KB) v1.65: Mengen-Stepper `− [N] +` (Schritt 1, freie Eingabe, keine künstliche Obergrenze – nur Kasse/Platz begre
 - `QualityChecklist.tsx` (2 KB) v1.50: Faktoren der Einsatzqualität mit Vorzeichen und „Was tun“.
-- `RealCityMap.tsx` (35 KB) 
+- `RealCityMap.tsx` (36 KB) 
 - `RenewalCard.tsx` (8 KB) 
 - `RepCard.tsx` (5 KB) 
 - `ReqList.tsx` (2 KB) v1.41: Pflicht-/Empfohlen-Ausstattung einer Auftragsart gegen den Bestand, mit Sprung in den Einkauf.
@@ -176,7 +177,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (827 KB) 
+- `botTest.ts` (832 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -189,6 +190,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `chemCompat.ts` (9 KB) 
 - `chemOrder.ts` (9 KB) 
 - `cityBind.ts` (4 KB) 
+- `cityFabric.ts` (24 KB) 
 - `cityGenerator.ts` (3 KB) 
 - `cityPlaces.ts` (4 KB) 
 - `clientLife.ts` (13 KB) 

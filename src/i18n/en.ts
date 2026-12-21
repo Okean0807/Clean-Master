@@ -4597,4 +4597,5 @@ export const EN: Record<string, string> = {
   'Isarmetropole – Englischer Garten, Mittlerer Ring, A9/A99': 'Isar metropolis – English Garden, Mittlerer Ring, A9/A99',
   'Domstadt am Rhein – Grüngürtel, Ringe, A1/A3/A4/A57': 'Cathedral city on the Rhine – green belt, ring roads, A1/A3/A4/A57',
   '{km} km': '{km} km',
+  'netto': 'net',
 };
