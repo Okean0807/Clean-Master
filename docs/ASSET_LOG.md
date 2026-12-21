@@ -16,6 +16,18 @@ Wiedergabe: `office` rotiert office → office2 → office (Kreuzblende ~1,2 s);
 ## Soundeffekte
 Alle SFX (click, cash, success, notify, warn, emergency, pack, monthClose) entstehen zur Laufzeit lokal über die Web Audio API (Oszillatoren + Filter + Hüllkurven). Keine Samples, keine Fremddateien.
 
+## Porträts (v1.71.0)
+48 illustrierte Porträts, KI-generiert (vom Projektinhaber bereitgestellt; Generator/Prompt-Log vor Kommerzialisierung nachtragen). Quell-Sheets (4×3 je Blatt, 2576×1449 JPG) in `assets_raw/portraits/`, geschnitten mit `scripts/slicePortraits.py` → `public/assets/portraits/*.webp` (256×256).
+
+| Quelle | Inhalt | Ausgabe |
+|---|---|---|
+| `assets_raw/portraits/sheet_staff_m.jpg` | 12 Männer – Personal/Gründer | `staff_m_01…12.webp` |
+| `assets_raw/portraits/sheet_staff_f.jpg` | 12 Frauen – Personal/Gründerinnen | `staff_f_01…12.webp` |
+| `assets_raw/portraits/sheet_clients_m.jpg` | 12 Männer – Büro (Dispo/Buchhaltung/Vertrieb) und Kunden | `client_m_01…12.webp` |
+| `assets_raw/portraits/sheet_clients_f.jpg` | 12 Frauen – Büro und Kunden | `client_f_01…12.webp` |
+
+Gezeigt werden fiktive Personen; keine Bezüge zu realen Personen vorgesehen.
+
 ## Checkliste vor einer möglichen Kommerzialisierung
 - [ ] Nutzungsbedingungen / Lizenz des Generators (Google Flow Music / Lyria) für kommerzielle Nutzung prüfen und Nachweis (Export-/Prompt-Log) archivieren.
 - [ ] Content-ID- / Shazam-/Audio-Fingerprint-Abgleich für alle 5 Tracks durchführen, Ergebnis hier eintragen.
@@ -23,3 +35,4 @@ Alle SFX (click, cash, success, notify, warn, emergency, pack, monthClose) entst
 - [ ] KI-Kennzeichnung (Impressum, Hinweis) aktuell halten; Notice-&-Takedown-Prozess testen.
 - [ ] Impressum/Datenschutz anpassen, falls sich Hosting oder Streaming ändert.
 - [ ] Bei Zweifeln Tracks ersetzen oder lizenzierte Musik einkaufen.
+- [ ] Porträts (v1.71.0): Generator-Lizenz/Nutzungsbedingungen für kommerzielle Nutzung prüfen, Prompt-Log archivieren, Ähnlichkeit zu realen Personen ausschließen.
