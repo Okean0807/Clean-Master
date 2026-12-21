@@ -786,3 +786,10 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - Unsere Objekte = hervorgehobenes nächstes Haus; Pins kompakter. Zoom-Tasten zoomen um die sichtbare Mitte (bei offenem Sheet); Auswahl-Fokus min. 0,28 px/m (Straßenebene).
 - **Typografie**: Bounding-Box-Entzerrung (Priorität: Pins/Fahrzeuge/Basis → Stadtteil-Namen (mit Ausweichversatz) → Schilder A2/B3 → Gewässer/Parks → Straßennamen höchstens 1× je Name, nur ab mittlerem Zoom, nie am Rand abgeschnitten). Stadtteil-Labels `data-native` (kein „Mitte“ → „Центр“ bei Hamburg).
 - i18n b101: `netto` → «нетто»/net. botTest `4bi` (Determinismus, Häuser frei von Wasser/Park/Hauptstraßen, Typen je Klasse, Umland-Rand, Bahn). Bot-neutral (keine Wirkung auf Spiellogik).
+
+## v1.70.2 – Kamera-Hotfix Stadtplan
+- `RealCityMap.tsx`: ein Zoom-Pfad `zoomAt(nz, ax, ay)` (Clamp, bei gleichem Zoom keine Verschiebung, Weltpunkt unter Anker bleibt fix): Mausrad → Cursor, Pinch → Fingermitte, +/− → Mitte des sichtbaren Kartenbereichs. Weicher Pan-Clamp (Rand 25 % um `bounds`).
+- Pinch relativ zum Start (`pinch {d0,z0,wx,wy}`), Fingerwechsel 1↔2 setzt Drag-Start auf den Restfinger zurück, 5-px-Schwelle ohne Sprung. `touch-action:none`, `overscroll-behavior:none`, Wheel/touchmove nativ nicht-passiv mit `preventDefault`.
+- Tween (Stadt/Umland/Fokus/Objekt) wird bei erster Nutzereingabe sofort abgebrochen (Eingabe startet von der angezeigten Kamera, `grab()`); Fahrzeug-Transition nur im Ruhezustand. Canvas + SVG aus demselben `view`.
+- ResizeObserver: Autofit nur beim ersten Laden / Stadtwechsel / Buttons Stadt/Umland; Resize behält Zoom und Weltmitte.
+- Keine Änderung an Spiellogik/Balance.

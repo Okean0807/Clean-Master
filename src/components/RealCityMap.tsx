@@ -57,7 +57,7 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
   const t = useT(); const s = useGameStore(); const { sel, setSel, who } = useLeitUi(); const mode = useLeitUi((u) => u.mode); const { minute, slots, tls, alarms, live } = useLeitData();
   const { map, loading, failed } = useRealMap(s.setup?.cityMapId);
   const [ov, setOv] = useState<Overlay>('std');
-  const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 340, h: 320 });
+  const box = useRef<HTMLDivElement>(null); const [size, setSize] = useState({ w: 340, h: 320, ok: false });
   const L = useMemo(() => (map ? buildLayers(map) : null), [map]);
   const net = useMemo(() => (map ? netOf(map) : null), [map]);
   const F = useMemo(() => (map ? fabricOf(map) : null), [map]); const themeId = useSettingsStore((x) => x.theme); const isDark = themeId === 'graphit' || themeId === 'blau' || themeId === 'kontrast';
@@ -69,24 +69,29 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
   /* Kamera (Weltkoordinaten = Meter, Zoom = Pixel je Meter) */
   const b = map?.bounds ?? { x0: -1000, y0: -1000, x1: 1000, y1: 1000 };
   const fb = L?.all ?? b; const fitZ = Math.min(size.w / (fb.x1 - fb.x0), size.h / (fb.y1 - fb.y0)); const zMin = fitZ * 0.9, zMax = Math.max(fitZ * 40, 0.6);
-  const [cam, setCam] = useState({ x: 0, y: 0, z: 0.01 }); const [anim, setAnim] = useState(false); const touched = useRef(false);
+  const [cam, setCam] = useState({ x: 0, y: 0, z: 0.01 }); const [anim, setAnim] = useState(false); const touched = useRef(false); const camRef = useRef(cam); const tweenOn = useRef(false); const lastCamEdit = useRef(-1e9); const fitFor = useRef('');
   const [tween, setTween] = useState<{ x: number; y: number; z: number } | null>(null); const view = tween ?? cam; const viewRef = useRef(view); viewRef.current = view;
   useEffect(() => {
-    if (!anim) { setTween(null); return; } const from = viewRef.current; if (from.x === cam.x && from.y === cam.y && from.z === cam.z) return; const t0 = performance.now(); let raf = 0;
-    const step = (now: number) => { const p = Math.min(1, (now - t0) / 550); if (p >= 1) { setTween(null); return; } const e = 1 - Math.pow(1 - p, 3); setTween({ x: from.x + (cam.x - from.x) * e, y: from.y + (cam.y - from.y) * e, z: from.z * Math.pow(cam.z / from.z, e) }); raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
+    if (!anim) { tweenOn.current = false; setTween(null); return; } const from = viewRef.current; if (from.x === cam.x && from.y === cam.y && from.z === cam.z) return; const t0 = performance.now(); let raf = 0;
+    const step = (now: number) => { const p = Math.min(1, (now - t0) / 550); if (p >= 1) { tweenOn.current = false; setTween(null); return; } tweenOn.current = true; const e = 1 - Math.pow(1 - p, 3); setTween({ x: from.x + (cam.x - from.x) * e, y: from.y + (cam.y - from.y) * e, z: from.z * Math.pow(cam.z / from.z, e) }); raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step); return () => { cancelAnimationFrame(raf); };
   }, [cam, anim]);
   const cityBox = L?.city ?? b;
   const zoomFor = useCallback((x0: number, y0: number, x1: number, y1: number, pad = 28, maxZ = zMax) => Math.min(maxZ, (size.w - pad * 2) / Math.max(200, x1 - x0), (size.h - pad * 2) / Math.max(200, y1 - y0)), [size, zMax]);
   const fitCam = useCallback(() => ({ x: (fb.x0 + fb.x1) / 2, y: (fb.y0 + fb.y1) / 2, z: fitZ }), [fb, fitZ]);
-  useEffect(() => { const el = box.current; if (!el) return; const read = () => setSize({ w: Math.max(200, el.clientWidth), h: Math.max(200, el.clientHeight) }); read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect(); }, [map]);
-  useEffect(() => { if (map && !touched.current) { setAnim(false); setCam(fitCam()); } }, [map, fitCam]);
-  const clampCam = useCallback((c: { x: number; y: number; z: number }) => ({ z: Math.max(zMin, Math.min(zMax, c.z)), x: Math.max(b.x0, Math.min(b.x1, c.x)), y: Math.max(b.y0, Math.min(b.y1, c.y)) }), [zMin, zMax, b]);
-  const go = useCallback((c: { x: number; y: number; z: number }, animate = true) => { touched.current = true; setAnim(animate); setCam(clampCam(c)); }, [clampCam]);
-  const zoomBy = (f: number) => { const { vx, vy } = visCenter(); const wx = cam.x + (vx - size.w / 2) / cam.z, wy = cam.y + (vy - size.h / 2) / cam.z; const nz = Math.max(zMin, Math.min(zMax, cam.z * f)); go({ x: wx - (vx - size.w / 2) / nz, y: wy - (vy - size.h / 2) / nz, z: nz }); }; // Zoom um die sichtbare Mitte (bei offenem Sheet)
-  const fit = () => { touched.current = true; setAnim(true); setCam(clampCam(fitCam())); };
-  const showCity = () => go({ x: (cityBox.x0 + cityBox.x1) / 2, y: (cityBox.y0 + cityBox.y1) / 2, z: zoomFor(cityBox.x0, cityBox.y0, cityBox.x1, cityBox.y1) });
-  const zoomPts = (pts: RmPt[], pad = 44, maxZ = 0.5) => { const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1])); go({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: zoomFor(x0, y0, x1, y1, pad, maxZ) }); };
+  useEffect(() => { const el = box.current; if (!el) return; const read = () => { const w = Math.max(200, el.clientWidth), h = Math.max(200, el.clientHeight); setSize((o) => (o.ok && o.w === w && o.h === h ? o : { w, h, ok: true })); }; read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect(); }, [map]);
+  /* Autofit nur beim ersten Laden bzw. bei neuer Stadt – nie beim Größenwechsel (Adressleiste/Sheet): die Weltmitte bleibt dann erhalten */
+  useEffect(() => { if (!map || !size.ok || fitFor.current === map.id) return; fitFor.current = map.id; touched.current = false; setAnim(false); const c = fitCam(); camRef.current = c; setCam(c); }, [map, fitCam, size.ok]);
+  const clampCam = useCallback((c: { x: number; y: number; z: number }) => { const mx = (b.x1 - b.x0) * 0.25, my = (b.y1 - b.y0) * 0.25; return { z: Math.max(zMin, Math.min(zMax, c.z)), x: Math.max(b.x0 - mx, Math.min(b.x1 + mx, c.x)), y: Math.max(b.y0 - my, Math.min(b.y1 + my, c.y)) }; }, [zMin, zMax, b]);
+  const go = useCallback((c: { x: number; y: number; z: number }, animate = true) => { touched.current = true; const n = clampCam(c); camRef.current = n; if (!animate) lastCamEdit.current = performance.now(); setAnim(animate); setCam(n); }, [clampCam]);
+  /** Nutzereingriff: läuft ein Tween, startet die Handbewegung von der ANGEZEIGTEN Kamera (kein Sprung zum Ziel) */
+  const grab = (): { x: number; y: number; z: number } => { if (tweenOn.current) { tweenOn.current = false; camRef.current = { ...viewRef.current }; } return camRef.current; };
+  /** Einheitliche Zoom-Formel um einen Ankerpunkt (Container-Pixel): Weltpunkt unter dem Anker bleibt fix; bei unverändertem Maßstab keine Änderung */
+  const zoomAt = (nzRaw: number, ax: number, ay: number): void => { const c = grab(); const nz = Math.max(zMin, Math.min(zMax, nzRaw)); if (nz === c.z) return; const wx = c.x + (ax - size.w / 2) / c.z, wy = c.y + (ay - size.h / 2) / c.z; go({ x: wx - (ax - size.w / 2) / nz, y: wy - (ay - size.h / 2) / nz, z: nz }, false); };
+  const zoomBy = (f: number) => { const { vx, vy } = visCenter(); zoomAt(grab().z * f, vx, vy); }; // Anker = Mitte des sichtbaren Kartenbereichs (bei offenem Sheet)
+  const fit = () => { grab(); go(fitCam(), true); };
+  const showCity = () => { grab(); go({ x: (cityBox.x0 + cityBox.x1) / 2, y: (cityBox.y0 + cityBox.y1) / 2, z: zoomFor(cityBox.x0, cityBox.y0, cityBox.x1, cityBox.y1) }); };
+  const zoomPts = (pts: RmPt[], pad = 44, maxZ = 0.5) => { grab(); const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1])); go({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: zoomFor(x0, y0, x1, y1, pad, maxZ) }); };
 
   const visCenter = useCallback((): { vx: number; vy: number } => {
     let vx = size.w / 2, vy = size.h / 2; const el = box.current; const sh = document.querySelector('[data-testid="map-sheet"]'); if (!el || !sh) return { vx, vy };
@@ -94,7 +99,7 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
     if (sr.left > cr.left + cr.width * 0.4) vx = Math.max(60, sr.left - cr.left) / 2; else if (sr.top > cr.top + 40) { const bottom = Math.max(top + 120, Math.min(cr.height, sr.top - cr.top)); vy = top + (bottom - top) / 2; }
     return { vx, vy };
   }, [size, fullscreen]);
-  const focusPoint = useCallback((pt: RmPt, z?: number) => { const zz = Math.max(0.0001, Math.min(zMax, z ?? Math.max(cam.z, fitZ * 3.6, 0.28))); const { vx, vy } = visCenter(); go({ x: pt[0] - (vx - size.w / 2) / zz, y: pt[1] - (vy - size.h / 2) / zz, z: zz }); }, [cam.z, fitZ, zMax, visCenter, size, go]);
+  const focusPoint = useCallback((pt: RmPt, z?: number) => { grab(); const zz = Math.max(0.0001, Math.min(zMax, z ?? Math.max(cam.z, fitZ * 3.6, 0.28))); const { vx, vy } = visCenter(); go({ x: pt[0] - (vx - size.w / 2) / zz, y: pt[1] - (vy - size.h / 2) / zz, z: zz }); }, [cam.z, fitZ, zMax, visCenter, size, go]);
 
   /* Einheiten */
   const routes = useMemo(() => (net ? tls.filter((x) => who === 'all' || x.unit.id === who).map((tl) => ({ tl, legs: legRoutes(net, places, tl) })) : []), [net, tls, who, places]);
@@ -119,16 +124,25 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
 
   /* Gesten */
   const ptrs = useRef(new Map<number, { x: number; y: number }>()); const drag = useRef<{ x: number; y: number; cx: number; cy: number; moved: boolean; d0: number; z0: number } | null>(null); const moved = useRef(false);
-  const onDown = (e: React.PointerEvent) => { ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = false; if (ptrs.current.size === 1) drag.current = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, d0: 0, z0: cam.z }; else { const [a, c2] = [...ptrs.current.values()]; drag.current = { x: 0, y: 0, cx: cam.x, cy: cam.y, moved: true, d0: Math.hypot(a.x - c2.x, a.y - c2.y), z0: cam.z }; } };
+  const rel2 = (e: { clientX: number; clientY: number }): { x: number; y: number } => { const r = box.current?.getBoundingClientRect(); return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) }; };
+  const pinch = useRef<{ d0: number; z0: number; wx: number; wy: number } | null>(null);
+  const startPinch = () => { const [a, c2] = [...ptrs.current.values()]; const c = grab(); const mx = (a.x + c2.x) / 2, my = (a.y + c2.y) / 2; pinch.current = { d0: Math.max(1, Math.hypot(a.x - c2.x, a.y - c2.y)), z0: c.z, wx: c.x + (mx - size.w / 2) / c.z, wy: c.y + (my - size.h / 2) / c.z }; drag.current = { x: 0, y: 0, cx: c.x, cy: c.y, moved: true, d0: 0, z0: c.z }; };
+  const onDown = (e: React.PointerEvent) => { const c = grab(); ptrs.current.set(e.pointerId, rel2(e)); moved.current = false; if (ptrs.current.size === 1) { const q = rel2(e); drag.current = { x: q.x, y: q.y, cx: c.x, cy: c.y, moved: false, d0: 0, z0: c.z }; pinch.current = null; } else if (ptrs.current.size === 2) startPinch(); };
   const onMove = (e: React.PointerEvent) => {
-    const d = drag.current; if (!d || !ptrs.current.has(e.pointerId)) return; ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.current.size >= 2) { const [a, c2] = [...ptrs.current.values()]; moved.current = true; const dist = Math.hypot(a.x - c2.x, a.y - c2.y); if (d.d0 > 0) go({ ...cam, z: d.z0 * dist / d.d0 }, false); return; }
-    const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    if (!d.moved && Math.hypot(dx, dy) > 5) { d.moved = true; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ok */ } }
-    if (d.moved) { moved.current = true; go({ x: d.cx - dx / cam.z, y: d.cy - dy / cam.z, z: cam.z }, false); }
+    const d = drag.current; if (!d || !ptrs.current.has(e.pointerId)) return; ptrs.current.set(e.pointerId, rel2(e));
+    if (ptrs.current.size >= 2 && pinch.current) { const [a, c2] = [...ptrs.current.values()]; moved.current = true; const pc = pinch.current; const mx = (a.x + c2.x) / 2, my = (a.y + c2.y) / 2; const nz = Math.max(zMin, Math.min(zMax, pc.z0 * Math.hypot(a.x - c2.x, a.y - c2.y) / pc.d0)); go({ x: pc.wx - (mx - size.w / 2) / nz, y: pc.wy - (my - size.h / 2) / nz, z: nz }, false); return; }
+    const q = rel2(e); const dx = q.x - d.x, dy = q.y - d.y;
+    if (!d.moved && Math.hypot(dx, dy) > 5) { d.moved = true; try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ok */ } if (d.moved) { d.x = q.x; d.y = q.y; return; } }
+    if (d.moved) { moved.current = true; const z = camRef.current.z; go({ x: d.cx - (q.x - d.x) / z, y: d.cy - (q.y - d.y) / z, z }, false); }
   };
-  const onUp = (e: React.PointerEvent) => { ptrs.current.delete(e.pointerId); if (ptrs.current.size === 0) { drag.current = null; setTimeout(() => { moved.current = false; }, 0); } };
-  const onWheel = (e: React.WheelEvent) => { e.preventDefault(); go({ ...cam, z: cam.z * (e.deltaY < 0 ? 1.18 : 1 / 1.18) }, false); };
+  const onUp = (e: React.PointerEvent) => {
+    ptrs.current.delete(e.pointerId);
+    if (ptrs.current.size === 0) { drag.current = null; pinch.current = null; setTimeout(() => { moved.current = false; }, 0); }
+    else if (ptrs.current.size === 1) { /* 2 → 1 Finger: Drag-Start auf den verbleibenden Finger zurücksetzen (kein Sprung) */ const r = [...ptrs.current.values()][0]; pinch.current = null; const c = camRef.current; drag.current = { x: r.x, y: r.y, cx: c.x, cy: c.y, moved: true, d0: 0, z0: c.z }; }
+  };
+  /* Wheel/Touchmove nativ (nicht passiv), damit der Browser weder zoomt noch scrollt/Gummiband; Wheel zoomt um den Mauszeiger */
+  const wheelRef = useRef<(e: WheelEvent) => void>(() => {}); wheelRef.current = (e: WheelEvent) => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; const q = rel2(e); zoomAt(grab().z * Math.pow(1.0018, -Math.max(-240, Math.min(240, dy))), q.x, q.y); };
+  useEffect(() => { const el = box.current; if (!el) return; const w = (e: WheelEvent) => wheelRef.current(e); const tm = (e: TouchEvent) => { e.preventDefault(); }; el.addEventListener('wheel', w, { passive: false }); el.addEventListener('touchmove', tm, { passive: false }); return () => { el.removeEventListener('wheel', w); el.removeEventListener('touchmove', tm); }; }, [!!map]); // eslint-disable-line react-hooks/exhaustive-deps
   const tap = (fn: () => void) => () => { if (!moved.current) fn(); };
 
   /* Hervorhebung: unser Objekt = nächstgelegenes Haus der Bebauung */
@@ -182,8 +196,8 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
   return (
     <div className={fullscreen ? 'h-full' : 'space-y-2'} data-testid="rm-wrap">
       <div ref={box} data-testid="real-map" data-city={map.id} data-z={cam.z.toExponential(3)} data-fit={fitZ.toExponential(3)} data-cx={Math.round(cam.x)} data-cy={Math.round(cam.y)} data-ov={ov} data-sheet={sel ? 'open' : 'closed'}
-        className={`relative w-full touch-none select-none overflow-hidden bg-[#dfe9d3] ${fullscreen ? 'h-full' : 'rounded-xl border border-slate-700'}`} style={fullscreen ? undefined : { aspectRatio: '1 / 1', maxHeight: '72vh', minHeight: 320 }}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}>
+        className={`relative w-full touch-none select-none overflow-hidden bg-[#dfe9d3] ${fullscreen ? 'h-full' : 'rounded-xl border border-slate-700'}`} style={{ touchAction: 'none', overscrollBehavior: 'none', ...(fullscreen ? {} : { aspectRatio: '1 / 1', maxHeight: '72vh', minHeight: 320 }) }}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <canvas ref={cv} data-testid="rm-canvas" className="absolute inset-0 block" style={{ width: size.w, height: size.h }} aria-hidden="true" />
         <svg width={size.w} height={size.h} className="absolute inset-0 block" role="img" aria-label={t('Stadtkarte {city} mit Stadtteilen, Umland, Straßen, Objekten und Fahrzeugen', { city: map.name })}>
           <g data-testid="rm-world" style={{ transform: `translate(${tx}px, ${ty}px) scale(${z})`, transformOrigin: '0 0' }}>
@@ -217,7 +231,7 @@ export function RealCityMap({ fullscreen = false }: { fullscreen?: boolean }) {
               const lp = p.status === 'working' ? places.get(`c:${tl.stops.find((x) => minute >= x.start && minute < x.end)?.contractId ?? ''}`) : undefined;
               return (<g key={tl.unit.id}>
                 <g data-testid={`unit-${tl.unit.id}`} data-status={p.status} data-x={Math.round(p.x)} data-y={Math.round(p.y)} data-ang={Math.round(p.ang)} role="button" tabIndex={0} className="cursor-pointer" aria-label={tl.unit.label} onClick={tap(() => setSel({ t: 'unit', id: tl.unit.id }))} onKeyDown={(e) => { if (e.key === 'Enter') setSel({ t: 'unit', id: tl.unit.id }); }}
-                  style={{ transform: `translate(${p.x + off}px, ${p.y}px) scale(${k(sc)})`, transition: live && !anim ? 'transform .3s linear' : 'none' }}>
+                  style={{ transform: `translate(${p.x + off}px, ${p.y}px) scale(${k(sc)})`, transition: live && !anim && performance.now() - lastCamEdit.current > 600 ? 'transform .3s linear' : 'none' }}>
                   <circle r="19" fill="transparent" />{isSel && <circle r="15" fill="none" stroke="#1d4ed8" strokeWidth="2" />}<Car color={tl.unit.color} ang={p.ang} car={car} label={tl.unit.short} working={p.status === 'working'} /></g>
                 {lp && <g transform={`translate(${lp.pt[0]},${lp.pt[1]}) scale(${k(0.9)})`} pointerEvents="none"><g transform="translate(0,-34)"><rect x="-17" y="-4" width="34" height="8" rx="4" fill="#fff" stroke="#64748b" strokeWidth=".8" /><rect x="-16" y="-3" width={32 * p.progress / 100} height="6" rx="3" fill="#16a34a" data-testid="work-progress" /><text y="-7" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0f172a">{p.progress} %</text></g></g>}
               </g>); })}

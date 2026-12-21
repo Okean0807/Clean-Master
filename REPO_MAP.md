@@ -92,7 +92,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `PurchaseConfirm.tsx` (3 KB) Beträge mit Cent, wenn nötig – damit Anzeige und Abbuchung exakt übereinstimmen (z. B. Chemie à 38,72 €).
 - `QtyStepper.tsx` (2 KB) v1.65: Mengen-Stepper `− [N] +` (Schritt 1, freie Eingabe, keine künstliche Obergrenze – nur Kasse/Platz begre
 - `QualityChecklist.tsx` (2 KB) v1.50: Faktoren der Einsatzqualität mit Vorzeichen und „Was tun“.
-- `RealCityMap.tsx` (36 KB) 
+- `RealCityMap.tsx` (39 KB) 
 - `RenewalCard.tsx` (8 KB) 
 - `RepCard.tsx` (5 KB) 
 - `ReqList.tsx` (2 KB) v1.41: Pflicht-/Empfohlen-Ausstattung einer Auftragsart gegen den Bestand, mit Sprung in den Einkauf.
