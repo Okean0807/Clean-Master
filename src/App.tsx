@@ -34,6 +34,7 @@ import { Btn, eur } from './components/ui';
 const RunEndDialog = lazy(() => import('./components/RunEndDialog'));
 const DaySummaryModal = lazy(() => import('./components/DaySummaryModal'));
 const LoadoutPanel = lazy(() => import('./components/LoadoutPanel'));
+import FeedbackFab from './components/FeedbackFab';
 const FeedbackDialog = lazy(() => import('./components/FeedbackDialog'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
 const SavesDialog = lazy(() => import('./components/SavesDialog'));
@@ -127,7 +128,7 @@ export default function App() {
   const subTabs = SECTIONS.find((x) => x.id === curSection)!.subs.filter(visible);
   useEffect(() => { if (setup && !tabVisible(tab, stage, pendingEvents > 0, extra)) setTab('dash'); }, [setup, tab, stage, pendingEvents, asks, trainActive, setTab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => startAutosave(), []);
-  const dialogs = <Suspense fallback={null}><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <><RunEndDialog /><ExitDialog /><QuestEndDialog /><AnnualDialog /></>}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-[66] flex flex-col items-center gap-2 px-3 sm:bottom-4" data-testid="notice-stack"><Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</div></Suspense>;
+  const dialogs = <Suspense fallback={null}><ClockDriver />{dialog === 'settings' && <SettingsDialog />}{dialog === 'saves' && <SavesDialog />}{dialog === 'help' && <HelpDialog />}<LegalModal /><FeedbackDialog /><FeedbackFab /><StartGuardDialog /><ConfirmHost /><PurchaseHost /><DaySummaryModal />{screen !== 'title' && <><RunEndDialog /><ExitDialog /><QuestEndDialog /><AnnualDialog /></>}<TutorialOverlay />{screen !== 'title' && <ModeEndDialog />}<div className="pointer-events-none fixed inset-x-0 bottom-[4.75rem] z-[66] flex flex-col items-center gap-2 px-3 sm:bottom-4" data-testid="notice-stack"><Toaster /><PlanHintHost />{screen !== 'title' && <UndoBar />}</div></Suspense>;
   if (screen === 'title') return <><AudioDirector /><TitleScreen />{dialogs}</>;
   if (!setup) return <><div className="mx-auto max-w-3xl px-3 pt-3"><Btn tone="ghost" size="sm" onClick={() => setScreen('title')}>← {tr('Hauptmenü')}</Btn></div><Suspense fallback={<div className="p-6 text-center text-sm text-slate-500">…</div>}><StartWizard /></Suspense>{dialogs}</>;
   const hqDistrictName = setup.districts.find((d) => d.id === hqId)?.name ?? '';

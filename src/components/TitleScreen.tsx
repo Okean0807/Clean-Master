@@ -130,9 +130,9 @@ export default function TitleScreen() {
               : <button key={m.id} type="button" className={menuBtn} data-testid={m.testid} onClick={() => setDialog(m.id as 'saves' | 'settings' | 'help')}><span className="text-xl" aria-hidden>{m.icon}</span><span>{t(m.label)}</span></button>)}
           </div>
         </nav>
-        <footer className="mt-3 space-y-1.5">
+        <footer className="mt-3 space-y-1.5 pb-14 sm:pb-2">
           <p className="text-[0.6875rem] leading-snug text-[#cbd5e1]" data-testid="privacy-note">{t('🔒 Keine Datenspeicherung: Clean-Master läuft komplett in deinem Browser. Spielstände bleiben nur lokal auf deinem Gerät.')}</p>
-          <LegalLinks feedbackOwnLine className="[&_*]:!text-[#cbd5e1]" />
+          <LegalLinks hideFeedback className="[&_*]:!text-[#cbd5e1]" />
         </footer>
       </main>
     </div>

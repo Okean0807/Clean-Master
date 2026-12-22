@@ -4602,4 +4602,5 @@ export const RU: Record<string, string> = {
   'Porträt wählen': 'Выбрать портрет',
   'RU und EN sind Beta-Übersetzungen': 'RU и EN — бета-переводы',
   '🔒 Keine Datenspeicherung: Clean-Master läuft komplett in deinem Browser. Spielstände bleiben nur lokal auf deinem Gerät.': '🔒 Данные не хранятся на сервере: Clean-Master работает целиком в твоём браузере. Сохранения остаются только на твоём устройстве.',
+  'Feedback': 'Отзыв',
 };
