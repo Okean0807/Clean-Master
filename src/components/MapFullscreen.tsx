@@ -1,3 +1,4 @@
+import { BackArrow } from './ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '../store/useGameStore';
@@ -26,7 +27,7 @@ function Hud({ view, setView, real }: { view: 'real' | 'map'; setView: (v: 'real
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-1 p-2 pt-[max(0.5rem,env(safe-area-inset-top))]" data-testid="map-hud">
       <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-950/70 p-1.5 backdrop-blur">
-        <button type="button" data-testid="map-fullscreen-close" onClick={closeMapFull} className="min-h-[36px] rounded-full bg-sky-700 px-3 text-sm font-bold text-white ring-1 ring-sky-400">← {t('Schließen')}</button>
+        <button type="button" data-testid="map-fullscreen-close" onClick={closeMapFull} className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-sky-700 px-4 text-sm font-bold text-white shadow-md ring-2 ring-sky-300"><BackArrow /> {t('Schließen')}</button>
         <button type="button" data-testid="hud-clock" onClick={() => clk.toggle()} aria-label={clk.mode === 'PAUSE' ? t('Uhr starten') : t('Uhr anhalten')} className={pill(false)}>{clk.mode === 'PAUSE' ? '▶' : '⏸'} {fmtClock(minute)}</button>
         {real && <div className="flex gap-1" role="group" aria-label={t('Ansicht')}><button type="button" data-testid="hud-view-real" aria-pressed={view === 'real'} onClick={() => setView('real')} className={pill(view === 'real')}>{t('Karte')}</button><button type="button" data-testid="hud-view-map" aria-pressed={view === 'map'} onClick={() => setView('map')} className={pill(view === 'map')}>{t('Schema')}</button></div>}
         {alarms.length > 0 && <button type="button" data-testid="hud-alarm" onClick={() => u.setSel({ t: 'dispatch', key: alarms[0].key })} className="min-h-[32px] rounded-full bg-rose-700 px-2.5 text-[0.75rem] font-bold text-white ring-1 ring-rose-300"><span className="animate-pulse">🚨</span> {t('Notdienst')} · {alarms.length}</button>}

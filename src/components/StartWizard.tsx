@@ -19,7 +19,7 @@ import type { District } from '../types/game';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { MODE_INFO, BOSS_COMPANIES, BOSS_START, bossChief, type ModeId } from '../engine/hardcore';
-import { Badge, Btn, Card, Field, Term, eur } from './ui';
+import { BackArrow, Badge, Btn, Card, Field, Term, eur } from './ui';
 import { WizardLegacy, WizardQuest } from './V158';
 import { QUESTS, type QuestId } from '../data/scenarios';
 import { readLegacy, prestigeReady, setLegacyPrefer, type BonusId } from '../engine/prestige';
@@ -226,7 +226,7 @@ export default function StartWizard() { useLang();
           </div>
           {cashLeft < 0 && <div className="text-xs text-rose-400">{tr(`zu teuer – wähle weniger aus`)}</div>}
           <div className="flex gap-2">
-            {st > 0 && <Btn tone="ghost" size="lg" data-testid="wiz-back" className="shrink-0" onClick={() => setStep(st - 1)}>← {tw('Zurück')}</Btn>}
+            {st > 0 && <Btn tone="ghost" size="lg" data-testid="wiz-back" className="shrink-0" onClick={() => setStep(st - 1)}><BackArrow /> {tw('Zurück')}</Btn>}
             {st < last ? <Btn size="lg" data-testid="wiz-next" className="min-w-0 flex-1" onClick={() => setStep(st + 1)}>{tw('Weiter')} →</Btn>
               : <Btn onClick={() => setConfirming(true)} disabled={!valid} size="lg" data-testid="wiz-submit" className="min-w-0 flex-1">{boss ? tr(`🧑‍💼 Stelle antreten`) : tr(`🚀 Firma gründen`)}</Btn>}
           </div>

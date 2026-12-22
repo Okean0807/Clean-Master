@@ -814,3 +814,6 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - **Feedback:** `FeedbackDialog` mit Art (Fehler/Idee/Balance), mehrzeiligem Textfeld, `mailto:`/Kopieren inkl. Text + Diagnose und Bestätigung; `FeedbackFab` im Spiel mobil kompakt (Icon 40 px), versteckt sich bei jedem `role=dialog aria-modal`; Titel-Footer `pb-14`.
 - **i18n:** Titel/Speicher/Einstellungen/Feedback DE/RU/EN (b103–b107: Schriftart/Größe/Theme/Akzent, „Laufendes Spiel“, leerer Slot „свободно“); Titelkarte bricht Text um statt abzuschneiden.
 - **Lager:** `migrateCore` führt Chemie (Marke+pH) zusammen (Liter summiert) und macht doppelte Geräte-IDs eindeutig (kein Verlust); botTest `4bk`.
+
+## v1.72.2 – Zurück-Buttons
+- `BackArrow` (SVG, Strichstärke 2,5) in `ui.tsx`; TopBar-„Zurück“ 42×42 px mit blauer Kontur, Vollbild-Karte „Schließen“, Wizard „Zurück“, „Hauptmenü“ ≥ 40 px. Reine UI-Änderung.
