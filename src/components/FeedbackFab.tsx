@@ -11,11 +11,12 @@ export default function FeedbackFab() {
   const inGame = useGameStore((s) => !!s.setup) && screen !== 'title';
   const [modal, setModal] = useState(false);
   useEffect(() => {
-    const read = () => setModal(document.body.classList.contains('dialog-open'));
+    let raf = 0;
+    const read = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setModal(document.body.classList.contains('dialog-open') || !!document.querySelector('[role="dialog"][aria-modal="true"]'))); };
     read();
     const mo = new MutationObserver(read);
-    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    return () => mo.disconnect();
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, []);
   if (hidden || modal) return null;
   const pos = inGame
@@ -23,9 +24,9 @@ export default function FeedbackFab() {
     : 'bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4';
   return (
     <button type="button" onClick={() => useUiStore.getState().openFeedback()} data-testid="feedback-fab" aria-label={t('Feedback / Fehler melden')} title={t('Feedback / Fehler melden')}
-      className={`fixed z-30 inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold shadow-lg shadow-black/40 ring-1 ring-white/40 active:scale-95 ${pos}`}
+      className={`fixed z-30 inline-flex items-center gap-1.5 rounded-full text-sm font-bold ${inGame ? 'h-10 w-10 justify-center sm:h-auto sm:w-auto sm:px-3.5 sm:py-2' : 'min-h-[40px] px-3.5 py-2'} shadow-lg shadow-black/40 ring-1 ring-white/40 active:scale-95 ${pos}`}
       style={{ background: 'linear-gradient(180deg,#fcd34d,#f59e0b)', color: '#1c1203' }}>
-      <span aria-hidden>💬</span><span>{t('Feedback')}</span>
+      <span aria-hidden>💬</span><span className={inGame ? 'hidden sm:inline' : ''}>{t('Feedback')}</span>
     </button>
   );
 }

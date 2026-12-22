@@ -5582,4 +5582,18 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   ok('Porträt-Katalog, Auswahl, Eindeutigkeit (4bj) bestanden');
 }
 
+// ---------- 4bk ----------
+{
+  console.log('4bk) v1.72.1: Slot-Konstante, Lager-Dubletten-Migration (Chemie summiert, Geräte-IDs eindeutig, nichts geht verloren)');
+  const sv = await import('../store/saves'); assert(sv.MANUAL_SLOT_COUNT === 4 && sv.readSlots().slots.length === sv.MANUAL_SLOT_COUNT, 'MANUAL_SLOT_COUNT einzige Quelle');
+  const { migrateCore } = await import('../store/migrate'); const g = cloneData(freshState()); const MC = (await import('../data/catalog')).MACHINE_CATALOG;
+  const ch = { brandId: Object.keys((await import('../data/catalog')).CHEMICAL_BY_ID)[0] as never, phGroup: 'NEUTRAL' as never, litersRemaining: 10 }; g.chemicals = [{ ...ch, litersRemaining: 10 }, { ...ch, litersRemaining: 5 }];
+  const m0 = { ...MC[0], id: 'mach_x', condition: 80 } as unknown as GameData['machines'][number]; g.machines = [{ ...m0 }, { ...m0 }]; const lit = 15, mc = 2;
+  const m = migrateCore(cloneData(g) as Partial<GameData>, cloneData(freshState()));
+  assert(m.chemicals.length === 1 && Math.abs(m.chemicals[0].litersRemaining - lit) < 0.01, 'Chemie Marke+pH zusammengeführt, Liter summiert');
+  assert(m.machines.length === mc && new Set(m.machines.map((x) => x.id)).size === mc, 'doppelte Geräte-ID eindeutig, kein Gerät verloren');
+  const m2 = migrateCore(cloneData(m) as Partial<GameData>, cloneData(freshState())); assert(JSON.stringify(m2.chemicals) === JSON.stringify(m.chemicals) && m2.machines.map((x) => x.id).join() === m.machines.map((x) => x.id).join(), 'idempotent');
+  ok('Slot-Konstante + Lager-Dubletten (4bk) bestanden');
+}
+
 console.log('\nALLE BOT-TESTS BESTANDEN');

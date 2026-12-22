@@ -807,3 +807,10 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `TitleScreen.tsx`: SVG-Emblem (Schild + Besen + Funken), Titel/Untertitel/Versions-Pille, Glas-Pille `DE | RU | EN` (β-Hinweis, `LangSwitch pill`) + runder Sound-Button, Heldenkarte „Weiterspielen“ mit Gründer-Porträt (`CharacterAvatar` aus dem Spielstand), Firma, Modus · Tag, Kasse; „Neues Spiel“ (primär ohne Spielstand), Menü 2×2 (Laden, Ruhmeshalle, Einstellungen, Hilfe), kompakter Datenschutz-Hinweis + Rechtslinks.
 - Hall of Fame nicht mehr auf dem Startscreen; sie steckt in der Ruhmeshalle-Modal (`LegacyHallModal`: lokal, online, Import/Export, Filter) – auch im Menü.
 - i18n b103. Keine Spiel-/Balance-/Speicheränderung.
+
+## v1.72.1 – Hotfix (mobiler Audit v1.72.0)
+- **Neues Spiel nie blockiert:** `NewGameModal` neu – „Neu beginnen (in Autosave)“ (manuelle Slots unberührt), pro Slot Speichern/Überschreiben (2-Schritt-Bestätigung) und Löschen. Erscheint bei laufender Partie oder bei Autosave-Partie + 4 belegten Slots; sonst direkt in den Wizard.
+- **Slot-Zahl:** `MANUAL_SLOT_COUNT` (saves.ts) einzige Quelle (Logik, UI, `{n}`-Platzhalter in DE/RU/EN); `SLOT_COUNT` entfernt.
+- **Feedback:** `FeedbackDialog` mit Art (Fehler/Idee/Balance), mehrzeiligem Textfeld, `mailto:`/Kopieren inkl. Text + Diagnose und Bestätigung; `FeedbackFab` im Spiel mobil kompakt (Icon 40 px), versteckt sich bei jedem `role=dialog aria-modal`; Titel-Footer `pb-14`.
+- **i18n:** Titel/Speicher/Einstellungen/Feedback DE/RU/EN (b103–b107: Schriftart/Größe/Theme/Akzent, „Laufendes Spiel“, leerer Slot „свободно“); Titelkarte bricht Text um statt abzuschneiden.
+- **Lager:** `migrateCore` führt Chemie (Marke+pH) zusammen (Liter summiert) und macht doppelte Geräte-IDs eindeutig (kein Verlust); botTest `4bk`.

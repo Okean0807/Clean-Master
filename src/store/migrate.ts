@@ -40,10 +40,19 @@ import { clampLg } from '../data/tarifRtv';
 /** Ergänzt fehlende Felder (alte Spielstände) mit Standardwerten. */
 const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE']; // v1.29: SPITZE (v1.28) nicht mehr verwerfen
 import { allPlaces, migrateSetupToMap } from '../engine/cityBind';
+import { pureId } from '../engine/rng';
 export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   const d = { ...base, ...raw } as GameData;
   d.founder = { ...base.founder, ...(raw.founder ?? {}) };
   for (const k of ['events', 'eventHistory', 'inspections', 'counters', 'ledger', 'shiftResults', 'employees', 'contracts', 'offers', 'invoices', 'zusatz', 'poaching', 'machines', 'chemicals', 'fleet', 'officeStaff', 'applicants', 'log'] as const) if (!Array.isArray(d[k])) (d as unknown as Record<string, unknown>)[k] = [];
+  { // v1.72.1: Lager ohne Dubletten – gleiche Chemie (Marke+pH) zusammenführen (Liter summieren), doppelte Geräte-IDs eindeutig machen (nichts geht verloren)
+    const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    const chem = new Map<string, (typeof d.chemicals)[number]>();
+    for (const c of d.chemicals) { if (!c || !ok(c.litersRemaining)) continue; const k = `${c.brandId}|${c.phGroup}`; const ex = chem.get(k); if (ex) ex.litersRemaining = Math.round((ex.litersRemaining + c.litersRemaining) * 100) / 100; else chem.set(k, { ...c }); }
+    d.chemicals = [...chem.values()];
+    const seen = new Set<string>(d.machines.map((m) => m.id)); const used = new Set<string>();
+    for (const m of d.machines) { if (used.has(m.id)) { m.id = pureId('mach', `dup|${m.id}|${used.size}`, [...seen]); seen.add(m.id); } used.add(m.id); }
+  }
   if (d.setup && Array.isArray(d.setup.districts) && d.setup.districts.length) d.setup = migrateSetupToMap(d.setup); // v1.70.0: Kartenpaket (Hannover) + Umland, sanft
   if (!d.customers || typeof d.customers !== 'object') d.customers = {};
   if (!d.market || typeof d.market !== 'object') d.market = {};

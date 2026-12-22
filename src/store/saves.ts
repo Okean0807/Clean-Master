@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 /**
- * Spielstände (v1.5): Autosave + 4 manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
+ * Spielstände (v1.5): Autosave + `MANUAL_SLOT_COUNT` manuelle Slots in localStorage (`clean-master-slots-v1`), Export/Import als JSON-Datei.
  * Alte Spielstände werden beim Laden mit Standardwerten für neue Felder ergänzt (`migrateData`).
  */
 import { APP_VERSION } from '../data/appVersion';
@@ -23,7 +23,8 @@ import { initialUnion } from '../engine/union';
 import { initialCrew } from '../engine/crew';
 
 export const SLOTS_KEY = 'clean-master-slots-v1';
-export const SLOT_COUNT = 4;
+/** Einzige Quelle für die Zahl manueller Slots (Autosave zählt separat). */
+export const MANUAL_SLOT_COUNT = 4;
 export const SAVE_FORMAT = 'clean-master-save';
 export const SAVE_VERSION = '1.37';
 
@@ -46,12 +47,12 @@ export const migrateData = (raw: Partial<GameData>): GameData => migrateCore(raw
 
 const storage = () => (typeof localStorage !== 'undefined' ? localStorage : null);
 export function readSlots(): SlotsFile {
-  const empty: SlotsFile = { auto: null, slots: Array.from({ length: SLOT_COUNT }, () => null) };
+  const empty: SlotsFile = { auto: null, slots: Array.from({ length: MANUAL_SLOT_COUNT }, () => null) };
   try {
     const raw = storage()?.getItem(SLOTS_KEY);
     if (!raw) return empty;
     const j = JSON.parse(raw) as Partial<SlotsFile>;
-    return { auto: j.auto ?? null, slots: Array.from({ length: SLOT_COUNT }, (_, i) => j.slots?.[i] ?? null) };
+    return { auto: j.auto ?? null, slots: Array.from({ length: MANUAL_SLOT_COUNT }, (_, i) => j.slots?.[i] ?? null) };
   } catch { return empty; }
 }
 function writeFile(f: SlotsFile): { ok: boolean; error?: string } {

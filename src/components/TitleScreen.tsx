@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import { APP_VERSION } from '../data/appVersion';
-import { dataOf, loadData, metaOf, readSlots, type SaveMeta } from '../store/saves';
+import { MANUAL_SLOT_COUNT, dataOf, loadData, metaOf, readSlots, type SaveMeta } from '../store/saves';
 import { MODE_INFO } from '../engine/hardcore';
 import type { GameData } from '../types/state';
 import Dialog from './Dialog';
@@ -54,7 +54,7 @@ export function HelpDialog() {
     <Dialog title={tr(`Hilfe & Über das Spiel`)} onClose={() => setDialog(null)} wide>
       <div className="space-y-4 text-sm text-slate-300">
         <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Ziel`)}</h3><p>{tr(`Du führst einen Gebäudereinigungs-Betrieb: Aufträge gewinnen, Team und Material planen, Schichten fahren und dabei Kasse, Ruf und Betriebsklima im Gleichgewicht halten.`)}</p></section>
-        <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Steuerung`)}</h3><ul className="list-disc space-y-1 pl-5"><li>{tr(`Karte „Nächster Schritt“ in der Übersicht zeigt, was jetzt sinnvoll ist.`)}</li><li>{tr(`Zeit läuft nur auf Knopfdruck (Schicht / Tag / Woche); bei Risiken warnt der Start-Wächter.`)}</li><li>{tr(`Spielstände: Autosave + 4 Slots, JSON-Export/-Import. Einstellungen: Schrift, Theme, Spielhilfe.`)}</li></ul></section>
+        <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Steuerung`)}</h3><ul className="list-disc space-y-1 pl-5"><li>{tr(`Karte „Nächster Schritt“ in der Übersicht zeigt, was jetzt sinnvoll ist.`)}</li><li>{tr(`Zeit läuft nur auf Knopfdruck (Schicht / Tag / Woche); bei Risiken warnt der Start-Wächter.`)}</li><li>{tr(`Spielstände: Autosave + {n} Slots, JSON-Export/-Import. Einstellungen: Schrift, Theme, Spielhilfe.`, { n: MANUAL_SLOT_COUNT })}</li></ul></section>
         <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Spielmodi`)}</h3><ul className="space-y-1">{Object.values(MODE_INFO).map((m) => <li key={m.label}><span aria-hidden>{m.icon}</span> <b>{m.label}</b> – {m.short}</li>)}{Object.values(QUESTS).map((q) => <li key={q.id}><span aria-hidden>{q.icon}</span> <b>{tr(q.title)}</b> – {q.days} {tr(`Tage`)}, {q.goals.length} {tr(`Ziele`)}</li>)}<li>🌱 <b>{tr(`Freie Wahl`)}</b> {tr(`– eigener Betrieb ohne Vorgaben.`)}</li></ul></section>
         <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Mechaniken`)}</h3><p>{tr(`Raum-Modell mit Vier-Farben-System (Kreuzkontamination), Tuch-/Zonenwechsel, Chemie-pH, Geräte & Verschleiß, Inventar-Markt mit Herstellern und Innovationen, Fuhrpark & Crews, Behörden, Betriebsrat, Steuern (Kleinunternehmer/Regel) und eine lebendige Konkurrenz.`)}</p></section>
         <p className="text-xs text-slate-500">{tr(`Version`)} {APP_VERSION} {tr(`· Spielstand wird lokal im Browser gespeichert.`)}</p>
@@ -86,13 +86,14 @@ export default function TitleScreen() {
   };
   const [askNew, setAskNew] = useState(false);
   const begin = () => { setAskNew(false); if (hasGame) resetGame(); resetTransientState(); setScreen('game'); };
-  const fresh = () => { if (hasGame) setAskNew(true); else begin(); };
+  const oldGame = (): GameData | null => (hasGame ? dataOf(useGameStore.getState()) : readSlots().auto?.data ?? null);
+  const fresh = () => { const g = oldGame(); if (g?.setup && (hasGame || readSlots().slots.every(Boolean))) setAskNew(true); else begin(); };
   const modeLabel = last?.data.mode ? `${MODE_INFO[last.data.mode.id].icon} ${MODE_INFO[last.data.mode.id].label}` : '🌱 Freie Wahl';
   const founder = last?.data.setup?.founderName ?? last?.meta.company ?? '';
   const menuBtn = 'flex min-h-[64px] w-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-center text-[0.8125rem] font-medium leading-tight text-[#f1f5f9] hover:bg-white/10 active:scale-[.98] ' + GLASS;
   return (
     <div className="relative isolate flex min-h-[100dvh] flex-col overflow-hidden bg-[#0f172a] text-[#f1f5f9] pb-safe">
-      {askNew && <NewGameModal game={dataOf(useGameStore.getState())} onProceed={begin} onCancel={() => setAskNew(false)} />}
+      {askNew && oldGame()?.setup && <NewGameModal game={oldGame() as GameData} onProceed={begin} onCancel={() => setAskNew(false)} />}
       <picture className="pointer-events-none absolute inset-0 -z-20" aria-hidden>
         <source media="(min-width: 768px)" srcSet="/assets/title/hero_desktop.webp" />
         <img src="/assets/title/hero_mobile.webp" alt="" width={720} height={1280} decoding="async" {...{ fetchpriority: "high" }} className="h-full w-full object-cover object-top" data-testid="title-hero" />
@@ -115,8 +116,8 @@ export default function TitleScreen() {
               <div className="flex items-center gap-3">
                 <CharacterAvatar seed={founder} name={founder} age={34} face={last.data.founderFace} role="OWNER" size={56} pin={false} label={founder} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-base font-bold text-white">{last.meta.company}</div>
-                  <div className="truncate text-xs text-[#cbd5e1]">{modeLabel} {tr(`· Tag`)} {last.meta.day} · <span className="text-[#94a3b8]">{last.src}</span></div>
+                  <div className="break-words text-base font-bold leading-tight text-white">{last.meta.company}</div>
+                  <div className="break-words text-xs text-[#cbd5e1]">{modeLabel} {tr(`· Tag`)} {last.meta.day} · <span className="text-[#94a3b8]">{/^Slot \d+$/.test(last.src) ? `${tr(`Slot`)} ${last.src.slice(5)}` : tr(last.src)}</span></div>
                   <div className={`text-lg font-bold tabular-nums ${last.meta.cash < 0 ? 'text-[#fb7185]' : 'text-[#34d399]'}`}>{eur(last.meta.cash)}</div>
                 </div>
               </div>

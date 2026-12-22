@@ -1,8 +1,9 @@
+import { tr } from '../i18n';
 import { askConfirm } from './ConfirmModal';
 import { useRef, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
-import { SLOT_COUNT, dataOf, deleteSlot, exportJson, loadData, loadSlot, parseImport, readSlots, saveToSlot, type SaveSlot, type SlotId } from '../store/saves';
+import { MANUAL_SLOT_COUNT, dataOf, deleteSlot, exportJson, loadData, loadSlot, parseImport, readSlots, saveToSlot, type SaveSlot, type SlotId } from '../store/saves';
 import Dialog from './Dialog';
 import { Badge, Btn, eur } from './ui';
 import { AppSelect } from './AppSelect';
@@ -13,7 +14,7 @@ function download(name: string, text: string) {
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 
-/** Spielstände: Autosave + 4 Slots (Speichern, Laden, Überschreiben, Löschen) sowie JSON-Export/-Import. */
+/** Spielstände: Autosave + `MANUAL_SLOT_COUNT` Slots (Speichern, Laden, Überschreiben, Löschen) sowie JSON-Export/-Import. */
 export default function SavesDialog() {
   const setDialog = useUiStore((s) => s.setDialog);
   const hasGame = useGameStore((s) => !!s.setup);
@@ -58,7 +59,7 @@ export default function SavesDialog() {
           <li key={String(id)} className="subcard p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b>{label}</b>
-              {slot ? <span className="text-[0.6875rem] text-slate-500">{fmtDate(slot.meta.savedAt)} · v{slot.meta.appVersion ?? slot.meta.version}</span> : <Badge>leer</Badge>}
+              {slot ? <span className="text-[0.6875rem] text-slate-500">{fmtDate(slot.meta.savedAt)} · v{slot.meta.appVersion ?? slot.meta.version}</span> : <Badge>{tr('frei')}</Badge>}
             </div>
             {slot && <div className="mt-1.5 flex flex-wrap gap-1.5"><Badge tone="sky">🏢 {slot.meta.company}</Badge><Badge>📍 {slot.meta.city}</Badge><Badge>📅 Tag {slot.meta.day}</Badge><Badge tone={slot.meta.cash < 0 ? 'red' : 'green'}>💶 {eur(slot.meta.cash)}</Badge><Badge tone="amber">⭐ {slot.meta.reputation} %</Badge></div>}
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -75,7 +76,7 @@ export default function SavesDialog() {
         <div className="flex flex-wrap items-center gap-2">
           <Btn tone="ghost" size="sm" disabled={!hasGame} onClick={() => download(`clean-master_aktuell_tag${useGameStore.getState().day + 1}.json`, exportJson(dataOf(useGameStore.getState())))}>⬇ Aktuelles Spiel exportieren</Btn>
           <AppSelect aria-label="Importziel" className="field !w-auto" value={String(importTarget)} onChange={(e) => setImportTarget(e.target.value === 'play' ? 'play' : e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as SlotId))}>
-            <option value="play">Import → direkt spielen</option><option value="auto">Import → Autosave-Slot</option>{Array.from({ length: SLOT_COUNT }, (_, i) => <option key={i} value={i}>Import → Slot {i + 1}</option>)}
+            <option value="play">Import → direkt spielen</option><option value="auto">Import → Autosave-Slot</option>{Array.from({ length: MANUAL_SLOT_COUNT }, (_, i) => <option key={i} value={i}>Import → Slot {i + 1}</option>)}
           </AppSelect>
           <label className="inline-flex min-h-[36px] cursor-pointer items-center rounded-lg bg-slate-800 px-3 text-xs font-medium text-slate-200 ring-1 ring-slate-700 hover:bg-slate-700">⬆ Datei wählen…<input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} /></label>
         </div>

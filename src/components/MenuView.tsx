@@ -1,3 +1,4 @@
+import { MANUAL_SLOT_COUNT } from '../store/saves';
 import { useT } from '../i18n';
 import { LangSwitch } from './V135';
 import { askConfirm, confirmThen } from './ConfirmModal';
@@ -21,7 +22,7 @@ export default function MenuView() {
         <Card title={`⚙️ ${t('Einstellungen')}`} subtitle="Schrift, Textgröße, Theme, Akzentfarbe, Spielhilfe und Tutorial.">
           <Btn onClick={() => setDialog('settings')} data-testid="menu-settings">{t('Einstellungen öffnen')}</Btn>
         </Card>
-        <Card title={`💾 ${t('Spielstände')}`} subtitle="Autosave, 4 Slots, JSON-Export und -Import.">
+        <Card title={`💾 ${t('Spielstände')}`} subtitle={t('Autosave, {n} Slots, JSON-Export und -Import.', { n: MANUAL_SLOT_COUNT })}>
           <Btn onClick={() => setDialog('saves')} data-testid="menu-saves">{t('Spielstände öffnen')}</Btn>
         </Card>
         <Card title={`🏠 ${t('Hauptmenü')}`} subtitle="Zurück zum Titelbildschirm. Das laufende Spiel bleibt zum Weiterspielen erhalten.">
