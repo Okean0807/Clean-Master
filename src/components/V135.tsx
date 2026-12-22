@@ -145,12 +145,18 @@ function BranchCard({ id }: { id: string }) {
 }
 
 /** Sprachwahl DE / RU / EN (Einstellungen + Titelbildschirm). */
-export function LangSwitch({ compact = false }: { compact?: boolean }) {
+export function LangSwitch({ compact = false, pill = false }: { compact?: boolean; pill?: boolean }) {
   const lang = useLang(); const set = useSettingsStore((x) => x.set); const t = useT();
+  const pick = (id: typeof LANGS[number]['id']) => { void loadLang(id).then(() => set({ lang: id })); };
+  if (pill) return (
+    <div className="inline-flex items-center rounded-full border border-white/20 bg-[rgba(15,23,42,.55)] p-0.5 text-xs font-semibold backdrop-blur-md" role="group" aria-label={t('Sprache')} data-testid="lang-switch" title={t('RU und EN sind Beta-Übersetzungen')}>
+      {LANGS.map((l) => <button key={l.id} type="button" data-native lang={l.id} aria-pressed={lang === l.id} data-testid={`lang-${l.id}`} onClick={() => pick(l.id)} className={`relative min-h-[32px] min-w-[38px] rounded-full px-2.5 uppercase tracking-wide ${lang === l.id ? 'bg-emerald-500 text-white shadow' : 'text-[#e2e8f0] hover:bg-white/10'}`}>{l.id}{l.id !== 'de' && <sup className="ml-0.5 text-[0.5rem] font-bold normal-case text-[#fcd34d]" data-testid={`lang-beta-${l.id}`} title="Beta">β</sup>}</button>)}
+    </div>
+  );
   return (
     <div className="flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label={t('Sprache')} data-testid="lang-switch">
       {!compact && <span className="label mr-1">{t('Sprache')}</span>}
-      {LANGS.map((l) => <button key={l.id} type="button" data-native lang={l.id} aria-pressed={lang === l.id} data-testid={`lang-${l.id}`} onClick={() => { void loadLang(l.id).then(() => set({ lang: l.id })); }} className={`min-h-[36px] rounded-lg px-3 text-sm ring-1 ${lang === l.id ? 'bg-emerald-600 text-white ring-emerald-400' : 'bg-slate-800 text-slate-200 ring-slate-700 hover:bg-slate-700'}`}>{l.flag} {l.label}{l.id !== 'de' && <span className="ml-1.5 rounded-full bg-amber-500/90 px-1.5 py-0.5 align-middle text-[0.5625rem] font-bold uppercase tracking-wide text-slate-900" data-testid={`lang-beta-${l.id}`}>Beta</span>}</button>)}
+      {LANGS.map((l) => <button key={l.id} type="button" data-native lang={l.id} aria-pressed={lang === l.id} data-testid={`lang-${l.id}`} onClick={() => pick(l.id)} className={`min-h-[36px] rounded-lg px-3 text-sm ring-1 ${lang === l.id ? 'bg-emerald-600 text-white ring-emerald-400' : 'bg-slate-800 text-slate-200 ring-slate-700 hover:bg-slate-700'}`}>{l.flag} {l.label}{l.id !== 'de' && <span className="ml-1.5 rounded-full bg-amber-500/90 px-1.5 py-0.5 align-middle text-[0.5625rem] font-bold uppercase tracking-wide text-slate-900" data-testid={`lang-beta-${l.id}`}>Beta</span>}</button>)}
     </div>
   );
 }

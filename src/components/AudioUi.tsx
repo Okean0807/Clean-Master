@@ -30,9 +30,9 @@ export function AudioDirector() {
 }
 const Icon = ({ off }: { off: boolean }) => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />{off ? <path d="M17 9l5 6m0-6l-5 6" /> : <><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19 6a8.5 8.5 0 0 1 0 12" /></>}</svg>);
 /** Kompakter Mute-Schalter (Kopfzeile + Startbildschirm). */
-export function SoundButton({ className = '' }: { className?: string }) {
+export function SoundButton({ className = '', glass = false }: { className?: string; glass?: boolean }) {
   const a = useAudio(); const t = useT(); const label = a.muted ? t('Ton einschalten') : t('Ton ausschalten');
-  return <button type="button" data-nosfx data-testid="sound-toggle" aria-pressed={a.muted} aria-label={label} title={label} onClick={() => { setAudioSettings({ muted: !a.muted }); if (a.muted) sfx('click'); }} className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-slate-200 ring-1 ring-slate-700 ${a.muted ? 'opacity-60' : ''} ${className}`}><Icon off={a.muted} /></button>;
+  return <button type="button" data-nosfx data-testid="sound-toggle" aria-pressed={a.muted} aria-label={label} title={label} style={glass ? { background: 'rgba(15,23,42,.55)', color: '#e2e8f0', border: '1px solid rgba(255,255,255,.2)', borderRadius: 9999, width: 36, height: 36, backdropFilter: 'blur(8px)' } : undefined} onClick={() => { setAudioSettings({ muted: !a.muted }); if (a.muted) sfx('click'); }} className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-slate-200 ring-1 ring-slate-700 ${a.muted ? 'opacity-60' : ''} ${className}`}><Icon off={a.muted} /></button>;
 }
 /** Einstellungen → „Ton & Musik“. */
 export function AudioSettingsSection() {

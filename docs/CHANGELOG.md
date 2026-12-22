@@ -801,3 +801,9 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `CharacterAvatar`: `<img loading=lazy decoding=async object-cover object-top>`, Rahmen/Stimmungsring, Rollen-Plakette (★/T/F/N/Büro), Initialen-Fallback. Alte SVG-Zeichnung entfernt; `portraitOf` bleibt (Geschlecht/Alter/Brille).
 - Gründer: `FaceEditor` = Porträtwahl (passendes Geschlecht), gespeichert in `founderFace.portrait` (optional, normalisiert in `normalizeFace`; kein Formatwechsel, `SAVE_VERSION` unverändert).
 - botTest `4bj`. i18n b102. Keine Spiel-/Balance-Änderung.
+
+## v1.72.0 – Titelbildschirm-Redesign
+- Key Art: `assets_raw/title/hero_{mobile,desktop}.jpg` → `public/assets/title/*.webp` (`scripts/sliceTitle.py`, 720/1600 px, Q82), per `<picture>` (Mobil lädt nur das Hochformat), Verlauf nach `#0f172a`.
+- `TitleScreen.tsx`: SVG-Emblem (Schild + Besen + Funken), Titel/Untertitel/Versions-Pille, Glas-Pille `DE | RU | EN` (β-Hinweis, `LangSwitch pill`) + runder Sound-Button, Heldenkarte „Weiterspielen“ mit Gründer-Porträt (`CharacterAvatar` aus dem Spielstand), Firma, Modus · Tag, Kasse; „Neues Spiel“ (primär ohne Spielstand), Menü 2×2 (Laden, Ruhmeshalle, Einstellungen, Hilfe), kompakter Datenschutz-Hinweis + Rechtslinks.
+- Hall of Fame nicht mehr auf dem Startscreen; sie steckt in der Ruhmeshalle-Modal (`LegacyHallModal`: lokal, online, Import/Export, Filter) – auch im Menü.
+- i18n b103. Keine Spiel-/Balance-/Speicheränderung.

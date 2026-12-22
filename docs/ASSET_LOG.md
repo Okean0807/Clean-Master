@@ -28,6 +28,16 @@ Alle SFX (click, cash, success, notify, warn, emergency, pack, monthClose) entst
 
 Gezeigt werden fiktive Personen; keine Bezüge zu realen Personen vorgesehen.
 
+## Titelbild / Key Art (v1.72.0)
+KI-generierte Illustrationen (vom Projektinhaber bereitgestellt; Generator/Prompt-Log vor Kommerzialisierung nachtragen). Konvertierung mit `scripts/sliceTitle.py` (Pillow) → `public/assets/title/*.webp`.
+
+| Quelle | Inhalt | Ausgabe |
+|---|---|---|
+| `assets_raw/title/hero_mobile.jpg` | Hochformat (Stadtstraße, Reinigungsteam, Transporter „CLEAN-MASTER“, unten Verlauf) | `hero_mobile.webp` (720 px, Q82) |
+| `assets_raw/title/hero_desktop.jpg` | Querformat, gleiches Motiv | `hero_desktop.webp` (1600 px, Q82) |
+
+Das Fahrzeug-Logo im Bild ist fiktiv; keine realen Marken beabsichtigt (der Transporter ähnelt einem Serienmodell – vor Kommerzialisierung prüfen).
+
 ## Checkliste vor einer möglichen Kommerzialisierung
 - [ ] Nutzungsbedingungen / Lizenz des Generators (Google Flow Music / Lyria) für kommerzielle Nutzung prüfen und Nachweis (Export-/Prompt-Log) archivieren.
 - [ ] Content-ID- / Shazam-/Audio-Fingerprint-Abgleich für alle 5 Tracks durchführen, Ergebnis hier eintragen.
@@ -36,3 +46,4 @@ Gezeigt werden fiktive Personen; keine Bezüge zu realen Personen vorgesehen.
 - [ ] Impressum/Datenschutz anpassen, falls sich Hosting oder Streaming ändert.
 - [ ] Bei Zweifeln Tracks ersetzen oder lizenzierte Musik einkaufen.
 - [ ] Porträts (v1.71.0): Generator-Lizenz/Nutzungsbedingungen für kommerzielle Nutzung prüfen, Prompt-Log archivieren, Ähnlichkeit zu realen Personen ausschließen.
+- [ ] Key Art (v1.72.0): Generator-Lizenz prüfen, Prompt-Log archivieren, Markenähnlichkeit (Fahrzeugmodell/Stern) ausschließen oder Motiv anpassen.

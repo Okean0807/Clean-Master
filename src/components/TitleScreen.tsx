@@ -1,12 +1,12 @@
 import { SoundButton } from './AudioUi';
 import { QUESTS } from '../data/scenarios';
 import { LegacyHallButton } from './V158';
+import { CharacterAvatar } from './CharacterAvatar';
 import { useT } from '../i18n';
 import { tr } from '../i18n';
 import { LangSwitch } from './V135';
 import NewGameModal from './NewGameModal';
 import { resetTransientState } from '../store/freshGame';
-import { HallOfFame } from './ModeCard';
 import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -16,23 +16,25 @@ import { MODE_INFO } from '../engine/hardcore';
 import type { GameData } from '../types/state';
 import Dialog from './Dialog';
 import { LegalLinks } from './LegalModal';
-import { Btn, eur } from './ui';
+import { eur } from './ui';
 
-/** Hintergrund: Stadtsilhouette, Reinigungswagen, Blasen – reines SVG, folgt dem Theme über currentColor/CSS-Variablen. */
-function Scene() {
+/** v1.72: vektorielles Logo – Schild (Türkis/Gold) mit Besen und Funken. */
+export function Emblem({ size = 72 }: { size?: number }) {
   return (
-    <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] w-full text-accent-500" viewBox="0 0 800 300" preserveAspectRatio="xMidYMax slice" aria-hidden>
-      <defs><linearGradient id="ts-fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity="0.18" /><stop offset="1" stopColor="currentColor" stopOpacity="0.02" /></linearGradient></defs>
-      <g fill="url(#ts-fade)" stroke="currentColor" strokeOpacity="0.35">
-        {[[20, 150, 60], [90, 100, 70], [170, 130, 50], [230, 70, 80], [320, 120, 60], [390, 90, 70], [470, 140, 55], [535, 60, 85], [630, 110, 60], [700, 135, 70]].map(([x, y, w], i) => <rect key={i} x={x} y={y} width={w} height={300 - y} rx="3" />)}
+    <svg width={size} height={size} viewBox="0 0 96 96" role="img" aria-label="Clean-Master" data-testid="title-emblem" style={{ filter: 'drop-shadow(0 4px 10px rgba(0,0,0,.45))' }}>
+      <defs>
+        <linearGradient id="em-shield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2dd4bf" /><stop offset="1" stopColor="#0f766e" /></linearGradient>
+        <linearGradient id="em-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fde68a" /><stop offset=".55" stopColor="#f59e0b" /><stop offset="1" stopColor="#b45309" /></linearGradient>
+      </defs>
+      <path d="M48 5 85 18v28c0 24-15 38-37 46C26 84 11 70 11 46V18Z" fill="url(#em-gold)" />
+      <path d="M48 11 79 22v24c0 20-12 32-31 39C29 78 17 66 17 46V22Z" fill="url(#em-shield)" />
+      <path d="M48 11 79 22v10L48 22 17 32V22Z" fill="#fff" opacity=".16" />
+      <g transform="rotate(38 48 52)">
+        <rect x="45.6" y="22" width="4.8" height="30" rx="2.4" fill="#fef3c7" />
+        <path d="M37 52h22l5 20H32Z" fill="url(#em-gold)" stroke="#92400e" strokeWidth="1" strokeLinejoin="round" />
+        <path d="M40 58v12M46 58v14M52 58v14M58 58v12" stroke="#92400e" strokeWidth="1.1" strokeLinecap="round" opacity=".7" />
       </g>
-      <g fill="currentColor" fillOpacity="0.35">
-        {[[40, 170], [55, 190], [110, 125], [125, 150], [250, 95], [270, 120], [555, 85], [575, 110], [650, 135], [720, 160]].map(([x, y], i) => <rect key={i} x={x} y={y} width="8" height="10" rx="1" />)}
-      </g>
-      <g stroke="currentColor" strokeOpacity="0.5" fill="none" strokeWidth="2">
-        <circle cx="130" cy="60" r="10" /><circle cx="155" cy="35" r="6" /><circle cx="640" cy="50" r="12" /><circle cx="670" cy="75" r="5" /><circle cx="400" cy="40" r="8" />
-      </g>
-      <rect x="0" y="262" width="800" height="38" fill="currentColor" fillOpacity="0.12" />
+      <g fill="#fff"><path d="M30 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" /><path d="M67 40l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4Z" opacity=".9" /><circle cx="26" cy="56" r="1.6" opacity=".8" /><circle cx="71" cy="62" r="1.3" opacity=".7" /></g>
     </svg>
   );
 }
@@ -61,7 +63,15 @@ export function HelpDialog() {
   );
 }
 
-/** Klassischer Startbildschirm: Weiterspielen, Neues Spiel, Laden, Einstellungen, Hilfe. */
+const GLASS = 'border border-white/15 bg-[rgba(15,23,42,.7)] backdrop-blur-md';
+const MENU: { id: string; icon: string; label: string; testid: string }[] = [
+  { id: 'saves', icon: '💾', label: 'Laden / Spielstände', testid: 'title-saves' },
+  { id: 'hall', icon: '🏛', label: 'Ruhmeshalle', testid: 'legacy-open' },
+  { id: 'settings', icon: '⚙️', label: 'Einstellungen', testid: 'title-settings' },
+  { id: 'help', icon: '❓', label: 'Hilfe & Info', testid: 'title-help' },
+];
+
+/** v1.72: Titelbildschirm mit Key Art (picture mobil/Desktop), Glas-Karten, Weiterspielen-Heldenkarte und 2×2-Menü. */
 export default function TitleScreen() {
   const t = useT();
   const setScreen = useUiStore((s) => s.setScreen);
@@ -78,33 +88,52 @@ export default function TitleScreen() {
   const begin = () => { setAskNew(false); if (hasGame) resetGame(); resetTransientState(); setScreen('game'); };
   const fresh = () => { if (hasGame) setAskNew(true); else begin(); };
   const modeLabel = last?.data.mode ? `${MODE_INFO[last.data.mode.id].icon} ${MODE_INFO[last.data.mode.id].label}` : '🌱 Freie Wahl';
+  const founder = last?.data.setup?.founderName ?? last?.meta.company ?? '';
+  const menuBtn = 'flex min-h-[64px] w-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-center text-[0.8125rem] font-medium leading-tight text-[#f1f5f9] hover:bg-white/10 active:scale-[.98] ' + GLASS;
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 pb-safe">
+    <div className="relative isolate flex min-h-[100dvh] flex-col overflow-hidden bg-[#0f172a] text-[#f1f5f9] pb-safe">
       {askNew && <NewGameModal game={dataOf(useGameStore.getState())} onProceed={begin} onCancel={() => setAskNew(false)} />}
-      <Scene />
-      <main className="relative z-10 w-full max-w-sm text-center">
-        <div className="absolute right-3 top-3"><SoundButton /></div><div className="text-6xl" aria-hidden>🧹</div>
-        <h1 className="mt-2 text-4xl font-extrabold tracking-tight">{tr(`Clean-Master`)}</h1>
-        <p className="mt-1 text-sm text-slate-400">{t('Das Gebäudereinigungs-Business-Spiel')} · v{APP_VERSION}</p>
-        <nav className="mt-8 flex flex-col gap-2.5" aria-label={tr(`Hauptmenü`)}>
+      <picture className="pointer-events-none absolute inset-0 -z-20" aria-hidden>
+        <source media="(min-width: 768px)" srcSet="/assets/title/hero_desktop.webp" />
+        <img src="/assets/title/hero_mobile.webp" alt="" width={720} height={1280} decoding="async" {...{ fetchpriority: "high" }} className="h-full w-full object-cover object-top" data-testid="title-hero" />
+      </picture>
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-transparent from-[18%] via-[#0f172a]/80 via-[48%] to-[#0f172a] to-[72%]" aria-hidden />
+      <header className="relative z-10 flex items-center justify-end gap-2 px-3 pt-3">
+        <LangSwitch pill />
+        <SoundButton glass />
+      </header>
+      <main className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col px-4 pb-3 text-center">
+        <div className="mt-1 flex flex-col items-center">
+          <Emblem size={64} />
+          <h1 className="mt-1 text-4xl font-extrabold tracking-tight text-white" style={{ textShadow: '0 2px 14px rgba(15,23,42,.85)' }}>{tr(`Clean-Master`)}</h1>
+          <p className="mt-0.5 text-sm text-[#f1f5f9]" style={{ textShadow: '0 1px 8px rgba(15,23,42,.9)' }}>{t('Das Gebäudereinigungs-Business-Spiel')}</p>
+          <span className="mt-1.5 rounded-full border border-white/20 bg-[rgba(15,23,42,.55)] px-2.5 py-0.5 text-[0.6875rem] text-[#e2e8f0] backdrop-blur-md" data-testid="title-version">v{APP_VERSION}</span>
+        </div>
+        <nav className="mt-auto flex flex-col gap-2.5 pt-5" aria-label={tr(`Hauptmenü`)}>
           {last && (
-            <div>
-              <Btn size="lg" onClick={cont} className="w-full" data-testid="title-continue">▶ {t('Weiterspielen')}</Btn>
-              <div className="mt-1.5 rounded-lg bg-slate-900/80 px-3 py-1.5 text-xs text-slate-400" data-testid="title-summary">
-                <b className="text-slate-200">{last.meta.company}</b> · {modeLabel} {tr(`· Tag`)} {last.meta.day} · <span className={last.meta.cash < 0 ? 'text-rose-400' : 'text-emerald-400'}>{eur(last.meta.cash)}</span> <span className="text-slate-500">({last.src})</span>
+            <section className={`rounded-2xl p-3 text-left ${GLASS} !bg-[rgba(15,23,42,.78)]`} data-testid="title-summary" aria-label={tr(`Weiterspielen`)}>
+              <div className="flex items-center gap-3">
+                <CharacterAvatar seed={founder} name={founder} age={34} face={last.data.founderFace} role="OWNER" size={56} pin={false} label={founder} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-base font-bold text-white">{last.meta.company}</div>
+                  <div className="truncate text-xs text-[#cbd5e1]">{modeLabel} {tr(`· Tag`)} {last.meta.day} · <span className="text-[#94a3b8]">{last.src}</span></div>
+                  <div className={`text-lg font-bold tabular-nums ${last.meta.cash < 0 ? 'text-[#fb7185]' : 'text-[#34d399]'}`}>{eur(last.meta.cash)}</div>
+                </div>
               </div>
-            </div>
+              <button type="button" onClick={cont} className="mt-2.5 min-h-[48px] w-full rounded-xl bg-gradient-to-b from-[#34d399] to-[#059669] text-base font-bold text-white shadow-lg shadow-emerald-900/40 active:scale-[.98]" data-testid="title-continue">▶ {t('Weiterspielen')}</button>
+            </section>
           )}
-          <Btn size="lg" tone={last ? 'ghost' : 'primary'} onClick={fresh} className="w-full" data-testid="title-new">✨ {t('Neues Spiel')}</Btn>
-          <Btn size="lg" tone="ghost" onClick={() => setDialog('saves')} className="w-full" data-testid="title-saves">💾 {t('Laden / Spielstände')}</Btn>
-          <LegacyHallButton className="w-full !min-h-[48px] !text-base" />
-          <Btn size="lg" tone="ghost" onClick={() => setDialog('settings')} className="w-full" data-testid="title-settings">⚙️ {t('Einstellungen')}</Btn>
-          <Btn size="lg" tone="ghost" onClick={() => setDialog('help')} className="w-full" data-testid="title-help">❓ {t('Hilfe & Info')}</Btn>
-          <LangSwitch compact />
-          <HallOfFame />
-          <p className="rounded-lg bg-slate-900/60 px-3 py-2 text-[11px] leading-snug text-slate-400 break-words" data-testid="privacy-note">{t('🔒 Keine Datenspeicherung: Clean-Master läuft komplett in deinem Browser. Es gibt kein Konto, kein Tracking und keine Analyse — Spielstände bleiben nur lokal auf deinem Gerät. Bei mir kommt nichts an.')}</p>
-          <LegalLinks className="pt-2" />
+          <button type="button" onClick={fresh} data-testid="title-new" className={`min-h-[48px] w-full rounded-xl text-base font-bold active:scale-[.98] ${last ? `${GLASS} text-white hover:bg-white/10` : 'bg-gradient-to-b from-[#34d399] to-[#059669] text-white shadow-lg shadow-emerald-900/40'}`}>✨ {t('Neues Spiel')}</button>
+          <div className="grid grid-cols-2 gap-2.5">
+            {MENU.map((m) => m.id === 'hall'
+              ? <LegacyHallButton key={m.id} className={menuBtn} custom={<><span className="text-xl" aria-hidden>{m.icon}</span><span>{tr(m.label)}</span></>} />
+              : <button key={m.id} type="button" className={menuBtn} data-testid={m.testid} onClick={() => setDialog(m.id as 'saves' | 'settings' | 'help')}><span className="text-xl" aria-hidden>{m.icon}</span><span>{t(m.label)}</span></button>)}
+          </div>
         </nav>
+        <footer className="mt-3 space-y-1.5">
+          <p className="text-[0.6875rem] leading-snug text-[#cbd5e1]" data-testid="privacy-note">{t('🔒 Keine Datenspeicherung: Clean-Master läuft komplett in deinem Browser. Spielstände bleiben nur lokal auf deinem Gerät.')}</p>
+          <LegalLinks feedbackOwnLine className="[&_*]:!text-[#cbd5e1]" />
+        </footer>
       </main>
     </div>
   );

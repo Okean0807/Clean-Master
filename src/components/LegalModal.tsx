@@ -12,7 +12,8 @@ export const LEGAL_TABS: { id: LegalTab; label: string; short: string }[] = [
 ];
 
 /** Kompakte Links „Impressum · Datenschutz · Hinweis“ (Titelbildschirm, Assistent). */
-export function LegalLinks({ className = '' }: { className?: string }) {
+/** `feedbackOwnLine`: Feedback-Link in eigener Zeile ohne führenden Trennpunkt (Titelbildschirm). */
+export function LegalLinks({ className = '', feedbackOwnLine = false }: { className?: string; feedbackOwnLine?: boolean }) {
   const t = useT(); const openLegal = useUiStore((s) => s.openLegal);
   return (
     <nav aria-label={t('Rechtliches')} className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-slate-400 ${className}`} data-testid="legal-links">
@@ -22,7 +23,7 @@ export function LegalLinks({ className = '' }: { className?: string }) {
           <button type="button" className="underline-offset-2 hover:underline focus:underline" onClick={() => openLegal(x.id)} data-testid={`legal-link-${x.id}`}>{t(x.label)}</button>
         </span>
       ))}
-      <span className="flex items-center gap-2"><span aria-hidden>·</span><button type="button" className="font-semibold text-sky-400 underline-offset-2 hover:underline" onClick={() => useUiStore.getState().openFeedback()} data-testid="feedback-link">{t('Feedback / Fehler melden')}</button></span>
+      <span className={`flex items-center gap-2 ${feedbackOwnLine ? 'basis-full justify-center' : ''}`}>{!feedbackOwnLine && <span aria-hidden>·</span>}<button type="button" className="font-semibold text-sky-400 underline-offset-2 hover:underline" onClick={() => useUiStore.getState().openFeedback()} data-testid="feedback-link">{t('Feedback / Fehler melden')}</button></span>
     </nav>
   );
 }

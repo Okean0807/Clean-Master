@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { HallOfFame } from './ModeCard';
 import { tr } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -212,14 +213,15 @@ export function LegacyHallModal({ onClose }: { onClose: () => void }) {
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-amber-700 bg-slate-900 p-4 text-left">
         <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-lg font-bold">🏛 {tr('Ruhmeshalle')}</h2><Btn size="sm" tone="ghost" onClick={onClose} data-testid="legacy-close">{tr('Schließen')}</Btn></div>
         <LegacyHallBody l={l} onChange={() => setL(readLegacy())} />
+        <div className="mt-3"><HallOfFame /></div>
       </div>
     </div>
   );
 }
 /** Schaltfläche + Modal (Menü, Titelbildschirm). */
-export function LegacyHallButton({ className = '' }: { className?: string }) {
+export function LegacyHallButton({ className = '', custom }: { className?: string; custom?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  return <><Btn tone="ghost" className={className} onClick={() => setOpen(true)} data-testid="legacy-open">🏛 {tr('Ruhmeshalle')}</Btn>{open && <LegacyHallModal onClose={() => setOpen(false)} />}</>;
+  return <>{custom ? <button type="button" className={className} onClick={() => setOpen(true)} data-testid="legacy-open">{custom}</button> : <Btn tone="ghost" className={className} onClick={() => setOpen(true)} data-testid="legacy-open">🏛 {tr('Ruhmeshalle')}</Btn>}{open && <LegacyHallModal onClose={() => setOpen(false)} />}</>;
 }
 
 /** Gründungsassistent: Spielform (Klassik/4 Szenarien) und optionale Gründer-Erfahrung. */
