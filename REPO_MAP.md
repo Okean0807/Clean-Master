@@ -43,7 +43,8 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `ErrorBoundary.tsx` (4 KB) 
 - `EventLog.tsx` (6 KB) 
 - `FaceEditor.tsx` (2 KB) Porträt-Auswahl (Gründer): passende Bilder des Geschlechts, „Zufällig“ springt zum nächsten.
-- `FeedbackDialog.tsx` (3 KB) 
+- `FeedbackDialog.tsx` (4 KB) 
+- `FeedbackFab.tsx` (2 KB) v1.72: schwebende Feedback-Pille (Titel + Spiel). Unter Modalen (z-30 < z-50), versteckt bei Dialog/Modal/Voll
 - `FinanzExtras.tsx` (4 KB) 
 - `FirmaView.tsx` (11 KB) 
 - `FixkostenCard.tsx` (3 KB) 
@@ -72,7 +73,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `MenuView.tsx` (3 KB) 
 - `MitarbeiterView.tsx` (18 KB) v1.22 Mitarbeiter-Seite: Eignung für Aufgaben, Empfehlung, Gespräch, Gehalt, Prämie, Beförderung, Anleitung.
 - `ModeCard.tsx` (20 KB) 
-- `NewGameModal.tsx` (4 KB) v1.62: Slot-Wahl (frei oder überschreibbar) + Speichern einer Partie – gemeinsam für „Neues Spiel“ und die Grü
+- `NewGameModal.tsx` (6 KB) v1.62: Slot-Wahl (frei oder überschreibbar) + Speichern einer Partie – gemeinsam für „Neues Spiel“ und die Grü
 - `NextActionBanner.tsx` (6 KB) 
 - `NumInput.tsx` (1 KB) Zahlenfeld ohne „klebrige Null“: hält den getippten Text (`draft`) selbst, erlaubt leeres Feld, Punkt und Komm
 - `ObjektInspektor.tsx` (33 KB) 
@@ -120,7 +121,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `TaskPicker.tsx` (3 KB) 
 - `TeamsView.tsx` (11 KB) 
 - `Tip.tsx` (4 KB) v1.31: Tap-to-Explain. Tippen öffnet eine kleine Karte (Titel + 1–2 Sätze), zweites Tippen, Tippen daneben, Es
-- `TitleScreen.tsx` (8 KB) 
+- `TitleScreen.tsx` (11 KB) 
 - `Toaster.tsx` (1 KB) Kurze Rückmeldungen am Bildschirmrand; zeigt auch neu erreichte Mini-Ziele.
 - `TourSaving.tsx` (2 KB) v1.53: sichtbare Tour-Ersparnis (Minuten, Fahrtlohn, Kraftstoff) – im Kalender (Tag) und im Einsatz-Planer (Mo
 - `TplReqs.tsx` (6 KB) 
@@ -129,7 +130,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `UndoBar.tsx` (2 KB) v1.48: „↩ Rückgängig“ für die letzte Einstellung/den letzten Kauf (nur solange seitdem nichts anderes passiert
 - `useCityPlace.ts` (1 KB) 
 - `usePortraitPool.ts` (2 KB) v1.71: weist allen aktiven Personen (Team → Bewerber → Kunden) einmal pro Änderung eindeutige Porträts zu. Rei
-- `V135.tsx` (15 KB) 
+- `V135.tsx` (16 KB) 
 - `V158.tsx` (29 KB) 
 - `VehGearPanel.tsx` (10 KB) 
 - `Visuals.tsx` (16 KB) 
@@ -142,7 +143,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/data
 
 - `appVersion.ts` (0 KB) Angezeigte App-Version (nur Anzeige). Nicht mit SAVE_VERSION (Spielstand-Format) verwechseln.
-- `catalog.ts` (30 KB) 
+- `catalog.ts` (31 KB) 
 - `catalogChemie.ts` (9 KB) 
 - `catalogCourses.ts` (9 KB) 
 - `catalogFleet.ts` (2 KB) v1.54 Großmarkt – 7 Fahrzeugklassen (Kauf neu/gebraucht oder Leasing). Sie werden auf die 3 Kern-Fahrzeugklass
@@ -152,6 +153,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `chemCatalog.ts` (22 KB) 
 - `chemShops.ts` (5 KB) 
 - `cityZones.ts` (17 KB) GENERIERT von scripts/build-city-maps.mjs (v1.70.0) – nicht von Hand ändern.
+- `laborCost.ts` (3 KB) 
 - `legalConfig.ts` (1 KB) 
 - `marketing.ts` (3 KB) v1.57 Marketing & Marke: Kampagnen-Katalog (rein Daten). Wirkung/Logik in `engine/marketing.ts`.
 - `names.ts` (2 KB) v1.36.3: Vornamen-Pools MIT explizitem Geschlecht (Quelle für Generatoren und Porträts).
@@ -179,7 +181,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (835 KB) 
+- `botTest.ts` (844 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -291,7 +293,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `serviceReq.ts` (5 KB) 
 - `shiftVisualizer.ts` (14 KB) 
 - `sickness.ts` (8 KB) 
-- `simulation.ts` (74 KB) 
+- `simulation.ts` (76 KB) 
 - `skills.ts` (17 KB) 
 - `specialist.ts` (1 KB) Fachkraft, die bei einer Firma in Schwierigkeiten frei wurde: etwas bessere Werte, zwei Zusatz-Zertifikate; nu
 - `specialization.ts` (7 KB) 
@@ -329,18 +331,19 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (336 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (339 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (8 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (461 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (465 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store
 
+- `econ173.ts` (2 KB) 
 - `freshGame.ts` (1 KB) v1.62: setzt alle flüchtigen UI-/Hilfs-Stores zurück (Undo, Planer, Personal-Filter, Uhr, Dialoge, Toasts, Tab
 - `hall.ts` (6 KB) v1.16: Hall of Fame (lokal). Eigene Datei, damit der Store keinen Zyklus zu saves.ts bildet.
 - `hallOnline.ts` (9 KB) 
-- `migrate.ts` (50 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
+- `migrate.ts` (51 KB) Reine Migration alter Spielstände (ohne Store-Import, damit auch `persist` sie nutzen kann).
 - `navHistory.ts` (3 KB) v1.64: Verlauf der Seiten (Reiter/Unterseiten/Detail-Karten/Dialoge) über die Browser-History: Zurück-Geste sc
 - `notify.ts` (0 KB) v1.29: Rückmeldung als Toast (ersetzt window.alert): grün bei Erfolg, gelb bei Hinweis/Fehler. v1.66: dazu Ton
 - `realMapCache.ts` (1 KB) v1.70.0: lädt `public/maps/<id>.json` genau einmal (lazy, same-origin, 0 externe Anfragen) und hält es im Modu

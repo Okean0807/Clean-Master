@@ -817,3 +817,10 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 
 ## v1.72.2 – Zurück-Buttons
 - `BackArrow` (SVG, Strichstärke 2,5) in `ui.tsx`; TopBar-„Zurück“ 42×42 px mit blauer Kontur, Vollbild-Karte „Schließen“, Wizard „Zurück“, „Hauptmenü“ ≥ 40 px. Reine UI-Änderung.
+
+## v1.73.0 – Wirtschaftsreform
+- `data/laborCost.ts`: `SERVICE_LG`, `AG_LOAD` 0,31 (= `ECON.socialRate + leaveRate`), `marketFloor` (×1,55), `visitFloor` (Rüst + 30 min Weg), `rivalFloor` (×1,35), `rivalRate` (≥ 85 % vom Markt), `shortVisitFactor` (< 2 h).
+- Marktsätze/Leistungszahlen aller 29 Leistungen + 30 Vorlagen neu; `marketRate` = Maximum aus Satz × Kurzeinsatz, `marketFloor`, `visitFloor`; `PRICE_LEVEL` 1.
+- Konkurrenz (`rivalRates`, `competitorBid`, `poachDiscount`) nie unter `rivalFloor`; Treppenhaus max. 2×/Woche; Mindestlohn 15 €; Subunternehmer-Abschlag 20 %.
+- `ECON.staffIndirect` (80 €/Kopf ab dem 3.) und `overheadStep` (+6 % über 6.000 €/Monat): Bot 180 T 8,2 %, 360 T 12,5 %.
+- `store/econ173.ts` + `GameData.econ`: einmalige Umstellung alter Stände (`SAVE_VERSION` unverändert). botTest `4bl`, i18n b108. Tabelle: `docs/reports/v1.73.0-report.md`.

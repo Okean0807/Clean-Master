@@ -3,7 +3,7 @@ import { WEEKS_PER_MONTH } from './tenderEngine';
 /** v1.51: Kassenprognose 30/60/90 Tage (rein, ohne Mutation). Eingänge: offene Rechnungen nach Fälligkeit + künftige Einsätze regelmäßiger Verträge
  *  (Zahlungsziel eingerechnet). Ausgaben: Monatsabschlüsse (Personal, Sozialabgaben, Miete, Fixkosten, Steuern/USt, Kredit, Entnahme …). */
 import type { GameData } from '../types/state';
-import { ECON, DAYS_PER_MONTH, staticCosts } from './simulation';
+import { ECON, DAYS_PER_MONTH, staticCosts, staffIndirect } from './simulation';
 import { expectedInvoiceNet, invoiceTermDays } from './payTerms';
 import { officeBonus } from './simulation';
 import { dueOn } from './dispatch';
@@ -47,7 +47,7 @@ export function monthlyCosts(s: GameData): CostRow[] {
     { key: 'MACHINES', group: 'FIX', label: 'Geräte-Wartung', amount: sc.machines }, { key: 'WORKS', group: 'FIX', label: 'Betriebsrat (Freistellung, Sachkosten)', amount: sc.works },
     { key: 'FUEL', group: 'VAR', label: 'Kraftstoff', amount: pick(/^Kraftstoff/) || (lr ? 0 : s.contracts.length * 12) },
     { key: 'SUPPLIES', group: 'VAR', label: 'Chemie & Reparaturen', amount: pick(/^Chemie/) || (lr ? 0 : s.contracts.length * 28) },
-    { key: 'MARKETING', group: 'VAR', label: 'Werbung & Abos', amount: pick(/^Werbung/) }, { key: 'OVERHEAD', group: 'VAR', label: 'Verwaltung & Nebenkosten', amount: pick(/^Verwaltung & Nebenkosten/), note: `${Math.round(ECON.overheadRate * 100)} % vom Umsatz` },
+    { key: 'MARKETING', group: 'VAR', label: 'Werbung & Abos', amount: pick(/^Werbung/) }, { key: 'OVERHEAD', group: 'VAR', label: 'Verwaltung & Nebenkosten', amount: Math.max(pick(/^Verwaltung & Nebenkosten/), staffIndirect(s)), note: `${Math.round(ECON.overheadRate * 100)} % vom Umsatz${staffIndirect(s) ? ` + ${fmt(staffIndirect(s))} € indirekte Personalkosten` : ''}` },
     { key: 'REPAY', group: 'CREDIT', label: 'Kredit: Tilgung', amount: sc.repay, note: `Restschuld ${fmt(s.debt)} €` }, { key: 'INTEREST', group: 'CREDIT', label: 'Kredit: Zinsen', amount: sc.interest, note: '0,4 % der Restschuld / Monat' },
     { key: 'DRAW', group: 'PRIVATE', label: 'Privatentnahme', amount: draw, note: `1. Monat ${Math.round(first * 100)} %: ${fmt(draw * first)} € → ab 2. Monat: ${fmt(draw)} €` },
     { key: 'TAX', group: 'TAX', label: 'Einkommen-/Gewerbesteuer (Schätzung)', amount: pick(/^Steuern \(ESt/) },

@@ -4209,7 +4209,7 @@ export const RU: Record<string, string> = {
   '{c}: Der Preis ist ihm etwas zu hoch ({a} €/h, {b} % über seiner Schmerzgrenze). Gegenvorschlag: {t} €/h (−{d} %).': '{c}: цена для него немного высока ({a} €/ч, на {b} % выше его порога). Встречное предложение: {t} €/ч (−{d} %).',
   '🤝 {c}: Nachverhandlung – Gegenvorschlag {t} €/h (−{d} %).': '🤝 {c}: переговоры – встречное предложение {t} €/ч (−{d} %).',
   'Prognostizierte Marge pro Einsatz bei diesem Preis': 'Прогноз маржи за выезд при этой цене',
-  'Wohnparteien im Haus: Maßstab für den Treppenhaus-Preis (Richtwert 10–14 € je Partei und Monat).': 'Квартиры в доме: мерило цены уборки лестничной клетки (ориентир 10–14 € за квартиру в месяц).',
+  'Wohnparteien im Haus: Maßstab für den Treppenhaus-Preis (Richtwert 10–15 € je Partei und Monat).': 'Квартиры в доме: мерило цены уборки лестничной клетки (ориентир 10–15 € за квартиру в месяц).',
   'Privat (Inhaber)': 'Личное (владелец)',
   'Gegenangebote ({n})': 'Встречные предложения ({n})',
   'Der Kunde verhandelt nach. Ohne Antwort springt er nach 3 Tagen ab.': 'Клиент торгуется. Без ответа он уйдёт через 3 дня.',
@@ -4642,4 +4642,6 @@ export const RU: Record<string, string> = {
   'Primär-Button': 'Основная кнопка',
   'Sekundär': 'Вторичная',
   'Gespeichert im Browser (localStorage) – gilt auch für neue Spiele.': 'Сохраняется в браузере (localStorage) – действует и для новых игр.',
+  'Kurzeinsatz unter 2 h: Rüst- und Wegezeit sind im Marktsatz eingerechnet (+{n} %).': 'Короткий выезд до 2 ч: подготовка и дорога уже учтены в рыночной ставке (+{n} %).',
+  '{n} % vom Umsatz + {m} € indirekte Personalkosten': '{n} % от оборота + {m} € косвенных расходов на персонал',
 };

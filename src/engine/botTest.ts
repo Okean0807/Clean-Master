@@ -130,6 +130,7 @@ import { makeSpecialist } from './specialist';
 import { evaluateRooms } from './roomModel';
 import { baseQuality, visitHours } from './simulation';
 import { SERVICES } from '../data/catalog';
+import type { ServiceType } from '../types/game';
 import { liveCompetitor, worldCompetitors } from './competitors';
 import { counterOptions, counterTerms, maybeCounter, resolveCounter } from './counterOffers';
 
@@ -499,7 +500,7 @@ console.log('3d) Schicht-Visualizer, Ereignisse, Konkurrenz-Dynamik');
     const st = freshState(); const logs: string[] = [];
     reactToPlayer(st, { kind: 'QUICK_WIN', rate: 20, market: 30 }, (_t, x) => logs.push(x));
     const dump = liveCompetitors(st).find((f) => f.id === 'c1')!;
-    assert(dump.priceMultiplier < 0.72 && (dump.grudge ?? 0) >= 1 && st.market['c1'].mood === 'AGGRESSIV' && logs.length === 1, 'Niedrigpreis: Dumping-Firma senkt Preis, Groll, Preiskampf');
+    assert(dump.priceMultiplier < 0.88 && (dump.grudge ?? 0) >= 1 && st.market['c1'].mood === 'AGGRESSIV' && logs.length === 1, 'Niedrigpreis: Dumping-Firma senkt Preis, Groll, Preiskampf');
     const normal = freshState();
     reactToPlayer(normal, { kind: 'QUICK_WIN', rate: 30, market: 30 }, () => {});
     assert(Object.keys(normal.market).length === 0, 'Marktpreis-Angebot löst keine Reaktion aus');
@@ -871,7 +872,7 @@ console.log('3g) v1.7: Lebendige Stadt, Nachrichten, Weiterbildung, Gewerkschaft
   assert(idGood && idBad, 'Paare mit guter und schlechter Chemie gefunden');
   const pairState = (ids: [string, string]) => {
     const s = full({ day: 3 }); const a = { ...emps0[0], id: ids[0] }, b = { ...emps0[1], id: ids[1] };
-    s.employees = [s.employees[0], a, b]; s.contracts = [mk(s, 1, a.id), mk(s, 2, b.id)]; return s;
+    s.employees = [s.employees[0], a, b]; s.contracts = [mk(s, 1, a.id), mk(s, 2, b.id)]; for (const c of s.contracts) c.offer.areaM2 = 600; return s;
   };
   { const s = pairState(idGood!); const [a, b] = [s.employees[1], s.employees[2]]; const t0 = visitHours(s, s.contracts[0].offer, a, undefined, undefined);
     for (let i = 0; i < 15; i++) updateBonds(s, [a.id, b.id]);
@@ -1170,7 +1171,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
 console.log('3i) v1.9: Protokoll, Betriebsrat-Aktionen, Vertragsverlängerung, Migration');
 {
   // --- Protokoll ---
-  const kitchen = (): JobOffer => ({ ...generateOffer(mulberry32(5), city.districts), serviceType: 'PRAXIS_RKI', requiresRki: true });
+  const kitchen = (): JobOffer => ({ ...generateOffer(mulberry32(5), city.districts), serviceType: 'PRAXIS_RKI', requiresRki: true, areaM2: 300 });
   const emp = applicantToEmployee(generateApplicant(mulberry32(3), 0)); emp.traits = emp.traits.filter((t) => t !== 'PERFEKTIONIST'); emp.stats.sorgfalt = 40;
   const sumCross = (o: JobOffer) => evaluateRooms({ offer: o, phGroup: 'NEUTRAL', emp }).reduce((a, x) => a + x.crossChance, 0);
   const base = kitchen(), strikt = { ...base, protocol: 'STRIKT' as const }, quick = { ...base, protocol: 'SCHNELL' as const };
@@ -2581,7 +2582,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
       const y = mk([A()], ['ta']); for (let d = 0; d < 5; d++) { y.day = d; crewSyncTick(y); } assert(syncOf(y.crews[0]) === 0, 'Eine Person: keine Eingespieltheit');
       const z = mk([A(), B()], ['ta', 'tb']); z.contracts = []; for (let d = 0; d < 5; d++) { z.day = d; crewSyncTick(z); } assert(syncOf(z.crews[0]) === 0, 'Ohne gemeinsame Arbeit wächst nichts'); }
     // 3) Wirkung: Prognose = Ergebnis (gemeinsame Quelle skillFx), Sync verkürzt Zeit/erhöht Qualität, ohne Crew neutral
-    { const x = mk([A(), B()], ['ta', 'tb']); const e = x.employees.find((m) => m.id === 'ta')!; const o = x.contracts[0].offer; const f0 = skillFx(x, e, o); x.crews[0].sync = 100; const f1 = skillFx(x, e, o);
+    { const x = mk([A(), B()], ['ta', 'tb']); const e = x.employees.find((m) => m.id === 'ta')!; const o = x.contracts[0].offer; o.areaM2 = 600; const f0 = skillFx(x, e, o); x.crews[0].sync = 100; const f1 = skillFx(x, e, o);
       assert(f1.hours < f0.hours && f1.q > f0.q && f1.fatigue < f0.fatigue, 'Eingespielt: schneller, besser, weniger müde'); const brand = CHEMICAL_BY_ID[x.contracts[0].selectedBrand];
       assert(visitHours(x, o, e, undefined, brand) <= (x.crews[0].sync = 0, visitHours(x, o, e, undefined, brand)), 'visitHours (Prognose & Simulation) nutzt Eingespieltheit'); x.crews[0].sync = 100; const hs = visitHours(x, o, e, undefined, brand); x.crews = []; assert(hs < visitHours(x, o, e, undefined, brand), 'Mit Crew-Sync 100 % kürzer als ohne Crew');
       const n = mk([A(), B()]); assert(skillFx(n, n.employees[1], o).hours === 1 && skillFx(n, n.employees[1], o).q === 0 || n.employees[1].skills !== undefined, 'Ohne Crew keine Crew-Wirkung'); }
@@ -2623,7 +2624,7 @@ console.log('4f) v1.30: Inventar-Engpass, Ergebnis→Kasse, deterministische IDs
   // ---- v1.33: Tages-Trockenlauf (sequentiell), Organisationstalent → Wegezeit, Bot-Inventar ----
   {
     const base = freshState(); const ds = base.setup!.districts;
-    const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(1300 + i), ds), districtId: ds[0].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, isUrgentNotdienst: false, frequencyPerWeek: 7, areaM2: 400, requiresRki: false, requiresEco: false, requiresHeightCert: false });
+    const mkO = (i: number, shift: 'FRUEH' | 'TAG' | 'SPAET') => ({ ...generateOffer(mulberry32(1300 + i), ds), districtId: ds[0].id, serviceType: 'TREPPENHAUS' as const, segment: 'HAUSVERWALTUNG' as const, requiredShift: shift, isUrgentNotdienst: false, frequencyPerWeek: 7, areaM2: 900, requiresRki: false, requiresEco: false, requiresHeightCert: false });
     // 1) Sequentieller Tageslauf: gleiche Person in FRUEH + TAG + SPAET, Prognose je Slot = tatsächliches Ergebnis; Ermüdung/Chemie werden mitgenommen
     { const x = JSON.parse(JSON.stringify(base)) as GameData; const emp = x.employees.find((e) => e.id !== 'founder') ?? x.employees[0];
       emp.traits = []; emp.exhaustion = 55; x.shift = 'FRUEH'; x.day = 1; x.weather = 'SUNNY' as never;
@@ -3442,7 +3443,7 @@ console.log('4) Ökonomie über mehrere Seeds');
   console.log('\n[4w] v1.45 Neueröffnung/Schließung, Stadtteil-Ruf, Jahresindexierung, Preisanpassung');
   {
     const ML = await import('./livingMarket'); const RC = await import('./realCalendar');
-    const RATES = [30, 40, 50, 60, 70]; const mkS = (day = 30): GameData => { const s = cd({ ...freshState(), day, cash: 60000 }); s.offers = []; s.applicants = []; ML.ensureMacro(s); ML.ensureDistrictRep(s); return s; };
+    const RATES = [30, 40, 50, 60, 70, 90, 110]; const mkS = (day = 30): GameData => { const s = cd({ ...freshState(), day, cash: 60000 }); s.offers = []; s.applicants = []; ML.ensureMacro(s); ML.ensureDistrictRep(s); return s; };
     const nonPriv = (n: number) => Array.from({ length: n }, (_, i) => { const o0 = generateOffer(mulberry32(300 + i), city.districts); const o = { ...o0, segment: 'KLEINGEWERBE' as const, serviceType: 'UNTERHALT' as const, frequencyPerWeek: 2, isUrgentNotdienst: false, isSubcontractFromCorp: undefined, requiresRki: false, requiresEco: false, requiresHeightCert: false }; return o as JobOffer; });
     const withContracts = (s: GameData, n: number) => { const offs = nonPriv(n); s.contracts = offs.map((o, i) => makeContract(s, o, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: s.employees[1 + (i % 3)].id, machineId: null, scheduledDays: [i % 5, (i + 2) % 5], effectiveRate: 30 })); s.contracts.forEach((c) => { c.weeksActive = 8; }); return s; };
     // a) Neueröffnung → Angebot mit Badge + Nachricht
@@ -3473,13 +3474,13 @@ console.log('4) Ökonomie über mehrere Seeds');
     // d) 1. Januar: Mindestlohn +4 %, Löhne unter der Schwelle angehoben, Bestandsverträge unverändert
     { const jan1 = RC.dayOfDate(2027, 0, 1); assert(RC.dateOf(jan1).m === 0 && RC.dateOf(jan1).d === 1, 'Kalender: 1. Januar 2027');
       const s = withContracts(mkS(jan1 - 1), 2); s.employees[1].hourlyGross = 14.2; s.employees[2].hourlyGross = 20; const rate0 = s.contracts.map((c) => c.agreedHourlyRateNet); const logs: string[] = [];
-      s.day = jan1 - 1; assert(!ML.macroTick(s, (_, x) => logs.push(x)) && ML.minWageOf(s) === 14, 'vor dem 1. Januar nichts');
+      s.day = jan1 - 1; assert(!ML.macroTick(s, (_, x) => logs.push(x)) && ML.minWageOf(s) === 15, 'vor dem 1. Januar nichts');
       s.day = jan1; assert(ML.macroTick(s, (_, x) => logs.push(x)), '1. Januar löst die Indexierung aus'); const m = s.macroEconomy!;
-      assert(Math.abs(m.mindestlohn - 14.56) < 0.011 && Math.abs(m.matIndex - 1.025) < 1e-6 && Math.abs(m.rateIndex - 1.04) < 1e-6 && m.year === 2027 && m.history.length === 1, `Mindestlohn 14,56 / Material +2,5 % / Markt +4 % (${m.mindestlohn})`);
-      assert(s.employees[1].hourlyGross >= 14.56 && s.employees[2].hourlyGross === 20, 'Lohn unter der Schwelle angehoben, höhere Löhne unberührt');
+      assert(Math.abs(m.mindestlohn - 15.6) < 0.011 && Math.abs(m.matIndex - 1.025) < 1e-6 && Math.abs(m.rateIndex - 1.04) < 1e-6 && m.year === 2027 && m.history.length === 1, `Mindestlohn 15,60 / Material +2,5 % / Markt +4 % (${m.mindestlohn})`);
+      assert(s.employees[1].hourlyGross >= 15.6 && s.employees[2].hourlyGross === 20, 'Lohn unter der Schwelle angehoben, höhere Löhne unberührt');
       assert(s.contracts.every((c, i) => c.agreedHourlyRateNet === rate0[i]), 'Bestandsverträge bleiben zu alten Preisen');
       assert((s.marketNews ?? []).some((n) => n.kind === 'TARIFF' && /Preisanpassung/.test(n.text)) && logs.some((x) => /Tariferhöhung ab 01\.01\./.test(x)), 'Nachricht + Meldung mit Hinweis Preisanpassung');
-      assert(!ML.macroTick(s, () => {}), 'nur einmal pro Jahr'); s.day = RC.dayOfDate(2028, 0, 1); ML.macroTick(s, () => {}); assert(s.macroEconomy!.history.length === 2 && s.macroEconomy!.mindestlohn > 15.1, 'Folgejahr: weitere +4 %');
+      assert(!ML.macroTick(s, () => {}), 'nur einmal pro Jahr'); s.day = RC.dayOfDate(2028, 0, 1); ML.macroTick(s, () => {}); assert(s.macroEconomy!.history.length === 2 && s.macroEconomy!.mindestlohn > 16.1, 'Folgejahr: weitere +4 %');
       const { chemPrice10L } = await import('./suppliers'); const g = cd(s); const cp0 = chemPrice10L(mkS(), 'KIEFER'); assert(chemPrice10L(g, 'KIEFER') > cp0 * 1.04, 'Chemiepreis folgt dem Materialindex');
       const base = mkS(); const o = { ...s.offers[0] ?? nonPriv(1)[0] } as JobOffer; assert(RATES.some((rt) => quickBidWinProbability(s, o, rt) > quickBidWinProbability(base, o, rt)), 'höherer Markt-Index: gleicher Satz wirkt günstiger'); }
     // e) Preisanpassung: drei Ausgänge, Ratenänderung, Sperre 90 Tage, Gegenvorschlag
@@ -3500,9 +3501,9 @@ console.log('4) Ökonomie über mehrere Seeds');
       const st = useGameStore.getState(); useGameStore.setState({ ...cd(withContracts(mkS(200), 1)) }); const cid = useGameStore.getState().contracts[0].id; const sr = useGameStore.getState().requestPriceAdjust(cid, 4); assert(sr.ok && useGameStore.getState().contracts[0].lastPriceAsk !== undefined, 'Store-Aktion requestPriceAdjust'); void st; }
     // f) Journal = Kasse, Migration, Bot über den 1. Januar
     { const s = withContracts(mkS(100), 2); const c0 = s.cash, l0 = s.ledger.reduce((a, e) => a + e.amount, 0); for (let w = 0; w < 30; w++) { s.day += 7; ML.marketWeekly(s, () => {}); } assert(Math.abs(s.cash - c0 - (s.ledger.reduce((a, e) => a + e.amount, 0) - l0)) < 0.01, 'Markt-Tick bucht kein Geld (Journal = Kasse)');
-      const old = cd(freshState()) as any; delete old.districtReputation; delete old.macroEconomy; old.day = 400; const mg = migrateData(old as never); assert(!!mg.macroEconomy && mg.macroEconomy.year === RC.dateOf(400).y && mg.macroEconomy.mindestlohn === 14 && Object.keys(mg.districtReputation ?? {}).length === city.districts.length, 'Migration: Altstand bekommt neutrale Makro-/Ruf-Werte (ohne Nachindexierung)');
+      const old = cd(freshState()) as any; delete old.districtReputation; delete old.macroEconomy; old.day = 400; const mg = migrateData(old as never); assert(!!mg.macroEconomy && mg.macroEconomy.year === RC.dateOf(400).y && mg.macroEconomy.mindestlohn === 15 && Object.keys(mg.districtReputation ?? {}).length === city.districts.length, 'Migration: Altstand bekommt neutrale Makro-/Ruf-Werte (ohne Nachindexierung)');
       const bad = cd(freshState()) as any; bad.districtReputation = { [city.districts[0].id]: { rep: 'x', good: NaN }, zz: 5 }; bad.macroEconomy = { year: 'a', mindestlohn: NaN, history: 3 }; bad.contracts = [{ ...(withContracts(mkS(), 1).contracts[0]), lastPriceAsk: NaN, priceCounter: { pct: 1 }, priceHistory: 7 }]; const mb = migrateData(bad as never);
-      assert(mb.districtReputation![city.districts[0].id].rep === 50 && mb.macroEconomy!.mindestlohn === 14 && mb.contracts[0].priceCounter === undefined && mb.contracts[0].lastPriceAsk === undefined, 'Migration bereinigt kaputte Felder');
+      assert(mb.districtReputation![city.districts[0].id].rep === 50 && mb.macroEconomy!.mindestlohn === 15 && mb.contracts[0].priceCounter === undefined && mb.contracts[0].lastPriceAsk === undefined, 'Migration bereinigt kaputte Felder');
       const rb = runEconomy(11, 380); assert(!rb.gameOver && rb.finalCash > -5000, `Bot über den 1. Januar 2027 (Kasse ${Math.round(rb.finalCash)} €)`);
       const a = runEconomy(5, 120), b = runEconomy(5, 120); assert(a.finalCash === b.finalCash, 'Lauf reproduzierbar (Markt-Zufall isoliert)'); }
     // g) UI-Quellen und Übersetzungen
@@ -5594,6 +5595,47 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   assert(m.machines.length === mc && new Set(m.machines.map((x) => x.id)).size === mc, 'doppelte Geräte-ID eindeutig, kein Gerät verloren');
   const m2 = migrateCore(cloneData(m) as Partial<GameData>, cloneData(freshState())); assert(JSON.stringify(m2.chemicals) === JSON.stringify(m.chemicals) && m2.machines.map((x) => x.id).join() === m.machines.map((x) => x.id).join(), 'idempotent');
   ok('Slot-Konstante + Lager-Dubletten (4bk) bestanden');
+}
+
+// ---------- 4bl ----------
+{
+  console.log('4bl) v1.73.0: Marktsätze/Leistungszahlen je Leistung kostendeckend mit Mitarbeiter, Konkurrenz nie unter Lohnkosten × 1,35, Treppenhaus-Referenz, Umstellung alter Stände');
+  const LC = await import('../data/laborCost'); const TPL = await import('../data/catalogServices'); const TR = await import('../data/tarifRtv'); const { rivalRates, PARTEI_REF: PREF } = await import('./angebot'); const { migrateCore } = await import('../store/migrate');
+  const { ECON: EC, staffIndirect, overheadOnRevenue } = await import('./simulation');
+  assert(Math.abs(LC.AG_LOAD - (EC.socialRate + EC.leaveRate)) < 1e-9, 'AG-Abgaben: eine Zahl in Kalkulation und Abrechnung');
+  const types = Object.keys(SERVICES) as ServiceType[]; const s = freshState(); const D = s.setup!.districts[1].id; s.setup = structuredClone(s.setup!); s.weather = 'SONNE'; for (const d of s.setup!.districts) d.priceMultiplier = 1;
+  const travel = (min: number) => { for (const k of Object.keys(s.setup!.travelMatrix)) s.setup!.travelMatrix[k][D] = min; };
+  const worker = (lg: number) => { const e = structuredClone(s.employees[1]); e.id = 'lg'; e.traits = []; e.stats.tempo = 50; e.hourlyGross = TR.lgRate(lg); e.employmentType = 'TEILZEIT'; return e; };
+  const offerOf = (ty: ServiceType, x: Partial<JobOffer> = {}): JobOffer => { const d = SERVICES[ty]; return { id: `bl_${ty}`, title: ty, clientName: 'Test', segment: d.segments[0], serviceType: ty, districtId: D, areaM2: Math.round((d.areaRange[0] + d.areaRange[1]) / 2), surface: d.surfaces[0], pollution: 'MITTEL', requiredShift: d.shifts[0], frequencyPerWeek: d.oneTime ? 0 : 1, isUrgentNotdienst: !!d.urgent, requiresEco: false, requiresRki: !!d.rki, requiresHeightCert: false, paymentTermDays: 30, expiresInDays: 9, ...x }; };
+  const calc = (o: JobOffer, lg: number) => { s.employees = [s.employees[0], worker(lg)]; return quote(s, o, { empId: 'lg', machineId: null, brandId: o.requiresRki ? 'ECOLAB_MED' : 'KIEFER', ph: recommendedPh(o.surface), rate: marketRate(o, s.setup!.districts[1]), pkg: o.isUrgentNotdienst ? 'NOTDIENST_EXPRESS' : 'BASIS', options: [] }); };
+  // 1) jede Leistung × jedes Segment: Deckungsbeitrag > 0; Ziel ≥ 15 % Regel, ≥ 22 % Einzel/Spezial/Notdienst (Treppenhaus-Referenz: siehe 3)
+  travel(17);
+  for (const ty of types) for (const seg of SERVICES[ty].segments) {
+    const q = calc(offerOf(ty, { segment: seg }), LC.SERVICE_LG[ty]); assert(q.passNet === 0 && q.margin > 0, `${ty}/${seg}: Deckungsbeitrag > 0 ohne Nebenkosten-Haken (${q.margin} €)`);
+    const goal = SERVICES[ty].oneTime ? 22 : 15; assert(q.marginPct >= goal, `${ty}/${seg}: Marge ${q.marginPct} % ≥ ${goal} %`);
+  }
+  // kleinste Fläche, leichte Verschmutzung, 30 min Weg: Kurzeinsatz bleibt im Plus – auch im günstigsten Stadtteil
+  travel(30);
+  for (const m of [1, 0.75]) { s.setup!.districts[1].priceMultiplier = m; for (const ty of types) for (const seg of SERVICES[ty].segments) { const q = calc(offerOf(ty, { segment: seg, areaM2: SERVICES[ty].areaRange[0], pollution: 'LEICHT' }), LC.SERVICE_LG[ty]); assert(q.margin > 0, `${ty}/${seg}: Kurzeinsatz ${q.hours} h, 30 min Weg, Stadtteil ×${m} im Plus (${q.margin} €)`); } }
+  s.setup!.districts[1].priceMultiplier = 1; travel(17);
+  for (const tp of TPL.SERVICE_TPLS) for (const seg of tp.segs) { const q = calc(offerOf(tp.type, { segment: seg, areaM2: Math.round((tp.area[0] + tp.area[1]) / 2), pollution: tp.pollution ?? 'MITTEL', tpl: tp.id, rateRef: tp.rate, isUrgentNotdienst: tp.fmt === 'NOTDIENST' }), tp.tarifLg); assert(q.marginPct >= 15, `Vorlage ${tp.id}/${seg}: Marge ${q.marginPct} % (LG ${tp.tarifLg})`); }
+  // 2) Konkurrenz (Katalog + Welt, auch aggressivster Faktor, Ausschreibung über 3 Runden) nie unter Lohn inkl. AG × 1,35
+  { const x = freshState(); x.world = { ...(x.world ?? { firms: [], rel: {}, founded: 0, lastAid: -99 }), firms: [{ id: 'w_t', name: 'Billig Welt', profile: 'DUMPING', districtId: D, foundedDay: 0, employees: 5, reputation: 30, priceMultiplier: 0.6, health: 80, status: 'AKTIV' }] };
+    for (const c of ['c1', 'c8']) { const b = COMPETITORS.find((f) => f.id === c)!; x.market[c] = { priceMultiplier: 0.55, reputation: b.reputation, contractsCount: 5, monthlyProfit: 1, buyoutPrice: 1, employeesCount: 5, mood: 'AGGRESSIV', grudge: 3 } as never; }
+    x.setup = structuredClone(x.setup!); for (const d of x.setup!.districts) d.priceMultiplier = 0.75;
+    for (const ty of types) { const o = offerOf(ty); const floor = TR.lgRate(LC.SERVICE_LG[ty]) * 1.31 * 1.35; const market = marketRate(o, x.setup!.districts[1]); assert(market >= floor * 1.1, `${ty}: Marktsatz (${market}) über der Konkurrenz-Untergrenze (${floor.toFixed(2)})`);
+      for (const rv of rivalRates(x, o, 0)) assert(rv.rate >= floor - 0.005 && rv.rate >= market * 0.849, `${ty}: ${rv.name} ${rv.rate} €/h ≥ ${floor.toFixed(2)}`); }
+    for (let i = 0; i < 12; i++) { const o = offerOf('UNTERHALT', { id: `bl_t${i}`, segment: 'GROSSKONZERN', areaM2: 1500 }); const rr = mulberry32(900 + i); const st = startTender(x, o, { employeeId: '', pricingPackage: 'BASIS', hourlyRateNet: 33, brandId: 'KIEFER', phGroup: 'NEUTRAL', machineId: null, scheduledDays: [0], qualityBonus: false, freeDeepClean: false, plan: { persons: 1, skill: 'HELFER', extra: 'NONE' } } as never, rr); if (!('session' in st)) throw new Error(`ASSERT FAILED: Ausschreibung startet (${st.error})`);
+      let se = st.session; for (let k = 0; k < 3; k++) { for (const b of se.bids) if (b.competitorId !== 'PLAYER') assert(b.hourlyRateNet >= LC.rivalFloor('UNTERHALT') - 0.005, `Ausschreibung: ${b.firmName} ${b.hourlyRateNet} €/h über Untergrenze`); if (k < 2) se = advanceTender(x, se, {}, rr).session; } } }
+  // 3) Referenz des Nutzers: Treppenhaus 18 Parteien / 280 m²
+  { const o = offerOf('TREPPENHAUS', { areaM2: 280 }); const q = calc(o, 1); assert(q.parteien === 18 && q.hours >= 1.8 && q.hours <= 2.3, `Treppenhaus 280 m²: ${q.parteien} Parteien, ${q.hours} h`); assert(q.margin > 0 && q.marginPct >= 12, `Treppenhaus mit Mitarbeiter im Plus (${q.margin} € / ${q.marginPct} %)`); assert(q.perParty >= PREF.low && q.perParty <= PREF.high, `Preis je Partei/Monat ${q.perParty} €`);
+    travel(27); const q27 = calc(o, 1); assert(q27.margin > 0, `auch mit 27 min Anfahrt im Plus (${q27.margin} €)`); travel(17); console.log(`     Treppenhaus 280 m²: ${q.effRate} €/h × ${q.hours} h = ${q.revenueNet} € · Kosten ${q.costTotal.toFixed(2)} € · DB ${q.margin} € (${q.marginPct} %) · ${q.perParty} €/Partei · 27 min: ${q27.margin} €`); }
+  // 4) Verwaltung wächst mit Team und Umsatz; Umstellung alter Stände einmalig, Preis je Einsatz sinkt nie
+  { const x = freshState(); assert(staffIndirect({ ...x, employees: x.employees.slice(0, 1) }) === 0 && staffIndirect({ ...x, employees: [...x.employees, ...x.employees.slice(1).map((e) => ({ ...e, id: e.id + 'b' }))] }) > staffIndirect(x), 'Indirekte Personalkosten wachsen mit dem Team'); assert(overheadOnRevenue(10000) / 10000 > overheadOnRevenue(3000) / 3000, 'Verwaltung: Anteil steigt mit dem Umsatz');
+    const old = freshState(); const c = makeContract(old, offerOf('TREPPENHAUS', { areaM2: 280 }), { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: old.employees[1].id, machineId: null, scheduledDays: [0], effectiveRate: 22.19 }); c.estimatedHoursPerVisit = 4; old.contracts = [c]; delete old.econ;
+    const m = migrateCore(cloneData(old), cloneData(freshState())); const k = m.contracts[0]; assert(k.agreedHourlyRateNet * k.estimatedHoursPerVisit >= 60 && k.agreedHourlyRateNet * k.estimatedHoursPerVisit <= 22.19 * 4 + 1 && k.agreedHourlyRateNet > 33 && k.estimatedHoursPerVisit === 1.8, `Altvertrag umgestellt (${k.agreedHourlyRateNet} €/h × ${k.estimatedHoursPerVisit} h)`);
+    const m2 = migrateCore(cloneData(m), cloneData(freshState())); assert(m2.contracts[0].agreedHourlyRateNet === k.agreedHourlyRateNet && m2.econ === m.econ, 'Umstellung nur einmal'); }
+  ok('Marktsätze kostendeckend, Konkurrenz-Untergrenze, Treppenhaus-Referenz, Umstellung (4bl) bestanden');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

@@ -4209,7 +4209,7 @@ export const EN: Record<string, string> = {
   '{c}: Der Preis ist ihm etwas zu hoch ({a} €/h, {b} % über seiner Schmerzgrenze). Gegenvorschlag: {t} €/h (−{d} %).': '{c}: the price is a bit too high for them ({a} €/h, {b} % above their limit). Counter-proposal: {t} €/h (−{d} %).',
   '🤝 {c}: Nachverhandlung – Gegenvorschlag {t} €/h (−{d} %).': '🤝 {c}: renegotiation – counter-proposal {t} €/h (−{d} %).',
   'Prognostizierte Marge pro Einsatz bei diesem Preis': 'Forecast margin per visit at this price',
-  'Wohnparteien im Haus: Maßstab für den Treppenhaus-Preis (Richtwert 10–14 € je Partei und Monat).': 'Residential units in the building: yardstick for the stairwell price (guide 10–14 € per unit and month).',
+  'Wohnparteien im Haus: Maßstab für den Treppenhaus-Preis (Richtwert 10–15 € je Partei und Monat).': 'Residential units in the building: yardstick for the stairwell price (guide 10–15 € per unit and month).',
   'Privat (Inhaber)': 'Private (owner)',
   'Gegenangebote ({n})': 'Counter-offers ({n})',
   'Der Kunde verhandelt nach. Ohne Antwort springt er nach 3 Tagen ab.': 'The customer is negotiating. Without a reply they walk away after 3 days.',
@@ -4642,4 +4642,6 @@ export const EN: Record<string, string> = {
   'Primär-Button': 'Primary button',
   'Sekundär': 'Secondary',
   'Gespeichert im Browser (localStorage) – gilt auch für neue Spiele.': 'Stored in the browser (localStorage) – also applies to new games.',
+  'Kurzeinsatz unter 2 h: Rüst- und Wegezeit sind im Marktsatz eingerechnet (+{n} %).': 'Short visit under 2 h: setup and travel time are included in the market rate (+{n} %).',
+  '{n} % vom Umsatz + {m} € indirekte Personalkosten': '{n} % of revenue + {m} € indirect staff costs',
 };

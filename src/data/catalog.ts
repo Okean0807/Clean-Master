@@ -183,30 +183,38 @@ export interface ServiceDef {
 }
 
 import { NEW_SERVICES } from './services2';
+import { marketFloor, shortVisitFactor, visitFloor } from './laborCost';
 export const SERVICES: Record<ServiceType, ServiceDef> = {
-  HAUSHALT: { label: 'Haushaltsreinigung', segments: ['PRIVAT'], baseRate: 28, m2PerHour: 45, areaRange: [50, 140], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: false },
-  TREPPENHAUS: { label: 'Treppenhausreinigung', segments: ['HAUSVERWALTUNG'], baseRate: 26, m2PerHour: 70, areaRange: [80, 300], shifts: ['FRUEH', 'TAG'], surfaces: ['SANITAER_FLIESEN', 'MARMOR_NATURSTEIN', 'STANDARD_PVC'], oneTime: false },
-  UNTERHALT: { label: 'Unterhaltsreinigung Büro', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'GROSSKONZERN'], baseRate: 27, m2PerHour: 90, areaRange: [150, 1500], shifts: ['FRUEH', 'SPAET'], surfaces: ['STANDARD_PVC', 'TEXTIL_POLSTER', 'PARKETT'], oneTime: false },
-  GLAS: { label: 'Glas- & Rahmenreinigung', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'HAUSVERWALTUNG'], baseRate: 32, m2PerHour: 60, areaRange: [40, 400], shifts: ['TAG'], surfaces: ['GLAS_METALL'], oneTime: false },
-  PRAXIS_RKI: { label: 'Praxisreinigung (RKI-Hygiene)', segments: ['KLEINGEWERBE', 'MITTELSTAND'], baseRate: 38, m2PerHour: 55, areaRange: [80, 350], shifts: ['FRUEH', 'SPAET'], surfaces: ['SANITAER_FLIESEN', 'STANDARD_PVC'], oneTime: false, rki: true },
-  BAUEND: { label: 'Bauendreinigung', segments: ['MITTELSTAND', 'GROSSKONZERN', 'HAUSVERWALTUNG'], baseRate: 30, m2PerHour: 35, areaRange: [200, 1200], shifts: ['TAG'], surfaces: ['INDUSTRIEBETON', 'STANDARD_PVC'], oneTime: true },
-  WOHNUNGSEND: { label: 'Wohnungsendreinigung', segments: ['PRIVAT', 'HAUSVERWALTUNG'], baseRate: 30, m2PerHour: 30, areaRange: [45, 130], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: true },
-  NOTDIENST_BIO: { label: 'Notdienst: Urin- & Kotentfernung', segments: ['PRIVAT', 'HAUSVERWALTUNG', 'KLEINGEWERBE'], baseRate: 62, // v1.63: Notdienst-Markt ≈ 75–120 €/h (Express ×1,6)
+  HAUSHALT: { label: 'Haushaltsreinigung', segments: ['PRIVAT'], baseRate: 35, m2PerHour: 45, areaRange: [50, 140], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: false },
+  TREPPENHAUS: { label: 'Treppenhausreinigung', segments: ['HAUSVERWALTUNG'], baseRate: 34.4, m2PerHour: 155, areaRange: [80, 300], shifts: ['FRUEH', 'TAG'], surfaces: ['SANITAER_FLIESEN', 'MARMOR_NATURSTEIN', 'STANDARD_PVC'], oneTime: false },
+  UNTERHALT: { label: 'Unterhaltsreinigung Büro', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'GROSSKONZERN'], baseRate: 34, m2PerHour: 160, areaRange: [150, 1500], shifts: ['FRUEH', 'SPAET'], surfaces: ['STANDARD_PVC', 'TEXTIL_POLSTER', 'PARKETT'], oneTime: false },
+  GLAS: { label: 'Glas- & Rahmenreinigung', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'HAUSVERWALTUNG'], baseRate: 47, m2PerHour: 60, areaRange: [40, 400], shifts: ['TAG'], surfaces: ['GLAS_METALL'], oneTime: false },
+  PRAXIS_RKI: { label: 'Praxisreinigung (RKI-Hygiene)', segments: ['KLEINGEWERBE', 'MITTELSTAND'], baseRate: 43, m2PerHour: 90, areaRange: [80, 350], shifts: ['FRUEH', 'SPAET'], surfaces: ['SANITAER_FLIESEN', 'STANDARD_PVC'], oneTime: false, rki: true },
+  BAUEND: { label: 'Bauendreinigung', segments: ['MITTELSTAND', 'GROSSKONZERN', 'HAUSVERWALTUNG'], baseRate: 45, m2PerHour: 35, areaRange: [200, 1200], shifts: ['TAG'], surfaces: ['INDUSTRIEBETON', 'STANDARD_PVC'], oneTime: true },
+  WOHNUNGSEND: { label: 'Wohnungsendreinigung', segments: ['PRIVAT', 'HAUSVERWALTUNG'], baseRate: 42, m2PerHour: 30, areaRange: [45, 130], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: true },
+  NOTDIENST_BIO: { label: 'Notdienst: Urin- & Kotentfernung', segments: ['PRIVAT', 'HAUSVERWALTUNG', 'KLEINGEWERBE'], baseRate: 64, // v1.63: Notdienst-Markt ≈ 75–120 €/h (Express ×1,6)
     m2PerHour: 20, areaRange: [10, 60], shifts: ['FRUEH', 'TAG', 'SPAET'], surfaces: ['STANDARD_PVC', 'TEXTIL_POLSTER', 'SANITAER_FLIESEN'], oneTime: true, urgent: true },
-  SONDER_BODEN: { label: 'Grundreinigung Sonderböden', segments: ['MITTELSTAND', 'KLEINGEWERBE'], baseRate: 40, m2PerHour: 25, areaRange: [60, 500], shifts: ['SPAET'], surfaces: ['MARMOR_NATURSTEIN', 'PARKETT'], oneTime: true },
-  TEPPICH_POLSTER: { label: 'Teppich- & Polsterreinigung', segments: ['PRIVAT', 'KLEINGEWERBE', 'MITTELSTAND'], baseRate: 35, m2PerHour: 30, areaRange: [20, 300], shifts: ['TAG'], surfaces: ['TEXTIL_POLSTER'], oneTime: true },
-  FASSADE_SOLAR: { label: 'Fassaden- & Solarreinigung', segments: ['HAUSVERWALTUNG', 'MITTELSTAND', 'GROSSKONZERN'], baseRate: 45, m2PerHour: 40, areaRange: [150, 900], shifts: ['TAG'], surfaces: ['GLAS_METALL', 'INDUSTRIEBETON'], oneTime: true },
-  WINTERDIENST: { label: 'Winterdienst (Räumen & Streuen)', segments: ['HAUSVERWALTUNG', 'KLEINGEWERBE', 'MITTELSTAND'], baseRate: 33, m2PerHour: 120, areaRange: [100, 800], shifts: ['FRUEH'], surfaces: ['INDUSTRIEBETON', 'STANDARD_PVC'], oneTime: false },
+  SONDER_BODEN: { label: 'Grundreinigung Sonderböden', segments: ['MITTELSTAND', 'KLEINGEWERBE'], baseRate: 50, m2PerHour: 25, areaRange: [60, 500], shifts: ['SPAET'], surfaces: ['MARMOR_NATURSTEIN', 'PARKETT'], oneTime: true },
+  TEPPICH_POLSTER: { label: 'Teppich- & Polsterreinigung', segments: ['PRIVAT', 'KLEINGEWERBE', 'MITTELSTAND'], baseRate: 48, m2PerHour: 30, areaRange: [20, 300], shifts: ['TAG'], surfaces: ['TEXTIL_POLSTER'], oneTime: true },
+  FASSADE_SOLAR: { label: 'Fassaden- & Solarreinigung', segments: ['HAUSVERWALTUNG', 'MITTELSTAND', 'GROSSKONZERN'], baseRate: 58, m2PerHour: 40, areaRange: [150, 900], shifts: ['TAG'], surfaces: ['GLAS_METALL', 'INDUSTRIEBETON'], oneTime: true },
+  WINTERDIENST: { label: 'Winterdienst (Räumen & Streuen)', segments: ['HAUSVERWALTUNG', 'KLEINGEWERBE', 'MITTELSTAND'], baseRate: 49.5, m2PerHour: 200, areaRange: [100, 800], shifts: ['FRUEH'], surfaces: ['INDUSTRIEBETON', 'STANDARD_PVC'], oneTime: false },
   ...NEW_SERVICES, // v1.41: bewusst hinten (Reihenfolge der alten Leistungen = alter Zufallsstrom)
 };
 
-const SEGMENT_PRICE: Record<CustomerSegment, number> = { PRIVAT: 1.1, KLEINGEWERBE: 1.0, HAUSVERWALTUNG: 0.95, MITTELSTAND: 0.95, GROSSKONZERN: 0.88 };
+const SEGMENT_PRICE: Record<CustomerSegment, number> = { PRIVAT: 1.05, KLEINGEWERBE: 1.0, HAUSVERWALTUNG: 0.98, MITTELSTAND: 0.98, GROSSKONZERN: 0.95 };
 
-/** Globaler Ökonomie-Hebel: Verrechnungssätze relativ zu den Basisraten in SERVICES (Balancing). */
-export const PRICE_LEVEL = 1.15;
+/** v1.73.0: `baseRate` ist direkt der Stundenverrechnungssatz 2026 (netto, neutraler Stadtteil); früher ×1,15. Nie als Balance-Hebel unter die Einsatzkosten senken. */
+export const PRICE_LEVEL = 1;
+const POLLUTION_H = { LEICHT: 0.8, MITTEL: 1, STARK: 1.4 } as const;
+/** Normzeit je Einsatz (h) ohne Person, Gerät und Extras. */
+export const normHours = (o: Pick<JobOffer, 'serviceType' | 'areaM2' | 'pollution'>): number => (o.areaM2 / SERVICES[o.serviceType].m2PerHour) * (POLLUTION_H[o.pollution] ?? 1);
 
-export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment' | 'rateRef'>, district: District | undefined): number {
-  return Math.round((offer.rateRef ?? SERVICES[offer.serviceType].baseRate) * PRICE_LEVEL * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1) * 100) / 100;
+/** Kurzeinsatz-Faktor im Marktsatz (1 = keiner); Notdienst hat dafür die Einsatzpauschale. */
+export const shortFactorOf = (o: Pick<JobOffer, 'serviceType' | 'areaM2' | 'pollution'>): number => (SERVICES[o.serviceType].urgent ? 1 : shortVisitFactor(normHours(o)));
+
+export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment' | 'rateRef' | 'areaM2' | 'pollution'>, district: District | undefined): number {
+  const base = (offer.rateRef ?? SERVICES[offer.serviceType].baseRate) * PRICE_LEVEL * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1);
+  return Math.round(Math.max(base * shortFactorOf(offer), marketFloor(offer.serviceType), visitFloor(offer.serviceType, normHours(offer), offer.areaM2)) * 100) / 100; // v1.73.0: Kostendeckung + Kurzeinsatz-Zuschlag ≤ 2 h
 }
 
 export const CLIENT_NAMES: Record<CustomerSegment, string[]> = {
@@ -220,15 +228,15 @@ export const CLIENT_NAMES: Record<CustomerSegment, string[]> = {
 export const MEDICAL_CLIENT = /praxis|arzt|mvz|gesundheit|pharma|klinik|pflege|physio/i;
 
 export const COMPETITORS: CompetitorFirm[] = [
-  { id: 'c1', name: 'Billig-Blitz GmbH', tier: 'DUMPING', specialty: 'Preisdumping', employeesCount: 14, priceMultiplier: 0.72, reputation: 30, buyoutPrice: 18000, monthlyProfit: 900, contractsCount: 20, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
+  { id: 'c1', name: 'Billig-Blitz GmbH', tier: 'DUMPING', specialty: 'Preisdumping', employeesCount: 14, priceMultiplier: 0.88, reputation: 30, buyoutPrice: 18000, monthlyProfit: 900, contractsCount: 20, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
   { id: 'c2', name: 'Saubermann & Söhne', tier: 'FAMILIENBETRIEB', specialty: 'Privat & Treppenhaus', employeesCount: 6, priceMultiplier: 1.02, reputation: 65, buyoutPrice: 42000, monthlyProfit: 2400, contractsCount: 22, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
-  { id: 'c3', name: 'ProClean Partner', tier: 'SUB_PARTNER', specialty: 'Subunternehmer', employeesCount: 25, priceMultiplier: 0.85, reputation: 50, buyoutPrice: 60000, monthlyProfit: 3100, contractsCount: 30, canActAsSubcontractor: true, subcontractorCutPercent: 25 },
+  { id: 'c3', name: 'ProClean Partner', tier: 'SUB_PARTNER', specialty: 'Subunternehmer', employeesCount: 25, priceMultiplier: 0.9, reputation: 50, buyoutPrice: 60000, monthlyProfit: 3100, contractsCount: 30, canActAsSubcontractor: true, subcontractorCutPercent: 25 },
   { id: 'c4', name: 'Glanzwerk Spezial', tier: 'SPEZIALIST', specialty: 'Glas & Fassade', employeesCount: 9, priceMultiplier: 1.2, reputation: 80, buyoutPrice: 75000, monthlyProfit: 4800, contractsCount: 14, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
   { id: 'c5', name: 'MediHygiene Nord', tier: 'SPEZIALIST', specialty: 'Praxis & RKI', employeesCount: 12, priceMultiplier: 1.25, reputation: 85, buyoutPrice: 95000, monthlyProfit: 6100, contractsCount: 18, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
   { id: 'c6', name: 'Kowalski Reinigung', tier: 'FAMILIENBETRIEB', specialty: 'Büro', employeesCount: 8, priceMultiplier: 0.95, reputation: 58, buyoutPrice: 38000, monthlyProfit: 2100, contractsCount: 16, canActAsSubcontractor: true, subcontractorCutPercent: 22 },
-  { id: 'c7', name: 'EuroFacility Group', tier: 'KONZERN', specialty: 'Großkunden', employeesCount: 400, priceMultiplier: 1.1, reputation: 90, buyoutPrice: 900000, monthlyProfit: 60000, contractsCount: 250, canActAsSubcontractor: true, subcontractorCutPercent: 35 },
-  { id: 'c8', name: 'Rein & Fein Express', tier: 'DUMPING', specialty: 'Schwarzarbeit-Verdacht', employeesCount: 10, priceMultiplier: 0.68, reputation: 22, buyoutPrice: 12000, monthlyProfit: 500, contractsCount: 12, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
-  { id: 'c9', name: 'Allround Dienste Müller', tier: 'SUB_PARTNER', specialty: 'Vertretung & Springer', employeesCount: 18, priceMultiplier: 0.9, reputation: 55, buyoutPrice: 52000, monthlyProfit: 2800, contractsCount: 24, canActAsSubcontractor: true, subcontractorCutPercent: 28 },
+  { id: 'c7', name: 'EuroFacility Group', tier: 'KONZERN', specialty: 'Großkunden', employeesCount: 400, priceMultiplier: 1.1, reputation: 90, buyoutPrice: 900000, monthlyProfit: 60000, contractsCount: 250, canActAsSubcontractor: true, subcontractorCutPercent: 20 },
+  { id: 'c8', name: 'Rein & Fein Express', tier: 'DUMPING', specialty: 'Schwarzarbeit-Verdacht', employeesCount: 10, priceMultiplier: 0.85, reputation: 22, buyoutPrice: 12000, monthlyProfit: 500, contractsCount: 12, canActAsSubcontractor: false, subcontractorCutPercent: 0 },
+  { id: 'c9', name: 'Allround Dienste Müller', tier: 'SUB_PARTNER', specialty: 'Vertretung & Springer', employeesCount: 18, priceMultiplier: 0.93, reputation: 55, buyoutPrice: 52000, monthlyProfit: 2800, contractsCount: 24, canActAsSubcontractor: true, subcontractorCutPercent: 28 },
 ];
 
 // ================= Chemie & Maschinen =================

@@ -39,6 +39,7 @@ import { mktRevenue } from './marketing';
 import { annualMonth, annualVisit, annualDay } from './annualReport';
 import { questDaily, questRevenue, questVisit } from './questEngine';
 import { WERKSTUDENT, MIDIJOB } from '../data/tarifRtv';
+import { rivalFloor } from '../data/laborCost';
 import { book, supplyNote, ONE_TIME_ORDER, ONE_TIME_LABEL } from './ledger';
 import { ROUTE, legMinutes, planTour, dueContracts, groupTours, tourSaving } from './routing';
 import { optionChemFactor, optionHoursFactor, optionLoyalty } from './serviceOptions';
@@ -107,6 +108,8 @@ export const ECON = {
   minijobRate: 0.3, // Pauschalabgaben
   insuranceFixed: 90, // Betriebshaftpflicht etc. / Monat
   overheadRate: 0.04, // v1.57: 6 % → 4 % (Ausgleich für den realistischen Midijob ohne AG-Rabatt) · v1.43: Verwaltung & Nebenkosten (Telefon, Software, Verbrauchsmaterial, Kleinreparaturen) – Anteil am Netto-Umsatz
+  overheadStep: { from: 6000, rate: 0.06 }, // v1.73.0: Umsatz über 6.000 €/Monat +6 % (Kalkulation, Qualitätskontrolle, Mahnwesen, Software wachsen mit)
+  staffIndirect: { free: 2, perHead: 80, minijob: 0.4 }, // v1.73.0: indirekte Personalkosten/Monat ab dem 3. Beschäftigten (Arbeitskleidung, Einarbeitung, Unterweisung, Objektkontrolle, unproduktive Zeit)
   payrollPerHead: 25, bookkeepingFixed: 150, // Steuerberater / Monat (entfällt mit Buchhaltungskraft)
   bgRate: 0.02, // Berufsgenossenschaft auf Bruttolohn
   repGainDamping: 100, // Ruf-Zuwachs sinkt linear mit Ruf: gain × (1 − rep/damping)
@@ -714,11 +717,14 @@ function nextWeek(s: GameData, r: Rng) {
     const p = 0.3 * (1 + marketPressure(s)) * (1 - c.clientLoyalty / 100) * (c.satisfaction < 70 ? 1.5 : 0.5);
     if (!vipSafe && !s.poaching.some((x) => x.contractId === c.id) && chance(r, p)) {
       const comp = pickRival(s, r);
-      s.poaching.push({ id: uid('poach', r), contractId: c.id, clientName: c.offer.clientName, competitorName: comp.name, discountOfferedPercent: randInt(r, 8, 15), createdDay: s.day });
+      s.poaching.push({ id: uid('poach', r), contractId: c.id, clientName: c.offer.clientName, competitorName: comp.name, discountOfferedPercent: poachDiscount(c, randInt(r, 8, 15)), createdDay: s.day });
       addLog(s, 'WARNING', `${comp.name} wirbt ${c.offer.clientName} ab – reagiere im Aufträge-Tab!`);
     }
   }
 }
+
+/** v1.73.0: Abwerbung nie unter die Lohnkosten-Untergrenze der Konkurrenz (mind. 3 % Nachlass, sonst wäre es kein Angebot). */
+const poachDiscount = (c: ActiveContract, pct: number): number => Math.max(3, Math.min(pct, Math.floor((1 - rivalFloor(c.offer.serviceType) / Math.max(1, c.agreedHourlyRateNet)) * 100)));
 
 /** v1.63: statische Monatskosten (unabhängig vom Umsatz) – gemeinsame Quelle für `monthlyClosing`, Kassenprognose und die Fixkosten-Karte. */
 export interface StaticCosts { own: boolean; insurance: number; bookkeeping: number; legal: number; bg: number; office: number; premise: number; lease: number; vehicles: number; machines: number; works: number; interest: number; repay: number }
@@ -738,6 +744,14 @@ export function staticCosts(s: GameData, wages: number): StaticCosts {
   return { own, insurance, bookkeeping, legal, bg, office, premise, lease, vehicles, machines, works, interest: own ? s.debt * 0.004 : 0, repay: own ? Math.min(s.debt, tier.monthlyDebtService) : 0 };
 }
 
+/** v1.73.0: Verwaltung als Anteil am Monatsumsatz, oberhalb der Stufe mit höherem Satz. */
+export const overheadOnRevenue = (rev: number): number => Math.max(0, rev) * ECON.overheadRate + Math.max(0, rev - ECON.overheadStep.from) * ECON.overheadStep.rate;
+/** v1.73.0: indirekte Personalkosten (wachsen mit dem Team; Objektleiter: trägt die Zentrale). */
+export function staffIndirect(s: Pick<GameData, 'employees' | 'boss'>): number {
+  if (s.boss) return 0;
+  const w = s.employees.filter((e) => e.employmentType !== 'INHABER' && e.form !== 'ZEITARBEIT').map((e) => (e.employmentType === 'MINIJOB' ? ECON.staffIndirect.minijob : 1)).sort((a, b) => b - a);
+  return Math.round(w.slice(ECON.staffIndirect.free).reduce((a, x) => a + x, 0) * ECON.staffIndirect.perHead);
+}
 export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const month = Math.round(s.day / DAYS_PER_MONTH);
   const lines: MonthReport['lines'] = [];
@@ -763,7 +777,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const sc = staticCosts(s, wages); // v1.63: EINE Quelle für Prognose, Fixkosten-Karte und Monatsabschluss
   const own = sc.own; const fixedIns = sc.insurance; const bookk = sc.bookkeeping;
   const insurance = sc.insurance + sc.bookkeeping + sc.legal + sc.bg;
-  const overhead = own ? Math.round(Math.max(0, s.monthRevenue) * ECON.overheadRate) : 0;
+  const overhead = own ? Math.round(overheadOnRevenue(s.monthRevenue)) + staffIndirect(s) : 0;
   const office = sc.office; const premise = sc.premise; const lease = sc.lease; const maint = sc.vehicles;
   const fuel0 = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
   const fuel = fuel0 * modeMods(s).fuel * matIdx(s); // v1.14: Kaltstart – höherer Verbrauch

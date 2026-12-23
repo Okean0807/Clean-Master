@@ -2,6 +2,7 @@
  * Tender-Engine: 3-Runden-Ausschreibung gegen den Konkurrenz-Pool, Subunternehmer-Logik und M&A.
  * Alle Funktionen sind rein (Eingabe-Zustand wird nie mutiert).
  */
+import { rivalRate } from '../data/laborCost';
 import { livingPressure } from './livingWorld';
 import { distOf } from './cityBind';
 import { SKILLS, heightRelevant } from './bidPlan';
@@ -136,10 +137,11 @@ const tierEco = (f: CompetitorFirm, offer: JobOffer): number => {
 const firmHasRki = (f: CompetitorFirm) => f.specialty.includes('RKI') || f.tier === 'KONZERN';
 
 function competitorBid(f: CompetitorFirm, offer: JobOffer, market: number, hours: number, r: Rng, prev?: TenderBid): TenderBid {
-  const floor = market * f.priceMultiplier * (f.tier === 'DUMPING' ? 0.8 : 0.88);
+  const lim = (x: number) => rivalRate(offer.serviceType, market, x); // v1.73.0: nie unter Lohnkosten × 1,35 bzw. −15 % Marktsatz
+  const floor = lim(f.priceMultiplier * (f.tier === 'DUMPING' ? 0.8 : 0.88));
   const rate = prev
     ? Math.max(floor, prev.hourlyRateNet * (1 - (0.02 + r() * 0.04)))
-    : market * f.priceMultiplier * (0.97 + r() * 0.08);
+    : lim(f.priceMultiplier * (0.97 + r() * 0.08));
   const hourly = Math.round(rate * 100) / 100;
   const quality = prev?.qualityScore ?? Math.round(clamp(f.reputation * 0.85 + 8 + (r() - 0.5) * 10, 5, 100));
   const eco = prev?.ecoScore ?? tierEco(f, offer);

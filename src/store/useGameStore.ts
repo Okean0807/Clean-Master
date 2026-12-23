@@ -76,6 +76,7 @@ import type {
 } from '../types/game';
 import type { GameData } from '../types/state';
 import { migrateCore } from './migrate';
+import { ECON_VERSION } from './econ173';
 import { areaCheck, BOSS_LOCK } from '../engine/spend';
 import { CAPITAL_TIERS, CAR_DEALER_OFFERS, CHEM_STARTER_LITERS, CHEMICAL_BY_ID, HQ_PREMISES, HQ_UPGRADES, MACHINE_CATALOG, MARKETING_CATALOG, OFFICE_STAFF_CANDIDATES, PRICING_PACKAGES, SCENARIOS, marketRate, recommendedPh } from '../data/catalog';
 import { liveCompetitor, reactToPlayer } from '../engine/competitors';
@@ -117,7 +118,7 @@ import { initialCrew } from '../engine/crew';
 import { assignCrew as assignCrewEngine } from '../engine/teamAssign';
 
 export const initialData = (): GameData => ({
-  setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40,
+  setup: null, hq: null, day: 0, shift: 'FRUEH', weather: 'SONNE', cash: 0, debt: 0, reputation: 40, econ: ECON_VERSION,
   vatLiability: 0, monthRevenue: 0, monthMarketing: 0, monthSupplies: 0, areaSpent: 0, monthStartCash: 0, monthOne: {}, monthCapex: 0, monthSonder: 0,
   founder: { monthlyPersonalDraw: 1800, stressLevel: 20, familyHappiness: 70 },
   employees: [], applicants: [], offers: [], contracts: [], invoices: [], zusatz: [], poaching: [], customers: {}, chemicals: [], machines: [], tender: null, ownedFirms: [], market: {}, events: [], eventHistory: [], inspections: [], counters: [], ledger: [], monthTravelWages: 0, routeMode: 'AUTO', routeOrder: [], monthRouteMin: 0, packMode: 'AUTO', loadouts: {}, teamClimate: 60, shiftResults: [], world: initialWorld(), comms: initialComms(), training: [], union: initialUnion(), crew: initialCrew(), crews: [], suppliers: initialSuppliers(), works: initialWorks(), history: [], sold: null, founderFace: null, renewals: [], tax: initialTax(), goals: {}, guidance: 'AUTO',
@@ -514,7 +515,7 @@ export const useGameStore = create<GameStore>()(
         const district = distOf(s.setup, offer.districtId);
         const market = marketRate(offer, district) * rateIdx(s);
         // Subunternehmer-Auftrag eines Konzerns: Festpreis mit Konzern-Abzug, keine Konkurrenz
-        const corpCut = liveCompetitor(s, 'c7')?.subcontractorCutPercent ?? 35;
+        const corpCut = liveCompetitor(s, 'c7')?.subcontractorCutPercent ?? 20;
         const rate = offer.isSubcontractFromCorp ? Math.round(market * (1 - corpCut / 100) * 100) / 100 : Math.round(b.hourlyRateNet * pkg.rateMult * optionPriceFactor(offer.options) * 100) / 100;
         const refMarket = market * (offer.isUrgentNotdienst ? pkg.rateMult : 1); // v1.49: Vergleichsbasis Notdienst = Express-Marktpreis
         const partner = b.partnerId ? liveCompetitor(s, b.partnerId) : undefined;

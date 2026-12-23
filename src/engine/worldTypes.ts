@@ -35,7 +35,7 @@ export interface WorldState {
 export const initialWorld = (): WorldState => ({ firms: [], rel: {}, founded: 0, lastAid: -99 });
 
 export const PROFILE: Record<FirmProfile, { icon: string; label: string; text: string; tier: CompetitorFirm['tier']; price: number; rep: number; rel: number }> = {
-  DUMPING: { icon: '💸', label: 'Dumping', text: 'Unterbietet mit Niedrigpreisen – oft zulasten der Qualität.', tier: 'DUMPING', price: 0.84, rep: 38, rel: -25 },
+  DUMPING: { icon: '💸', label: 'Dumping', text: 'Unterbietet mit Niedrigpreisen – oft zulasten der Qualität.', tier: 'DUMPING', price: 0.87, rep: 38, rel: -25 },
   GROSSOBJEKTE: { icon: '🏢', label: 'Großobjekte', text: 'Bewirbt sich um große Ausschreibungen.', tier: 'KONZERN', price: 1.0, rep: 62, rel: -10 },
   SPEZIAL: { icon: '🔬', label: 'Spezialarbeiten', text: 'Glas, Grundreinigung, Hygiene – teuer, aber gut.', tier: 'SPEZIALIST', price: 1.15, rep: 72, rel: 5 },
   UNZUVERLAESSIG: { icon: '🎲', label: 'Unzuverlässig', text: 'Günstig, aber chaotisch – wackelt häufig.', tier: 'DUMPING', price: 0.9, rep: 30, rel: -5 },

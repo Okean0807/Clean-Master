@@ -5,7 +5,7 @@
 import type { BidPlan, JobOffer, SurfaceType } from '../types/game';
 
 export const SKILLS = {
-  HELFER: { label: 'Helfer / Reinigungskraft', wage: 13.9, speed: 1, win: 0, quality: 0 },
+  HELFER: { label: 'Helfer / Reinigungskraft', wage: 15, speed: 1, win: 0, quality: 0 },
   FACHKRAFT: { label: 'Ausgebildete Fachkraft / Geselle', wage: 18.4, speed: 1.18, win: 0.03, quality: 4 },
 } as const;
 export const EXTRAS = {

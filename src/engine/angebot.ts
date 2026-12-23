@@ -19,6 +19,7 @@ import { quickBidWinProbability } from './tenderEngine';
 import { chemPrice10L } from './suppliers';
 import { ROUTE } from './routing';
 import { clamp } from './rng';
+import { rivalRate } from '../data/laborCost';
 
 export const VAT_RATE = 0.19;
 /** v1.63: Mindestauftragswert (netto) für kleine Einzelaufträge bis 2 h. */
@@ -29,8 +30,8 @@ export function parteienOf(offer: Pick<JobOffer, 'serviceType' | 'areaM2' | 'id'
   let h = 0; for (let i = 0; i < offer.id.length; i++) h = (h * 31 + offer.id.charCodeAt(i)) >>> 0;
   return Math.max(6, Math.min(18, Math.round(offer.areaM2 / 16) + (h % 3) - 1));
 }
-/** Richtwert Treppenhaus: 10–14 € je Partei und Monat (Markt). */
-export const PARTEI_REF = { low: 10, high: 14 } as const;
+/** Richtwert Treppenhaus: 10–15 € je Partei und Monat (Markt). */
+export const PARTEI_REF = { low: 10, high: 15 } as const;
 /** v1.63: Einsatz-/Anfahrtspauschale: Notdienst 65–120 €, Einzelauftrag ≤ 2 h: Anfahrt bzw. Auffüllung auf den Mindestauftragswert. */
 /** v1.70.0: `umland` → zusätzlich „Anfahrtspauschale Umland“ (Kartenpaket-Fahrzeit über 12 min), nie unter der normalen Pauschale. */
 export const UMLAND_FEE = { freeMin: 12, perMin: 1.1, base: 4, cap: 60 } as const;
@@ -70,8 +71,8 @@ export interface Quote {
 /** Erwartete Stundensätze der stärksten Konkurrenz (Katalog + Weltfirmen) für den Leistungsumfang. */
 export function rivalRates(s: GameData, offer: JobOffer, scopePct: number): RivalRate[] {
   const market = marketRate(offer, distOf(s.setup, offer.districtId)) * rateIdx(s) * (offer.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : 1); // v1.63: Notdienst-Rivalen auf Notdienst-Basis
-  const cat = liveCompetitors(s).filter((f) => !f.acquiredBy && !s.ownedFirms.includes(f.id)).map((f) => ({ name: f.tier === 'DUMPING' ? `${f.name} (Dumping)` : f.name, rate: market * f.priceMultiplier * (1 + scopePct * (f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 1 : f.tier === 'DUMPING' ? 0.4 : 0.7)) }));
-  const wld = activeWorldFirms(s).map((f) => ({ name: f.name, rate: market * f.priceMultiplier * (1 + scopePct * 0.7) }));
+  const cat = liveCompetitors(s).filter((f) => !f.acquiredBy && !s.ownedFirms.includes(f.id)).map((f) => ({ name: f.tier === 'DUMPING' ? `${f.name} (Dumping)` : f.name, rate: rivalRate(offer.serviceType, market, f.priceMultiplier) * (1 + scopePct * (f.tier === 'SPEZIALIST' || f.tier === 'KONZERN' ? 1 : f.tier === 'DUMPING' ? 0.4 : 0.7)) }));
+  const wld = activeWorldFirms(s).map((f) => ({ name: f.name, rate: rivalRate(offer.serviceType, market, f.priceMultiplier) * (1 + scopePct * 0.7) }));
   return [...cat, ...wld].map((x) => ({ ...x, rate: Math.round(x.rate * 100) / 100 })).sort((a, b) => a.rate - b.rate).slice(0, 3);
 }
 
@@ -88,7 +89,7 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const hours = plan ? Math.round((estimateHours(offer, undefined, machine) / SKILLS[plan.skill].speed) * 10) / 10 : estimateHours(offer, emp, machine);
   const onSite = plan ? Math.round((hours / (plan.persons * crewCoord(plan.persons))) * 100) / 100 : hours;
   const sub = !!offer.isSubcontractFromCorp;
-  const baseRate = sub ? market * (1 - (liveCompetitors(s).find((f) => f.id === 'c7')?.subcontractorCutPercent ?? 35) / 100) : i.rate * pk.rateMult;
+  const baseRate = sub ? market * (1 - (liveCompetitors(s).find((f) => f.id === 'c7')?.subcontractorCutPercent ?? 20) / 100) : i.rate * pk.rateMult;
   const effRate0 = Math.round(baseRate * (sub ? 1 : scope) * 100) / 100;
   const billedHours = pk.fixedPrice ? estimateHours(offer, undefined) : hours;
   const exact = i.endNet != null && i.endNet > 0 && !sub && !pk.fixedPrice && billedHours > 0 ? Math.round(i.endNet * 100) / 100 : undefined;

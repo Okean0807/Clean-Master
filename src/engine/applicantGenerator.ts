@@ -7,7 +7,7 @@ import { APPLICANT_FIRST } from '../data/names';
 import { chance, clamp, pick, randInt, shuffle, uid, type Rng } from './rng';
 
 /** Annahme: Branchen-Mindestlohn – an einer Stelle anpassbar. */
-export const MIN_HOURLY_WAGE = 14;
+export const MIN_HOURLY_WAGE = 15; // v1.73.0: Branchenmindestlohn 2026 = LG 1 (vorher 14)
 
 const LAST = ['Müller', 'Kaya', 'Ivanova', 'Nowak', 'Hassan', 'Schmidt', 'Popescu', 'Demir', 'Fischer', 'Kovač', 'Wagner', 'Yıldız'];
 const STORIES = [

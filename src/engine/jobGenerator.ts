@@ -47,7 +47,7 @@ export function generateOffer(r: Rng, districts: District[], opts: GenOpts = {})
     surface: pick(r, def.surfaces),
     pollution: def.urgent ? 'STARK' : pick(r, ['LEICHT', 'MITTEL', 'MITTEL', 'STARK'] as const),
     requiredShift: pick(r, def.shifts),
-    frequencyPerWeek: def.oneTime ? 0 : randInt(r, 1, segment === 'PRIVAT' ? 2 : 5),
+    frequencyPerWeek: def.oneTime ? 0 : randInt(r, 1, segment === 'PRIVAT' || serviceType === 'TREPPENHAUS' ? 2 : 5),
     isUrgentNotdienst: !!def.urgent,
     requiresEco: eco,
     requiresRki: !!def.rki,

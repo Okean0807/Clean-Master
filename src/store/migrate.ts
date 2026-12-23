@@ -41,6 +41,7 @@ import { clampLg } from '../data/tarifRtv';
 const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE']; // v1.29: SPITZE (v1.28) nicht mehr verwerfen
 import { allPlaces, migrateSetupToMap } from '../engine/cityBind';
 import { pureId } from '../engine/rng';
+import { migrateEcon } from './econ173';
 export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   const d = { ...base, ...raw } as GameData;
   d.founder = { ...base.founder, ...(raw.founder ?? {}) };
@@ -367,7 +368,7 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
     if (raw.districtReputation && typeof raw.districtReputation === 'object') for (const [k, v] of Object.entries(raw.districtReputation as Record<string, Partial<DistrictRep>>)) if (v && typeof v === 'object') dr[k] = { rep: num(v.rep, 50, 0, 100), good: num(v.good, 0, 0, 999), bad: num(v.bad, 0, 0, 999), n: num(v.n, 0, 0, 999), qSum: num(v.qSum, 0, 0, 1e6), lastRec: typeof v.lastRec === 'number' && Number.isFinite(v.lastRec) ? v.lastRec : undefined };
     d.districtReputation = dr;
     const m = raw.macroEconomy as Partial<MacroEconomy> | undefined;
-    if (m && typeof m === 'object') d.macroEconomy = { year: num(m.year, 2026, 2000, 2200), mindestlohn: num(m.mindestlohn, 14, 8, 60), matIndex: num(m.matIndex, 1, 0.5, 5), rateIndex: num(m.rateIndex, 1, 0.5, 5), lastIndexDay: typeof m.lastIndexDay === 'number' && Number.isFinite(m.lastIndexDay) ? m.lastIndexDay : undefined, history: Array.isArray(m.history) ? m.history.filter((h) => h && Number.isFinite(h.year) && Number.isFinite(h.mindestlohn)).slice(-20) : [] };
+    if (m && typeof m === 'object') d.macroEconomy = { year: num(m.year, 2026, 2000, 2200), mindestlohn: num(m.mindestlohn, raw.econ ? 15 : 14, 8, 60), matIndex: num(m.matIndex, 1, 0.5, 5), rateIndex: num(m.rateIndex, 1, 0.5, 5), lastIndexDay: typeof m.lastIndexDay === 'number' && Number.isFinite(m.lastIndexDay) ? m.lastIndexDay : undefined, history: Array.isArray(m.history) ? m.history.filter((h) => h && Number.isFinite(h.year) && Number.isFinite(h.mindestlohn)).slice(-20) : [] };
     else d.macroEconomy = undefined;
     if (d.setup) { ensureMacro(d); ensureDistrictRep(d); }
     for (const c of d.contracts ?? []) {
@@ -375,6 +376,7 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
       if (c.priceCounter && !(Number.isFinite(c.priceCounter.newRate) && Number.isFinite(c.priceCounter.expiresDay) && Number.isFinite(c.priceCounter.pct))) c.priceCounter = undefined;
       if (c.priceHistory && !Array.isArray(c.priceHistory)) c.priceHistory = undefined;
     } }
+  migrateEcon(d, raw.econ, !!raw.macroEconomy); // v1.73.0
   return d;
 }
 
