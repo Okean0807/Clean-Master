@@ -1,4 +1,4 @@
-# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.73.0)
+# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.73.1)
 
 React 18 + TypeScript (strict, kein `any`) + Vite + Tailwind + Zustand (persist). UI/Code-Texte Deutsch; i18n DE/RU/EN. Node 22.x, Deploy Vercel (SPA).
 Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: `docs/CHANGELOG.md`** (nicht auto-geladen; gezielt `grep -n "^## v1.4" docs/CHANGELOG.md`). Kurzstand `STATE.md`, Dateikarte `REPO_MAP.md` – **nur bei Bedarf lesen**, kein `@`-Import.
@@ -59,7 +59,7 @@ src/types/    state.ts (GameData, MonthReport), Engine-Typen
 - **Führung für Einsteiger:** `guide.ts` (Ampeln, „Was jetzt?“), Mini-Ziele, Tutorial-Overlay, Start-Wächter (`startRisks`), Tagesbilanz, `Hint`.
 
 ## 6. Balance & Tests (Leitplanken)
-- `BALANCE` in botTest.ts: Nettomarge **8–13 %**, Seeds mit Kasse < 1.000 € niedrig (≈ 10 %), **Pleiten 0 %**, Median-Monatsgewinn > 0; Bot-Läufe seed-chaotisch (±3 pp), deterministisch je Seed. Hebel: `ECON`, `PRICE_LEVEL`, `CHEM_LITERS_PER_M2`, `QUICK_BID`, `ROUTE.fuelPerMin` 0,14, `ECON.overheadRate` 4 %, `payrollPerHead`.
+- `BALANCE` in botTest.ts: Nettomarge **8–13 %**, Seeds mit Kasse < 1.000 € niedrig (≈ 10 %), **Pleiten 0 %**, Median-Monatsgewinn > 0; Bot-Läufe seed-chaotisch (±3 pp), deterministisch je Seed. Hebel: `ECON`, `PRICE_LEVEL`, `CHEM_LITERS_PER_M2`, `QUICK_BID`, `ROUTE.fuelPerMin` 0,05, `ECON.overheadRate` 4 %, `payrollPerHead`.
 - Neue Mechanik **bot-neutral** halten (ohne Nutzung neutral; Bot ignoriert `seasonal`-Anfragen, Großmarkt, Namens-Gebote bleiben). Änderungen an Zufallsströmen verschieben Bot-Ergebnisse → n=48 prüfen.
 - Pflicht vor „fertig“: `tsc` sauber, `verify` grün, `test:fuzz` `FUZZ OK`, bei UI zusätzlich Playwright 390×844 + 1400×1000 ohne Overflow/NaN/Konsolenfehler.
 

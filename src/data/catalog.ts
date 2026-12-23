@@ -183,10 +183,10 @@ export interface ServiceDef {
 }
 
 import { NEW_SERVICES } from './services2';
-import { marketFloor, shortVisitFactor, visitFloor } from './laborCost';
+import { marketFloor, parteiRate, shortVisitFactor, visitFloor } from './laborCost';
 export const SERVICES: Record<ServiceType, ServiceDef> = {
   HAUSHALT: { label: 'Haushaltsreinigung', segments: ['PRIVAT'], baseRate: 35, m2PerHour: 45, areaRange: [50, 140], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: false },
-  TREPPENHAUS: { label: 'Treppenhausreinigung', segments: ['HAUSVERWALTUNG'], baseRate: 34.4, m2PerHour: 155, areaRange: [80, 300], shifts: ['FRUEH', 'TAG'], surfaces: ['SANITAER_FLIESEN', 'MARMOR_NATURSTEIN', 'STANDARD_PVC'], oneTime: false },
+  TREPPENHAUS: { label: 'Treppenhausreinigung', segments: ['HAUSVERWALTUNG'], baseRate: 34.07, m2PerHour: 155, areaRange: [80, 300], shifts: ['FRUEH', 'TAG'], surfaces: ['SANITAER_FLIESEN', 'MARMOR_NATURSTEIN', 'STANDARD_PVC'], oneTime: false },
   UNTERHALT: { label: 'Unterhaltsreinigung Büro', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'GROSSKONZERN'], baseRate: 34, m2PerHour: 160, areaRange: [150, 1500], shifts: ['FRUEH', 'SPAET'], surfaces: ['STANDARD_PVC', 'TEXTIL_POLSTER', 'PARKETT'], oneTime: false },
   GLAS: { label: 'Glas- & Rahmenreinigung', segments: ['KLEINGEWERBE', 'MITTELSTAND', 'HAUSVERWALTUNG'], baseRate: 47, m2PerHour: 60, areaRange: [40, 400], shifts: ['TAG'], surfaces: ['GLAS_METALL'], oneTime: false },
   PRAXIS_RKI: { label: 'Praxisreinigung (RKI-Hygiene)', segments: ['KLEINGEWERBE', 'MITTELSTAND'], baseRate: 43, m2PerHour: 90, areaRange: [80, 350], shifts: ['FRUEH', 'SPAET'], surfaces: ['SANITAER_FLIESEN', 'STANDARD_PVC'], oneTime: false, rki: true },
@@ -212,9 +212,9 @@ export const normHours = (o: Pick<JobOffer, 'serviceType' | 'areaM2' | 'pollutio
 /** Kurzeinsatz-Faktor im Marktsatz (1 = keiner); Notdienst hat dafür die Einsatzpauschale. */
 export const shortFactorOf = (o: Pick<JobOffer, 'serviceType' | 'areaM2' | 'pollution'>): number => (SERVICES[o.serviceType].urgent ? 1 : shortVisitFactor(normHours(o)));
 
-export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment' | 'rateRef' | 'areaM2' | 'pollution'>, district: District | undefined): number {
+export function marketRate(offer: Pick<JobOffer, 'serviceType' | 'segment' | 'rateRef' | 'areaM2' | 'pollution'> & Partial<Pick<JobOffer, 'id'>>, district: District | undefined): number {
   const base = (offer.rateRef ?? SERVICES[offer.serviceType].baseRate) * PRICE_LEVEL * SEGMENT_PRICE[offer.segment] * (district?.priceMultiplier ?? 1);
-  return Math.round(Math.max(base * shortFactorOf(offer), marketFloor(offer.serviceType), visitFloor(offer.serviceType, normHours(offer), offer.areaM2)) * 100) / 100; // v1.73.0: Kostendeckung + Kurzeinsatz-Zuschlag ≤ 2 h
+  return Math.round(parteiRate(offer, Math.max(base * shortFactorOf(offer), marketFloor(offer.serviceType), visitFloor(offer.serviceType, normHours(offer), offer.areaM2)), normHours(offer)) * 100) / 100; // v1.73.0: Kostendeckung + Kurzeinsatz-Zuschlag ≤ 2 h
 }
 
 export const CLIENT_NAMES: Record<CustomerSegment, string[]> = {
@@ -300,5 +300,7 @@ export const recommendedPh = (surface: SurfaceType): PhGroup =>
   (Object.keys(PH_COMPAT[surface]) as PhGroup[]).find((p) => PH_COMPAT[surface][p] === 'BEST') ?? 'NEUTRAL';
 
 /** Konzentrat-Verbrauch in Litern pro m² und Einsatz (vor Verdünnungsfaktor). */
-export const CHEM_LITERS_PER_M2 = 0.005;
+/** v1.73.1: Konzentrat 0,06 L/100 m² (Regelreinigung, vorher 0,5 L); Grund-/Sonderreinigung ×3 (höher dosiert, mehrere Gänge). */
+export const CHEM_LITERS_PER_M2 = 0.0006;
+export const CHEM_SPECIAL_MULT = 3;
 export const CHEM_STARTER_LITERS = 30;

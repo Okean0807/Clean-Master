@@ -63,6 +63,7 @@ export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
   { // v1.55: Spezialisierungen/Vorlagen – alte Stände (v1.54) haben keine; ungültige Vorlagen-IDs werden entfernt
     const sp = normalizeSpec((d as { spec?: unknown }).spec); if (sp) (d as { spec?: unknown }).spec = sp; else delete (d as { spec?: unknown }).spec;
     for (const o of d.offers ?? []) if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; delete o.upsell; }
+    for (const c of d.contracts ?? []) if (c.plan && c.plan.fixedRate !== undefined && !(Number.isFinite(c.plan.fixedRate) && c.plan.fixedRate > 0)) c.plan = { ...c.plan, fixedRate: undefined }; // v1.73.1
     for (const c of d.contracts ?? []) { const o = c.offer; if (o.tpl && !TPL_BY_ID[o.tpl]) { delete o.tpl; delete o.rateRef; } delete o.upsell; }
   }
   { // v1.57: Stützpunkte & Marketing – alte Stände (v1.56) haben keine Felder; Werte klemmen, Verwaistes verwerfen

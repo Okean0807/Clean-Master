@@ -824,3 +824,10 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - Konkurrenz (`rivalRates`, `competitorBid`, `poachDiscount`) nie unter `rivalFloor`; Treppenhaus max. 2×/Woche; Mindestlohn 15 €; Subunternehmer-Abschlag 20 %.
 - `ECON.staffIndirect` (80 €/Kopf ab dem 3.) und `overheadStep` (+6 % über 6.000 €/Monat): Bot 180 T 8,2 %, 360 T 12,5 %.
 - `store/econ173.ts` + `GameData.econ`: einmalige Umstellung alter Stände (`SAVE_VERSION` unverändert). botTest `4bl`, i18n b108. Tabelle: `docs/reports/v1.73.0-report.md`.
+
+## v1.73.1 – Einsatzkosten-Hotfix, Preis je Partei
+- Einsatz: `ROUTE.fuelPerMin` 0,05 (Hin+Rück), `CHEM_LITERS_PER_M2` 0,0006 (`CHEM_SPECIAL_MULT` ×3 für Einzel-/Sonderleistungen), `AG_LOAD` 0,25, `setupHoursOf` 0,10/0,15/0,20 h.
+- `PER_PARTY` in `priceCanon.ts` (Standard bei Treppenhaus, `isPartyOffer`), `PARTEI_REF` 10–18 €, `parteiRate` begrenzt `marketRate`; `fixedNetOf` + `plan.fixedRate`: Festbeträge folgen Preisänderungen.
+- `annualTick`/`ANNUAL_TPL` (`u_weg_jahr`, nicht im Vorlagen-Pool), `SpecState.annualGr` je Objekt (360 Tage).
+- Monat: `ECON.absenceRate` 12 % (`absenceReserve`, Konto OVERHEAD), `overheadStep` +16 % ab 5.000 €. Bot 180 T 9,0 %, 360 T 12,5 %.
+- Minijob: Einzelaufträge zählen voll gegen 603 €. botTest `4bl`, i18n b109. `SAVE_VERSION` unverändert.

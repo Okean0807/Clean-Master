@@ -11,7 +11,7 @@ import { SKILLS, EXTRAS, crewCoord, planWin, difficultyOf } from './bidPlan';
 import type { BidPlan, ChemicalBrandId, JobOffer, PhGroup, PricingPackageId } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, PRICING_PACKAGES, marketRate } from '../data/catalog';
-import { ECON, chemLitersNeeded, estimateHours, firmSubCut, travelMinutes } from './simulation';
+import { ECON, setupHoursOf, chemLitersNeeded, estimateHours, firmSubCut, travelMinutes } from './simulation';
 import { SERVICE_OPTIONS, optionPriceFactor, withOptions, type ServiceOptionId } from './serviceOptions';
 import { liveCompetitors } from './competitors';
 import { activeWorldFirms } from './world';
@@ -19,19 +19,14 @@ import { quickBidWinProbability } from './tenderEngine';
 import { chemPrice10L } from './suppliers';
 import { ROUTE } from './routing';
 import { clamp } from './rng';
-import { rivalRate } from '../data/laborCost';
+import { VISITS_PER_WEEKDAY, parteienOf, rivalRate } from '../data/laborCost';
 
 export const VAT_RATE = 0.19;
 /** v1.63: Mindestauftragswert (netto) für kleine Einzelaufträge bis 2 h. */
 export const MIN_ORDER_NET = 55;
-/** v1.63: Parteien eines Treppenhauses (rein, ohne Zufall): Fläche/16 m² ± 1 nach Hash der Anfrage-ID, 6–18. */
-export function parteienOf(offer: Pick<JobOffer, 'serviceType' | 'areaM2' | 'id'>): number {
-  if (offer.serviceType !== 'TREPPENHAUS') return 0;
-  let h = 0; for (let i = 0; i < offer.id.length; i++) h = (h * 31 + offer.id.charCodeAt(i)) >>> 0;
-  return Math.max(6, Math.min(18, Math.round(offer.areaM2 / 16) + (h % 3) - 1));
-}
-/** Richtwert Treppenhaus: 10–15 € je Partei und Monat (Markt). */
-export const PARTEI_REF = { low: 10, high: 15 } as const;
+/** v1.73.1: Einsätze je Monat (Wochenrhythmus × 4,33; 14-tägig 0,5×). */
+export const visitsPerMonth = (o: Pick<JobOffer, 'frequencyPerWeek'>): number => (o.frequencyPerWeek > 0 ? o.frequencyPerWeek * VISITS_PER_WEEKDAY : 1);
+export { PARTEI_REF, parteienOf } from '../data/laborCost';
 /** v1.63: Einsatz-/Anfahrtspauschale: Notdienst 65–120 €, Einzelauftrag ≤ 2 h: Anfahrt bzw. Auffüllung auf den Mindestauftragswert. */
 /** v1.70.0: `umland` → zusätzlich „Anfahrtspauschale Umland“ (Kartenpaket-Fahrzeit über 12 min), nie unter der normalen Pauschale. */
 export const UMLAND_FEE = { freeMin: 12, perMin: 1.1, base: 4, cap: 60 } as const;
@@ -46,6 +41,8 @@ export function callFeeOf(offer: JobOffer, billedHours: number, travelMin: numbe
   }
   return { fee: 0, kind: null };
 }
+/** v1.73.1: Abrechnung je Partei und Monat: regelmäßige Treppenhausreinigung (kein Konzern-Subauftrag). */
+export const isPartyOffer = (o: JobOffer): boolean => o.serviceType === 'TREPPENHAUS' && o.frequencyPerWeek > 0 && !o.isSubcontractFromCorp;
 /** v1.63: Pauschal – Endpreis folgt dem Leistungsumfang proportional (wie Zeit/m²). */
 export const flatAfterOptions = (endNet: number, prev: ServiceOptionId[], next: ServiceOptionId[]): number => Math.round(endNet * (optionPriceFactor(next) / optionPriceFactor(prev)) * 100) / 100;
 /** v1.63: Zuschlag-Faktor als Prozent statt Rohkoeffizient (+0.75 → „+75 %“). */
@@ -98,8 +95,8 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const partnerCut = i.partnerId ? revenueNet * (firmSubCut(s, i.partnerId) / 100) : 0;
   const trav = travelMinutes(s, offer.districtId) / 60;
   const wageF = plan ? SKILLS[plan.skill].wage * (1 + ECON.socialRate + ECON.leaveRate) : emp && emp.employmentType !== 'INHABER' ? emp.hourlyGross * (1 + ECON.socialRate + ECON.leaveRate) : 0;
-  const np = plan ? plan.persons : 1;
-  const laborStaff = i.partnerId ? 0 : (hours + ECON.setupHoursPerVisit * np) * wageF;
+  const np = plan ? plan.persons : 1; const setupH = setupHoursOf(offer, machine);
+  const laborStaff = i.partnerId ? 0 : (hours + setupH * np) * wageF;
   const travelStaff = i.partnerId ? 0 : trav * np * wageF;
   const selfWork = !!i.selfWork && !i.partnerId;
   const labor = selfWork ? 0 : laborStaff; const travel = selfWork ? 0 : travelStaff; // v1.63: Alex – kein Fremdlohn (Privatentnahme deckt ihn)
@@ -118,16 +115,16 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
   const vat = s.setup?.taxStatus === 'REGELBESTEUERUNG' ? netTotal * VAT_RATE : 0;
   const margin = netTotal - costTotal; const marginStaff = netTotal - costStaff; const marginSelf = netTotal - (costStaff - laborStaff - travelStaff);
   const marketBase = Math.round(market * (offer.isUrgentNotdienst ? PRICING_PACKAGES.NOTDIENST_EXPRESS.rateMult : pk.rateMult) * (sub ? 1 : scope) * 100) / 100;
-  const parteien = parteienOf(offer); const perParty = parteien > 0 ? Math.round(((offer.frequencyPerWeek > 0 ? netTotal * offer.frequencyPerWeek * 30 / 7 : netTotal) / parteien) * 100) / 100 : 0;
+  const parteien = parteienOf(offer); const perParty = parteien > 0 ? Math.round(((offer.frequencyPerWeek > 0 ? netTotal * visitsPerMonth(offer) : netTotal) / parteien) * 100) / 100 : 0;
   const lines: QuoteLine[] = [
     { label: 'Leistung {h} h × {r} €/h', params: { h: g2(billedHours).replace(/,?0+$/, ''), r: g2(effRate) }, value: revenueNet, kind: 'REV' },
     ...(passNet ? [{ label: 'Nebenkosten (weiterberechnet)', value: passNet, kind: 'REV' as const }] : []),
     { label: s.setup?.taxStatus === 'REGELBESTEUERUNG' ? 'Umsatzsteuer 19 %' : 'Umsatzsteuer (Kleinunternehmer: keine)', value: vat, kind: 'REV' },
     ...(selfWork && laborStaff + travelStaff > 0
       ? [{ label: 'Eigenleistung Alex: kein Fremdlohn (Privatentnahme)', value: 0, kind: 'COST' as const }, { label: 'Zum Vergleich mit Mitarbeiter: Lohn + Fahrtlohn', value: -(laborStaff + travelStaff), kind: 'COST' as const, params: {} }]
-      : [{ label: 'Lohn: ({h} h + {u} h Rüstzeit){p} × {w} €/h (inkl. Sozialabgaben)', params: { h: g2(hours).replace(/,?0+$/, ''), u: g2(ECON.setupHoursPerVisit * np).replace(/,?0+$/, ''), p: np > 1 ? ` × ${np}` : '', w: g2(wageF) }, value: -labor, kind: 'COST' as const },
+      : [{ label: 'Lohn: ({h} h + {u} h Rüstzeit){p} × {w} €/h (inkl. Sozialabgaben)', params: { h: g2(hours).replace(/,?0+$/, ''), u: g2(setupH * np).replace(/,?0+$/, ''), p: np > 1 ? ` × ${np}` : '', w: g2(wageF) }, value: -labor, kind: 'COST' as const },
          { label: 'Fahrtlohn: {m} min × {w} €/h', params: { m: String(Math.round(trav * 60 * np)), w: g2(wageF) }, value: -travel, kind: 'COST' as const }]),
-    { label: 'Chemie {l} L', params: { l: g2(chemLiters).replace(/,?0+$/, '') }, value: -chem, kind: 'COST' }, { label: 'Kraftstoff', value: -fuel, kind: 'COST' },
+    { label: 'Chemie {l} L', params: { l: g2(chemLiters) }, value: -chem, kind: 'COST' }, { label: 'Kraftstoff', value: -fuel, kind: 'COST' },
     ...(rent ? [{ label: `Mietkosten ${EXTRAS[plan!.extra].label}`, value: -rent, kind: 'COST' as const }] : []),
     ...(partnerCut ? [{ label: 'Partner-Abzug', value: -partnerCut, kind: 'COST' as const }] : []),
     { label: 'Prognostizierte Marge/Einsatz', value: margin, kind: 'TOTAL' },
@@ -161,5 +158,5 @@ export function quote(s: GameData, offer0: JobOffer, i: QuoteInput): Quote {
     const pw = planWin(offer, plan); if (pw) winParts.push({ label: 'Fachkraft / Zusatztechnik', value: Math.round(pw * 100) / 100 });
     winProb = clamp(base + fit + over + rv + pw + passPen, 0.02, 0.95);
   }
-  return { offer, hours, personHours: hours, onSiteHours: onSite, rent, difficulty: difficultyOf(offer).mult, market, marketScoped: Math.round(market * scope * 100) / 100, effRate, revenueNet: Math.round(revenueNet * 100) / 100, vat: Math.round(vat * 100) / 100, gross: Math.round((netTotal + vat) * 100) / 100, passNet, netTotal: Math.round(netTotal * 100) / 100, passAmt, passNote, labor, travel, chem, fuel, partnerCut, costTotal, wageRate: Math.round(wageF * 100) / 100, setupH: ECON.setupHoursPerVisit * np, paidHours: Math.round((hours + ECON.setupHoursPerVisit * np) * 100) / 100, laborStaff, travelStaff, marginStaff: Math.round(marginStaff * 100) / 100, marginSelf: Math.round(marginSelf * 100) / 100, selfWork, callFee: cf.fee, callKind: cf.kind, parteien, perParty, marketBase, margin: Math.round(margin * 100) / 100, marginPct: netTotal > 0 ? Math.round((margin / netTotal) * 1000) / 10 : 0, winProb, winParts, rivals, lines, warnings, chemLiters };
+  return { offer, hours, personHours: hours, onSiteHours: onSite, rent, difficulty: difficultyOf(offer).mult, market, marketScoped: Math.round(market * scope * 100) / 100, effRate, revenueNet: Math.round(revenueNet * 100) / 100, vat: Math.round(vat * 100) / 100, gross: Math.round((netTotal + vat) * 100) / 100, passNet, netTotal: Math.round(netTotal * 100) / 100, passAmt, passNote, labor, travel, chem, fuel, partnerCut, costTotal, wageRate: Math.round(wageF * 100) / 100, setupH: setupH * np, paidHours: Math.round((hours + setupH * np) * 100) / 100, laborStaff, travelStaff, marginStaff: Math.round(marginStaff * 100) / 100, marginSelf: Math.round(marginSelf * 100) / 100, selfWork, callFee: cf.fee, callKind: cf.kind, parteien, perParty, marketBase, margin: Math.round(margin * 100) / 100, marginPct: netTotal > 0 ? Math.round((margin / netTotal) * 1000) / 10 : 0, winProb, winParts, rivals, lines, warnings, chemLiters };
 }

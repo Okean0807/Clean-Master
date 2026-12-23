@@ -11,7 +11,7 @@ import { assignVehicles, crewOfEmployee, type FleetCrew } from './fleetOps';
 export type RouteMode = 'AUTO' | 'MANUAL' | 'OPT';
 export const ROUTE = {
   /** Kraftstoff-Kosten pro Fahrminute (Rest der Fixkosten bleibt als Grundbetrag). */
-  fuelPerMin: 0.14,
+  fuelPerMin: 0.05, // v1.73.1: ≈ 0,18 €/km Stadtverkehr; Hin- und Rückweg: 18 min Anfahrt ≈ 1,80 € (vorher 0,14)
   fixedFuelShare: 0.35,
   /** Fahrzeugverschleiß (Zustandspunkte) pro Fahrminute. */
   wearPerMin: 0.006,

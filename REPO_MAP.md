@@ -78,7 +78,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `NumInput.tsx` (1 KB) Zahlenfeld ohne „klebrige Null“: hält den getippten Text (`draft`) selbst, erlaubt leeres Feld, Punkt und Komm
 - `ObjektInspektor.tsx` (33 KB) 
 - `OfferDetailModal.tsx` (8 KB) 
-- `OfferQuoteForm.tsx` (32 KB) 
+- `OfferQuoteForm.tsx` (34 KB) 
 - `OutpostsView.tsx` (7 KB) 
 - `PartnerContracts.tsx` (7 KB) 
 - `Passport.tsx` (6 KB) 
@@ -143,17 +143,17 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/data
 
 - `appVersion.ts` (0 KB) Angezeigte App-Version (nur Anzeige). Nicht mit SAVE_VERSION (Spielstand-Format) verwechseln.
-- `catalog.ts` (31 KB) 
+- `catalog.ts` (32 KB) 
 - `catalogChemie.ts` (9 KB) 
 - `catalogCourses.ts` (9 KB) 
 - `catalogFleet.ts` (2 KB) v1.54 Großmarkt – 7 Fahrzeugklassen (Kauf neu/gebraucht oder Leasing). Sie werden auf die 3 Kern-Fahrzeugklass
 - `catalogMachines.ts` (6 KB) v1.54 Großmarkt – 16 Maschinentypen (neu & gebraucht) + Tagesmiete. Jede Variante entsteht als echtes `Machine
-- `catalogServices.ts` (17 KB) 
+- `catalogServices.ts` (18 KB) 
 - `catalogTools.ts` (8 KB) v1.54 Großmarkt – Reinigungszubehör, Verbrauchsmaterial/PSA und Hygiene-Service-Artikel (Weiterverkauf an Büro
 - `chemCatalog.ts` (22 KB) 
 - `chemShops.ts` (5 KB) 
 - `cityZones.ts` (17 KB) GENERIERT von scripts/build-city-maps.mjs (v1.70.0) – nicht von Hand ändern.
-- `laborCost.ts` (3 KB) 
+- `laborCost.ts` (4 KB) 
 - `legalConfig.ts` (1 KB) 
 - `marketing.ts` (3 KB) v1.57 Marketing & Marke: Kampagnen-Katalog (rein Daten). Wirkung/Logik in `engine/marketing.ts`.
 - `names.ts` (2 KB) v1.36.3: Vornamen-Pools MIT explizitem Geschlecht (Quelle für Generatoren und Porträts).
@@ -181,7 +181,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `beladung.ts` (20 KB) 
 - `betriebsrat.ts` (20 KB) 
 - `bidPlan.ts` (2 KB) 
-- `botTest.ts` (844 KB) 
+- `botTest.ts` (850 KB) 
 - `branches.ts` (8 KB) 
 - `bundles.ts` (5 KB) 
 - `calendar.ts` (18 KB) v1.6 Spielkalender: aggregiert Zahlungen, Abschlüsse, Fristen und Personal-Hinweise aus dem Spielzustand. Rein
@@ -268,7 +268,7 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `portfolio.ts` (5 KB) v1.51: Diversifikation – Umsatzkonzentration bei regelmäßigen Kunden, Mittelspiel-Ziele „2./3. Stammkunde“ und
 - `portraitPick.ts` (6 KB) v1.71: Porträt-Auswahl aus dem Katalog (48 Bilder): harte Filter (Geschlecht, Gruppe Firma/Kunde, Spezialrolle
 - `prestige.ts` (5 KB) 
-- `priceCanon.ts` (2 KB) v1.53.1: Angebotspreis – eine kanonische Summe (Endpreis netto), drei Darstellungen.
+- `priceCanon.ts` (3 KB) v1.53.1: Angebotspreis – eine kanonische Summe (Endpreis netto), drei Darstellungen.
 - `protocol.ts` (3 KB) 
 - `qualification.ts` (3 KB) v1.31: Start-Qualifikation des Gründers – echte Start-Boni und Grenzen (wirken auf Werte, Zertifikate, Erfahru
 - `qualityList.ts` (6 KB) v1.50: Qualitäts-Checkliste nach dem Einsatz – jeder Faktor mit Vorzeichen und Punkten. Rein (nur Eingaben → L
@@ -293,11 +293,11 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 - `serviceReq.ts` (5 KB) 
 - `shiftVisualizer.ts` (14 KB) 
 - `sickness.ts` (8 KB) 
-- `simulation.ts` (76 KB) 
+- `simulation.ts` (77 KB) 
 - `skills.ts` (17 KB) 
 - `specialist.ts` (1 KB) Fachkraft, die bei einer Firma in Schwierigkeiten frei wurde: etwas bessere Werte, zwei Zusatz-Zertifikate; nu
 - `specialization.ts` (7 KB) 
-- `specializationOffers.ts` (10 KB) 
+- `specializationOffers.ts` (13 KB) 
 - `specializationReady.ts` (7 KB) 
 - `spend.ts` (1 KB) 
 - `staffHub.ts` (24 KB) 
@@ -331,10 +331,10 @@ Einstieg: `src/main.tsx` → `src/App.tsx`. Engine rein (`src/engine`), Zustand 
 ## src/i18n
 
 - `domFallback.ts` (5 KB) v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterb
-- `en.ts` (339 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `en.ts` (340 KB) v1.35: EN-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `index.ts` (8 KB) v1.35: schlanke Mehrsprachigkeit. Deutsch ist der Schlüssel (Quelltext) – ohne Eintrag bleibt der deutsche Tex
 - `langLabel.ts` (1 KB) v1.37.1: lesbare Deutschkenntnisse statt Roh-Enum (Schlüssel = deutscher Text, übersetzt über i18n).
-- `ru.ts` (465 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
+- `ru.ts` (467 KB) v1.35: RU-Übersetzungen (Schlüssel = deutscher Quelltext). Deutsche Fachbegriffe bleiben mit Kurzerklärung im 
 - `weekday.ts` (1 KB) Deutsches Kürzel → lokalisiertes Kürzel (für Texte aus der Engine, z. B. „Di 06.01.“).
 
 ## src/store

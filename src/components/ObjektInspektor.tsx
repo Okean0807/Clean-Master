@@ -78,7 +78,7 @@ function TabObject({ c, s, t, day, minute, setTab }: { c: ActiveContract; s: Gam
       </Sec>
       <Sec title={t('Vertrag')}>
         <Row k={t('Rhythmus')}>{o.frequencyPerWeek === 0 ? t('Einzelauftrag') : t('{n}×/Woche', { n: o.frequencyPerWeek })}</Row>
-        <Row k={t('Abrechnung')}>{t(c.plan?.pricingMode === 'PER_SQM' ? 'Nach m²' : c.plan?.pricingMode === 'FLAT' ? 'Pauschal' : 'Nach Zeit')} · {t(PRICING_PACKAGES[c.pricingPackage]?.label ?? '')}</Row>
+        <Row k={t('Abrechnung')}>{t(c.plan?.pricingMode === 'PER_SQM' ? 'Nach m²' : c.plan?.pricingMode === 'PER_PARTY' ? 'Preis pro Partei / Monat' : c.plan?.pricingMode === 'FLAT' ? 'Pauschal' : 'Nach Zeit')} · {t(PRICING_PACKAGES[c.pricingPackage]?.label ?? '')}</Row>
         <Row k={t('Preis je Einsatz')}><span data-testid="insp-price">{eur(fc.revenueNet)} {t('netto')}</span></Row>
         <Row k={t('Marge (Prognose ≈)')}><span className={fc.margin >= 0 ? 'text-emerald-300' : 'text-rose-300'} data-testid="insp-margin">{eur(fc.margin)} · {fc.marginPct} %</span></Row>
         <Row k={t('Zahlungsziel')}>{t('{n} Tage', { n: o.paymentTermDays })}</Row>

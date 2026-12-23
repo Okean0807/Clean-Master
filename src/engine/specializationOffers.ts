@@ -5,7 +5,7 @@
 import type { JobOffer, ServiceType } from '../types/game';
 import type { GameData } from '../types/state';
 import { SERVICES } from '../data/catalog';
-import { SERVICE_TPLS, TPL_BY_ID, type ServiceTpl } from '../data/catalogServices';
+import { ANNUAL_TPL, SERVICE_TPLS, TPL_BY_ID, type ServiceTpl } from '../data/catalogServices';
 import { SPEC_OF } from '../data/specializations';
 import { seasonOf, type SeasonId } from './season';
 import { iso } from './dynamics';
@@ -104,6 +104,34 @@ export function askUpsell(s: GameData, contractId: string): { ok: boolean; messa
   const rec = s.customers[c.offer.clientName]; const p = Math.min(0.85, 0.3 + (c.satisfaction - 55) / 100 + (rec?.status === 'VIP_PARTNER' ? 0.15 : rec?.status === 'STAMMKUNDE' ? 0.08 : 0));
   if (iso(`upsa|${s.day}|${c.id}`) >= p) { const st = specOf(s); s.spec = { ...st, lastUpsell: { ...st.lastUpsell, [c.id]: s.day - UPSELL_COOLDOWN + 14 }, upsellRes: { ...(st.upsellRes ?? {}), [c.id]: { day: s.day, st: 'DECLINED' } } }; return { ok: true, message: `${c.offer.clientName} hat aktuell keinen Bedarf – frag in 14 Tagen erneut.` }; }
   const tpl = pushUpsell(s, c, `upsa|${c.id}|${s.day}`); return { ok: true, message: `${c.offer.clientName} interessiert sich für „${tpl.label}“ – Angebot unter Büro → Angebote.` };
+}
+
+// ---------- v1.73.1: Jahres-Grundreinigung Treppenhaus ----------
+export const ANNUAL = { period: 360, loyalDays: 105, loyalty: 60, lateDays: 300, minSat: 50 } as const;
+type Con = GameData['contracts'][number];
+export const isStairContract = (c: Con): boolean => c.offer.serviceType === 'TREPPENHAUS' && c.offer.frequencyPerWeek > 0 && !c.offer.isSubcontractFromCorp;
+/** Schlüssel je Objekt (nicht je Vertrag): auch nach Neuabschluss höchstens 1× in 360 Tagen. */
+export const annualKey = (o: Pick<JobOffer, 'clientName' | 'districtId' | 'areaM2'>): string => `${o.clientName}|${o.districtId}|${o.areaM2}`;
+/** Tage bis zur frühestmöglichen Anfrage: treue Kunden nach 105 Tagen, sonst nach 300 Tagen Vertragslaufzeit; danach alle 360 Tage. */
+export function annualDaysLeft(s: GameData, c: Con): number {
+  const last = specOf(s).annualGr?.[annualKey(c.offer)];
+  if (last !== undefined) return Math.max(0, ANNUAL.period - (s.day - last));
+  return Math.max(0, (c.clientLoyalty >= ANNUAL.loyalty ? ANNUAL.loyalDays : ANNUAL.lateDays) - c.weeksActive * 7);
+}
+/** Behandelte Fläche: Stufen/Podeste/Sockel ≈ halbe Treppenhausfläche + 65 m² Keller, Geländer und Eingang. */
+export const annualArea = (areaM2: number): number => Math.min(ANNUAL_TPL.area[1], Math.max(ANNUAL_TPL.area[0], Math.round((areaM2 * 0.5 + 65) / 5) * 5));
+export const annualOffer = (s: Pick<GameData, 'day'>, c: Con): JobOffer => ({
+  id: `job_jgr_${(hashStr(`${annualKey(c.offer)}|${s.day}`) >>> 0).toString(36)}`, title: `${ANNUAL_TPL.label} – ${c.offer.clientName}`, clientName: c.offer.clientName, segment: c.offer.segment, serviceType: ANNUAL_TPL.type,
+  districtId: c.offer.districtId, areaM2: annualArea(c.offer.areaM2), surface: c.offer.surface, pollution: 'STARK', requiredShift: 'TAG', frequencyPerWeek: 0, isUrgentNotdienst: false, requiresEco: c.offer.requiresEco, requiresRki: false,
+  paymentTermDays: c.offer.paymentTermDays, expiresInDays: 14, tpl: ANNUAL_TPL.id, rateRef: ANNUAL_TPL.rate, upsell: c.id,
+});
+/** Wöchentlich: höchstens eine Anfrage; Objekte mit der längsten Laufzeit zuerst. Ohne Zufall. */
+export function annualTick(s: GameData): string | null {
+  if (!s.setup) return null;
+  const c = s.contracts.filter((x) => isStairContract(x) && !x.ending && x.satisfaction >= ANNUAL.minSat && annualDaysLeft(s, x) === 0 && !upsellOpen(s, x.id)).sort((a, b) => b.weeksActive - a.weeksActive || (a.id < b.id ? -1 : 1))[0];
+  if (!c) return null; const st = specOf(s); s.offers.push(annualOffer(s, c));
+  s.spec = { ...st, annualGr: { ...(st.annualGr ?? {}), [annualKey(c.offer)]: s.day }, upsellOffered: st.upsellOffered + 1, upsellRes: { ...(st.upsellRes ?? {}), [c.id]: { day: s.day, st: 'OPEN' } } };
+  return `🧽 ${c.offer.clientName} bestellt die Jahres-Grundreinigung für das Treppenhaus – Angebot unter Büro → Angebote (hohe Zusage-Chance).`;
 }
 export const specOfType = (t: ServiceType) => SPEC_OF[t];
 export { tplMissing };

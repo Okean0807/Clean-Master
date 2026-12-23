@@ -64,7 +64,7 @@ export type SurfaceType =
   | 'INDUSTRIEBETON';
 
 /** v1.42: Soll-Besetzung der Kalkulation (ohne Namen). */
-export interface BidPlan { persons: 1 | 2 | 3 | 4; skill: 'HELFER' | 'FACHKRAFT'; extra: 'NONE' | 'ROLLGERUEST' | 'HEBEBUEHNE'; pricingMode?: 'HOURLY' | 'PER_SQM' | 'FLAT'; fixedNet?: number; promisedHours?: number; onSiteHours?: number; pass?: PassFlags; passAmt?: PassAmt }
+export interface BidPlan { persons: 1 | 2 | 3 | 4; skill: 'HELFER' | 'FACHKRAFT'; extra: 'NONE' | 'ROLLGERUEST' | 'HEBEBUEHNE'; pricingMode?: 'HOURLY' | 'PER_SQM' | 'FLAT' | 'PER_PARTY'; fixedNet?: number; /** v1.73.1: Stundensatz beim Abschluss (Bezug für spätere Preisänderungen des Festbetrags) */ fixedRate?: number; promisedHours?: number; onSiteHours?: number; pass?: PassFlags; passAmt?: PassAmt }
 /** v1.46: Nebenkosten, die dem Kunden separat berechnet werden (Anfahrt, Kraftstoff, Material). */
 export interface PassFlags { travel?: boolean; fuel?: boolean; chem?: boolean; /** v1.63: Einsatz-/Anfahrtspauschale bzw. Mindestauftragswert */ call?: boolean }
 export interface PassAmt { travel: number; fuel: number; chem: number; call?: number }

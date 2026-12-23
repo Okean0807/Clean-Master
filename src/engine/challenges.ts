@@ -57,9 +57,9 @@ export function challengeTick(s: GameData, stage: number, log: Log): void {
 export function acceptChallenge(s: GameData, litersFor: (c: ActiveContract) => number): { ok: boolean; message: string } {
   const cur = s.challenge?.current; if (!cur || cur.status !== 'OFFER') return { ok: false, message: 'Keine Herausforderung angeboten.' };
   cur.status = 'RUN'; cur.start = s.day; cur.end = s.day + CH.length - 1;
-  if (cur.id === 'SPITZE') { const exp = s.contracts.filter((c) => !c.subcontractedToPartner).reduce((a, c) => a + c.offer.frequencyPerWeek * litersFor(c), 0); cur.cap = Math.max(5, Math.round(exp * 1.3 * 10) / 10);
+  if (cur.id === 'SPITZE') { const exp = s.contracts.filter((c) => !c.subcontractedToPartner).reduce((a, c) => a + c.offer.frequencyPerWeek * litersFor(c), 0); cur.cap = Math.max(0.5, Math.round(exp * 1.3 * 100) / 100);
     const crew = s.employees.filter((e) => e.employmentType !== 'INHABER' && !absentOf(e, s.day)).sort((a, b) => iso(`${a.id}:${s.day}:sick`) - iso(`${b.id}:${s.day}:sick`)); if (crew.length >= 3) { cur.sick = [crew[0].id]; crew[0].leaveFrom = s.day; crew[0].leaveUntil = s.day + 2; } }
-  if (cur.id === 'MATERIAL') { const exp = s.contracts.filter((c) => !c.subcontractedToPartner).reduce((a, c) => a + c.offer.frequencyPerWeek * litersFor(c), 0); cur.cap = Math.max(4, Math.round(exp * 0.85 * 10) / 10); }
+  if (cur.id === 'MATERIAL') { const exp = s.contracts.filter((c) => !c.subcontractedToPartner).reduce((a, c) => a + c.offer.frequencyPerWeek * litersFor(c), 0); cur.cap = Math.max(0.4, Math.round(exp * 0.85 * 100) / 100); }
   if (cur.id === 'PERSONALMANGEL') {
     const crew = s.employees.filter((e) => e.employmentType !== 'INHABER' && !absentOf(e, s.day)).sort((a, b) => iso(`${a.id}:${s.day}:sick`) - iso(`${b.id}:${s.day}:sick`));
     const n = crew.length >= 5 ? 2 : 1; cur.sick = crew.slice(0, n).map((e) => e.id);
@@ -78,7 +78,7 @@ function finish(s: GameData, C: ChallengeState, cur: ChallengeRun, log: Log): vo
   if (cur.id === 'PRUEFWELLE') { ok = cur.complaints === 0 && avg >= 70; if (ok) { reward = 350; s.reputation = Math.min(100, s.reputation + 2); } else s.reputation = Math.max(0, s.reputation - 1); text = ok ? 'Alle Prüfungen bestanden.' : `${cur.complaints} Beschwerde(n), Ø Zufriedenheit ${Math.round(avg)} %.`; }
   else if (cur.id === 'PERSONALMANGEL') { const low = s.contracts.filter((c) => c.satisfaction < 50).length; ok = low === 0 && s.contracts.length > 0; if (ok) { reward = 200; s.reputation = Math.min(100, s.reputation + 1.5); } else s.reputation = Math.max(0, s.reputation - 1); text = ok ? 'Plan trotz Ausfällen gehalten.' : `${low} Objekt(e) unter 50 % Zufriedenheit.`; }
   else if (cur.id === 'SPITZE') { ok = cur.complaints === 0 && cur.chem <= (cur.cap ?? Infinity) && avg >= 65; if (ok) { reward = 450; s.reputation = Math.min(100, s.reputation + 2.5); } else { spendArea(s, 150, 'EVENTS', 'Spitzenlast: Vertragsstrafen/Nacharbeit'); s.reputation = Math.max(0, s.reputation - 1.5); } text = ok ? 'Saison-Spitze ohne Ausfälle gemeistert.' : `${cur.complaints} Beschwerde(n), Chemie ${cur.chem.toFixed(1)}/${cur.cap ?? 0} L, Ø Zufriedenheit ${Math.round(avg)} %.`; }
-  else { ok = cur.chem <= (cur.cap ?? Infinity); if (ok) reward = 250; else { spendArea(s, CH.penalty, 'EVENTS', 'Vertragsstrafe Materialsparwoche'); s.reputation = Math.max(0, s.reputation - 0.5); } text = `Verbrauch ${cur.chem.toFixed(1)} L von ${cur.cap ?? 0} L.`; }
+  else { ok = cur.chem <= (cur.cap ?? Infinity); if (ok) reward = 250; else { spendArea(s, CH.penalty, 'EVENTS', 'Vertragsstrafe Materialsparwoche'); s.reputation = Math.max(0, s.reputation - 0.5); } text = `Verbrauch ${cur.chem.toFixed(2)} L von ${cur.cap ?? 0} L.`; }
   if (reward) { s.cash += reward; book(s, 'BONUS', reward, `Herausforderung: ${CHALLENGE_INFO[cur.id].label}`); }
   if (s.boss) s.boss.trust = Math.max(0, Math.min(100, s.boss.trust + (ok ? 3 : -3)));
   cur.status = ok ? 'WON' : 'LOST'; cur.result = text; cur.reward = reward; if (ok) C.won += 1; else C.lost += 1; C.history.push(cur); C.history = C.history.slice(-12); C.current = undefined; C.lastEnd = s.day;

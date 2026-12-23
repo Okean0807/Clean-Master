@@ -19,7 +19,7 @@ import type { ActiveContract, ClothColor, LiveShiftPreview, ObjectRoom } from '.
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
 import { crewPlan, unavailableWhy } from './crewVisit';
-import { ECON, SHIFTS, baseQuality, traitMod, travelMinutes, visitBudgetHours, visitHours, visitInputs, weekday } from './simulation';
+import { SHIFTS, setupHoursOf, baseQuality, traitMod, travelMinutes, visitBudgetHours, visitHours, visitInputs, weekday } from './simulation';
 import { hoursFactor } from './gear';
 import { seasonFx } from './season';
 import { skillFx } from './skills';
@@ -71,7 +71,7 @@ function buildShiftPreviewCore(s: GameData, c: ActiveContract, commit: boolean):
   const busyEmp = new Set<string>();
   for (const prev of grpsAll.flatMap((g) => g.tour.order)) { // Reihenfolge wie in executeShift (Touren je Fahrzeug/Crew)
     if (prev.id === c.id) break; const pe = s.employees.find((e) => e.id === prev.assignedEmployeeId); if (!pe || prev.subcontractedToPartner || unavailableWhy(s, pe, new Set()) || busyEmp.has(pe.id)) continue;
-    busyEmp.add(pe.id); const pb = CHEMICAL_BY_ID[prev.selectedBrand]; const pp = crewPlan(s, prev, pe, busyEmp, (e) => visitHours(s, prev.offer, e, undefined, pb), legH(prev), ECON.setupHoursPerVisit); if (pp && pp.members.length > 1) pp.members.forEach((m) => busyEmp.add(m.id));
+    busyEmp.add(pe.id); const pb = CHEMICAL_BY_ID[prev.selectedBrand]; const pp = crewPlan(s, prev, pe, busyEmp, (e) => visitHours(s, prev.offer, e, undefined, pb), legH(prev), setupHoursOf(prev.offer, s.machines.find((m) => m.id === prev.assignedMachineId && !m.brokenDown))); if (pp && pp.members.length > 1) pp.members.forEach((m) => busyEmp.add(m.id));
   }
   const parallel = contractsInCurrentShift(s).filter((x) => !x.subcontractedToPartner && !!x.assignedEmployeeId);
   const lack = !partner ? gearLackFor(s, c, parallel, needsPsa) : new Set<never>(); if (!partner) for (const k of wornCats(s, tourVeh0?.id)) (lack as Set<string>).add(k); const sv = withGearLack(s, lack); // v1.30: wie runVisit
@@ -82,7 +82,8 @@ function buildShiftPreviewCore(s: GameData, c: ActiveContract, commit: boolean):
   const chemShare = need > 0 ? Math.min(1, Math.min(stock, need * (inp?.gear.chemShare ?? 1)) / need) : 1;
   let hours = partner || !emp || !inp ? c.estimatedHoursPerVisit : visitHours(sv, o, emp, machine, brand);
   if (!partner && inp) hours = Math.round((hours * (1 + (1 - hoursFactor(sv, o.serviceType)) * inp.gearShare) + inp.gearHours + liveHours(c) + microHours(c, hours)) * 10) / 10;
-  const cp = !partner && emp ? crewPlan(s, c, emp, busyEmp, (e) => visitHours(s, o, e, undefined, brand), legH(c), ECON.setupHoursPerVisit) : null; const team = cp && cp.members.length > 1 ? cp : null;
+  const setupH = setupHoursOf(o, machine);
+  const cp = !partner && emp ? crewPlan(s, c, emp, busyEmp, (e) => visitHours(s, o, e, undefined, brand), legH(c), setupH) : null; const team = cp && cp.members.length > 1 ? cp : null;
   if (team) hours = Math.round(hours * team.factor * 10) / 10; // v1.34: Crew-Einsatz (wie runVisit)
   if (!partner && need > 0 && chemShare < 1) hours = Math.round(hours * (1 + 0.3 * (1 - chemShare)) * 10) / 10; // wie in runVisit
   const grp = groupTours(s).find((g) => g.tour.order.some((x) => x.id === c.id)); const travel = grp ? grp.tour.legs[grp.tour.order.findIndex((x) => x.id === c.id)] : travelMinutes(s, o.districtId); // v1.33: Tour-Fahrzeit wie in runVisit (inkl. Organisationstalent)
@@ -116,7 +117,7 @@ function buildShiftPreviewCore(s: GameData, c: ActiveContract, commit: boolean):
     const fatBase = (1 - (1 - gearProfile(sv).fatigueMult) * (1 - inp.gearShare)) * kitF * microFatigue(c) * seasonFx(s, o.serviceType).fatigue;
     for (const m of team ? team.members : [emp]) { // v1.34: jede Person (Erschöpfung, Stunden, Lohn – damit Minijob-Prüfung/Folgeeinsätze stimmen)
       m.exhaustion = Math.min(100, Math.max(0, m.exhaustion + worked * 4 * fatBase * (m.id === emp.id ? inp.fx.fatigue : skillFx(s, m, o).fatigue) - (m.traits.includes('STAHL_MAGEN') ? 1 : 0)));
-      const ph = worked + travel / 60 + ECON.setupHoursPerVisit; m.monthlyHoursWorked += ph; if (m.employmentType !== 'INHABER') { m.monthlyEarningsGross += ph * m.hourlyGross; if (o.tpl) m.monthlyEarningsGross += visitPay(s, o, m, worked, ph, s.day).euro; } m.shiftsWorked += 1; // v1.56: RTV-Zuschläge wie im Ergebnis
+      const ph = worked + travel / 60 + setupH; m.monthlyHoursWorked += ph; if (m.employmentType !== 'INHABER') { m.monthlyEarningsGross += ph * m.hourlyGross; if (o.tpl) m.monthlyEarningsGross += visitPay(s, o, m, worked, ph, s.day).euro; } m.shiftsWorked += 1; // v1.56: RTV-Zuschläge wie im Ergebnis
     }
     if (machine) { const m = s.machines.find((x) => x.id === machine.id); if (m) m.condition = Math.max(0, Math.round((m.condition - 2.25 * (emp.traits.includes('MASCHINEN_FLUESSTERER') ? 0.5 : emp.traits.includes('TECHNIK_MUFFEL') ? 1.5 : 1) * (hasCert(emp, 'MASCHINEN') ? 0.7 : 1) * kitW) * 10) / 10); }
     wearGear(s, inp.needs.colors, needsPsa(c), o.serviceType === 'GLAS' || o.serviceType === 'FASSADE_SOLAR', [...inp.gear.gearMissing, ...lack], tourVeh0?.id, o.serviceType);
@@ -124,7 +125,7 @@ function buildShiftPreviewCore(s: GameData, c: ActiveContract, commit: boolean):
     if (inp.manual && smallManual(s)) consumeCarriedSup(s, holderKey('emp', emp.id), tv ? [holderKey('veh', tv.id), roofKey(tv.id)] : [], inp.sup.use);
   }
   return {
-    crew: team ? { members: team.members.map((m) => { const w = Math.round((hours - plan.missedMinutes / 60) * 10) / 10; return { name: m.name, hours: w, wage: m.employmentType === 'INHABER' ? 0 : Math.round((w + legH(c) + ECON.setupHoursPerVisit) * m.hourlyGross * 100) / 100 }; }), coord: team.coord, excluded: team.excluded.map((x) => ({ name: x.emp.name, why: x.why })) } : undefined,
+    crew: team ? { members: team.members.map((m) => { const w = Math.round((hours - plan.missedMinutes / 60) * 10) / 10; return { name: m.name, hours: w, wage: m.employmentType === 'INHABER' ? 0 : Math.round((w + legH(c) + setupH) * m.hourlyGross * 100) / 100 }; }), coord: team.coord, excluded: team.excluded.map((x) => ({ name: x.emp.name, why: x.why })) } : undefined,
     outage, gearWorn: partner ? [] : wornCats(s, tourVeh0?.id) as string[], gearLack: [...lack].filter((k) => partner || !wornCats(s, tourVeh0?.id).includes(k as never)) as string[], torchObject: torchObject(o), torchToday: !partner && torchDue(c, s.day, s.shift), microFatigueMult: partner ? 1 : microFatigue(c), kitFatigueMult: kitF, kitWearMult: kitW,
     contractId: c.id, contractTitle: o.title, clientName: o.clientName, districtName: district, employeeName: c.subcontractedToPartner ? 'Subunternehmer' : emp?.name ?? 'kein Mitarbeiter',
     hasChemieSkeptiker: !!emp?.traits.includes('CHEMIESKEPTIKER'), brandName: brand?.name ?? c.selectedBrand, phGroup: c.selectedPh, totalMinutesBudget: total, forecastQuality: forecast, rooms,

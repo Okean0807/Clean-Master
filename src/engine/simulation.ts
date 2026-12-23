@@ -23,14 +23,15 @@ import { MINIJOB_LIMIT } from './tenderEngine';
 import { taxTick, addTaxRevenue, inputVatOf } from './tax';
 import type { GameData, MonthReport } from '../types/state';
 import { invoiceTermDays } from './payTerms';
-import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
+import { CAPITAL_TIERS, CHEM_LITERS_PER_M2, CHEM_SPECIAL_MULT, CHEMICAL_BY_ID, HQ_PREMISES, PH_COMPAT, PRICING_PACKAGES, SERVICES } from '../data/catalog';
 import { generateApplicant, MIN_HOURLY_WAGE } from './applicantGenerator';
 import { scenarioGoal } from './scenarios';
 import { generateOffer } from './jobGenerator';
 import { unlockedServices, reqPenalty } from './serviceReq';
 import { tplPenalty, tplHours } from './specializationReady';
 import { specVisit } from './specialization';
-import { weeklyTplOffers, upsellTick } from './specializationOffers';
+import { fixedNetOf } from './priceCanon';
+import { weeklyTplOffers, annualTick, upsellTick } from './specializationOffers';
 import { tierFx } from './marketFx';
 import { visitPay, notePhantom, guaranteedHours } from './laborMarket';
 import { azubiSpeed, azubiPayOf } from './ausbildung';
@@ -101,19 +102,25 @@ export const DAYS_PER_MONTH = 30;
 export const ECON = {
   earlyShieldDays: 28, // v1.28: Anlaufschutz – Beschwerdechance steigt von ×0,55 (Tag 1) linear auf ×1 (Tag 28)
   firstMonthDraw: 0.5, // v1.11: Anlaufmonat – nur halbe Privatentnahme (Balancing)
-  setupHoursPerVisit: 0.25, // bezahlte, nicht abrechenbare Rüstzeit je Einsatz
+  setupHours: { base: 0.1, equipped: 0.15, heavy: 0.2 }, // v1.73.1: bezahlte, nicht abrechenbare Rüstzeit je Einsatz (vorher pauschal 0,25 h) – siehe `setupHoursOf`
   guaranteedHours: { INHABER: 0, MINIJOB: 0, TEILZEIT: 56, VOLLZEIT: 128, VORARBEITER: 128 } as Record<Employee['employmentType'], number>, // bezahlte Monatsstunden, auch ohne Auslastung
   socialRate: 0.21, // Arbeitgeberanteil SV
-  leaveRate: 0.1, // Urlaub, Krankheit, Feiertage
+  leaveRate: 0.04, // v1.73.1: Umlagen U1/U2/U3 – zusammen 25 % AG-Abgaben; Urlaub/Krankheit/Feiertage stecken in `absenceRate` (Monat), nicht mehr im Einsatz
   minijobRate: 0.3, // Pauschalabgaben
   insuranceFixed: 90, // Betriebshaftpflicht etc. / Monat
   overheadRate: 0.04, // v1.57: 6 % → 4 % (Ausgleich für den realistischen Midijob ohne AG-Rabatt) · v1.43: Verwaltung & Nebenkosten (Telefon, Software, Verbrauchsmaterial, Kleinreparaturen) – Anteil am Netto-Umsatz
-  overheadStep: { from: 6000, rate: 0.06 }, // v1.73.0: Umsatz über 6.000 €/Monat +6 % (Kalkulation, Qualitätskontrolle, Mahnwesen, Software wachsen mit)
+  overheadStep: { from: 5000, rate: 0.16 }, // v1.73.1: Umsatz über 5.000 €/Monat +16 % (Kalkulation, Qualitätskontrolle, Mahnwesen, Software) – Ausgleich für die niedrigeren Einsatzkosten, v1.73.0: ab 6.000 € +6 %
+  absenceRate: 0.12, // v1.73.1: Monatsrücklage Ausfallzeiten (Urlaub, Krankheit, Feiertage ≈ 30 Tage) auf die Bruttolöhne – vorher als 10 % in jedem Einsatz
   staffIndirect: { free: 2, perHead: 80, minijob: 0.4 }, // v1.73.0: indirekte Personalkosten/Monat ab dem 3. Beschäftigten (Arbeitskleidung, Einarbeitung, Unterweisung, Objektkontrolle, unproduktive Zeit)
   payrollPerHead: 25, bookkeepingFixed: 150, // Steuerberater / Monat (entfällt mit Buchhaltungskraft)
   bgRate: 0.02, // Berufsgenossenschaft auf Bruttolohn
   repGainDamping: 100, // Ruf-Zuwachs sinkt linear mit Ruf: gain × (1 − rep/damping)
 };
+/** v1.73.1: Rüstzeit nach Aufwand – Regeleinsatz von Hand 6 min, mit Gerät oder Sonderleistung 9 min, mit schwerem Gerät bzw. beidem 12 min. Einzige Quelle für Angebot, Prognose und Abrechnung. */
+export function setupHoursOf(o: Pick<JobOffer, 'serviceType'>, m?: Pick<GameData['machines'][number], 'machineClass' | 'requiresTransporter'> | null): number {
+  const special = SERVICES[o.serviceType].oneTime; const gear = !!m && m.machineClass !== 'MANUAL';
+  return (m?.requiresTransporter || (special && gear)) ? ECON.setupHours.heavy : special || gear ? ECON.setupHours.equipped : ECON.setupHours.base;
+}
 export const weekday = (day: number) => day % 7;
 
 const POLLUTION_MULT = { LEICHT: 0.8, MITTEL: 1, STARK: 1.4 } as const;
@@ -158,8 +165,8 @@ export function estimateHours(offer: JobOffer, emp: Employee | undefined, machin
 export function chemLitersNeeded(s: Pick<GameData, 'hq'> & Partial<Pick<GameData, 'suppliers'>>, offer: JobOffer, brandId: ActiveContract['selectedBrand']): number {
   const brand = CHEMICAL_BY_ID[brandId];
   const dosing = s.hq?.installedUpgrades.includes('GEFAHRSTOFF_DOSIER') ? 0.8 : 1;
-  const l = offer.areaM2 * CHEM_LITERS_PER_M2 * POLLUTION_MULT[offer.pollution] * (100 / (brand?.dilutionRatio ?? 100)) * dosing * optionChemFactor(offer.options) * chemUseFactor(s as Pick<GameData, 'suppliers'>, brandId);
-  return Math.max(0.1, Math.round(l * 100) / 100);
+  const l = offer.areaM2 * CHEM_LITERS_PER_M2 * (SERVICES[offer.serviceType].oneTime ? CHEM_SPECIAL_MULT : 1) * POLLUTION_MULT[offer.pollution] * (100 / (brand?.dilutionRatio ?? 100)) * dosing * optionChemFactor(offer.options) * chemUseFactor(s as Pick<GameData, 'suppliers'>, brandId);
+  return Math.max(0.03, Math.round(l * 100) / 100);
 }
 
 export const firmSubCut = (s: Pick<GameData, 'ownedFirms' | 'market'> & Partial<Pick<GameData, 'partnerDeals'>>, firmId: string): number => {
@@ -430,7 +437,8 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   let hours = Math.round((visitHours(sv, o, emp, machine, brand) * (1 + (1 - hoursFactor(sv, o.serviceType)) * gearShare) + gearHours + liveHours(c) + microHours(c, visitHours(sv, o, emp, machine, brand))) * 10) / 10;
   const travelH = travelH0;
   // v1.34: Crew-Einsatz – alle verfügbaren Mitglieder arbeiten mit (Dauer sinkt, jede Person wird bezahlt)
-  const cp = crewPlan(s, c, emp, ctx.busyEmp ?? new Set<string>(), (e) => visitHours(s, o, e, undefined, brand), travelH0, ECON.setupHoursPerVisit);
+  const setupH = setupHoursOf(o, machine);
+  const cp = crewPlan(s, c, emp, ctx.busyEmp ?? new Set<string>(), (e) => visitHours(s, o, e, undefined, brand), travelH0, setupH);
   const team = cp && cp.members.length > 1 ? cp : null;
   if (team) { hours = Math.round(hours * team.factor * 10) / 10; for (const m of team.members) { ctx.busyEmp?.add(m.id); if (m.id !== emp.id) ctx.workers?.push(m.id); } }
 
@@ -443,7 +451,7 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
   challengeNote(s, 'CHEM', avail); // v1.26: Materialwoche zählt den Verbrauch
   if (avail >= need) {
     stock!.litersRemaining = Math.round((have - need) * 100) / 100;
-    if (stock!.litersRemaining < need * 3) addLog(s, 'WARNING', `Lager knapp: ${brand?.name} (${c.selectedPh}) nur noch ${stock!.litersRemaining.toFixed(1)} L.`);
+    if (stock!.litersRemaining < need * 3) addLog(s, 'WARNING', `Lager knapp: ${brand?.name} (${c.selectedPh}) nur noch ${stock!.litersRemaining.toFixed(2)} L.`);
   } else {
     // Teilmenge / Leerstand: Qualität und Tempo leiden
     const share = need > 0 ? avail / need : 0;
@@ -507,16 +515,16 @@ function runVisit(s: GameData, c: ActiveContract, emp: Employee, r: Rng, ctx: Vi
     accessBad: sfx0.notes.filter((n) => n.startsWith('🚪')), accessOk: sfx0.ok.includes('ZUGANG'), breakdownMin: ctx.extraMin.get(c.id) ?? 0, noVehicle: !s.fleet.length,
     keyForgotten: gear.keyMissing, keyMissingNote: gear.keyMissing, toolMissing: gear.toolMissing });
   const evIdsBefore = new Set(s.events.map((e) => e.id));
-  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: team ? `${emp.name} +${team.members.length - 1}` : emp.name, crew: team ? team.members.map((m) => ({ name: m.name, hours: Math.round((hours - plan.missedMinutes / 60) * 10) / 10, wage: m.employmentType === 'INHABER' ? 0 : Math.round((Math.round((hours - plan.missedMinutes / 60) * 10) / 10 + travelH + ECON.setupHoursPerVisit) * m.hourlyGross * 100) / 100 })) : undefined, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100), checklist });
+  s.shiftResults.push({ contractId: c.id, clientName: o.clientName, title: o.title, employeeName: team ? `${emp.name} +${team.members.length - 1}` : emp.name, crew: team ? team.members.map((m) => ({ name: m.name, hours: Math.round((hours - plan.missedMinutes / 60) * 10) / 10, wage: m.employmentType === 'INHABER' ? 0 : Math.round((Math.round((hours - plan.missedMinutes / 60) * 10) / 10 + travelH + setupH) * m.hourlyGross * 100) / 100 })) : undefined, quality, rooms: roomResults, budgetHours, neededHours: hours, missedMinutes: plan.missedMinutes, complaintRisk: Math.round(plan.complaintRisk * 100), checklist });
   if (skippedNames.length) addLog(s, 'WARNING', `⏱ ${o.title}: Zeit reicht nicht (${hours.toFixed(1)} h nötig, ${budgetHours.toFixed(1)} h Budget) – nicht gereinigt: ${skippedNames.join(', ')}.`);
 
   const billedHours = pkg.fixedPrice ? c.estimatedHoursPerVisit : workedHours * (team ? team.members.length : 1); // v1.34: Crew rechnet Personenstunden ab
-  const fixedNet = c.plan?.fixedNet && c.plan.pricingMode && c.plan.pricingMode !== 'HOURLY' ? c.plan.fixedNet : undefined; // v1.42.1: Pauschal / €/m² = vereinbarte Summe
+  const fixedNet = fixedNetOf(c); // v1.42.1: Pauschal / €/m² = vereinbarte Summe
   const { amount, deduction } = bookInvoice(s, c, fixedNet ?? billedHours * c.agreedHourlyRateNet, quality, r, { promised: fixedNet ?? (c.plan?.promisedHours ?? c.estimatedHoursPerVisit) * c.agreedHourlyRateNet, ...(fixedNet === undefined ? { hoursPromised: c.plan?.promisedHours ?? c.estimatedHoursPerVisit, hoursBilled: Math.round(billedHours * 100) / 100 } : {}) });
 
   const fatBase = (1 - (1 - gearProfile(sv).fatigueMult) * (1 - gearShare)) * kitFatigue(s, machine?.id ?? c.assignedMachineId ?? undefined, veh?.id) * microFatigue(c) * seasonFx(s, o.serviceType).fatigue;
   for (const m of team ? team.members : [emp]) { // v1.34: jede beteiligte Person – Stunden, Fahrtlohn, Lohn, Minijob, Erschöpfung
-    const paidHours = workedHours + travelH + ECON.setupHoursPerVisit;
+    const paidHours = workedHours + travelH + setupH;
     const wage = m.employmentType === 'INHABER' ? 0 : paidHours * m.hourlyGross;
     if (m.employmentType !== 'INHABER') s.monthTravelWages = (s.monthTravelWages ?? 0) + travelH * m.hourlyGross;
     m.monthlyHoursWorked += paidHours;
@@ -692,6 +700,7 @@ function nextWeek(s: GameData, r: Rng) {
   }
   { // v1.55: Profil-Anfragen (Auftragsvorlagen) + Zusatzaufträge bei Stammkunden – Hash-Strom, Spiel-RNG unberührt
     for (const o of weeklyTplOffers(s)) { s.offers.push(o); addLog(s, 'INFO', `🆕 Neue Anfrage: ${o.title}`); }
+    const am = annualTick(s); if (am) addLog(s, 'INFO', am); // v1.73.1: Jahres-Grundreinigung eigener Treppenhäuser
     const um = upsellTick(s); if (um) addLog(s, 'INFO', um);
     s.offers = dedupeOffers(s.offers); // v1.62.4: keine identischen aktiven Angebote (Kunde + Leistung + Fläche)
   }
@@ -752,6 +761,8 @@ export function staffIndirect(s: Pick<GameData, 'employees' | 'boss'>): number {
   const w = s.employees.filter((e) => e.employmentType !== 'INHABER' && e.form !== 'ZEITARBEIT').map((e) => (e.employmentType === 'MINIJOB' ? ECON.staffIndirect.minijob : 1)).sort((a, b) => b - a);
   return Math.round(w.slice(ECON.staffIndirect.free).reduce((a, x) => a + x, 0) * ECON.staffIndirect.perHead);
 }
+/** v1.73.1: Rücklage Ausfallzeiten im Monatsabschluss (Objektleiter: trägt die Zentrale). */
+export const absenceReserve = (s: Pick<GameData, 'boss'>, wages: number): number => (s.boss ? 0 : Math.round(Math.max(0, wages) * ECON.absenceRate));
 export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const month = Math.round(s.day / DAYS_PER_MONTH);
   const lines: MonthReport['lines'] = [];
@@ -777,7 +788,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const sc = staticCosts(s, wages); // v1.63: EINE Quelle für Prognose, Fixkosten-Karte und Monatsabschluss
   const own = sc.own; const fixedIns = sc.insurance; const bookk = sc.bookkeeping;
   const insurance = sc.insurance + sc.bookkeeping + sc.legal + sc.bg;
-  const overhead = own ? Math.round(overheadOnRevenue(s.monthRevenue)) + staffIndirect(s) : 0;
+  const overhead = own ? Math.round(overheadOnRevenue(s.monthRevenue)) + staffIndirect(s) : 0; const absence = absenceReserve(s, wages);
   const office = sc.office; const premise = sc.premise; const lease = sc.lease; const maint = sc.vehicles;
   const fuel0 = s.fleet.reduce((a, v) => a + v.dailyFuel * 20 * fuelFactor(v), 0) * ROUTE.fixedFuelShare + (s.fleet.length ? (s.monthRouteMin ?? 0) * ROUTE.fuelPerMin : 0);
   const fuel = fuel0 * modeMods(s).fuel * matIdx(s); // v1.14: Kaltstart – höherer Verbrauch
@@ -785,7 +796,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const holdings = s.ownedFirms.reduce((a, id) => a + (liveCompetitor(s, id)?.monthlyProfit ?? 0) * 0.5, 0);
   const repay = sc.repay; const interest = sc.interest;
 
-  add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Verwaltung & Nebenkosten', -overhead); add('Büropersonal', -office);
+  add('Löhne (Einsatzstunden)', -(wages - idle)); add('Leerlauf (Garantiestunden)', -idle); add('Sozialabgaben & Urlaub', -social); add('Versicherung, BG & Steuerberater', -insurance); add('Verwaltung & Nebenkosten', -overhead); add('Rücklage Ausfallzeiten', -absence); add('Büropersonal', -office);
   add('Miete', -premise); add('Leasing', -lease); add('Fahrzeug-Wartung', -maint); add('Kraftstoff', -fuel);
   add('Werbung', -s.monthMarketing); add('Kreditzinsen', -interest);
   add('Betriebsrat (Freistellung, Sachkosten)', -works); add('Chemie & Reparaturen', -s.monthSupplies); add('Geräte-Wartung', -machineMaint); add('Beteiligungen (Gewinnanteil)', holdings);
@@ -796,7 +807,7 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   const oneSum = ONE_TIME_ORDER.reduce((a, cat) => a + (one[cat] ?? 0), 0);
   const bonusIn = one.BONUS ?? 0; // Prämien/Starthilfe: Kasse, aber kein Betriebsergebnis
 
-  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - overhead - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest + oneSum;
+  const profitBeforeTax = s.monthRevenue + holdings - wages - social - insurance - overhead - absence - office - premise - lease - maint - fuel - machineMaint - works - s.monthSupplies - s.monthMarketing - interest + oneSum;
   const drawPaid = own ? Math.round(s.founder.monthlyPersonalDraw * (month <= 1 ? ECON.firstMonthDraw : 1)) : 0; // v1.11: Anlaufmonat – halbe Entnahme
   const incomeTax = own ? Math.max(0, (profitBeforeTax - drawPaid) * 0.2) : 0;
   add('Steuern (ESt/GewSt, Schätzung)', -incomeTax);
@@ -809,10 +820,10 @@ export function monthlyClosing(s: GameData, r: Rng): MonthReport {
   // Umsatz/Marketing wurden bereits (bzw. wöchentlich) verbucht; echte Barabflüsse hier:
   const travelWage = Math.min(Math.max(0, s.monthTravelWages ?? 0), wages - idle);
   book(s, 'WAGES', -(wages - idle - travelWage)); book(s, 'TRAVEL', -travelWage); book(s, 'IDLE', -idle); book(s, 'SOCIAL', -social);
-  book(s, 'INSURANCE', -(fixedIns + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -bookk); book(s, 'OVERHEAD', -overhead);
+  book(s, 'INSURANCE', -(fixedIns + wages * ECON.bgRate)); book(s, 'ACCOUNTANT', -bookk); book(s, 'OVERHEAD', -overhead); book(s, 'OVERHEAD', -absence, 'Rücklage Ausfallzeiten');
   book(s, 'OFFICE_STAFF', -office); book(s, 'RENT', -premise); book(s, 'LEASING', -lease); book(s, 'VEHICLES', -maint); book(s, 'FUEL', -fuel); book(s, 'MACHINES', -machineMaint, 'Geräte-Wartung'); if (works) book(s, 'WORKS', -works, 'Betriebsrat (§37/§40 BetrVG)');
   book(s, 'HOLDINGS', holdings); book(s, 'INTEREST', -interest); book(s, 'TAX', -incomeTax); book(s, 'VAT_PAY', -vatPay, inVat ? `USt-Zahllast (Vorsteuer −${Math.round(inVat)} €)` : undefined); book(s, 'DEBT', -repay); book(s, 'DRAW', -drawPaid);
-  const outflow = wages + social + insurance + overhead + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + drawPaid;
+  const outflow = wages + social + insurance + overhead + absence + office + premise + lease + maint + fuel + machineMaint + works - holdings + interest + incomeTax + vatPay + repay + drawPaid;
   s.cash -= outflow;
   s.debt = Math.max(0, s.debt - repay);
 

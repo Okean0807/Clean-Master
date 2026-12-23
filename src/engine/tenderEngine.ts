@@ -33,7 +33,7 @@ export const DUMPING_FLOOR = 0.78; // Unter 78 % des Marktpreises = Unterbietung
 /** v1.29: voraussichtlicher Monatsverdienst aus den zugewiesenen Verträgen (Grundlage für Minijob-Prämien-Prüfung). */
 /** v1.62.6: EINE Umrechnung Woche → Monat für Lohnanzeigen/Prognosen (Minijob-Grenze, Kassenprognose, Marktlohn). */
 export const WEEKS_PER_MONTH = 4.3;
-export const plannedMonthlyPay = (s: GameData, emp: import('../types/game').Employee): number => s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + estimateHours(c.offer, emp) * (c.offer.frequencyPerWeek === 0 ? 0.3 : emp.employmentType === 'MINIJOB' ? Math.ceil(c.offer.frequencyPerWeek * 30 / 7) : c.offer.frequencyPerWeek * WEEKS_PER_MONTH) * emp.hourlyGross, 0);
+export const plannedMonthlyPay = (s: GameData, emp: import('../types/game').Employee): number => s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + estimateHours(c.offer, emp) * (c.offer.frequencyPerWeek === 0 ? (emp.employmentType === 'MINIJOB' ? 1 : 0.3) : emp.employmentType === 'MINIJOB' ? Math.ceil(c.offer.frequencyPerWeek * 30 / 7) : c.offer.frequencyPerWeek * WEEKS_PER_MONTH) * emp.hourlyGross, 0);
 export const MINIJOB_LIMIT = 603; // Verdienstgrenze Minijob (Annahme, an einer Stelle anpassbar)
 
 export interface TenderInput {
@@ -85,7 +85,7 @@ export function validateAssignment(s: GameData, offer: JobOffer, a: { employeeId
   const clash = s.contracts.some((c) => c.assignedEmployeeId === emp.id && c.offer.requiredShift === offer.requiredShift && c.scheduledDays.some((d) => a.scheduledDays.includes(d)));
   if (clash) return `${emp.name} ist in dieser Schicht bereits verplant.`;
   if (emp.employmentType === 'MINIJOB') {
-    const visitsPerMonth = (o: JobOffer) => (o.frequencyPerWeek === 0 ? 0.3 : Math.ceil(o.frequencyPerWeek * 30 / 7)); // v1.58.1: Worst-Case im 30-Tage-Monat (z. B. 2×/Woche → bis 9 Einsätze statt 8,6)
+    const visitsPerMonth = (o: JobOffer) => (o.frequencyPerWeek === 0 ? 1 : Math.ceil(o.frequencyPerWeek * 30 / 7)); // v1.58.1: Worst-Case im 30-Tage-Monat (z. B. 2×/Woche → bis 9 Einsätze statt 8,6)
     const load = (o: JobOffer) => estimateHours(o, emp) * visitsPerMonth(o) * emp.hourlyGross;
     const projected = s.contracts.filter((c) => c.assignedEmployeeId === emp.id).reduce((acc, c) => acc + load(c.offer), 0) + load(offer) + (emp.monthlyBonus ?? 0); // v1.29: Prämien zählen mit
     if (projected > MINIJOB_LIMIT) return `${emp.name} ist Minijobber (Grenze ${MINIJOB_LIMIT} €/Monat) – geplant wären ca. ${Math.round(projected)} €.`;
@@ -266,7 +266,7 @@ export function makeContract(s: GameData, offer: JobOffer, i: Pick<TenderInput, 
   const emp = s.employees.find((e) => e.id === i.employeeId);
   const machine = i.machineId ? s.machines.find((m) => m.id === i.machineId) : undefined;
   return {
-    id: pureId('con', `${offer.id}|${s.day}`, s.contracts.map((x) => x.id)), plan: i.plan, offer, pricingPackage: i.pricingPackage, agreedHourlyRateNet: i.effectiveRate,
+    id: pureId('con', `${offer.id}|${s.day}`, s.contracts.map((x) => x.id)), plan: i.plan?.fixedNet ? { ...i.plan, fixedRate: i.effectiveRate } : i.plan, offer, pricingPackage: i.pricingPackage, agreedHourlyRateNet: i.effectiveRate,
     estimatedHoursPerVisit: estimateHours(offer, emp, machine), selectedBrand: i.brandId, selectedPh: i.phGroup,
     assignedMachineId: i.partnerId ? null : i.machineId, assignedEmployeeId: i.partnerId ? '' : i.employeeId, scheduledDays: i.scheduledDays,
     subcontractedToPartner: !!i.partnerId, partnerCutPercent: i.partnerId ? firmSubCut(s, i.partnerId) : 0, partnerId: i.partnerId,

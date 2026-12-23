@@ -74,7 +74,7 @@ export default function KundenView() {
               {contracts.map((c) => {
                 const e = s.employees.find((x) => x.id === c.assignedEmployeeId); const cr = e ? crewOfEmployee(s, e.id) : null; const veh = assignVehicles(s, [c]).get(c.id) ?? null;
                 const hours = c.estimatedHoursPerVisit * c.scheduledDays.length; const rev = Math.round(c.agreedHourlyRateNet * hours);
-                const wage = e ? Math.round((e.hourlyGross ?? 0) * 1.21 * hours) : 0;
+                const wage = e ? Math.round((e.hourlyGross ?? 0) * 1.25 * hours) : 0;
                 return (
                   <Card key={c.id} title={c.offer.title} subtitle={`${c.offer.areaM2} m² · ${c.offer.frequencyPerWeek}×/Woche · ${c.scheduledDays.length ? c.scheduledDays.map((d) => tr(WEEKDAY_NAMES[d])).join(' ') : 'einmalig'}`}>
                     <div className="flex items-start gap-3"><Sprite name={buildingSprite(c.offer.serviceType, c.id, c.offer.clientName)} size={76} fallback="🏢" /><div className="space-y-1"><SiteChips offer={c.offer} torch={c.torch} /><ReqIcons offer={c.offer} ph={c.selectedPh} />{(c.offer.options ?? []).length > 0 && <div className="flex flex-wrap gap-1">{(c.offer.options ?? []).map((o) => <Badge key={o} tone="violet">{SERVICE_OPTIONS[o as keyof typeof SERVICE_OPTIONS]?.label ?? o}</Badge>)}</div>}</div></div>

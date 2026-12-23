@@ -2,6 +2,7 @@ import type { ActiveContract, Employee, FleetVehicle } from '../types/game';
 import type { GameData } from '../types/state';
 import { dispatchCandidates, type DispatchCand } from './mapLive';
 import { candidatesFor, dueOn, isOneOff, workerOn } from './dispatch';
+import { fixedNetOf } from './priceCanon';
 import { legMinutes } from './routing';
 import { nearestBase } from './outposts';
 import { assignVehicles } from './fleetOps';
@@ -25,10 +26,10 @@ export function keyState(s: GameData, c: ActiveContract): KeyState {
 
 /** Grobe Prognose je Einsatz (≈): Erlös netto, Lohn inkl. Arbeitgeberanteil, Marge. */
 export function visitForecast(s: GameData, c: ActiveContract): { revenueNet: number; labor: number; margin: number; marginPct: number; hours: number; weekly: number } {
-  const hours = c.estimatedHoursPerVisit; const fixed = c.plan?.pricingMode === 'FLAT' && c.plan.fixedNet ? c.plan.fixedNet : null;
+  const hours = c.estimatedHoursPerVisit; const fixed = fixedNetOf(c) ?? null;
   const revenueNet = Math.round((fixed ?? hours * c.agreedHourlyRateNet) * 100) / 100;
   const worker = s.employees.find((e) => e.id === c.assignedEmployeeId); const persons = c.plan?.persons ?? 1;
-  const labor = worker && worker.employmentType !== 'INHABER' ? Math.round(hours * persons * worker.hourlyGross * (1 + ECON.socialRate) * 100) / 100 : 0;
+  const labor = worker && worker.employmentType !== 'INHABER' ? Math.round(hours * persons * worker.hourlyGross * (1 + ECON.socialRate + ECON.leaveRate) * 100) / 100 : 0;
   const margin = Math.round((revenueNet - labor) * 100) / 100;
   return { revenueNet, labor, margin, marginPct: revenueNet > 0 ? Math.round((margin / revenueNet) * 100) : 0, hours, weekly: c.offer.frequencyPerWeek };
 }
