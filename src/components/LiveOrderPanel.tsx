@@ -31,12 +31,12 @@ export default function LiveOrderPanel({ p, tick }: { p: LiveShiftPreview; tick:
         <Btn tone="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-testid="live-open">🔀 Eingreifen</Btn>
         <Badge tone={used ? 'amber' : 'slate'}>{used}/{LIVE.maxSwitches} Umplanungen · +{LIVE.switchHours * 60} min je Wechsel</Badge>
         <Badge tone={mUsed ? 'amber' : 'slate'}>⚡ {mUsed}/{MICRO.maxPerShift} Mikro-Eingriffe</Badge>
-        {advice.length > 0 && <Badge tone="amber">💡 {advice.length} Hinweis{advice.length > 1 ? 'e' : ''}</Badge>}
+        {advice.length > 0 && <Badge tone="amber">💡 {`${advice.length} Hinweis(e)`}</Badge>}
       </div>
       {open && (
         <div className="mt-2 space-y-1.5">
           {advice.map((a, i) => <div key={i} className="rounded border border-amber-800 bg-amber-950/20 p-1.5 text-amber-200">💡 {a.text}</div>)}
-          <div className="text-slate-400">Fertig: {done} von {names.length} Räumen. Nur offene Räume lassen sich umordnen.</div>
+          <div className="text-slate-400">{`Fertig: ${done} von ${names.length} Räumen.`} Nur offene Räume lassen sich umordnen.</div>
           <ol className="space-y-1">
             {names.map((n, i) => {
               const isOpen = i >= done; const k = i - done;

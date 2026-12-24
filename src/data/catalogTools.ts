@@ -56,7 +56,7 @@ export const TOOLS: MarketArticle[] = [
   ]),
   ...expand('TOOL', 'acc', [
     { id: 'signs', name: 'Warnschilder „Achtung nass“ (24er)', unit: 'Set', prices: [null, 18, null, null] },
-    { id: 'caddy', name: 'Putzmittel-Caddy', unit: 'Stück', prices: [8, 16, null, null] },
+    { id: 'caddy', name: 'Putzmittel-Tragebox', unit: 'Stück', prices: [8, 16, null, null] },
   ]),
 ];
 export const PSA: MarketArticle[] = [

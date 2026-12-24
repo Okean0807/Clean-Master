@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { empSprite } from './Sprite';
 import { useState } from 'react';
 import { notify } from '../store/notify';
@@ -26,10 +27,10 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
   const clash = emp ? trainingConflicts(s, emp.id, start, c.days) : [];
   const left = emp ? certDaysLeft(emp, c.cert, s.day) : Infinity; const has = hasCert(emp, c.cert) && !(c.refresh > 0 && left <= REFRESH_WARN); const lock = courseLocked(s as unknown as GameData, c); const renew = hasCert(emp, c.cert) && !has;
   return (
-    <Card title={<span className="flex flex-wrap items-center gap-1.5">{c.icon} {t(c.label)}<Badge tone="violet">{c.days} Tag{c.days > 1 ? 'e' : ''}</Badge><Badge tone="slate">{eur(c.cost)}</Badge>{c.refresh > 0 && <Badge tone="sky" title={t('Auffrischung nötig: Zertifikat läuft nach dieser Zeit ab.')}>{`⏳ ${c.refresh >= 360 ? `${Math.round(c.refresh / 360)} ${t('Jahr(e)')}` : `${c.refresh} ${t('Tage')}`}`}</Badge>}{lock && <Badge tone="slate">🔒</Badge>}</span>} subtitle={t(c.teaser)} tone={has ? 'green' : undefined}>
+    <Card title={<span className="flex flex-wrap items-center gap-1.5">{c.icon} {t(c.label)}<Badge tone="violet">{trN(c.days, 'Tage')}</Badge><Badge tone="slate">{eur(c.cost)}</Badge>{c.refresh > 0 && <Badge tone="sky" title={t('Auffrischung nötig: Zertifikat läuft nach dieser Zeit ab.')}>{`⏳ ${c.refresh >= 360 ? `${Math.round(c.refresh / 360)} ${t('Jahr(e)')}` : `${trN(c.refresh, 'Tage')}`}`}</Badge>}{lock && <Badge tone="slate">🔒</Badge>}</span>} subtitle={t(c.teaser)} tone={has ? 'green' : undefined}>
       <ul className="mb-2 space-y-0.5 text-xs text-slate-300">{c.effects.map((e) => <li key={e}>✓ {t(e)}</li>)}</ul>
       <div className="mb-2 text-[0.6875rem] text-slate-500">Dazu bezahlte Kursstunden: {c.days * TRAIN_HOURS_PER_DAY} h · Die Person fällt an den Kurstagen aus.</div>
-      {has ? <Badge tone="green">✓ {emp?.name.split(' ')[0]} hat das Zertifikat{c.refresh > 0 && Number.isFinite(left) ? ` · ${left} ${t('Tage')}` : ''}</Badge> : lock ? <div className="text-xs text-slate-500" data-testid={`course-lock-${c.id}`}>🔒 {t(lock)}</div> : (
+      {has ? <Badge tone="green">✓ {emp?.name.split(' ')[0]} hat das Zertifikat{c.refresh > 0 && Number.isFinite(left) ? ` · ${trN(left, 'Tage')}` : ''}</Badge> : lock ? <div className="text-xs text-slate-500" data-testid={`course-lock-${c.id}`}>🔒 {t(lock)}</div> : (
         <>
           {renew && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200" data-testid={`course-renew-${c.id}`}>⏳ {t('Zertifikat läuft in {n} Tagen ab – jetzt auffrischen.', { n: Math.max(0, left) })}</div>}
           <label className="label">Start<Hint title="Startzeit" text="Der Vorschlag wählt den Tag mit den wenigsten Einsatz-Kollisionen. Mit „später“ verschiebst du ihn." /></label>
@@ -38,7 +39,7 @@ function CourseCard({ c, empId }: { c: Course; empId: string }) {
             <span className="min-w-[7rem] text-center text-sm font-medium" data-testid="course-start">{t('ab')} {courseDayLabel(start)}<span className="block text-xs font-normal text-slate-400" data-testid="course-start-rel">{start === s.day + 1 ? t('morgen (frühester Start)') : start === s.day + 2 ? t('übermorgen') : t('in {n} Tagen', { n: start - s.day })} · {t('heute ist Tag {n}', { n: s.day + 1 })}</span></span>
             <Btn size="sm" tone="ghost" disabled={offset >= 6} onClick={() => setPick(start + 1)} aria-label="Später">▶</Btn>
           </div>
-          {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {t('{n} Einsatz/Einsätze fallen in die Kurszeit:').replace('{n}', String(clash.length))} {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. {t('Vorher neu besetzen!')}</div>}
+          {clash.length > 0 && <div className="mb-2 rounded-lg bg-amber-950/50 p-2 text-xs text-amber-200">⚠ {t('In die Kurszeit fallen')} {trN(clash.length, 'Einsätze')}: {[...new Set(clash.map((x) => x.title))].slice(0, 2).join(', ')}. {t('Vorher neu besetzen!')}</div>}
           <Btn className="w-full" disabled={!!err} data-testid={`course-book-${c.id}`} onClick={() => {
             const names = [...new Set(clash.map((x) => x.title))];
             confirmThen({ title: `🎓 ${t(c.label)} – ${emp?.name ?? ''}`, cost: eur(c.cost), okLabel: t('Kurs buchen'),

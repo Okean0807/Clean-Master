@@ -9,7 +9,7 @@ export interface MktDef {
 }
 export const MKT: Record<MktId, MktDef> = {
   FLYER: { id: 'FLYER', icon: '📄', label: 'Flyer & Postwurf', teaser: 'Günstig, 14 Tage, ein Stadtteil – vor allem Privatkunden.', stage: 1, kind: 'ONCE', target: 'DISTRICT', cost: 90, days: 14, leadsPerWeek: 1.4, bid: 0, brand: 1.2 },
-  SEO: { id: 'SEO', icon: '🔎', label: 'Lokales SEO & Google-Profil', teaser: 'Monatsabo: stetige warme Anfragen und etwas bessere Zuschlag-Chance.', stage: 2, kind: 'MONTHLY', target: 'NONE', cost: 120, days: 0, leadsPerWeek: 1.1, bid: 0.04, brand: 0.6 },
+  SEO: { id: 'SEO', icon: '🔎', label: 'Lokales SEO & Firmenprofil', teaser: 'Monatsabo: stetige warme Anfragen und etwas bessere Zuschlag-Chance.', stage: 2, kind: 'MONTHLY', target: 'NONE', cost: 120, days: 0, leadsPerWeek: 1.1, bid: 0.04, brand: 0.6 },
   FOLIE: { id: 'FOLIE', icon: '🚐', label: 'Fahrzeugbeklebung', teaser: 'Einmalig je Fahrzeug – dauerhaft mehr Markenbekanntheit.', stage: 2, kind: 'PER_VEHICLE', target: 'VEHICLE', cost: 380, days: 0, leadsPerWeek: 0, bid: 0, brand: 4 },
   B2B: { id: 'B2B', icon: '🏢', label: 'Hausverwaltungs-/B2B-Akquise', teaser: 'Gezielt für ein Profil: mehr passende Dauer­aufträge und Ausschreibungen.', stage: 3, kind: 'ONCE', target: 'SPEC', cost: 450, days: 28, leadsPerWeek: 0.9, bid: 0.03, brand: 1.5 },
   EMPF: { id: 'EMPF', icon: '🤝', label: 'Empfehlungsprogramm', teaser: 'Zufriedene Kunden (≥ 80 %) werben: warme Anfragen mit hoher Zuschlag-Chance.', stage: 2, kind: 'MONTHLY', target: 'NONE', cost: 60, days: 0, leadsPerWeek: 0.7, bid: 0.1, brand: 0.8, need: 'Mindestens ein Kunde mit Zufriedenheit ≥ 80 %.' },

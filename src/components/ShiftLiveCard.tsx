@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { nf, tr } from '../i18n';
 import { requestAdvance } from './StartGuard';
@@ -35,7 +36,7 @@ export default function ShiftLiveCard() {
   const finish = () => { setPlaying(false); setLastForecast(previews); requestAdvance(1); };
 
   return (
-    <Card title={`🧽 Tagesablauf · Tag ${s.day + 1}`} subtitle="Sieh vor dem Tag, wo Risiken liegen – oder starte direkt." right={<Badge tone={previews.length ? 'sky' : 'slate'}>{previews.length} Einsatz{previews.length === 1 ? '' : 'e'}</Badge>}>
+    <Card title={`🧽 Tagesablauf · Tag ${s.day + 1}`} subtitle="Sieh vor dem Tag, wo Risiken liegen – oder starte direkt." right={<Badge tone={previews.length ? 'sky' : 'slate'}>{trN(previews.length, 'Einsätze')}</Badge>}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Btn onClick={() => { if (finished) setTick(0); setPlaying((p) => !p); }} disabled={!!s.gameOver || previews.length === 0} tone="ghost">{playing ? '⏸ Pause' : finished ? '↺ Nochmal' : '▶ Ansehen'}</Btn>
         <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-700" role="group" aria-label="Tempo">{SPEEDS.map((v) => <button key={v} onClick={() => setSpeed(v)} className={`min-h-[40px] px-3 text-xs ${speed === v ? 'bg-sky-700 text-white' : 'bg-slate-900 text-slate-300'}`}>{v}×</button>)}</div>
@@ -59,7 +60,7 @@ export default function ShiftLiveCard() {
                   ⏱ <b>Zeitmangel:</b> {nf(p.neededHours ?? 0, 1)} h nötig, nur {nf(p.budgetHours ?? 0, 1)} h Budget → {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').map((x) => x.name).join(', ')} {p.rooms.filter((x) => x.status === 'SKIPPED_TIME_OUT').length > 1 ? 'werden' : 'wird'} nicht gereinigt. Qualität ↓ (Prognose {p.forecastQuality} %), Beschwerdechance ca. {p.complaintRiskPct} %. Tipp: schnelleres Gerät/ausgeruhter Mitarbeiter, Chemie auffüllen oder Angebot realistischer kalkulieren.
                 </div>
               )}
-              {p.crew && <div className="mb-1 rounded border border-sky-600/40 bg-sky-950/30 p-1.5 text-xs text-sky-100" data-testid="crew-visit">👥 Ganze Crew im Einsatz ({p.crew.members.length} Personen, Koordination {Math.round(p.crew.coord * 100)} %): {p.crew.members.map((m) => `${m.name.split(' ')[0]} ${nf(m.hours, 1)} h · ${m.wage.toFixed(0)} €`).join(' · ')}{p.crew.excluded.length > 0 && <span className="text-amber-300"> — nicht dabei: {p.crew.excluded.map((x) => `${x.name.split(' ')[0]} (${x.why})`).join(', ')}</span>}</div>}
+              {p.crew && <div className="mb-1 rounded border border-sky-600/40 bg-sky-950/30 p-1.5 text-xs text-sky-100" data-testid="crew-visit">👥 Ganze Crew im Einsatz ({trN(p.crew.members.length, 'Personen')}, Koordination {Math.round(p.crew.coord * 100)} %): {p.crew.members.map((m) => `${m.name.split(' ')[0]} ${nf(m.hours, 1)} h · ${m.wage.toFixed(0)} €`).join(' · ')}{p.crew.excluded.length > 0 && <span className="text-amber-300"> — nicht dabei: {p.crew.excluded.map((x) => `${x.name.split(' ')[0]} (${x.why})`).join(', ')}</span>}</div>}
               {p.outage && <div className="mb-1 rounded border border-rose-600/50 bg-rose-950/40 p-1.5 text-xs text-rose-200" data-testid="outage-hint">⛔ Dieser Einsatz fällt voraussichtlich aus: {p.employeeName} ist {p.outage}. Neu besetzen oder Pause einplanen.</div>}
               {!!p.gearWorn?.length && <div className="mb-1 text-xs text-amber-300" data-testid="gear-worn">🔧 Inventar im Fahrzeug verschlissen: {p.gearWorn.join(', ')} – ohne Bonus, bis es gewartet oder ersetzt wird (Lager → Fuhrpark).</div>}
               {!!p.gearLack?.length && <div className="mb-1 text-xs text-amber-300" data-testid="gear-lack">🧰 Inventar anderweitig im Einsatz: {p.gearLack.join(', ')} – dieser Einsatz arbeitet ohne deren Bonus.</div>}

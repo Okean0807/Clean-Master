@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useState } from 'react';
 import { nf } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
@@ -29,13 +30,13 @@ function Negotiation({ c, ren, setMsg }: { c: ActiveContract; ren: Renewal; setM
     <div className="mt-2 space-y-2 rounded-lg border border-sky-800 bg-sky-950/30 p-2.5 text-sm" aria-label="Vertragsverlängerung">
       <div className="flex flex-wrap items-center justify-between gap-1"><b>{ren.pub ? '🏛 Öffentliche Neuausschreibung' : '📄 Verlängerung'} bis Tag {ren.expiresDay + 1}</b><Badge tone={ren.expiresDay - s.day <= 2 ? 'red' : 'amber'}>noch {Math.max(0, ren.expiresDay - s.day)} T</Badge></div>
       <div className="text-xs text-slate-300">{ren.reason}</div>
-      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div><div className="text-slate-400">Bisher</div>{nf(ren.oldBase, 2)} €/h</div><div><div className="text-slate-400">Kunde bietet</div><b>{nf(ren.baseRate, 2)} €/h</b></div><div><div className="text-slate-400">Laufzeit</div>{ren.termDays} Tage</div><div><div className="text-slate-400">Marge (Kundenkond.)</div><span className={qc.margin < 0 ? 'text-rose-300' : 'text-emerald-300'}>{eur(qc.margin)} ({qc.marginPct} %)</span></div></div>
+      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div><div className="text-slate-400">Bisher</div>{nf(ren.oldBase, 2)} €/h</div><div><div className="text-slate-400">Kunde bietet</div><b>{nf(ren.baseRate, 2)} €/h</b></div><div><div className="text-slate-400">Laufzeit</div>{trN(ren.termDays, 'Tage')}</div><div><div className="text-slate-400">Marge (Kundenkond.)</div><span className={qc.margin < 0 ? 'text-rose-300' : 'text-emerald-300'}>{eur(qc.margin)} ({qc.marginPct} %)</span></div></div>
       <div className="flex flex-wrap gap-2"><Btn size="sm" onClick={() => send('ACCEPT')}>✓ Annehmen</Btn><Btn size="sm" tone="ghost" onClick={() => send('DECLINE')}>Auslaufen lassen</Btn></div>
       <div className="rounded-lg bg-slate-900/70 p-2">
         <div className="mb-1 text-xs font-semibold text-slate-200">🤝 Gegenangebot</div>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-slate-300">Stundensatz netto (Basis): <b>{nf(rate, 2)} €</b><input aria-label="Stundensatz Gegenangebot" type="range" className="w-full" min={Math.round(ren.oldBase * 80) / 100} max={Math.round(ren.oldBase * 130) / 100} step={0.25} value={rate} onChange={(e) => setRate(+e.target.value)} /></label>
-          <label className="text-xs text-slate-300">Laufzeit<AppSelect aria-label="Laufzeit" className="field mt-0.5" value={term} onChange={(e) => setTerm(+e.target.value)}>{[RENEW.minTerm, 60, 90, 120, RENEW.maxTerm, ...(ren.pub ? [270, PUBLIC.termMax] : [])].map((d) => <option key={d} value={d}>{d} Tage</option>)}</AppSelect></label>
+          <label className="text-xs text-slate-300">Laufzeit<AppSelect aria-label="Laufzeit" className="field mt-0.5" value={term} onChange={(e) => setTerm(+e.target.value)}>{[RENEW.minTerm, 60, 90, 120, RENEW.maxTerm, ...(ren.pub ? [270, PUBLIC.termMax] : [])].map((d) => <option key={d} value={d}>{trN(d, 'Tage')}</option>)}</AppSelect></label>
         </div>
         {chk && <div className="mt-2 space-y-1 rounded-lg bg-slate-950/60 p-2 text-xs" data-testid="pub-check">
           <div className="font-semibold text-slate-200">🏛 Vergabe-Check</div>

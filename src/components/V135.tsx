@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { Avatar } from './Visuals';
 import { useGameStore } from '../store/useGameStore';
 import type { GameData } from '../types/state';
@@ -73,7 +74,7 @@ export function LegalCard() {
         ))}
         {scores.map((x) => {
           const name = x.partnerId; const tone = x.score >= LEGAL.schein.auditAt * 0.8 ? 'red' : x.score >= LEGAL.schein.warnAt ? 'amber' : 'green';
-          return <div key={x.partnerId} className="subcard" data-testid={`schein-${x.partnerId}`}><div className="flex items-center justify-between"><span>🧾 <Tip title="Scheinselbstständigkeit" text={t('Zu viele Aufträge an denselben kleinen Subunternehmer: Die Rentenversicherung kann ihn als Scheinselbstständigen einstufen (Nachzahlung + Bußgeld).')}><span>{t('Scheinselbstständigkeit')}</span></Tip>: {name} · {x.contracts} {t('Aufträge')} ({Math.round(x.share * 100)} %)</span><Badge tone={tone}>{x.score}/{LEGAL.schein.auditAt}</Badge></div><Bar value={Math.min(100, (x.score / LEGAL.schein.auditAt) * 100)} tone={tone === 'red' ? 'rose' : tone === 'amber' ? 'amber' : 'emerald'} /></div>;
+          return <div key={x.partnerId} className="subcard" data-testid={`schein-${x.partnerId}`}><div className="flex items-center justify-between"><span>🧾 <Tip title="Scheinselbstständigkeit" text={t('Zu viele Aufträge an denselben kleinen Subunternehmer: Die Rentenversicherung kann ihn als Scheinselbstständigen einstufen (Nachzahlung + Bußgeld).')}><span>{t('Scheinselbstständigkeit')}</span></Tip>: {name} · {trN(x.contracts, 'Aufträge')} ({Math.round(x.share * 100)} %)</span><Badge tone={tone}>{x.score}/{LEGAL.schein.auditAt}</Badge></div><Bar value={Math.min(100, (x.score / LEGAL.schein.auditAt) * 100)} tone={tone === 'red' ? 'rose' : tone === 'amber' ? 'amber' : 'emerald'} /></div>;
         })}
         {!!priv && <p className="text-xs text-slate-400">🧾 {t('{n} offene Privatrechnungen mit Aufteilung in Arbeits- und Materialkosten (§ 35a EStG).', { n: priv })}</p>}
         {!!subs.length && <p className="text-xs text-slate-400">🏭 {t('Konzern-Subaufträge: {n}', { n: subs.length })}</p>}
@@ -101,7 +102,7 @@ export function GermanyPanel({ children }: { children: React.ReactNode }) {
         {g.branches.map((b) => <Btn key={b.id} size="sm" tone={g.active === b.cityId ? 'primary' : 'ghost'} onClick={() => { setCity(b.cityId); setOverview(false); }} data-testid={`city-${b.cityId}`}>🏙 {cityOf(b.cityId)?.name}</Btn>)}
       </div>
       {overview ? <Overview home={home} /> : view === 'map' ? <>{children}</> : activeBranch ? <BranchCard id={activeBranch.id} /> : <>{children}</>}
-      <div className="text-[0.6875rem] text-slate-500">{t('Modus')}: {g.mode === 'DEUTSCHLAND' ? t('Ganz Deutschland') : t('Stadt')}{tot.count ? ` · ${tot.count} ${t('Filialen')} · ${eur(tot.profit)}/${t('Monat')}` : ''}</div>
+      <div className="text-[0.6875rem] text-slate-500">{t('Modus')}: {g.mode === 'DEUTSCHLAND' ? t('Ganz Deutschland') : t('Stadt')}{tot.count ? ` · ${trN(tot.count, 'Filialen')} · ${eur(tot.profit)}/${t('Monat')}` : ''}</div>
     </div>
   );
 }
@@ -114,8 +115,8 @@ function Overview({ home }: { home: string }) {
     <div className="space-y-3" data-testid="de-overview">
       <Card title={`🇩🇪 ${t('Deutschland-Übersicht')}`} subtitle={t('Heimatstadt mit allen Verträgen, dazu Filialen – vereinfachtes Modell (Nachfrage, Kapazität, Kosten), kein zweites Vollspiel.')} right={<Btn size="sm" tone="ghost" onClick={() => setMode(g.mode === 'DEUTSCHLAND' ? 'STADT' : 'DEUTSCHLAND')} data-testid="mode-toggle">{g.mode === 'DEUTSCHLAND' ? t('Zu „Stadt“ wechseln') : t('Zu „Ganz Deutschland“')}</Btn>}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="subcard text-sm" data-testid="ov-home"><b>🏠 {home}</b><div className="text-xs text-slate-400">{t('Hauptstandort')} · {s.contracts.length} {t('Verträge')} · {s.employees.length} {t('Personen')}</div><div className="mt-1 text-xs">{t('Umsatz Vormonat')}: {eur(homeRev)} · {t('Ergebnis')}: <span className={homeProfit < 0 ? 'text-rose-400' : 'text-emerald-400'}>{eur(homeProfit)}</span></div><Btn size="sm" className="mt-1" onClick={() => setCity('HOME')}>{t('Öffnen')}</Btn></div>
-          {g.branches.map((b) => { const p = branchPreview(s, b); return <div key={b.id} className="subcard text-sm" data-testid={`ov-${b.cityId}`}><b>🏙 {cityOf(b.cityId)?.name}</b><div className="text-xs text-slate-400">{b.staff} {t('Kräfte')} · {b.months} {t('Monate')}</div><div className="mt-1 text-xs">{t('Umsatz')}: {eur(b.months ? b.lastRevenue : p.revenue)} · {t('Auslastung')}: {b.months ? b.utilization : p.utilization} %</div><Bar value={b.months ? b.utilization : p.utilization} tone={pct(b.utilization, 60, 40)} /><Btn size="sm" className="mt-1" onClick={() => setCity(b.cityId)}>{t('Öffnen')}</Btn></div>; })}
+          <div className="subcard text-sm" data-testid="ov-home"><b>🏠 {home}</b><div className="text-xs text-slate-400">{t('Hauptstandort')} · {trN(s.contracts.length, 'Verträge')} · {trN(s.employees.length, 'Personen')}</div><div className="mt-1 text-xs">{t('Umsatz Vormonat')}: {eur(homeRev)} · {t('Ergebnis')}: <span className={homeProfit < 0 ? 'text-rose-400' : 'text-emerald-400'}>{eur(homeProfit)}</span></div><Btn size="sm" className="mt-1" onClick={() => setCity('HOME')}>{t('Öffnen')}</Btn></div>
+          {g.branches.map((b) => { const p = branchPreview(s, b); return <div key={b.id} className="subcard text-sm" data-testid={`ov-${b.cityId}`}><b>🏙 {cityOf(b.cityId)?.name}</b><div className="text-xs text-slate-400">{trN(b.staff, 'Kräfte')} · {trN(b.months, 'Monate')}</div><div className="mt-1 text-xs">{t('Umsatz')}: {eur(b.months ? b.lastRevenue : p.revenue)} · {t('Auslastung')}: {b.months ? b.utilization : p.utilization} %</div><Bar value={b.months ? b.utilization : p.utilization} tone={pct(b.utilization, 60, 40)} /><Btn size="sm" className="mt-1" onClick={() => setCity(b.cityId)}>{t('Öffnen')}</Btn></div>; })}
         </div>
       </Card>
       <Card title={`➕ ${t('Neue Filiale')}`} subtitle={t('Gründung {c} € + Reserve; Leitung und 2 Kräfte, Anlaufmonate mit weniger Nachfrage.', { c: BRANCH.setup })}>

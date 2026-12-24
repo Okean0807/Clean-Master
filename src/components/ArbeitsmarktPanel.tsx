@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from '../store/useGameStore';
 import { notify } from '../store/notify';
@@ -23,7 +24,7 @@ export default function ArbeitsmarktPanel() {
               <div className="mt-0.5 text-xs text-slate-400">{t(c.short)}</div>
               {lock ? <div className="mt-1 text-[0.6875rem] text-slate-500">{t(lock)}</div> : !run && (
                 <div className="mt-2 flex flex-wrap gap-1.5">{c.tiers.map((ti, i) => (
-                  <Btn key={i} size="sm" tone="ghost" data-testid={`ch-${c.id}-${i}`} onClick={() => confirmThen({ title: `${c.icon} ${t(c.label)}`, cost: c.id === 'MA_WERBEN' ? t('Prämie {x} erst nach 3 Monaten', { x: eur(ti.cost) }) : eur(ti.cost), okLabel: t('Suche starten'), lines: [`${t(ti.label)}`, `${t('Dauer')}: ${c.wait[0]}–${c.wait[1]} ${t('Tage')}`, ...(c.id !== 'MA_WERBEN' && ti.cost > 0 ? [`${t('Kasse')}: ${eur(s.cash)} → ${eur(s.cash - ti.cost)}`] : [])], effects: [] }, () => { const r = s.startSearch(c.id, i); notify(r.message, r.ok); })}>{t(ti.label)}{ti.cost > 0 && c.id !== 'MA_WERBEN' ? ` · ${eur(ti.cost)}` : ''}</Btn>))}
+                  <Btn key={i} size="sm" tone="ghost" data-testid={`ch-${c.id}-${i}`} onClick={() => confirmThen({ title: `${c.icon} ${t(c.label)}`, cost: c.id === 'MA_WERBEN' ? t('Prämie {x} erst nach 3 Monaten', { x: eur(ti.cost) }) : eur(ti.cost), okLabel: t('Suche starten'), lines: [`${t(ti.label)}`, `${t('Dauer')}: ${c.wait[0]}–${trN(c.wait[1], 'Tage')}`, ...(c.id !== 'MA_WERBEN' && ti.cost > 0 ? [`${t('Kasse')}: ${eur(s.cash)} → ${eur(s.cash - ti.cost)}`] : [])], effects: [] }, () => { const r = s.startSearch(c.id, i); notify(r.message, r.ok); })}>{t(ti.label)}{ti.cost > 0 && c.id !== 'MA_WERBEN' ? ` · ${eur(ti.cost)}` : ''}</Btn>))}
                 </div>
               )}
               {c.id === 'MA_WERBEN' && !lock && <div className="mt-1 text-[0.6875rem] text-slate-500">{t('Team-Moral')}: {Math.round(teamMorale(s))} % ({t('nötig ≥ 70 %')})</div>}

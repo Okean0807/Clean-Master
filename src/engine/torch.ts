@@ -3,6 +3,7 @@
  * Alles deterministisch über `iso(seed)` – der Spiel-RNG bleibt unberührt.
  * Bestanden: Ruf +0,9, Zufriedenheit +8, Treue +8. Durchgefallen: Zufriedenheit −16, Treue −10, Ruf −0,6, Beschwerde sehr wahrscheinlich.
  */
+import { clientKey } from '../data/brandNames';
 import { nudgeSeg } from './reputation2';
 import { teamFx } from './teams';
 import type { ActiveContract, JobOffer } from '../types/game';
@@ -14,7 +15,7 @@ export const TORCH = { objectShare: 0.3, perVisit: 0.22, minRoom: 62, passRep: 0
 /** Ist das Objekt „fordernd“ (kann mit Taschenlampe geprüft werden)? */
 export function torchObject(o: Pick<JobOffer, 'clientName' | 'segment' | 'serviceType'>): boolean {
   const base = o.serviceType === 'PRAXIS_RKI' || o.segment === 'GROSSKONZERN' ? 0.55 : o.segment === 'PRIVAT' ? 0.1 : TORCH.objectShare;
-  return iso(`${o.clientName}:TORCH`) < base;
+  return iso(`${clientKey(o.clientName)}:TORCH`) < base;
 }
 export const torchDue = (c: Pick<ActiveContract, 'id' | 'offer'>, day: number, shift: string): boolean => torchObject(c.offer) && iso(`${c.id}:${day}:${shift}:torch`) < TORCH.perVisit;
 

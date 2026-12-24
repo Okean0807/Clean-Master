@@ -139,7 +139,7 @@ export default function App() {
     return <span className={`${cls} rounded-full px-1.5 text-[0.625rem] font-bold text-white ${hot ? 'bg-rose-600' : 'bg-amber-600'}`} data-testid={`badge-${id}`}>{n}</span>;
   };
   return (
-    <div className="mx-auto min-h-screen max-w-7xl px-3 pb-safe pt-3 sm:px-4"><AudioDirector />
+    <div className="mx-auto min-h-screen max-w-7xl px-3 pb-game pt-3 sm:px-4"><AudioDirector />
       <header className="topbar sticky top-0 z-30 -mx-3 mb-4 border-b border-slate-800 bg-slate-950/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="min-w-0 basis-full min-[430px]:basis-auto">

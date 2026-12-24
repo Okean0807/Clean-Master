@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -22,7 +23,7 @@ export default function SteuerCard({ compact = false }: { compact?: boolean }) {
         {ku && <Bar value={Math.min(100, L.pctCur * 100)} tone={L.level === 'UEBER' ? 'rose' : L.level === 'WARN' ? 'amber' : 'sky'} label={`Jahresumsatz ${eur(L.used)} von ${eur(TAX.limitCur)}`} right={`noch ${eur(L.remainingCur)}`} />}
         <p className={`text-xs ${L.level === 'OK' ? 'text-slate-300' : L.level === 'WARN' ? 'text-amber-300' : 'text-rose-300'}`}>{L.text}</p>
         {!compact && <ul className="list-disc space-y-0.5 pl-5 text-xs text-slate-400">
-          <li>Grenzen: Vorjahr ≤ {eur(TAX.limitPrev)} und laufendes Jahr ≤ {eur(TAX.limitCur)} (netto). Steuerjahr endet in {L.daysToYearEnd} Tagen.</li>
+          <li>Grenzen: Vorjahr ≤ {eur(TAX.limitPrev)} und laufendes Jahr ≤ {eur(TAX.limitCur)} (netto). Steuerjahr endet in {trN(L.daysToYearEnd, 'Tagen')}.</li>
           <li>{ku ? 'Privatkunden mögen den Preis ohne USt; Firmenkunden können keine Vorsteuer ziehen. Du selbst bekommst keine Vorsteuer aus Einkäufen zurück.' : 'Firmenkunden ziehen die USt ab (leichter Vorteil); Privatkunden sehen den Bruttopreis. Vorsteuer aus Chemie, Geräten, Kraftstoff & Leasing mindert deine Zahllast.'}</li>
           {t.forcedNote && <li className="text-amber-300">{t.forcedNote}</li>}
         </ul>}

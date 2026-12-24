@@ -4,6 +4,7 @@
  * nach 3–6 Wochen übernimmt ein neuer Anbieter die Nische (Neueröffnung −10 %). Pflicht-Ausstattung bleibt immer lieferbar.
  * Eigener Zufallsstrom (Hash aus Firma/Tag), Spiel-RNG unberührt. Reine Funktionen auf einem GameData-Klon.
  */
+import { MACHINE_BRAND_NAMES } from '../data/brandNames';
 import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, MACHINE_CATALOG } from '../data/catalog';
 import { SERVICE_REQ, SPECIAL_CHEM_IDS } from '../data/services2';
 import type { GameData } from '../types/state';
@@ -50,7 +51,7 @@ export function initialLiveSuppliers(): LiveSupplier[] {
   const brands = [...new Set(MACHINE_CATALOG.map((m) => m.brand as string))];
   const avg = (b: string) => { const l = MACHINE_CATALOG.filter((m) => m.brand === b); return l.reduce((a, m) => a + m.price, 0) / l.length; };
   const mTier = terciles(brands.filter((b) => !SPECIAL_MACHINE_BRANDS.includes(b)).map((b) => ({ id: b, v: avg(b) })));
-  for (const b of brands) { const special = SPECIAL_MACHINE_BRANDS.includes(b); out.push(mk(`ls_m_${b}`, b.split('_').map((w) => w[0] + w.slice(1).toLowerCase()).join(' '), 'MACHINE', special ? 'SPECIAL' : mTier[b], [b])); }
+  for (const b of brands) { const special = SPECIAL_MACHINE_BRANDS.includes(b); out.push(mk(`ls_m_${b}`, MACHINE_BRAND_NAMES[b] ?? b, 'MACHINE', special ? 'SPECIAL' : mTier[b], [b])); }
   for (const d of DEALER_TIERS) out.push(mk(`ls_d_${d}`, DEALER_NAME[d], 'DEALER', DEALER_TIER_OF[d], [d]));
   return out;
 }

@@ -215,7 +215,7 @@ console.log('2) Chemie-Lager & Geräte');
   const hand = estimateHours(o1, emp);
   const withM = estimateHours(o1, emp, nilsfisk);
   assert(withM < hand, 'Scheuersauger verkürzt Einsatzzeit');
-  ok(`Einsatzzeit ${hand} h von Hand → ${withM} h mit Nilsfisk`);
+  ok(`Einsatzzeit ${hand} h von Hand → ${withM} h mit NordSaug`);
   const brokenM = estimateHours(o1, emp, { ...nilsfisk, brokenDown: true });
   assert(brokenM === hand, 'Defektes Gerät bringt keinen Vorteil');
 
@@ -1094,7 +1094,7 @@ console.log('3h) v1.8: Flotte/Crews, Betriebsrat, Angebot, Hersteller, Lebenslau
   const s = freshState();
   const e1 = s.employees[1], e2 = s.employees[2];
   e1.hasDrivingLicense = true; e2.hasDrivingLicense = false;
-  s.fleet.push({ ...s.fleet[0], id: 'v2', modelName: 'Caddy', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false });
+  s.fleet.push({ ...s.fleet[0], id: 'v2', modelName: 'Kastenwagen', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false });
   s.crews = [{ id: 'c1', name: 'Nord', vehicleId: 'v2', driverId: e1.id, memberIds: [e1.id] }];
   const ofr = { ...s.offers[0] };
   s.contracts = [makeContract(s, ofr, { pricingPackage: 'BASIS', brandId: 'KIEFER', phGroup: 'NEUTRAL', employeeId: e1.id, machineId: null, scheduledDays: defaultScheduleDays(ofr.frequencyPerWeek), effectiveRate: 28 })];
@@ -1844,7 +1844,7 @@ console.log('3n) v1.14: Geräte-Pakete, Spieler-Übernahmen, Hardcore-Szenarien,
   console.log('3v) v1.21: Fahrzeug-Inventar, Kit-Slots, Live-Umplanung, Konzern-Stufe 5, Online-Hall of Fame');
   {
     const mkV = (): GameData => { const x = freshState(); x.boss = undefined; x.mode = undefined; x.cash = 20000; x.gear = initialGear(0); x.kits = []; x.machines = []; x.vehGear = undefined;
-      x.fleet = [{ id: 'v1', modelName: 'Kombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never, { id: 'v2', modelName: 'Caddy', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never];
+      x.fleet = [{ id: 'v1', modelName: 'Kombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never, { id: 'v2', modelName: 'Kastenwagen', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never];
       x.gear.stock = { 'f_pro:mop': 4, 'f_pro:eim': 4, 'f_pro:abz': 2, 'f_pro:cart': 2, 'f_pro:bes': 2, 'f_pro:psa': 3 }; return x; };
     { // A) Inventar je Fahrzeug: Reservierung, Wagen-Pflicht, Kapazität
       const x = mkV(); assert(!hasVehGear(x, 'v1') && vehLoadInfo(x, 'v1')!.slots === 0, 'Ohne Zuordnung: nichts belegt (altes Verhalten)');
@@ -4105,7 +4105,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
 
   // 4) Krisen: nie in den ersten 14 Tagen, Frist + 3 Auswege, Journal = Kasse, keine stille Rückwirkung
   { const base = freshState(); base.cash = 6000; base.guidance = 'VOLL'; base.ledger = []; base.contracts = []; for (let i = 0; i < 3; i++) { const e = { ...base.employees[0], id: `ce${i}`, name: `Kraft ${i}`, employmentType: 'VOLLZEIT' as const, exhaustion: 10, sickFrom: undefined, sickUntil: undefined }; base.employees.push(e as Employee); } mkC2(base, 301, 'ce0', [0, 2]); mkC2(base, 302, 'ce1', [1, 3]);
-    if (!base.fleet.length) base.fleet = [{ id: 'veh_c', dealerName: 'x', modelName: 'Krisen-Caddy', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 12000, monthlyLease: 0, dailyFuel: 6, condition: 70, boughtDay: 0, plate: 'H-CM 1' }];
+    if (!base.fleet.length) base.fleet = [{ id: 'veh_c', dealerName: 'x', modelName: 'Krisen-Kastenwagen', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 12000, monthlyLease: 0, dailyFuel: 6, condition: 70, boughtDay: 0, plate: 'H-CM 1' }];
     { const z = cl(base); z.events = []; for (let d = 1; d <= 14; d++) { z.day = d; crisisTick(z, 3, lg); } assert(!z.events.some((e) => e.kind === 'CRISIS'), 'Krisen: nie in den ersten 14 Tagen'); }
     const kinds = new Set<string>(); const z = cl(base); z.events = []; z.day = 15; for (let d = 15; d < 700; d++) { z.day = d; crisisTick(z, 3, lg); for (const e of z.events.filter((q) => q.kind === 'CRISIS')) { kinds.add(e.crisis!); assert(e.expiresDay > e.createdDay && e.options.length === 3 && e.options.every((o) => o.hint.length > 5), `Krise ${e.crisis}: Frist + 3 Auswege mit Folgen`); } z.events = z.events.filter((e) => e.kind !== 'CRISIS'); if (kinds.size === 4) break; }
     assert(kinds.has('CAR') && kinds.has('SICKWAVE') && kinds.has('AUDIT') && kinds.has('WAGE'), `Krisen: alle 4 Arten erscheinen (${[...kinds].join(',')})`);
@@ -4806,7 +4806,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   // 9) RU-Mikrofixes aus v1.59.0
   { const { translate, registerDict } = await import('../i18n'); registerDict('ru', (await import('../i18n/ru')).RU); registerDict('en', (await import('../i18n/en')).EN);
     const w = translate('ru', 'Kein {a} ({b}) im Lager', { a: 'ChemoForce X', b: translate('ru', 'sauer') }); assert(!/Kein|Lager/.test(w) && /ChemoForce X/.test(w), `RU-Planer: Plakette „Kein … im Lager“ übersetzt (${w})`);
-    const w2 = translate('ru', '{a}: nur {b} l, benötigt {c} l', { a: 'Kiefer', b: '1,2', c: '3,0' }); assert(!/nur|benötigt/.test(w2), 'RU: „nur … l, benötigt …“ übersetzt');
+    const w2 = translate('ru', '{a}: nur {b} l, benötigt {c} l', { a: 'Waldkraft', b: '1,2', c: '3,0' }); assert(!/nur|benötigt/.test(w2), 'RU: „nur … l, benötigt …“ übersetzt');
     const btn = translate('ru', 'Passend besorgen'); assert(/Подобрать/.test(btn) && !/Достать/.test(btn), `RU-Knopf „🧭 Подобрать“ statt „Достать“ (${btn})`); assert(translate('de', 'Passend besorgen') === 'Passend besorgen', 'DE unverändert'); }
   ok('Kleinteile & Zubehör v1.60 (4aq) bestanden');
 }
@@ -4816,7 +4816,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   console.log('4ar) v1.61.0: Beladung – Dachträger, Laderaum, Rucksäcke, Crew-Autobeladung, Prognose = Einsatz, Migration');
   const BL = await import('./beladung'); const CL = await import('./carLoad'); const LO = await import('./loadout'); const { migrateCore } = await import('../store/migrate'); const { initialGear: iG } = await import('./gear'); const cd = <T,>(v: T): T => structuredClone(v);
   const mkB = (): GameData => { const x = freshState(); x.boss = undefined; x.mode = undefined; x.cash = 20000; x.gear = iG(0); x.kits = []; x.vehGear = undefined; x.loadouts = {}; x.packMode = 'MANUAL';
-    x.fleet = [{ id: 'v1', modelName: 'Kombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never, { id: 'v2', modelName: 'Caddy', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never];
+    x.fleet = [{ id: 'v1', modelName: 'Kombi', vehicleClass: 'KOMBI', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never, { id: 'v2', modelName: 'Kastenwagen', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, upgrades: [], condition: 100 } as never];
     const lad = x.gear.products.find((p) => p.cat === 'LADDER'); if (lad) x.gear.stock[lad.id] = 2; const sq = x.gear.products.find((p) => p.cat === 'SQUEEGEE'); if (sq) x.gear.stock[sq.id] = 3; return x; };
   // 1) Dachträger: klassenabhängige Preise/Slots, Kasse = Journal
   assert(CL.ROOF_RACK.KOMBI.cost === 280 && CL.ROOF_RACK.KASTENWAGEN.cost === 350 && CL.ROOF_RACK.TRANSPORTER_RAMPE.cost === 450 && CL.ROOF_RACK.KOMBI.slots === 1 && CL.ROOF_RACK.KASTENWAGEN.slots === 2 && CL.ROOF_RACK.TRANSPORTER_RAMPE.slots === 3, 'Dachträger 280/350/450 € · 1/2/3 Slots');
@@ -4835,7 +4835,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     assert(BL.checkLoad(x, 'veh:v2', lad).ok, 'Kastenwagen: Leiter im Laderaum erlaubt'); }
   // 3) Laden/Entladen: Technik, Chemie (v1.59), Kleinteile (v1.60); Slots/Gewicht; keine Dopplung
   { const x = mkB(); const em = x.employees[0]; const mach = x.machines.find((m) => !m.brokenDown); x.chemicals = [{ brandId: 'KIEFER', phGroup: 'NEUTRAL', litersRemaining: 20 } as never]; x.supx = { stock: { kappe: 6 } } as never;
-    if (mach) { assert(BL.loadItem(x, 'veh:v2', { kind: 'MACHINE', ref: mach.id, qty: 1 }).ok, 'Gerät in den Caddy'); assert(!BL.checkLoad(x, 'veh:v1', { kind: 'MACHINE', ref: mach.id, qty: 1 }).ok, 'Gerät nicht gleichzeitig in zweitem Fahrzeug'); assert(BL.unloadItem(x, 'veh:v2', 'MACHINE', mach.id).ok && BL.freeOf(x, 'MACHINE', mach.id) === 1, 'Gerät wieder im Lager'); }
+    if (mach) { assert(BL.loadItem(x, 'veh:v2', { kind: 'MACHINE', ref: mach.id, qty: 1 }).ok, 'Gerät in den Kastenwagen'); assert(!BL.checkLoad(x, 'veh:v1', { kind: 'MACHINE', ref: mach.id, qty: 1 }).ok, 'Gerät nicht gleichzeitig in zweitem Fahrzeug'); assert(BL.unloadItem(x, 'veh:v2', 'MACHINE', mach.id).ok && BL.freeOf(x, 'MACHINE', mach.id) === 1, 'Gerät wieder im Lager'); }
     assert(BL.loadItem(x, 'veh:v2', { kind: 'CHEM', ref: 'KIEFER|NEUTRAL', qty: 15 }).ok && BL.freeOf(x, 'CHEM', 'KIEFER|NEUTRAL') === 5, 'Chemie 15 L verladen → 5 L frei');
     assert(!BL.checkLoad(x, 'veh:v1', { kind: 'CHEM', ref: 'KIEFER|NEUTRAL', qty: 10 }).ok, 'Chemie nicht über Bestand (kein Klonen)');
     assert(BL.loadItem(x, 'emp:' + em.id, { kind: 'SUP', ref: 'kappe', qty: 4 }).ok && BL.freeOf(x, 'SUP', 'kappe') === 2 && !BL.checkLoad(x, 'veh:v1', { kind: 'SUP', ref: 'kappe', qty: 3 }).ok, 'Kleinteile: 4 von 6 im Rucksack, nur 2 frei');
@@ -5254,7 +5254,7 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
   { const offers = CC.CHEM_PRODUCTS.flatMap((p) => p.offers); const keys = offers.map((o) => `${o.title}|${o.pack}|${o.shop}`);
     assert(new Set(keys).size === keys.length, 'Alle Artikel (Titel+Größe+Kanal) eindeutig'); assert(new Set(CC.CHEM_PRODUCTS.map((p) => p.name)).size === CC.CHEM_PRODUCTS.length, 'Produktnamen eindeutig');
     assert(offers.filter((o) => (o.shop === 'DROGERIE' || o.shop === 'BAUMARKT') && o.pack <= 0.75 && !o.title.includes('Granulat')).every((o) => o.fmt === 'RTU' && o.kind === 'SPRAY'), '0,75-l-Spray = Gebrauchsfertig (RTU)');
-    assert(CC.CHEM_PRODUCTS.filter((p) => p.cat !== 'BAU' && p.cat !== 'GLASS').flatMap((p) => p.offers).every((o) => !o.brand.includes('Sonax')), 'Keine Auto-Marke auf Haushalts-/Bodenreinigern');
+    assert(CC.CHEM_PRODUCTS.filter((p) => p.cat !== 'BAU' && p.cat !== 'GLASS').flatMap((p) => p.offers).every((o) => !o.brand.includes('BauGlanz')), 'Keine Bau-Spezialmarke auf Haushalts-/Bodenreinigern');
     assert(CC.CHEM_PRODUCTS.every((p) => { const m = Math.min(...p.offers.map((o) => o.cost100)); return p.offers.some((o) => o.cost100 === m) && AD.isBestPrice(p, p.offers.find((o) => o.cost100 === m)!); }), 'Kosten je 100 m² (Kopf) = Minimum der Varianten'); }
   // 2) Set in 1 Klick: Haushalt mit Parkett – schonender Reiniger, kleine Gebinde, volle Eignung
   { const s = JSON.parse(JSON.stringify(g0)) as GameData; s.setup = { ...(s.setup as unknown as object), hqPremiseType: 'HOMEOFFICE_GARAGE' } as never;
@@ -5652,6 +5652,57 @@ const fsm50 = (await import('node:fs' as string) as any); const readFileSync = (
     travel(17); for (const area of [80, 150, 280, 300]) { const o = SO.annualOffer(x, con(area, 'b')); o.districtId = D; const q = calc(o, 1); assert(q.revenueNet >= 250 && q.revenueNet <= 600 && q.marginPct >= 40 && q.marginPct <= 55, `Jahres-Grundreinigung ${area} m²: ${q.revenueNet} €, DB ${q.marginPct} %`); console.log(`     Jahres-Grundreinigung Treppenhaus ${area} m² → ${o.areaM2} m², ${q.hours} h, ${q.revenueNet} € (${(q.revenueNet / o.areaM2).toFixed(2)} €/m²), DB ${q.margin} € (${q.marginPct} %), Zusage ${Math.round((q.winProb ?? 0) * 100)} %`); assert((q.winProb ?? 0) >= 0.75, 'hohe Zusage-Chance beim eigenen Kunden'); }
     const nrm = SPX.normalizeSpec({ chosen: [], visits: {}, lastUpsell: {}, annualGr: { k: 5, z: NaN } }); assert(nrm?.annualGr?.k === 5 && nrm.annualGr.z === undefined && !TPL.SERVICE_TPLS.some((t) => t.id === 'u_weg_jahr') && !!TPL.TPL_BY_ID.u_weg_jahr, 'Persistenz + nicht im Anfragen-Pool'); }
   ok('Marktsätze kostendeckend, Konkurrenz-Untergrenze, Treppenhaus-Referenz, Umstellung, Preis je Partei, Jahres-Grundreinigung (4bl) bestanden');
+}
+
+// ---------- 4bm ----------
+{
+  console.log('4bm) Marken-Audit: keine realen Marken oder 1-Buchstaben-Klone, alte Spielstände werden umbenannt');
+  const BN = await import('../data/brandNames'); const { migrateCore } = await import('../store/migrate'); const { machineIsBase } = await import('./serviceReq');
+  const LONG = ['airbnb', 'diversey', 'diversity', 'taski', 'kercher', 'kärcher', 'kaercher', 'kerscher', 'nilsfisk', 'nilfisk', 'buzill', 'buzil', 'buzzil', 'ungar', 'unger', 'moerman', 'numatic', 'nummy', 'frosch', 'ökofrosch', 'domestos', 'domestic', 'kiehl', 'schnell chemie', 'schnur', 'vileda', 'vermop', 'wetrok', 'cleanfix', 'tennant', 'columbus', 'makita', 'bosch', 'caddy', 'sprinter', 'crafter', 'volkswagen', 'mercedes', 'renault', 'citroën', 'skoda', 'iveco', 'ecolab', 'dreiturm', 'tonia', 'hornbach', 'bauhaus', 'rossmann', 'sonax', 'stepstone', 'indeed', 'facebook', 'instagram', 'google', 'sweepmaster', 'caritas'];
+  const SHORT = ['hako', 'sebo', 'opel', 'ford', 'fiat', 'seat', 'aldi', 'lidl', 'obi', 'tana', 'vw', 'awo', 'ig bau', 'dr. schnell', 'dr. schnur', 'merz'];
+  const FREE = new Set(['frisch', 'unter', 'unser', 'springer', 'hunger', 'junger', 'jünger', 'ungern']); // normale deutsche Wörter in Abstand 1
+  const near = (a: string, b: string): boolean => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; const ta = a.slice(i), tb = b.slice(i); return ta.slice(1) === tb.slice(1) || ta === tb.slice(1) || ta.slice(1) === tb; };
+  const rx = new RegExp(`(?<![\\p{L}\\d_])(?:${[...LONG, ...SHORT].map((x) => x.replace(/\./g, '\\.')).join('|')})(?![\\p{L}\\d_])`, 'iu');
+  const badIn = (t: string): string | null => { const m = rx.exec(t); if (m) return m[0]; for (const w of t.toLowerCase().match(/\p{L}+/gu) ?? []) if (!FREE.has(w) && w.length >= 5) for (const b of LONG) if (b.length >= 5 && near(w, b)) return w; return null; };
+  for (const w of ['Kercher Pro', 'Nilsfisk X', 'Buzill', 'Dr. Schnur', 'Airbnb', 'Ungar', 'Hako-Mat', 'VW Bus', 'Kärchor', 'Taskii', 'Frosh']) assert(!!badIn(w), `Prüfung erkennt „${w}“`);
+  const isId = (t: string) => /^[A-Z0-9_|@]+$/.test(t) || /^[a-z0-9]+(_[A-Za-z0-9]+)+$/.test(t); let n = 0; const hits: string[] = [];
+  const walk = (v: unknown, path: string, seen: Set<unknown>): void => { if (typeof v === 'string') { if (!isId(v)) { n++; const b = badIn(v); if (b) hits.push(`${path}: „${v.slice(0, 60)}“ (${b})`); } return; } if (!v || typeof v !== 'object' || seen.has(v)) return; seen.add(v); for (const [k, x] of Object.entries(v)) { if (k === 'id' || k === 'serves' || k === 'brands' && path.startsWith('Lieferanten')) continue; walk(x, `${path}.${k}`, seen); } };
+  const FL = await import('./fleetOps'); const SU = await import('./suppliers'); const LS = await import('./livingSuppliers'); const GR = await import('./gear'); const LO = await import('./loadout'); const MK = await import('./market');
+  const cats: Record<string, unknown> = { Katalog: await import('../data/catalog'), Chemie: await import('../data/catalogChemie'), ChemieShops: await import('../data/chemShops'), ChemieProdukte: (await import('../data/chemCatalog')).PRODUCT_BY_ID, Tools: await import('../data/catalogTools'), Kleinteile: await import('../data/suppliesCatalog'), Machines: await import('../data/catalogMachines'), Fleet: await import('../data/catalogFleet'), Autohaus: Array.from({ length: 60 }, (_, w) => FL.dealerStockAll(w * 7)), Suppliers: await import('../data/suppliers'), Lieferanten: SU.initialSuppliers(), Anbieter: LS.initialLiveSuppliers(), Marken: BN.MACHINE_BRAND_NAMES, Services: await import('../data/services2'), Vorlagen: await import('../data/catalogServices'), Spezialisierung: await import('../data/specializations'), Pass: await import('../data/passports'), Kurse: await import('../data/catalogCourses'), Marketing: await import('../data/marketing'), Szenarien: await import('../data/scenarios'), Inventar: [GR.initialGear(0), GR.GEAR_CATS], Beladung: LO.CLASS_LABEL, Artikel: MK.ARTICLES, World: freshState() };
+  for (const [k, v] of Object.entries(cats)) walk(v, k, new Set()); assert(n > 3000 && hits.length === 0, `Kataloge ohne reale Marken (${n} Texte): ${hits.slice(0, 12).join(' · ')}`);
+  // Quelltexte inkl. UI und Übersetzungen (Anzeigeschreibweise); Ausnahmen: Umbenennungsliste, dieser Test, Rechtstexte zum Musik-Generator
+  const nodeFs: string = 'node:fs'; const fs = (await import(nodeFs)) as { readFileSync(p: string, enc: 'utf8'): string; readdirSync(p: string, o: { withFileTypes: true }): { name: string; isDirectory(): boolean }[] }; const files = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []));
+  const disp = /(?<![\p{L}\d_])(?:Airbnb|Diversey|Diversity Max|Taski|K[äe]rcher|Kerscher|Nils?fisk|Buz+ill?|Hako|Numatic|Nummy|Unger|Ungar|Ökofrosch|Domest(?:os|ic)|Kiehl|Dr\. Schn(?:ell|ur)|Vermop|Caddy|Sprinter|Crafter|VW|Mercedes|Opel|Renault|Skoda|Citroën|Iveco|EcoLab|Ecolab|Dreiturm|Hornbach|Bauhaus|Rossmann|Aldi|Lidl|Sonax|StepStone|Facebook|Instagram|IG BAU)(?![\p{L}\d_])/gu;
+  const src = files('src').filter((f) => !/brandNames\.ts$|botTest\.ts$/.test(f)); const bad = src.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(disp)].filter((m) => !(m[0] === 'VW' && fs.readFileSync(f, 'utf8').slice(m.index, m.index + 3) === 'VW:')).map((m) => `${f}: ${m[0]}`)); assert(src.length > 200 && !bad.length, `Quelltexte ohne reale Marken: ${bad.slice(0, 6).join(', ')}`);
+  for (const [, neu] of BN.LEGACY_NAMES) { assert(!badIn(neu), `Neuer Name „${neu}“ unbedenklich`); assert(BN.renameText(neu) === neu, `Umbenennung stabil: ${neu}`); }
+  // Alter Spielstand: Anzeigenamen neu, IDs/Bestände/Geld gleich, eigener Firmenname bleibt, zweite Migration ohne Wirkung
+  { const old = freshState(); const { MACHINE_CATALOG } = await import('../data/catalog'); const base = MACHINE_CATALOG.find((m) => m.id === 'm_nilsfisk')!;
+    old.setup = { ...old.setup!, companyName: 'Caddy Clean GmbH' }; old.machines = [{ ...base, id: 'mach_1', name: 'Nilsfisk Scheuersaugmaschine 2.0', parodyOf: 'x' } as never];
+    old.fleet = [{ ...(old.fleet[0] ?? {}), id: 'veh_1', modelName: 'VW Caddy Maxi (4 J., 120.000 km)', vehicleClass: 'KASTENWAGEN', canCarryHeavyMachines: false, acquisitionType: 'BUY', buyPrice: 9000, monthlyLease: 0, dailyFuel: 10, condition: 80, boughtDay: 0, plate: 'H-CM 9', dealerName: 'x' } as never];
+    old.chemicals = [{ brandId: 'DR_SCHNUR', phGroup: 'ALKALISCH', litersRemaining: 12.5 }, { brandId: 'OEKOFROSCH', phGroup: 'NEUTRAL', litersRemaining: 7 }] as never; old.customers = { 'Airbnb-Vermieterin Fr. Jung': { status: 'NEU', x: 1 } } as never;
+    old.liveSuppliers = LS.initialLiveSuppliers().map((x) => (x.id === 'ls_m_KERCHER' ? { ...x, name: 'Kercher' } : x)); old.log = [{ id: 'l1', day: 0, type: 'INFO', text: 'Gekauft: Kercher Pro HDS Hot und Ökofrosch Natur' } as never, ...old.log];
+    const m = migrateCore(JSON.parse(JSON.stringify(old)), cloneData(freshState())); const txt = JSON.stringify(m);
+    assert(m.machines[0].id === 'mach_1' && m.machines[0].name === 'NordSaug Scheuersaugmaschine 2.0' && machineIsBase(m.machines[0], 'm_nilsfisk') && m.machines[0].brand === base.brand && !('parodyOf' in m.machines[0]), 'Gerät bleibt erhalten und erkannt');
+    assert(m.fleet[0].id === 'veh_1' && m.fleet[0].modelName === 'Hochdachkombi Lang (4 J., 120.000 km)' && m.chemicals.length === 2 && m.chemicals[0].brandId === 'DR_SCHNUR' && m.chemicals[0].litersRemaining === 12.5 && m.cash === old.cash, 'Fahrzeug, Chemie-Bestand und Kasse unverändert');
+    assert('Kurzzeitvermietung Fr. Jung' in m.customers && !('Airbnb-Vermieterin Fr. Jung' in m.customers) && m.setup!.companyName === 'Caddy Clean GmbH' && m.liveSuppliers!.find((x) => x.id === 'ls_m_KERCHER')!.name === 'KraftStrahl' && txt.includes('KraftStrahl Pro Heißwasser und GrünBlatt Natur'), 'Kunden, Lieferanten, Protokoll umbenannt; eigener Firmenname bleibt');
+    assert(BN.renameLegacy(m) === m, 'zweite Umbenennung ändert nichts'); }
+  { const PP = await import('./people'); const legacy = new Map(BN.LEGACY_NAMES.map(([x, y]) => [y, x])); for (const nm of ['Kurzzeitvermietung Fr. Jung', 'Kita Kunterbunt (freier Träger)', 'Marienhof-Seniorenstift', 'Pharmahandel Weserland', 'Pharma Weserland Produktion']) assert(BN.clientKey(nm) === legacy.get(nm) && JSON.stringify(PP.contactOf(nm, 'PRIVAT')) === JSON.stringify(PP.contactOf(legacy.get(nm)!, 'PRIVAT')), `Ansprechpartner unverändert: ${nm}`); }
+  ok(`Marken-Audit: ${n} Katalogtexte und ${src.length} Quelldateien ohne reale Marken, alte Spielstände umbenannt (4bm) bestanden`);
+}
+
+// ---------- 4bn ----------
+{
+  console.log('4bn) Plural: Zählformen DE/RU/EN');
+  const { pluralForm, countOf, fixCounts, NOUNS } = await import('../i18n/plural'); type NK = keyof typeof NOUNS;
+  for (const l of ['de', 'en'] as const) for (const [n, f] of [[0, 'many'], [1, 'one'], [2, 'many'], [11, 'many'], [21, 'many'], [1.5, 'many']] as const) assert(pluralForm(l, n) === f, `${l} ${n}`);
+  for (const [n, f] of [[0, 'many'], [1, 'one'], [2, 'few'], [4, 'few'], [5, 'many'], [11, 'many'], [12, 'many'], [14, 'many'], [20, 'many'], [21, 'one'], [22, 'few'], [25, 'many'], [101, 'one'], [111, 'many'], [112, 'many'], [1.5, 'few']] as const) assert(pluralForm('ru', n) === f, `ru ${n}`);
+  const eq = (a: string, b: string) => assert(a === b, `„${a}“ statt „${b}“`);
+  for (const [k, de, en, ru] of [['Verträge', '1 Vertrag', '1 contract', '1 договор'], ['Einsätze', '1 Einsatz', '1 visit', '1 выезд'], ['Tage', '1 Tag', '1 day', '1 день'], ['Mitarbeiter', '1 Mitarbeiter', '1 employee', '1 сотрудник'], ['Kunden', '1 Kunde', '1 client', '1 клиент'], ['Objekte', '1 Objekt', '1 site', '1 объект'], ['Aufträge', '1 Auftrag', '1 job', '1 заказ'], ['Slots', '1 Slot', '1 slot', '1 слот']] as [NK, string, string, string][]) { eq(countOf('de', 1, k), de); eq(countOf('en', 1, k), en); eq(countOf('ru', 1, k), ru); eq(countOf('de', 5, k), `5 ${k}`); }
+  eq(countOf('ru', 3, 'Verträge'), '3 договора'); eq(countOf('ru', 12, 'Einsätze'), '12 выездов'); eq(countOf('en', 0, 'Slots'), '0 slots');
+  for (const [a, b] of [['1 Verträge', '1 Vertrag'], ['1 Kunden · 1 aktive Verträge', '1 Kunde · 1 aktiver Vertrag'], ['1 neue Angebote', '1 neues Angebot'], ['in 1 Tagen', 'in 1 Tag'], ['0/1 Slots', '0/1 Slot'], ['2 Einsätze', '2 Einsätze'], ['11 Verträge', '11 Verträge'], ['1,1 Einsätze', '1,1 Einsätze'], ['1.001 Kunden', '1.001 Kunden'], ['0–1 Tage', '0–1 Tage'], ['Stufe 1 Verträge', 'Stufe 1 Verträge'], ['1 Kunden-Anfrage', '1 Kunden-Anfrage'], ['1 Gerät(e) fehlen', '1 Gerät fehlen'], ['3 Position(en)', '3 Positionen'], ['1 Einsatz/Einsätze', '1 Einsatz']]) eq(fixCounts('de', a), b);
+  for (const [a, b] of [['1 active contracts', '1 active contract'], ['1 clients · 2 visits', '1 client · 2 visits'], ['1 properties', '1 property'], ['11 days', '11 days'], ['1.1 visits', '1.1 visits'], ['1 note(s)', '1 note']]) eq(fixCounts('en', a), b);
+  for (const [a, b] of [['1 выездов', '1 выезд'], ['3 клиентов', '3 клиента'], ['12 выезда', '12 выездов'], ['21 дней', '21 день'], ['≈ 2,5 выездов', '≈ 2,5 выезда'], ['1.002 заказов', '1.002 заказа'], ['0 из 1 объектов', '0 из 1 объекта'], ['до 3 слота', 'до 3 слотов'], ['через 5 дн.', 'через 5 дн.']]) eq(fixCounts('ru', a), b);
+  ok('Plural-Regeln und Zähltexte DE/RU/EN (4bn) bestanden');
 }
 
 console.log('\nALLE BOT-TESTS BESTANDEN');

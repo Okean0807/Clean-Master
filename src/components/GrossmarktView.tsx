@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -44,7 +45,7 @@ function Order({ a, onClose, only }: { a: MarketArticle; onClose: () => void; on
       {S.staffel && <p className="text-slate-400">{t('Staffelpreise')}: ≥5 −8 % · ≥15 −15 % · ≥30 −22 %{q.staffelPct ? ` → ${t('jetzt')} −${Math.round(q.staffelPct * 100)} %` : ''}</p>}
       {q.canCredit && <label className="flex items-center gap-2"><input type="checkbox" checked={credit} onChange={(e) => setCredit(e.target.checked)} /> {t('Auf Rechnung (14–30 Tage)')}</label>}
       {S.deposit && a.cat === 'CHEM' && a.unit === 'l' && <label className="flex items-center gap-2"><input type="checkbox" checked={cans} onChange={(e) => setCans(e.target.checked)} /> {t('Pfandkanister zurückgeben (−10 %)')} · {marketOf(g).canisters} {t('im Lager')}</label>}
-      {q.outage > 0 && <p className="text-amber-300">⚠ {t('Aktuell nicht lieferbar')} ({q.outage} {t('Tage')})</p>}
+      {q.outage > 0 && <p className="text-amber-300">⚠ {t('Aktuell nicht lieferbar')} ({trN(q.outage, 'Tage')})</p>}
       {q.storage.fits && <p className="text-[0.6875rem] text-slate-400" data-testid="mk-free">📦 {t('Lager frei')}: {q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} {q.storage.unit}</p>}
       {!q.storage.fits && <p className="text-rose-300">⚠ {t('Zu wenig Lagerplatz')}: {q.storage.free.toFixed(q.storage.unit === 'l' ? 0 : 1)} {q.storage.unit} {t('frei')}{q.storage.unit === 'l' && <> · {t('Lager ausbauen: Stadtplan → Ausbau (Regale, Gefahrstoffschrank), größerer Standort oder Stützpunkt.')}</>}</p>}
       {q.ok && (() => { const goods = Math.round((q.subtotal - q.staffelAmt - q.depositAmt) * 100) / 100; const adj = Math.round((goods - q.list) * 100) / 100; const pct = q.list > 0 ? Math.round(Math.abs(adj) / q.list * 100) : 0; const bu = q.units > 0 ? q.list / q.units : 0; const dec = Math.abs(bu * 100 - Math.round(bu * 100)) < 1e-6 ? 2 : 4;
@@ -68,7 +69,7 @@ function ChemGroupCard({ group, filter, sup }: { group: string; filter: Tier | '
   return (
     <div data-testid={`grp-${group}`} className="subcard p-2.5">
       <div className="flex flex-wrap items-center gap-1.5"><b className="min-w-0 flex-1 text-sm">{t(grp.name)}</b><Badge tone="slate">{grp.ph}</Badge>{grp.tags.map((x) => <Badge key={x} tone={x === 'OEKO' ? 'green' : 'violet'}>{x}</Badge>)}{season.pct > 0 && <Badge tone="amber">📈 +{Math.round(season.pct * 100)} %</Badge>}</div>
-      <p className="mt-0.5 text-[0.6875rem] text-slate-400">{t(grp.note)}{grp.shelfWeeks ? ` · ${t('Haltbarkeit nach Anbruch')} ${grp.shelfWeeks} ${t('Wochen')}` : ''}{season.note ? ` · ${t(season.note)}` : ''}</p>
+      <p className="mt-0.5 text-[0.6875rem] text-slate-400">{t(grp.note)}{grp.shelfWeeks ? ` · ${t('Haltbarkeit nach Anbruch')} ${trN(grp.shelfWeeks, 'Wochen')}` : ''}{season.note ? ` · ${t(season.note)}` : ''}</p>
       <div className="mt-2 space-y-1.5">
         {rows.map((r) => { const a = ARTICLE_BY_ID[r.id]; const off = offerPct(marketOf(g), r.id); return (
           <div key={r.id} data-testid={`row-${r.id}`} className="rounded-lg bg-slate-800/60 p-2 text-xs">
@@ -90,7 +91,7 @@ function ArticleRow({ a, sup }: { a: MarketArticle; sup: MSupplierId | 'ALL' }) 
   return (
     <div data-testid={`row-${a.id}`} className="subcard p-2 text-xs">
       <div className="flex flex-wrap items-center gap-1.5"><b className="min-w-0 flex-1 text-sm">{t(a.name)}</b><Badge tone={TONE[a.tier]}>{TIER_INFO[a.tier].icon} {t(TIER_INFO[a.tier].label)}</Badge></div>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5">{a.tags.map((x) => <Badge key={x} tone={x === 'OEKO' ? 'green' : 'violet'}>{x}</Badge>)}{off > 0 && <Badge tone="red">🔥 −{Math.round(off * 100)} %</Badge>}{se.pct > 0 && <Badge tone="amber">📈 +{Math.round(se.pct * 100)} %</Badge>}{out > 0 && <Badge tone="red">{t('nicht lieferbar')} {out} {t('Tage')}</Badge>}{have > 0 && <Badge tone="green">{t('Vorrat')} {Math.round(have * 10) / 10}</Badge>}<span className="ml-auto font-semibold">{money(price)} / {a.unit}</span></div>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">{a.tags.map((x) => <Badge key={x} tone={x === 'OEKO' ? 'green' : 'violet'}>{x}</Badge>)}{off > 0 && <Badge tone="red">🔥 −{Math.round(off * 100)} %</Badge>}{se.pct > 0 && <Badge tone="amber">📈 +{Math.round(se.pct * 100)} %</Badge>}{out > 0 && <Badge tone="red">{t('nicht lieferbar')} {trN(out, 'Tage')}</Badge>}{have > 0 && <Badge tone="green">{t('Vorrat')} {Math.round(have * 10) / 10}</Badge>}<span className="ml-auto font-semibold">{money(price)} / {a.unit}</span></div>
       {a.note && <p className="mt-0.5 text-[0.6875rem] text-slate-400">{t(a.note)}</p>}
       <div className="mt-1.5 flex justify-end"><Btn size="sm" tone="ghost" data-testid={`open-${a.id}`} onClick={() => setOpen(!open)}>{open ? t('Schließen') : `🛒 ${t('Bestellen')}`}</Btn></div>
       {open && <Order a={a} onClose={() => setOpen(false)} only={sup === 'ALL' ? undefined : sup} />}
@@ -163,12 +164,12 @@ function UsedAndRent({ g }: { g: GameData }) {
       <Card title={`📅 ${t('Tagesmiete')}`} subtitle={t('Gerät mieten statt kaufen – kommt automatisch zurück.')}>
         <label className="mb-2 flex items-center gap-2 text-xs">{t('Mietdauer (Tage)')}<NumInput value={days} onChange={(v) => setDays(Math.min(30, Math.max(1, Math.floor(v))))} className="field w-20" data-testid="rent-days" /></label>
         <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2">{MACHINE_TYPES.filter((x) => x.rentPerDay > 0).map((x) => { const v = x.variants.find((y) => y.tier === 'STANDARD') ?? x.variants[0]; return (
-          <div key={x.id} className="subcard flex items-center gap-2 p-2 text-xs"><span>{x.icon}</span><span className="min-w-0 flex-1">{t(v.name)}<br /><span className="text-slate-400">{money(x.rentPerDay)}/{t('Tag')}</span></span><Btn size="sm" tone="ghost" data-testid={`rent-${x.id}`} disabled={g.machines.length >= slots} onClick={() => purchaseThen({ name: `${v.name} (${t('Miete')})`, category: `📅 ${SUPPLIER_BY_ID.BOERSE.name}`, qty: `${days} ${t('Tage')}`, total: rentPrice(x.id, v.tier, days) }, () => { const r = s.marketRent(x.id, v.tier, days); notify(r.message, r.ok); })}>{money(rentPrice(x.id, v.tier, days))}</Btn></div>); })}</div>
+          <div key={x.id} className="subcard flex items-center gap-2 p-2 text-xs"><span>{x.icon}</span><span className="min-w-0 flex-1">{t(v.name)}<br /><span className="text-slate-400">{money(x.rentPerDay)}/{t('Tag')}</span></span><Btn size="sm" tone="ghost" data-testid={`rent-${x.id}`} disabled={g.machines.length >= slots} onClick={() => purchaseThen({ name: `${v.name} (${t('Miete')})`, category: `📅 ${SUPPLIER_BY_ID.BOERSE.name}`, qty: `${trN(days, 'Tage')}`, total: rentPrice(x.id, v.tier, days) }, () => { const r = s.marketRent(x.id, v.tier, days); notify(r.message, r.ok); })}>{money(rentPrice(x.id, v.tier, days))}</Btn></div>); })}</div>
       </Card>
       <Card title={`🏗 ${t('Hubarbeitsbühne mieten')}`} subtitle={`${eur(LIFT_RENT.min)} – ${eur(LIFT_RENT.max)} / ${t('Tag')} · ${t('Solange die Bühne läuft, entfällt die Hebebühnen-Miete je Einsatz im Angebot.')}`}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Chips id="lift-opt" value={String(lift) as '0' | '1' | '2'} onChange={(v) => setLift(Number(v))} opts={LIFT_RENT.options.map((o, i) => [String(i) as '0' | '1' | '2', `${o.label} · ${eur(o.perDay)}`] as const)} />
-          <Btn size="sm" data-testid="rent-lift" onClick={() => { const o = LIFT_RENT.options[lift]; purchaseThen({ name: o.label, category: `🏗 ${t('Miete')}`, qty: `${days} ${t('Tage')}`, total: o.perDay * days }, () => { const r = s.marketLift(o.id, days); notify(r.message, r.ok); }); }}>{t('Mieten')} · {days} {t('Tage')}</Btn>
+          <Btn size="sm" data-testid="rent-lift" onClick={() => { const o = LIFT_RENT.options[lift]; purchaseThen({ name: o.label, category: `🏗 ${t('Miete')}`, qty: `${trN(days, 'Tage')}`, total: o.perDay * days }, () => { const r = s.marketLift(o.id, days); notify(r.message, r.ok); }); }}>{t('Mieten')} · {trN(days, 'Tage')}</Btn>
           {m.liftUntil >= g.day && <Badge tone="green">{t('läuft bis Tag')} {m.liftUntil}</Badge>}
         </div>
       </Card>

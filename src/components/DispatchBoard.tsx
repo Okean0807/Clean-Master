@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { Fragment, useMemo, useState } from 'react';
 import { distOf } from '../engine/cityBind';
 import { useGameStore } from '../store/useGameStore';
@@ -136,7 +137,7 @@ export function OpenOffersPanel() {
         <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2" data-testid="offers-list">{list.slice(0, 12).map((o) => {
           const d = distOf(s.setup, o.districtId); const est = estimateHours(o, undefined, undefined) * marketRate(o, d);
           return (<li key={o.id}><button type="button" data-testid={`offer-open-${o.id}`} onClick={() => openOffer(o.id)} className="subcard flex min-h-[48px] w-full cursor-pointer items-center gap-2 p-2 text-left text-sm hover:ring-1 hover:ring-sky-400 active:bg-slate-800">
-            <div className="min-w-0 flex-1"><div className="truncate font-medium">{o.isUrgentNotdienst ? '🚨 ' : ''}{o.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{o.clientName} · {o.areaM2} m² · ≈ {Math.round(est)} € · ⏳ {o.expiresInDays} {t('Tage')}</div></div><span aria-hidden className="text-slate-400">›</span></button></li>);
+            <div className="min-w-0 flex-1"><div className="truncate font-medium">{o.isUrgentNotdienst ? '🚨 ' : ''}{o.title}</div><div className="truncate text-[0.6875rem] text-slate-400">{o.clientName} · {o.areaM2} m² · ≈ {Math.round(est)} € · ⏳ {trN(o.expiresInDays, 'Tage')}</div></div><span aria-hidden className="text-slate-400">›</span></button></li>);
         })}</ul>)}
     </Card>
   );

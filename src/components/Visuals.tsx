@@ -115,8 +115,8 @@ export function BackpackSvg({ used, cap, missing = 0, size = 64 }: { used: numbe
 }
 /** v1.37: Soft-3D-Fahrzeug-Sprite + Beladungsbalken (statt flacher Silhouette). */
 export function VehicleSvg({ cls, fill = 0, size = 120, broken = false }: { cls: FleetVehicle['vehicleClass']; fill?: number; size?: number; broken?: boolean }) {
-  const label = cls === 'KOMBI' ? 'Kombi' : cls === 'KASTENWAGEN' ? 'Caddy' : 'Transporter';
-  const sp: SpriteName = cls === 'KOMBI' ? 'veh_kombi' : cls === 'KASTENWAGEN' ? 'veh_caddy' : 'veh_sprinter';
+  const label = cls === 'KOMBI' ? 'Kombi' : cls === 'KASTENWAGEN' ? 'Kastenwagen' : 'Transporter';
+  const sp: SpriteName = cls === 'KOMBI' ? 'veh_kombi' : cls === 'KASTENWAGEN' ? 'veh_hochdachkombi' : 'veh_grosstransporter';
   const pct = Math.round(Math.max(0, Math.min(1, fill)) * 100);
   return (
     <div role="img" aria-label={`${label}, ${pct} % beladen`} data-testid="vehicle-sprite" className="inline-flex flex-col items-center gap-0.5" style={{ width: size }}>

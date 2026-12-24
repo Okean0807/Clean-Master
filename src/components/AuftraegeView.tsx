@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import NumInput from './NumInput';
 import { tr, nf } from '../i18n';
 import { confirmThen } from './ConfirmModal';
@@ -156,7 +157,7 @@ export default function AuftraegeView({ part }: { part: 'contracts' | 'offers' }
         <Card tone="red" title="🎯 Abwerbeversuche" subtitle="Reagiere schnell – sonst wechselt der Kunde und dein Ruf sinkt.">
           {s.poaching.map((p) => (
             <div key={p.id} className="subcard mb-2 flex flex-col gap-2 p-2.5 text-sm last:mb-0 sm:flex-row sm:items-center sm:justify-between">
-              <span><b>{p.competitorName}</b> bietet <b>{p.clientName}</b> −{p.discountOfferedPercent}% an · noch {Math.max(0, 4 - (s.day - p.createdDay))} Tage</span>
+              <span><b>{p.competitorName}</b> bietet <b>{p.clientName}</b> −{p.discountOfferedPercent}% an · noch {trN(Math.max(0, 4 - (s.day - p.createdDay)), 'Tage')}</span>
               <span className="flex gap-2"><Btn size="sm" onClick={() => s.respondPoaching(p.id, true)}>Preis anpassen (−{p.discountOfferedPercent}%)</Btn><Btn size="sm" tone="danger" onClick={() => s.respondPoaching(p.id, false)}>Gehen lassen</Btn></span>
             </div>
           ))}

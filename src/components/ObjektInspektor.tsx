@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useMemo, useState } from 'react';
 import { distOf } from '../engine/cityBind';
 import { useCityPlace } from './useCityPlace';
@@ -224,7 +225,7 @@ function DistrictSummary({ id, slots, s, t, onPick }: { id: string; slots: MapSl
   return (
     <div data-testid="district-card"><b className="text-base">📍 {d.name}{d.suburb ? <> <Badge tone="violet"><span data-testid="district-umland">{t('Umland')}</span></Badge></> : null}{id === s.hq?.hqDistrictId ? ` (${t('Firmensitz')})` : baseDistricts(s).includes(id) ? ` (${t('Stützpunkt')})` : ''}</b>
       <Sec title={t('Überblick')}><Row k={t('Einkommensklasse')}>{t(DISTRICT_LABEL[d.incomeClass])}</Row><Row k={t('Ruf im Stadtteil')}><b data-testid="district-rep">{rep}</b></Row><Row k={t('Unsere Objekte')}>{jobs.length}</Row><Row k={t('Offene Anfragen')}>{offers}</Row>{rivals > 0 && <Row k={t('Konkurrenten aktiv')}>{rivals}</Row>}</Sec>
-      {slots.length === 0 ? <Empty icon="🏘">{t('Hier gibt es noch keine Objekte.')}</Empty> : <ul className="mt-2 space-y-1.5">{slots.map((sl) => <li key={sl.key}><button type="button" onClick={() => onPick(sl.key)} className={`subcard flex min-h-[40px] w-full items-center gap-2 p-2 text-left text-sm ${sl.kind === 'alarm' ? '!border-rose-600' : ''}`}><span className="min-w-0 flex-1 truncate">{sl.kind === 'offers' ? `✉ ${sl.count} ${t('Anfragen')}` : sl.kind === 'base' ? `🏠 ${t(sl.title)}` : sl.title}</span>{sl.alarm && <Badge tone="red">{t(sl.alarm === 'NOTDIENST' ? 'Notdienst' : 'Vertretung nötig')}</Badge>}</button></li>)}</ul>}
+      {slots.length === 0 ? <Empty icon="🏘">{t('Hier gibt es noch keine Objekte.')}</Empty> : <ul className="mt-2 space-y-1.5">{slots.map((sl) => <li key={sl.key}><button type="button" onClick={() => onPick(sl.key)} className={`subcard flex min-h-[40px] w-full items-center gap-2 p-2 text-left text-sm ${sl.kind === 'alarm' ? '!border-rose-600' : ''}`}><span className="min-w-0 flex-1 truncate">{sl.kind === 'offers' ? `✉ ${trN(sl.count ?? 0, 'Anfragen')}` : sl.kind === 'base' ? `🏠 ${t(sl.title)}` : sl.title}</span>{sl.alarm && <Badge tone="red">{t(sl.alarm === 'NOTDIENST' ? 'Notdienst' : 'Vertretung nötig')}</Badge>}</button></li>)}</ul>}
     </div>);
 }
 

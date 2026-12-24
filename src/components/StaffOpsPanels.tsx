@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { tr, numLocale, nf } from '../i18n';
 import NumInput from './NumInput';
 import { Sprite } from './Sprite';
@@ -43,7 +44,7 @@ export function DevelopExtras({ emp, run }: { emp: Employee; run: Run }) {
         {pair && s.day <= pair.until ? <p className="text-violet-300">Läuft bei {s.employees.find((x) => x.id === pair.mentorId)?.name ?? '–'} bis Tag {pair.until + 1}.</p> : (
           <div className="flex flex-wrap items-center gap-2">
             <AppSelect className="field !w-full min-w-0 !py-1 sm:!w-auto" value={mentor} onChange={(e) => setMentor(e.target.value)} data-testid="pair-select" aria-label="Mentor"><option value="">– Mentor –</option>{mentors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</AppSelect>
-            <AppSelect className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Tage">{[5, 7, 14].map((d) => <option key={d} value={d}>{d} Tage</option>)}</AppSelect>
+            <AppSelect className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Tage">{[5, 7, 14].map((d) => <option key={d} value={d}>{trN(d, 'Tage')}</option>)}</AppSelect>
             <Btn size="sm" tone="ghost" disabled={!!pErr} title={pErr ?? ''} data-testid="pair-go" onClick={() => run('pair', emp.id, mentor, days)}>Starten</Btn>
           </div>)}
         <p className="text-slate-500">{pErr && !pair ? pErr : 'XP ×1,5 und Qualität +1,5 in gemeinsamen Schichten, Einsätze ~4 % länger.'}</p>
@@ -53,7 +54,7 @@ export function DevelopExtras({ emp, run }: { emp: Employee; run: Run }) {
         {goal && s.day <= goal.until ? <p className="text-sky-300">{SKILL_INFO[goal.skill].icon} {SKILL_INFO[goal.skill].label}: +{Math.round((sk.xp[goal.skill] ?? 0) - goal.xp0)} / {goal.target} XP bis Tag {goal.until + 1}.</p> : (
           <div className="flex flex-wrap items-center gap-2">
             <AppSelect className="field !w-auto !py-1" value={skill} onChange={(e) => setSkill(e.target.value as SkillId)} data-testid="goal-skill" aria-label="Bereich">{SKILLS.map((id) => <option key={id} value={id}>{SKILL_INFO[id].icon} {SKILL_INFO[id].label} ({Math.round(sk.xp[id])}/{Math.round(ceilXp(sk.apt[id]))})</option>)}</AppSelect>
-            <AppSelect className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Zeitraum">{[14, 28].map((d) => <option key={d} value={d}>{d} Tage</option>)}</AppSelect>
+            <AppSelect className="field !w-auto !py-1" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Zeitraum">{[14, 28].map((d) => <option key={d} value={d}>{trN(d, 'Tage')}</option>)}</AppSelect>
             <Btn size="sm" tone="ghost" disabled={!!gErr} title={gErr ?? ''} data-testid="goal-go" onClick={() => run('goal', emp.id, skill, days)}>Ziel setzen</Btn>
           </div>)}
         <p className="text-slate-500">{gErr && !(goal && s.day <= goal.until) ? gErr : '+25 % Lernen im Bereich; nach Ablauf Bilanz: erreicht → Moral/Treue ↑, verfehlt → leichte Enttäuschung.'}</p>
@@ -97,7 +98,7 @@ export function ContractPanel({ emp, run }: { emp: Employee; run: Run }) {
       {<Sec label="Stammobjekt" testid="home-box">
         <H>🏠 Stammobjekt</H> {home ? <Badge tone="green">{home.offer.clientName}</Badge> : <span className="text-slate-400">keins</span>}
         <div className="flex flex-wrap gap-1.5">{(s.contracts.filter((c) => !c.subcontractedToPartner && c.offer.frequencyPerWeek > 0)).slice(0, 6).map((c) => <Btn key={c.id} size="sm" tone={emp.homeOfferId === c.offer.id ? 'primary' : 'ghost'} data-testid={`home-${c.id}`} onClick={() => run('home', emp.id, emp.homeOfferId === c.offer.id ? null : c.id)}>{c.offer.clientName}{c.assignedEmployeeId !== emp.id ? ' (übernehmen)' : ''}</Btn>)}</div>
-        <p className="text-slate-500">Feste Zuteilung: Qualität +0,8 im Objekt, Treue +3. {mine.length} Objekt(e) aktuell.</p>
+        <p className="text-slate-500">Feste Zuteilung: Qualität +0,8 im Objekt, Treue +3. {`${mine.length} Objekt(e) aktuell.`}</p>
       </Sec>}
       <Sec label="Benefits" testid="perks-box">
         <H>🎁 Benefits & Bindung</H>

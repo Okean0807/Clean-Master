@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import OfferTags from './MarketBadges';
 import { distOf } from '../engine/cityBind';
 import { useRef, useState } from 'react';
@@ -58,7 +59,7 @@ function Facts({ offer, rate }: { offer: JobOffer; rate?: number }) {
         <dt className="text-slate-400">{t('Fläche')}</dt><dd>{offer.areaM2} m² · {t(SURFACE_LABEL[offer.surface])}</dd>
         <dt className="text-slate-400">{t('Rhythmus / Slot')}</dt><dd>{offer.frequencyPerWeek === 0 ? t('einmalig') : `${offer.frequencyPerWeek}×/${t('Woche')} (${wd})`} · {SHIFT_LABEL[offer.requiredShift ?? 'FRUEH']}</dd>
         <dt className="text-slate-400">{t('Frist')}</dt><dd>{t('noch {n} Tage', { n: offer.expiresInDays })}</dd>
-        <dt className="text-slate-400">{t('Zahlungsziel')}</dt><dd>{invoiceTermDays(offer.segment, 'BASIS', officeBonus(s, 'BUCHHALTUNG'))} {t('Tage')} <span className="text-slate-500">({t('Tarif Basis; je Preis-Paket anders')})</span></dd>
+        <dt className="text-slate-400">{t('Zahlungsziel')}</dt><dd>{trN(invoiceTermDays(offer.segment, 'BASIS', officeBonus(s, 'BUCHHALTUNG')), 'Tage')} <span className="text-slate-500">({t('Tarif Basis; je Preis-Paket anders')})</span></dd>
         {rate !== undefined && <><dt className="text-slate-400">{t('Stundensatz')}</dt><dd>{nf(rate, 2)} €/h</dd></>}
       </dl>
       <div className="flex flex-wrap items-center gap-1"><ReqIcons offer={offer} ph={recommendedPh(offer.surface)} />

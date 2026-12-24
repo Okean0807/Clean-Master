@@ -89,7 +89,6 @@ export type PhGroup = 'SAUER' | 'NEUTRAL' | 'ALKALISCH';
 export interface ChemicalBrand {
   id: ChemicalBrandId;
   name: string;
-  parodyOf: string;
   specialty: string;
   pricePer10L: number;
   dilutionRatio: number;
@@ -137,7 +136,6 @@ export interface MachineItem {
   id: string;
   name: string;
   brand: MachineBrandId;
-  parodyOf: string;
   machineClass: MachineClass;
   category: MachineCategory;
   price: number;

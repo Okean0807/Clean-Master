@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useMemo, useState, type ReactNode } from 'react';
 import { HallOfFame } from './ModeCard';
 import { tr } from '../i18n';
@@ -171,7 +172,7 @@ export function ExitDialog() {
         <div className="text-4xl" aria-hidden>🏁</div><h2 className="mt-1 text-xl font-bold">{tr('Erfolgreicher Exit')}</h2>
         <p className="mt-1 text-sm">{s.setup?.companyName} → <b>{e.buyer}</b></p>
         <div className="mt-2 grid grid-cols-2 gap-2 text-xs"><div className="subcard p-2"><div className="text-slate-400">{tr('Kaufpreis')}</div><div className="text-lg font-semibold text-emerald-300">{eur(e.price)}</div></div><div className="subcard p-2"><div className="text-slate-400">{tr('Netto nach Darlehen & Steuer')}</div><div className="text-lg font-semibold">{eur(e.net)}</div></div></div>
-        <ul className="mt-3 space-y-0.5 text-xs text-slate-200"><li>{tr('Laufzeit')}: {e.stats.days} {tr('Tage')}</li><li>{tr('Team')}: {e.stats.staff} · {tr('Verträge')}: {e.stats.contracts} · {tr('Jahresumsatz')}: {eur(e.stats.revenue)}</li><li>{tr('Letzte Jahresnote')}: {e.stats.rating}</li>{e.stats.specs.length > 0 && <li>{tr('Spezialisierungen')}: {e.stats.specs.map((x) => tr(x)).join(', ')}</li>}</ul>
+        <ul className="mt-3 space-y-0.5 text-xs text-slate-200"><li>{tr('Laufzeit')}: {trN(e.stats.days, 'Tage')}</li><li>{tr('Team')}: {e.stats.staff} · {tr('Verträge')}: {e.stats.contracts} · {tr('Jahresumsatz')}: {eur(e.stats.revenue)}</li><li>{tr('Letzte Jahresnote')}: {e.stats.rating}</li>{e.stats.specs.length > 0 && <li>{tr('Spezialisierungen')}: {e.stats.specs.map((x) => tr(x)).join(', ')}</li>}</ul>
         <p className="mt-2 text-xs text-amber-300">🏛 {tr('Eintrag in der Ruhmeshalle gespeichert')}</p>
         <div className="mt-4 flex flex-col gap-2">
           <Btn size="lg" onClick={() => s.continueExit()} data-testid="exit-continue">{tr('Weiter im Endlosmodus')}</Btn>
@@ -194,7 +195,7 @@ export function LegacyHallBody({ l, onChange }: { l: Legacy; onChange: () => voi
       {runs.map((r, i) => (
         <div key={`${r.at}-${i}`} className="subcard p-2.5 text-xs" data-testid="legacy-run">
           <div className="flex items-start justify-between gap-2"><b className="min-w-0 break-words text-sm">{r.won ? '🏆' : '💔'} {r.company}</b><b className={`text-lg ${RATING_TONE[(r.grade as Rating) ?? 'C'] ?? ''}`}>{r.grade}</b></div>
-          <div className="text-slate-400">{r.city || '–'} · {r.days} {tr('Tage')} · {r.kind === 'EXIT' ? tr('Exit') : r.kind === 'SZENARIO' ? tr('Szenario') : tr('Ende')}</div>
+          <div className="text-slate-400">{r.city || '–'} · {trN(r.days, 'Tage')} · {r.kind === 'EXIT' ? tr('Exit') : r.kind === 'SZENARIO' ? tr('Szenario') : tr('Ende')}</div>
           <div className="text-slate-300">{r.kind === 'EXIT' ? `${tr('Verkaufspreis')}: ${eur(r.value)} · ${tr(r.label)}` : `${tr(r.label)} · ${tr('Wert')}: ${eur(r.value)}`}{r.points > 0 && <span className="whitespace-nowrap"> · +{r.points} ⭐</span>}</div>
           {r.specs.length > 0 && <div className="text-slate-400">{r.specs.map((x) => tr(x)).join(' · ')}</div>}
         </div>
@@ -210,7 +211,7 @@ export function LegacyHallModal({ onClose }: { onClose: () => void }) {
   const [l, setL] = useState<Legacy>(() => readLegacy());
   return (
     <div className="fixed inset-0 z-[92] flex items-end justify-center bg-black/75 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={tr('Ruhmeshalle')} data-testid="legacy-hall">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-amber-700 bg-slate-900 p-4 text-left">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-amber-700 bg-slate-900 p-4 text-left text-slate-100" /* v1.73.3: eigene Textfarbe – sonst erbt das Fenster das feste Hell des Titelbildschirms (weiß auf weiß in soft3d) */>
         <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-lg font-bold">🏛 {tr('Ruhmeshalle')}</h2><Btn size="sm" tone="ghost" onClick={onClose} data-testid="legacy-close">{tr('Schließen')}</Btn></div>
         <LegacyHallBody l={l} onChange={() => setL(readLegacy())} />
         <div className="mt-3"><HallOfFame /></div>
@@ -232,12 +233,12 @@ export function WizardQuest({ quest, onQuest }: { quest: QuestId | null; onQuest
       <div data-testid="wiz-quest" className="space-y-2">
         <div className="grid gap-2 sm:grid-cols-2">
           <button type="button" aria-pressed={!quest} data-testid="quest-classic" onClick={() => onQuest(null)} className={`relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm ${!quest ? 'border-emerald-500 bg-emerald-950/50' : 'border-slate-700'}`}>{!quest && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}<div className="pr-5 font-medium">♾ {tr('Klassik (Endlos)')}</div><div className="mt-0.5 text-xs text-slate-400">{tr('Freies Spiel ohne Frist')}</div></button>
-          {QUEST_ORDER.map((id) => <button key={id} type="button" aria-pressed={quest === id} data-testid={`quest-${id}`} onClick={() => onQuest(id)} className={`relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm ${quest === id ? 'border-emerald-500 bg-emerald-950/50' : 'border-slate-700'}`}>{quest === id && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}<div className="pr-5 font-medium">{QUESTS[id].icon} {tr(QUESTS[id].title)}</div><div className="mt-0.5 text-xs text-slate-400">{QUESTS[id].days} {tr('Tage')}</div></button>)}
+          {QUEST_ORDER.map((id) => <button key={id} type="button" aria-pressed={quest === id} data-testid={`quest-${id}`} onClick={() => onQuest(id)} className={`relative min-h-[48px] rounded-lg border p-2.5 text-left text-sm ${quest === id ? 'border-emerald-500 bg-emerald-950/50' : 'border-slate-700'}`}>{quest === id && <span className="absolute right-2 top-2 text-emerald-400" aria-hidden>✓</span>}<div className="pr-5 font-medium">{QUESTS[id].icon} {tr(QUESTS[id].title)}</div><div className="mt-0.5 text-xs text-slate-400">{trN(QUESTS[id].days, 'Tage')}</div></button>)}
         </div>
         {d && <div className="subcard space-y-1.5 p-2.5 text-xs" data-testid="quest-detail">
           <p className="text-slate-300">{tr(d.story)}</p>
           <div className="font-semibold text-sky-300">{tr('Startlage')}</div><ul className="list-disc pl-4 text-slate-300">{d.start.text.map((x) => <li key={x}>{tr(x)}</li>)}</ul>
-          <div className="font-semibold text-emerald-300">{tr('Ziele')} ({d.days} {tr('Tage')})</div><ul className="list-disc pl-4 text-slate-200">{d.goals.map((g) => <li key={g.id}>{tr(g.label)}: <b>{g.id === 'debt' ? '0 €' : fmtV(g.unit, g.target)}</b></li>)}</ul>
+          <div className="font-semibold text-emerald-300">{tr('Ziele')} ({trN(d.days, 'Tage')})</div><ul className="list-disc pl-4 text-slate-200">{d.goals.map((g) => <li key={g.id}>{tr(g.label)}: <b>{g.id === 'debt' ? '0 €' : fmtV(g.unit, g.target)}</b></li>)}</ul>
           {d.hints && <><div className="font-semibold text-amber-300">💡 {tr('Tipps')}</div><ul className="list-disc pl-4 text-slate-300">{d.hints.map((h) => <li key={h}>{tr(h)}</li>)}</ul></>}
         </div>}
       </div>

@@ -33,7 +33,7 @@ export const GEAR_CATS: Record<GearCat, { label: string; icon: string; basic: st
   CLEANROOM: { label: 'Reinraum-Einweg-System', icon: '🧪', basic: 'Overall, Haube, Überschuhe und Wischbezüge für den Reinraum' },
   HEAVYPSA: { label: 'Schwerlast-PSA-Kit', icon: '🦺', basic: 'Kat. III Schutzanzug, Vollmaske mit Filter, Stiefel und Chemikalienhandschuhe' },
   OILKIT: { label: 'Ölbinder- & Schaber-Set', icon: '🛢️', basic: 'Ölbindemittel, Werkstattschaber und Auffangwanne' },
-  HOUSEKEEP: { label: 'Housekeeping-Caddy', icon: '🧺', basic: 'Wechsel-Caddy mit Bettwäsche-Fach und Müllsack – schneller Gästewechsel' },
+  HOUSEKEEP: { label: 'Housekeeping-Wagen', icon: '🧺', basic: 'Wechselwagen mit Bettwäsche-Fach und Müllsack – schneller Gästewechsel' },
   EVENTSET: { label: 'Event-Großflächen-Set', icon: '🎪', basic: '120-cm-Mopp mit Sammelständer für Hallen, Messen, Busse und Bahnen' },
 };
 export const CLOTH_COLORS: ClothColor[] = ['ROT', 'GELB', 'BLAU', 'GRUEN'];
@@ -89,7 +89,7 @@ const SPECIAL_TPL: Tpl[] = [
   { cat: 'CLEANROOM', key: 'cleanroom', name: 'Reinraum-Einweg-System', pack: 10, price: 120, durability: 6, slots: 0.5, base: {}, sector: 'Reinraum, Labor', text: 'Einweg-Overalls, Hauben, Überschuhe und Wischbezüge. Pflicht für Reinräume.' },
   { cat: 'HEAVYPSA', key: 'heavypsa', name: 'Schwerlast-PSA-Kit (Kat. III + Vollmaske)', pack: 1, price: 320, durability: 60, slots: 2, base: {}, sector: 'Messie, Brand- & Wasserschaden', text: 'Schutzanzug Kat. III, Vollmaske mit Filter und Stiefel. Senkt Unfall- und Ausfallrisiko.' },
   { cat: 'OILKIT', key: 'oilkit', name: 'Ölbindemittel- & Werkstattschaber-Set', pack: 2, price: 62, durability: 25, slots: 2, base: {}, sector: 'Tiefgarage, Kfz-Werkstatt', text: 'Ölbinder, Schaber und Auffangwanne.' },
-  { cat: 'HOUSEKEEP', key: 'housekeep', name: 'Housekeeping-Wechsel-Caddy', pack: 1, price: 135, durability: 400, slots: 3, base: { hoursMult: 0.93 }, sector: 'Ferienwohnung / Airbnb', text: 'Wechsel-Caddy für Bettwäsche, Bad und Müll – der Gästewechsel geht schneller.' },
+  { cat: 'HOUSEKEEP', key: 'housekeep', name: 'Housekeeping-Wechselwagen', pack: 1, price: 135, durability: 400, slots: 3, base: { hoursMult: 0.93 }, sector: 'Ferien- & Kurzzeitwohnung', text: 'Wechselwagen für Bettwäsche, Bad und Müll – der Gästewechsel geht schneller.' },
   { cat: 'EVENTSET', key: 'eventset', name: 'Event-Großflächen-Set (120 cm Mopp + Sammelständer)', pack: 1, price: 175, durability: 150, slots: 4, base: { hoursMult: 0.92 }, sector: 'Event, Messe, ÖPNV', text: '120-cm-Breitmopp mit Sammelständer für große Flächen.' },
 ];
 const SPECIAL_CATSET = new Set<string>(SPECIAL_CATS);
@@ -259,7 +259,7 @@ export function gearProfile(s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet
 }
 /** Einsatzdauer-Faktor (Glas/Fassade zusätzlich Abzieher). */
 export const hoursFactor = (s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }, serviceType: string): number => { const p = gearProfile(s); return p.hoursMult * (serviceType === 'GLAS' || serviceType === 'FASSADE_SOLAR' ? p.glassMult : 1) * specialHours(s, serviceType); };
-/** v1.41: Housekeeping-Caddy (Ferienwohnung) und Event-Set (Event/ÖPNV) beschleunigen nur ihre Auftragsarten. */
+/** v1.41: Housekeeping-Wagen (Ferienwohnung) und Event-Set (Event/ÖPNV) beschleunigen nur ihre Auftragsarten. */
 export function specialHours(s: Pick<GameData, 'gear'> & { gearLack?: ReadonlySet<string> }, serviceType: string): number {
   const g = s.gear; if (!g || !Object.keys(g.stock).length) return 1;
   const cat: SpecialCat | null = serviceType === 'FERIENWOHNUNG' ? 'HOUSEKEEP' : serviceType === 'EVENT_MESSE' || serviceType === 'OEPNV' ? 'EVENTSET' : null;

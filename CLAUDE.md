@@ -1,4 +1,4 @@
-# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.73.1)
+# Clean-Master — Gebäudereinigung-Simulator (aktuell v1.73.3)
 
 React 18 + TypeScript (strict, kein `any`) + Vite + Tailwind + Zustand (persist). UI/Code-Texte Deutsch; i18n DE/RU/EN. Node 22.x, Deploy Vercel (SPA).
 Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: `docs/CHANGELOG.md`** (nicht auto-geladen; gezielt `grep -n "^## v1.4" docs/CHANGELOG.md`). Kurzstand `STATE.md`, Dateikarte `REPO_MAP.md` – **nur bei Bedarf lesen**, kein `@`-Import.
@@ -10,6 +10,7 @@ Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: 
 - Deploy: `git add -A; git commit …; git push -q -u origin ccr-d192f9ef-7daf0k; git fetch -q origin main; git checkout -q main && git merge -q --ff-only ccr-d192f9ef-7daf0k && git push -q origin main; git checkout -q ccr-d192f9ef-7daf0k`; danach Vercel prüfen (Produktion `clean_master`, Aliase `cleanmaster-okean0807.vercel.app`, `cleanmaster-phi.vercel.app`, Build ~1–2 Min). Arbeitsbranch `ccr-d192f9ef-7daf0k`, Production-Branch `main`.
 - **Pro Sprint/Release (vor der Deploy-Frage):** `docs/reports/v<X.Y.Z>-report.md` (Version, Datum, Branch/Commit, Aufgaben, Checks mit Zahlen, Abweichungen, geprüfte Screens, Rest). Pfad nennen **und** per `SendUserFile` (attach) senden; Screenshots 390×844 per `SendUserFile` (render).
 - Release-Checkliste: Abschnitt in `docs/CHANGELOG.md` anhängen; `src/data/appVersion.ts` + `package.json` (Zeile 4) bumpen; `SAVE_VERSION` ('1.37') nur bei Formatänderung; `STATE.md` (Zeilen 2–3); `npm run ai:map`; hier nur ändern, wenn sich Regeln/Invarianten/Architektur ändern. **Ausführliche Versions-Abschnitte immer in `docs/CHANGELOG.md` anhängen; `CLAUDE.md` kompakt halten (≤ 15 KB), damit es nicht wieder wächst.**
+- Keine realen Marken/Anklänge in Namen (Test `4bm`); Umbenennung über `data/brandNames.ts`, IDs bleiben.
 - Keine Drittanbieter-Analytics/CDNs/neuen Dependencies. `.claude/settings.json` verbietet Read auf Lockfiles, `dist/**`, `build/**`, `playwright-report/**`, `test-results/**`.
 - Scratchpad für Temporäres: `/tmp/claude-0/s/912001988098/scratchpad`.
 
@@ -19,6 +20,7 @@ Diese Datei = nur geltende Regeln, Befehle, Architektur. **Historie je Release: 
 - `npm run ai:map` → `REPO_MAP.md` (generiert, nicht von Hand ändern). `npm run dev` / `vite build`.
 - botTest-Sektionen: `// ---------- 4xx ----------\n{ console.log('4xx) …'); … ok('…'); }` vor `console.log('\nALLE BOT-TESTS BESTANDEN');`. Tests mit geteiltem RNG sind zufallsabhängig → Zustand explizit setzen (z. B. Minijob-MA auf VOLLZEIT).
 - Playwright (Chromium vorinstalliert): `(npx vite --port 4174 >/dev/null 2>&1 &); sleep 12`; `NODE_PATH=$(npm root -g) timeout N node script.cjs </dev/null`; danach `pkill -f "vite --port"`. Viewports 390×844 + 1400×1000; `window.__store` nur im Dev-Server; React-eigene DOM-Knoten nie `.remove()` (mit `style.display='none'` verstecken).
+- Zähler nur mit `trN(n, 'Verträge')` (`i18n/plural.ts`), nie „{n} Verträge“ in JSX zusammensetzen.
 - i18n: deutscher Text = Schlüssel (auch `{platzhalter}`-Muster); Einträge ans Ende von `src/i18n/ru.ts` / `en.ts` (vor dem letzten `};`). RU/EN-Wörterbuch lazy (`loadLang`/`registerDict`, `main.tsx` lädt vor dem 1. Render; Node-Tests rufen `registerDict`); DS-Komponenten + `i18n/domFallback.ts` übersetzen Resttexte. Bundle: `manualChunks` (`coreChunkOf`, **keine Chunk-Zyklen**; nach Build `vite preview` testen, `dev` zeigt TDZ nicht), schwere Views `React.lazy`.
 
 ## 3. Architektur

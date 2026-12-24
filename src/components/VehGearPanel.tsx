@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
 import type { GameData } from '../types/state';
@@ -32,7 +33,7 @@ export function VehSlotsInfo({ vehicleId }: { vehicleId: string }) {
   if (!kits.length && !gear.length) return <div className="mt-1 text-xs text-slate-500" data-testid={`veh-slots-${vehicleId}`}>Laderaum: nichts fest zugeordnet (Auto-Packen füllt aus dem Lager).</div>;
   return (
     <div className="mt-1 rounded-lg border border-slate-800 p-2 text-xs" data-testid={`veh-slots-${vehicleId}`}>
-      <div className="flex flex-wrap items-center justify-between gap-1"><b>🧳 Fest belegt: {info.slots}/{info.capSlots} Slots · {Math.round(info.kg)}/{info.capKg} kg</b><Badge tone={info.freeSlots < 4 ? 'amber' : 'slate'}>{info.freeSlots} {info.freeSlots === 1 ? 'Slot' : 'Slots'} frei</Badge></div>
+      <div className="flex flex-wrap items-center justify-between gap-1"><b>🧳 Fest belegt: {info.slots}/{trN(info.capSlots, 'Slots')} · {Math.round(info.kg)}/{info.capKg} kg</b><Badge tone={info.freeSlots < 4 ? 'amber' : 'slate'}>{info.freeSlots} {info.freeSlots === 1 ? 'Slot' : 'Slots'} frei</Badge></div>
       {kits.map((k) => <div key={k.id} className="mt-1 flex flex-wrap items-center gap-1"><span>{k.icon} {k.label}</span><Badge>{kitUse(s, k.id).slots} {kitUse(s, k.id).slots === 1 ? 'Slot' : 'Slots'}</Badge><span className="text-slate-400">{k.machineIds.map((id) => s.machines.find((m) => m.id === id)?.name).filter(Boolean).join(', ')}</span></div>)}
       {kits.length > 0 && <div className="mt-0.5 text-emerald-300">🎁 {KIT_BONUS_TEXT}</div>}
       {gear.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{gear.map((g) => { const l = itemLabel(g); return <Badge key={g.kind + g.ref}>{l.icon} {g.qty}× {l.label} · {itemUse(g).slots} {itemUse(g).slots === 1 ? 'Slot' : 'Slots'}</Badge>; })}</div>}
@@ -65,7 +66,7 @@ export default function VehGearPanel() {
             };
             return (
               <div key={v.id} className="subcard min-w-0 p-3" data-testid={`vehgear-${v.id}`}>
-                <div className="flex flex-wrap items-center justify-between gap-1"><b>{v.modelName.slice(0, 32)}</b><span className="flex gap-1">{crew ? <Badge tone="green">👥 {crew.name}</Badge> : <Badge>keine Crew</Badge>}<Badge tone="sky">{info.slots}/{info.capSlots} Slots</Badge></span></div>
+                <div className="flex flex-wrap items-center justify-between gap-1"><b>{v.modelName.slice(0, 32)}</b><span className="flex gap-1">{crew ? <Badge tone="green">👥 {crew.name}</Badge> : <Badge>keine Crew</Badge>}<Badge tone="sky">{info.slots}/{trN(info.capSlots, 'Slots')}</Badge></span></div>
                 <Bar value={Math.min(100, (info.slots / info.capSlots) * 100)} tone={info.freeSlots < 4 ? 'amber' : 'sky'} label={tr('Laderaum (Kits {k}, Inventar {i})', { k: info.kitSlots, i: info.gearSlots })} />
                 <div className="mt-2 grid gap-1 sm:grid-cols-2">{VEH_GEAR_REFS.map((r) => row('GEAR', r))}{VEH_CLOTH_COLORS.map((c) => row('CLOTH', c))}{row('PSA', 'set')}</div>
                 {v.vehicleClass === 'KOMBI' && <div className="mt-1 text-[0.6875rem] text-slate-500">Reinigungswagen passen nur in Kastenwagen oder Transporter.</div>}

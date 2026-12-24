@@ -38,6 +38,9 @@ KI-generierte Illustrationen (vom Projektinhaber bereitgestellt; Generator/Promp
 
 Das Fahrzeug-Logo im Bild ist fiktiv; keine realen Marken beabsichtigt (der Transporter ähnelt einem Serienmodell – vor Kommerzialisierung prüfen).
 
+## Marken-Audit (v1.73.2, 2026-12-23)
+Alle Kataloge, Texte und Übersetzungen auf reale Marken und Anklänge geprüft und auf fiktive Namen umgestellt (Liste: `docs/reports/v1.73.2-report.md`); Schutztest `4bm`. Fahrzeug-Sprites neutral umbenannt. Keine förmliche Markenrecherche.
+
 ## Checkliste vor einer möglichen Kommerzialisierung
 - [ ] Nutzungsbedingungen / Lizenz des Generators (Google Flow Music / Lyria) für kommerzielle Nutzung prüfen und Nachweis (Export-/Prompt-Log) archivieren.
 - [ ] Content-ID- / Shazam-/Audio-Fingerprint-Abgleich für alle 5 Tracks durchführen, Ergebnis hier eintragen.
@@ -47,3 +50,4 @@ Das Fahrzeug-Logo im Bild ist fiktiv; keine realen Marken beabsichtigt (der Tran
 - [ ] Bei Zweifeln Tracks ersetzen oder lizenzierte Musik einkaufen.
 - [ ] Porträts (v1.71.0): Generator-Lizenz/Nutzungsbedingungen für kommerzielle Nutzung prüfen, Prompt-Log archivieren, Ähnlichkeit zu realen Personen ausschließen.
 - [ ] Key Art (v1.72.0): Generator-Lizenz prüfen, Prompt-Log archivieren, Markenähnlichkeit (Fahrzeugmodell/Stern) ausschließen oder Motiv anpassen.
+- [ ] Fiktive Namen (v1.73.2) im DPMA-/EUIPO-Register recherchieren.

@@ -10,7 +10,7 @@ export const GEAR_LOAD: Record<string, { label: string; icon: string; slots: num
   ROLLO: { label: 'Rollladen-Set', icon: '🪟', slots: 2, kg: 2.5, where: 'BODY' }, GUTTER: { label: 'Dachrinnen-Set + PSAgA', icon: '🧗', slots: 3, kg: 7, where: 'CAR' },
   ESD: { label: 'ESD-Antistatik-Kit', icon: '⚡', slots: 1, kg: 2, where: 'BODY' }, CLEANROOM: { label: 'Reinraum-Einweg-System', icon: '🧪', slots: 1, kg: 1.5, where: 'BODY' },
   HEAVYPSA: { label: 'Schwerlast-PSA-Kit', icon: '🦺', slots: 2, kg: 5, where: 'BODY' }, OILKIT: { label: 'Ölbinder- & Schaber-Set', icon: '🛢️', slots: 2, kg: 6, where: 'CAR' },
-  HOUSEKEEP: { label: 'Housekeeping-Caddy', icon: '🧺', slots: 3, kg: 6, where: 'CAR' }, EVENTSET: { label: 'Event-Großflächen-Set', icon: '🎪', slots: 4, kg: 7, where: 'CAR' },
+  HOUSEKEEP: { label: 'Housekeeping-Wagen', icon: '🧺', slots: 3, kg: 6, where: 'CAR' }, EVENTSET: { label: 'Event-Großflächen-Set', icon: '🎪', slots: 4, kg: 7, where: 'CAR' },
 };
 export interface LoadItem { kind: LoadKind; ref: string; qty: number }
 export type Loadout = LoadItem[];
@@ -22,7 +22,7 @@ export const KIND_LABEL: Record<LoadKind, { label: string; icon: string }> = {
   KEY: { label: 'Schlüssel', icon: '🔑' }, TOOL: { label: 'Kleinwerkzeug', icon: '🧰' }, MACHINE: { label: 'Gerät', icon: '⚙️' }, CART: { label: 'Reinigungswagen', icon: '🛒' }, GEAR: { label: 'Inventar', icon: '🧹' }, SUP: { label: 'Kleinteile', icon: '🧩' },
 };
 export const CLOTH_ICON: Record<ClothColor, string> = { ROT: '🟥', GELB: '🟨', BLAU: '🟦', GRUEN: '🟩' };
-export const CLASS_LABEL: Record<FleetVehicle['vehicleClass'], string> = { KOMBI: 'Kombi', KASTENWAGEN: 'Kastenwagen (Caddy)', TRANSPORTER_RAMPE: 'Transporter mit Rampe' };
+export const CLASS_LABEL: Record<FleetVehicle['vehicleClass'], string> = { KOMBI: 'Kombi', KASTENWAGEN: 'Kastenwagen', TRANSPORTER_RAMPE: 'Transporter mit Rampe' };
 /** Maße der Laderäume (Slots ≈ 20 l Volumen) und Nutzlast. */
 export const VEHICLE_CAP: Record<FleetVehicle['vehicleClass'], Capacity> = { KOMBI: { slots: 24, kg: 350 }, KASTENWAGEN: { slots: 40, kg: 650 }, TRANSPORTER_RAMPE: { slots: 70, kg: 1100 } };
 export const backpackCap = (e: Pick<Employee, 'employmentType'>): Capacity => ({ slots: e.employmentType === 'INHABER' ? 12 : 10, kg: e.employmentType === 'INHABER' ? 16 : 14 });

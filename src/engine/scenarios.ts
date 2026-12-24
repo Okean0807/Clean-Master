@@ -6,7 +6,7 @@ import { CAPITAL_TIERS, CAR_DEALER_OFFERS, HQ_PREMISES, HQ_UPGRADES, SCENARIOS }
 export const TRANSPORT_OPTIONS = {
   OEPNV: { label: 'Kein Auto (ÖPNV)', hint: 'Keine Kosten, aber Wegezeit ×1,7', cost: 0 },
   PRIVAT_KOMBI: { label: 'Privat-Kombi', hint: 'Vorhanden, Zustand 60 %, keine Rampe', cost: 0 },
-  GEBRAUCHT_KOMBI: { label: 'Gebrauchter Opel Astra Caravan', hint: 'Zustand 74 %, 3.200 €', cost: CAR_DEALER_OFFERS[0].buyPrice },
+  GEBRAUCHT_KOMBI: { label: 'Gebrauchter Mittelklasse-Kombi', hint: 'Zustand 74 %, 3.200 €', cost: CAR_DEALER_OFFERS[0].buyPrice },
 } as const;
 
 /** Startkasse nach Kaution, Fahrzeug und Modulen. Gleiche Formel im Wizard und im Store. */

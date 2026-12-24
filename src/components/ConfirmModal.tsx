@@ -17,7 +17,7 @@ export function ConfirmHost() {
   if (!req) return null;
   const close = (v: boolean) => { req.resolve(v); useConfirm.setState({ req: null }); };
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={req.title} data-testid="confirm-modal" onClick={() => close(false)}>
+    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/60 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={req.title} data-testid="confirm-modal" onClick={() => close(false)}>
       <div className="card max-h-[85vh] w-full max-w-md overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-base font-semibold text-slate-100">{req.title}</h2>
         {req.lines?.map((l, i) => <p key={i} className="mt-1.5 text-sm text-slate-300">{l}</p>)}

@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import NumInput from './NumInput';
 import { tr, nf } from '../i18n';
 import { Sprite } from './Sprite';
@@ -47,13 +48,13 @@ function Row({ p, detail, brand }: { p: GearProduct; detail: boolean; brand: boo
         </div>
         <div className="text-right text-xs text-slate-400">Bestand <b className="text-slate-100">{have}</b></div>
       </div>
-      {detail && <><Effects p={p} /><div className="mt-1 text-[0.6875rem] text-slate-500">{p.text} Haltbarkeit ≈ {p.durability} Einsätze/Stück{p.density ? ` · Dichte ${p.density} g/m²` : ''} · Einsatz: {p.sector}</div></>}
+      {detail && <><Effects p={p} /><div className="mt-1 text-[0.6875rem] text-slate-500">{p.text} Haltbarkeit ≈ {trN(p.durability, 'Einsätze')}/Stück{p.density ? ` · Dichte ${p.density} g/m²` : ''} · Einsatz: {p.sector}</div></>}
       {p.cat === 'CLOTH' && <div className="mt-2 flex flex-wrap gap-1">{CLOTH_COLORS.map((c) => <button key={c} onClick={() => setColor(c)} className={`rounded px-2 py-1 text-xs ${color === c ? 'bg-accent-600 text-white' : 'bg-slate-800 text-slate-300'}`}>{CLOTH_LABEL[c]}{detail ? ` (${countOf(s, p.id, c)})` : ''}</button>)}</div>}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <NumInput value={packs} onChange={(n) => setPacks(Math.max(1, Math.min(50, n || 1)))} className="field w-16" aria-label="Packungen" />
         <Btn size="sm" disabled={!od.ok} onClick={() => purchaseThen({ name: `${p.name}${p.cat === 'CLOTH' ? ' · ' + CLOTH_LABEL[color] : ''}`, category: tr('Inventar & Leitern'), qty: `${packs} × ${p.pack} ${tr('Stück')}`, total: od.total, discount: gearDiscount(packs) > 0 ? `${tr('Mengenrabatt')} −${Math.round(gearDiscount(packs) * 100)} %` : undefined }, () => say(buy(p.id, packs, p.cat === 'CLOTH' ? color : undefined)))} data-testid={`buy-${p.id}`}>🛒 {tr('Kaufen')} · {eur(od.total)}</Btn>
         {detail && gearDiscount(packs) > 0 && <Badge tone="green">Mengenrabatt −{Math.round(gearDiscount(packs) * 100)} %</Badge>}
-        {detail && nt && <span className="text-[0.6875rem] text-slate-500">ab {nt.from} Packs −{Math.round(nt.pct * 100)} %</span>}
+        {detail && nt && <span className="text-[0.6875rem] text-slate-500">ab {trN(nt.from, 'Packs')} −{Math.round(nt.pct * 100)} %</span>}
       </div>
       {!od.ok && od.reason && <div className="mt-1 text-xs text-rose-300">{od.reason}</div>}
       {detail && od.ok && s.setup?.taxStatus === 'REGELBESTEUERUNG' && <div className="mt-1 text-[0.6875rem] text-slate-500">Netto nach Vorsteuer ≈ {eur(od.net)}</div>}
@@ -93,7 +94,7 @@ function Supplies({ detail }: { detail: boolean }) {
         {list.map((c) => { const p = g.products.find((x) => x.id === c.productId);
           return (
             <div key={c.id} className="subcard p-3 text-sm" data-testid={`supply-${c.id}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p?.name ?? 'Produkt'}{c.color ? ` ${CLOTH_LABEL[c.color]}` : ''} <span className="text-xs text-slate-400">· {c.packs} Packs alle {c.every} Tage</span></div>{c.lockUnit && c.lockUntil !== undefined && c.lockUntil >= s.day && <Badge tone="sky">🔒 Preis gebunden bis Tag {c.lockUntil + 1}</Badge>}{(c.delays ?? 0) > 0 && <Badge tone="slate">🚚 {c.delays}× Verzug</Badge>}{c.paused ? <Badge tone="amber">⏸ pausiert</Badge> : <Badge tone="green">Nächste Lieferung Tag {c.nextDay + 1}</Badge>}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-medium">{p?.name ?? 'Produkt'}{c.color ? ` ${CLOTH_LABEL[c.color]}` : ''} <span className="text-xs text-slate-400">· {trN(c.packs, 'Packs')} alle {trN(c.every, 'Tage')}</span></div>{c.lockUnit && c.lockUntil !== undefined && c.lockUntil >= s.day && <Badge tone="sky">🔒 Preis gebunden bis Tag {c.lockUntil + 1}</Badge>}{(c.delays ?? 0) > 0 && <Badge tone="slate">🚚 {c.delays}× Verzug</Badge>}{c.paused ? <Badge tone="amber">⏸ pausiert</Badge> : <Badge tone="green">Nächste Lieferung Tag {c.nextDay + 1}</Badge>}</div>
               {detail && <div className="mt-1 text-xs text-slate-400">{c.delivered} Lieferungen · {eur(c.spent)} gesamt{c.note ? ` · ⚠ ${c.note}` : ''}</div>}
               {!detail && c.note && <div className="mt-1 text-xs text-amber-300">⚠ {c.note}</div>}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">

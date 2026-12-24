@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { subPartners } from '../engine/subContract';
@@ -29,7 +30,7 @@ function NegotiateModal({ firmId, onClose }: { firmId: string; onClose: () => vo
           <div className="mb-1 flex items-center justify-between text-xs text-slate-300"><span>{tr('Partner-Abzug')}</span><b data-testid="nego-cut">−{o.cut} %</b></div>
           <div className="flex gap-2"><Btn tone="ghost" size="sm" disabled={done || o.cut <= 1} data-testid="nego-cut-minus" onClick={() => setO({ ...o, cut: o.cut - 1 })}>−1</Btn><Btn tone="ghost" size="sm" disabled={done || o.cut >= base} data-testid="nego-cut-plus" onClick={() => setO({ ...o, cut: o.cut + 1 })}>+1</Btn></div>
         </div>
-        <div><div className="mb-1 text-xs text-slate-300">{tr('Zahlungsziel')}</div><div className="flex flex-wrap gap-1.5">{TERM_OPTIONS.map((d) => <button key={d} type="button" disabled={done} className={pill(o.termDays === d)} data-testid={`nego-term-${d}`} onClick={() => setO({ ...o, termDays: d })}>{d} {tr('Tage')}</button>)}</div></div>
+        <div><div className="mb-1 text-xs text-slate-300">{tr('Zahlungsziel')}</div><div className="flex flex-wrap gap-1.5">{TERM_OPTIONS.map((d) => <button key={d} type="button" disabled={done} className={pill(o.termDays === d)} data-testid={`nego-term-${d}`} onClick={() => setO({ ...o, termDays: d })}>{trN(d, 'Tage')}</button>)}</div></div>
         <div><div className="mb-1 text-xs text-slate-300">{tr('Format')}</div><div className="flex flex-wrap gap-1.5">{(['SUB', 'AID', 'BOTH'] as DealFmt[]).map((x) => <button key={x} type="button" disabled={done} className={pill(o.fmt === x)} data-testid={`nego-fmt-${x}`} onClick={() => setO({ ...o, fmt: x })}>{tr(FMT_LABEL[x])}</button>)}</div></div>
         {res && <div className={`rounded-lg border p-2 text-sm ${res.kind === 'ACCEPT' ? 'border-emerald-700 bg-emerald-950/30 text-emerald-200' : res.kind === 'COUNTER' ? 'border-amber-700 bg-amber-950/30 text-amber-200' : 'border-rose-800 bg-rose-950/30 text-rose-200'}`} data-testid="nego-result" data-kind={res.kind}><b>{res.kind === 'ACCEPT' ? tr('Einigung') : res.kind === 'COUNTER' ? tr('Gegenangebot') : tr('Abgelehnt')}</b><div className="mt-0.5 text-xs">{tr(res.message)}</div></div>}
         <div className="flex gap-2">
@@ -51,7 +52,7 @@ export default function PartnerContracts() {
         {list.length === 0 && <p className="text-xs text-slate-400">{tr('Noch keine Betriebe in der Stadt, die als Subunternehmer arbeiten.')}</p>}
         {list.map((f) => (
           <div key={f.id} className="subcard flex flex-wrap items-center justify-between gap-2 p-2" data-testid={`partner-${f.id}`}>
-            <div className="min-w-0"><div className="text-sm font-medium">{f.name}</div><div className="text-xs text-slate-400">{tr('Partner-Abzug')} −{f.cut} %{f.signed ? ` · ${tr(FMT_LABEL[dealFmt(g, f.id)])}${g.partnerDeals?.[f.id] ? ` · ${g.partnerDeals[f.id].termDays} ${tr('Tage')}` : ''}` : ''}</div></div>
+            <div className="min-w-0"><div className="text-sm font-medium">{f.name}</div><div className="text-xs text-slate-400">{tr('Partner-Abzug')} −{f.cut} %{f.signed ? ` · ${tr(FMT_LABEL[dealFmt(g, f.id)])}${g.partnerDeals?.[f.id] ? ` · ${trN(g.partnerDeals[f.id].termDays, 'Tage')}` : ''}` : ''}</div></div>
             <div className="flex items-center gap-2">
               <Badge tone={f.signed ? 'green' : 'amber'}>{f.signed ? tr('Vertrag aktiv') : tr('Noch kein Subunternehmer-Vertrag')}</Badge>
               {f.signed

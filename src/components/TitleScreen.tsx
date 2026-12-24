@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { SoundButton } from './AudioUi';
 import { QUESTS } from '../data/scenarios';
 import { LegacyHallButton } from './V158';
@@ -55,7 +56,7 @@ export function HelpDialog() {
       <div className="space-y-4 text-sm text-slate-300">
         <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Ziel`)}</h3><p>{tr(`Du führst einen Gebäudereinigungs-Betrieb: Aufträge gewinnen, Team und Material planen, Schichten fahren und dabei Kasse, Ruf und Betriebsklima im Gleichgewicht halten.`)}</p></section>
         <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Steuerung`)}</h3><ul className="list-disc space-y-1 pl-5"><li>{tr(`Karte „Nächster Schritt“ in der Übersicht zeigt, was jetzt sinnvoll ist.`)}</li><li>{tr(`Zeit läuft nur auf Knopfdruck (Schicht / Tag / Woche); bei Risiken warnt der Start-Wächter.`)}</li><li>{tr(`Spielstände: Autosave + {n} Slots, JSON-Export/-Import. Einstellungen: Schrift, Theme, Spielhilfe.`, { n: MANUAL_SLOT_COUNT })}</li></ul></section>
-        <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Spielmodi`)}</h3><ul className="space-y-1">{Object.values(MODE_INFO).map((m) => <li key={m.label}><span aria-hidden>{m.icon}</span> <b>{m.label}</b> – {m.short}</li>)}{Object.values(QUESTS).map((q) => <li key={q.id}><span aria-hidden>{q.icon}</span> <b>{tr(q.title)}</b> – {q.days} {tr(`Tage`)}, {q.goals.length} {tr(`Ziele`)}</li>)}<li>🌱 <b>{tr(`Freie Wahl`)}</b> {tr(`– eigener Betrieb ohne Vorgaben.`)}</li></ul></section>
+        <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Spielmodi`)}</h3><ul className="space-y-1">{Object.values(MODE_INFO).map((m) => <li key={m.label}><span aria-hidden>{m.icon}</span> <b>{m.label}</b> – {m.short}</li>)}{Object.values(QUESTS).map((q) => <li key={q.id}><span aria-hidden>{q.icon}</span> <b>{tr(q.title)}</b> – {trN(q.days, 'Tage')}, {trN(q.goals.length, 'Ziele')}</li>)}<li>🌱 <b>{tr(`Freie Wahl`)}</b> {tr(`– eigener Betrieb ohne Vorgaben.`)}</li></ul></section>
         <section><h3 className="mb-1 font-semibold text-slate-100">{tr(`Mechaniken`)}</h3><p>{tr(`Raum-Modell mit Vier-Farben-System (Kreuzkontamination), Tuch-/Zonenwechsel, Chemie-pH, Geräte & Verschleiß, Inventar-Markt mit Herstellern und Innovationen, Fuhrpark & Crews, Behörden, Betriebsrat, Steuern (Kleinunternehmer/Regel) und eine lebendige Konkurrenz.`)}</p></section>
         <p className="text-xs text-slate-500">{tr(`Version`)} {APP_VERSION} {tr(`· Spielstand wird lokal im Browser gespeichert.`)}</p>
       </div>

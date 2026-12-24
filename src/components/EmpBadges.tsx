@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { Badge } from './ui';
 import { FORM_LABEL, MIDIJOB, lgOf } from '../data/tarifRtv';
 import { ECON } from '../engine/simulation';
@@ -21,7 +22,7 @@ export function EmpBadges({ e, day }: { e: Employee; day: number }) {
       {e.employmentType !== 'INHABER' && <Badge tone="violet" title={t('Entgeltgruppe nach RTV Gebäudereinigung – bestimmt den Mindest-Stundenlohn für diesen Auftrag.')}>{`LG ${lgOf(e)}`}</Badge>}
       <Badge tone="slate">{t(formLabelOf(e))}{e.form === 'AZUBI' ? ` · ${azubiYear(e, day)}. ${t('Lehrjahr')}` : ''}</Badge>
       {dated > 0 && soon.length === 0 && <Badge tone="green" title={t('Befristete Zertifikate sind gültig.')}>{`✓ ${t('Zertifikate gültig')}`}</Badge>}
-      {soon.map((x) => <Badge key={x.cert} tone={x.left <= 3 ? 'red' : 'amber'} title={t('Auffrischung buchen unter Weiterbildung.')}>{`⏳ ${CERT_LABEL[x.cert]?.label ?? x.cert}: ${Math.max(0, x.left)} ${t('Tage')}`}</Badge>)}
+      {soon.map((x) => <Badge key={x.cert} tone={x.left <= 3 ? 'red' : 'amber'} title={t('Auffrischung buchen unter Weiterbildung.')}>{`⏳ ${CERT_LABEL[x.cert]?.label ?? x.cert}: ${trN(Math.max(0, x.left), 'Tage')}`}</Badge>)}
     </span>
   );
 }

@@ -10,7 +10,7 @@ SRC = os.path.join(os.path.dirname(__file__), '..', 'assets_raw', 'sprites.jpg')
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'assets')
 ROWS = [
     ['nav_buero', 'nav_kunden', 'nav_einkauf', 'nav_lager', 'nav_mitarbeiter', 'nav_stadtplan', 'nav_menue', 'hq_1_garage', 'hq_2_gewerbebox', 'hq_3_lagerhalle'],
-    ['bldg_wohnhaus', 'bldg_buerogebaeude', 'bldg_arztpraxis', 'bldg_villa', 'bldg_industrie', 'bldg_treppenhaus', 'bldg_supermarkt', 'veh_kombi', 'veh_caddy', 'veh_sprinter', 'veh_pritsche'],
+    ['bldg_wohnhaus', 'bldg_buerogebaeude', 'bldg_arztpraxis', 'bldg_villa', 'bldg_industrie', 'bldg_treppenhaus', 'bldg_supermarkt', 'veh_kombi', 'veh_hochdachkombi', 'veh_grosstransporter', 'veh_pritsche'],
     ['mach_leiter', 'mach_einscheibe', 'mach_scheuersaug', 'mach_nasssauger', 'mach_extraktor', 'mach_osmose', 'mach_hochdruck', 'mach_reinigungswagen', 'chem_sauer', 'chem_neutral', 'chem_alkalisch', 'cloths_4farben', 'kit_rucksack'],
     ['avatar_inhaber', 'avatar_vorarbeiter', 'avatar_fachkraft', 'avatar_neuling', 'avatar_disposition', 'kasse', 'ruf', 'schluessel', 'vertrag', 'zertifikat', 'abmahnung'],
 ]

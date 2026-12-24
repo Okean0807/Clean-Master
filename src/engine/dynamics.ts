@@ -6,6 +6,7 @@
  *    deterministisch aus dem Kundennamen – beeinflussen Eignung, Zufriedenheit und Beschwerderisiko.
  * Alles ohne Spiel-RNG (Hash), Prognose und Simulation teilen die Quellen.
  */
+import { clientKey } from '../data/brandNames';
 import type { ActiveContract, Employee, JobOffer, SkillId } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID } from '../data/catalog';
@@ -70,7 +71,7 @@ export const SITE_INFO: Record<SiteTrait, { icon: string; label: string; plain: 
 const SEG_GROSS = ['MITTELSTAND', 'GROSSKONZERN', 'HAUSVERWALTUNG'];
 /** Feste Eigenheiten eines Kunden (0–2): deterministisch aus dem Kundennamen und der Leistungsart. */
 export function siteTraits(o: Pick<JobOffer, 'clientName' | 'segment' | 'serviceType'>): SiteTrait[] {
-  const h = (k: string) => iso(`${o.clientName}:${k}`);
+  const h = (k: string) => iso(`${clientKey(o.clientName)}:${k}`);
   const cand: [SiteTrait, number][] = [];
   const gewerbe = o.segment !== 'PRIVAT';
   const pZ = o.segment === 'GROSSKONZERN' ? 0.5 : gewerbe ? 0.3 : 0.08;

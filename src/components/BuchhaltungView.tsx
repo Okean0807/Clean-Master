@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { FRAUD, KIND_INFO, fraudOf, openFraud, fraudOptions, checkAccuracy, type FraudChoice } from '../engine/fraud';
 import type { GameData } from '../types/state';
 import { BossBudget } from './ModeCard';
@@ -45,7 +46,7 @@ export default function BuchhaltungView() {
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Stat icon="💶" label="Liquidität (Kasse)" value={eur(s.cash)} tone={s.cash < 0 ? 'red' : 'green'} sub={s.debt > 0 ? `Schulden ${eur(s.debt)}` : 'schuldenfrei'} />
         <Stat icon="🧾" label="Offene Rechnungen" value={eur(pending)} tone="sky" sub={`${s.invoices.length} Posten, noch nicht eingegangen`} />
-        <Stat icon="🛟" label="Runway" value={`${rw.days} ${tr('Tage')}`} tone={rw.level === 'OK' ? 'green' : rw.level === 'WARN' ? 'amber' : 'red'} sub={`Fixkosten ≈ ${eur(rw.costs)}/Monat`}>
+        <Stat icon="🛟" label="Runway" value={`${trN(rw.days, 'Tage')}`} tone={rw.level === 'OK' ? 'green' : rw.level === 'WARN' ? 'amber' : 'red'} sub={`Fixkosten ≈ ${eur(rw.costs)}/Monat`}>
           <Bar tip="Runway: Wie viele Tage die Kasse bei den aktuellen Kosten reicht. Unter 10 Tagen wird es kritisch – Rechnungen eintreiben, Ausgaben bremsen." label="Reichweite der Kasse" value={Math.min(100, (rw.days / 90) * 100)} tone={rw.level === 'OK' ? 'emerald' : rw.level === 'WARN' ? 'amber' : 'rose'} />
         </Stat>
         <Stat icon="📆" label="Monat" value={`Tag ${(s.day % 30) + 1}/30`} sub={s.lastReport ? `Letzter Abschluss: ${s.lastReport.profit >= 0 ? '+' : ''}${eur(s.lastReport.profit)}` : 'Noch kein Abschluss'} tone={s.lastReport && s.lastReport.profit < 0 ? 'red' : 'slate'} />

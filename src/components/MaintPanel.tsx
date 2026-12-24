@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import { MAINT, assetBook, levelOf, machineCostFor, maintEffect, maintOf, vehicleDown } from '../engine/maintenance';
 import { askConfirm } from './ConfirmModal';
@@ -24,7 +25,7 @@ export function MaintRow({ kind, item }: { kind: 'V' | 'M'; item: FleetVehicle |
   return (
     <div data-testid={`maint-${item.id}`} className="mt-1.5 rounded-lg bg-slate-800/60 p-2 text-xs">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge tone={LV[lv].tone}>{lv === 'WARN' ? '🟡' : lv === 'OK' ? '🟢' : '🔴'} {t(LV[lv].label)}{left !== null && lv === 'WARN' ? ` · ${t('Frist')} ${left} ${t('Tage')}` : ''}</Badge>
+        <Badge tone={LV[lv].tone}>{lv === 'WARN' ? '🟡' : lv === 'OK' ? '🟢' : '🔴'} {t(LV[lv].label)}{left !== null && lv === 'WARN' ? ` · ${t('Frist')} ${trN(left, 'Tage')}` : ''}</Badge>
         <span className="text-slate-400">{t(fx.text)}</span>
       </div>
       {lv !== 'OK' || item.condition < 80 ? <div className="mt-1.5"><Btn size="sm" data-testid={`maint-btn-${item.id}`} tone={lv === 'OK' ? 'ghost' : 'primary'} onClick={() => void go()}>🔧 {t('Wartung')} · {eur(cost)}</Btn></div> : null}

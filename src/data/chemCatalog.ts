@@ -1,7 +1,7 @@
 /**
  * v1.59 Chemie-Katalog: 42 Profil-Produkte + 2 Granulate, je Produkt Angebote in den 5 Kanälen (`chemShops.ts`).
  * Rein (Daten + Rechenhelfer). Gekaufte Liter landen im normalen Chemie-Lager (`ChemicalStock`, Paar `serves`) – umgerechnet in
- * „Standard-Liter“ (`eq`): 1 eq-l reicht für ≈ 200 m² (Referenz Kiefer 1:100). Echte Literzahl wird separat geführt (Lagerplatz).
+ * „Standard-Liter“ (`eq`): 1 eq-l reicht für ≈ 200 m² (Referenz Allzweckreiniger 1:100). Echte Literzahl wird separat geführt (Lagerplatz).
  * Ehrliche Kosten: Arbeitslösung je 100 m² (`sol100`) × Konzentratanteil × Literpreis.
  */
 import type { ChemicalBrandId, PhGroup, ServiceType } from '../types/game';
@@ -41,8 +41,8 @@ export type PackKind = 'SPRAY' | 'BOTTLE' | 'CANISTER' | 'BUCKET' | 'SACK';
 /** Gebindeart nach Größe: Sprühflasche ≤ 0,75 l · Flasche ≤ 2 l · Kanister 5–10 l · Eimer/Sack darüber. */
 export const packKind = (pack: number, unit: 'l' | 'kg'): PackKind => (unit === 'kg' ? 'SACK' : pack <= 0.75 ? 'SPRAY' : pack <= 2 ? 'BOTTLE' : pack <= 10 ? 'CANISTER' : 'BUCKET');
 export const PACK_LABEL: Record<PackKind, string> = { SPRAY: 'Sprühflasche', BOTTLE: 'Flasche', CANISTER: 'Kanister', BUCKET: 'Eimer', SACK: 'Sack' };
-/** Hersteller je Kanal: Baumarkt-Haushalts-/Bodenreiniger tragen keine Auto-Marke („Sonax Bau“ nur für Bau/Fassade/Glas). */
-const brandPool = (shop: ShopId, cat: ChemCat): string[] => { const b = SHOPS[shop].brands; return shop === 'BAUMARKT' && cat !== 'BAU' && cat !== 'GLASS' ? b.filter((x) => x !== 'Sonax Bau') : b; };
+/** Hersteller je Kanal: Baumarkt-Haushalts-/Bodenreiniger tragen keine Bau-Spezialmarke („BauGlanz“ nur für Bau/Fassade/Glas). */
+const brandPool = (shop: ShopId, cat: ChemCat): string[] => { const b = SHOPS[shop].brands; return shop === 'BAUMARKT' && cat !== 'BAU' && cat !== 'GLASS' ? b.filter((x) => x !== 'BauGlanz') : b; };
 const PH_WORD: Record<PhGroup, string> = { SAUER: 'sauer', NEUTRAL: 'neutral', ALKALISCH: 'alkalisch' };
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const r2 = (n: number): number => Math.round(n * 100) / 100;

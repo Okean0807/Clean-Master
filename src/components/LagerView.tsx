@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { MaintRow, AssetCard } from './MaintPanel';
 import { tr, nf } from '../i18n';
 import { Sprite, PH_GROUP_SPRITE, machineSprite } from './Sprite';
@@ -122,10 +123,10 @@ export default function LagerView({ part }: { part: LagerPart }) {
               <div key={b.id} className="subcard p-2.5 text-sm" data-testid="bundle">
                 <div className="flex flex-wrap items-center justify-between gap-2"><b>{b.icon} {b.label}</b><Badge tone="green">−{Math.round(b.discount * 100)} %</Badge></div>
                 <div className="mt-0.5 text-xs text-slate-400">{b.crew} · {b.text}</div>
-                <div className="mt-1 text-xs text-slate-300">{b.machines.length} Geräte · {o.liters} L Chemie · Einzeln {eur(o.listPrice)} → <b className="text-emerald-300">{eur(o.total)}</b> · Ersparnis <b className="text-emerald-300">{eur(o.saved)}</b>{s.setup?.taxStatus === 'REGELBESTEUERUNG' ? ` · nach Vorsteuer ≈ ${eur(o.netAfterVat)}` : ''}</div>
+                <div className="mt-1 text-xs text-slate-300">{trN(b.machines.length, 'Geräte')} · {o.liters} L Chemie · Einzeln {eur(o.listPrice)} → <b className="text-emerald-300">{eur(o.total)}</b> · Ersparnis <b className="text-emerald-300">{eur(o.saved)}</b>{s.setup?.taxStatus === 'REGELBESTEUERUNG' ? ` · nach Vorsteuer ≈ ${eur(o.netAfterVat)}` : ''}</div>
                 {o.needsTransporter && !o.hasTransporter && <div className="mt-1 text-xs text-amber-300">🚚 Enthält Geräte, die einen Transporter mit Rampe brauchen.</div>}
                 {o.reason && <div className="mt-1 text-xs text-rose-300">{o.reason}</div>}
-                <div className="mt-1.5"><Btn size="sm" disabled={!o.ok} onClick={() => purchaseThen({ name: `${b.icon} ${b.label}`, category: tr('Geräte-Paket'), qty: `${b.machines.length} ${tr('Geräte')} + ${o.liters} L`, total: o.total, discount: `${tr('Ersparnis')} ${eur(o.saved)}` }, () => say(s.buyBundle(b.id)))}>Paket kaufen ({eur(o.total)})</Btn></div>
+                <div className="mt-1.5"><Btn size="sm" disabled={!o.ok} onClick={() => purchaseThen({ name: `${b.icon} ${b.label}`, category: tr('Geräte-Paket'), qty: `${trN(b.machines.length, 'Geräte')} + ${o.liters} L`, total: o.total, discount: `${tr('Ersparnis')} ${eur(o.saved)}` }, () => say(s.buyBundle(b.id)))}>Paket kaufen ({eur(o.total)})</Btn></div>
               </div>); })}
           </div>
         </Card>)}

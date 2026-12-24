@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { useUiStore } from '../store/useUiStore';
@@ -138,7 +139,7 @@ function VehicleCard({ s, v, say, note }: { s: GameData; v: FleetVehicle; say: (
             <Btn size="sm" tone="warn" className="mt-1.5" data-testid="bel-install-rack" onClick={() => { const r = upgrade(v.id, 'DACHTRAEGER'); say({ text: trLoad(t, r.message), ok: r.ok }); }}>🪜 {t('Dachträger einbauen')} · {eur(upgradeCost(v, 'DACHTRAEGER'))}</Btn></div>
         )}
       </Zone>
-      <Zone testid="bel-body" title={<>📦 {t('Laderaum')}</>} sub={<Badge tone={u.slots > cap.slots || u.kg > cap.kg ? 'red' : 'slate'}>{`${u.slots}/${cap.slots} ${t('Slots')} · ${Math.round(u.kg)}/${cap.kg} kg`}</Badge>}>
+      <Zone testid="bel-body" title={<>📦 {t('Laderaum')}</>} sub={<Badge tone={u.slots > cap.slots || u.kg > cap.kg ? 'red' : 'slate'}>{`${u.slots}/${trN(cap.slots, 'Slots')} · ${Math.round(u.kg)}/${cap.kg} kg`}</Badge>}>
         <Bar value={Math.min(100, (u.slots / cap.slots) * 100)} tone={u.slots > cap.slots * 0.9 ? 'amber' : 'sky'} label={t('Slots')} right={`${u.slots}/${cap.slots}`} />
         <div className="mt-1"><Bar value={Math.min(100, (u.kg / cap.kg) * 100)} tone={u.kg > cap.kg * 0.9 ? 'amber' : 'sky'} label={t('Nutzlast')} right={`${Math.round(u.kg)}/${cap.kg} kg`} /></div>
         <div className="mt-1.5"><LoadedList s={s} hk={bk} say={say} /></div>
@@ -156,7 +157,7 @@ function EmployeeCard({ s, id, say, note }: { s: GameData; id: string; say: (n: 
   return (
     <div data-testid={`bel-emp-${e.id}`}>
       <div className="flex flex-wrap items-center gap-1.5"><b className="min-w-0 flex-1 truncate">🎒 {e.name}</b><Badge tone="slate">{e.employmentType === 'INHABER' ? t('Gründer') : t('Mitarbeiter')}</Badge>{veh && <Badge tone="sky">🚐 {veh.modelName}</Badge>}</div>
-      <Zone testid="bel-pack" title={<>🎒 {t('Rucksack')}</>} sub={<Badge tone={u.slots > cap.slots || u.kg > cap.kg ? 'red' : 'slate'}>{`${u.slots}/${cap.slots} ${t('Slots')} · ${n1(u.kg)}/${cap.kg} kg`}</Badge>}>
+      <Zone testid="bel-pack" title={<>🎒 {t('Rucksack')}</>} sub={<Badge tone={u.slots > cap.slots || u.kg > cap.kg ? 'red' : 'slate'}>{`${u.slots}/${trN(cap.slots, 'Slots')} · ${n1(u.kg)}/${cap.kg} kg`}</Badge>}>
         <Bar value={Math.min(100, (u.slots / cap.slots) * 100)} tone={u.slots > cap.slots * 0.9 ? 'amber' : 'sky'} label={t('Slots')} right={`${u.slots}/${cap.slots}`} />
         <div className="mt-1"><Bar value={Math.min(100, (u.kg / cap.kg) * 100)} tone={u.kg > cap.kg * 0.9 ? 'amber' : 'sky'} label={t('Gewicht')} right={`${n1(u.kg)}/${cap.kg} kg`} /></div>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -184,11 +185,11 @@ function CrewCard({ s, id, say, note, open }: { s: GameData; id: string; say: (n
       <div className="mt-2"><Btn size="sm" data-testid="bel-auto-crew" onClick={() => { const r = auto('crew', cr.id); say({ text: trLoad(t, r.message), ok: r.ok }); }}>⚡ {t('Ganze Crew bestücken')}</Btn></div>
       <Zone testid="bel-crew-veh" title={<>🚐 {t('Fahrzeug der Crew')}</>} sub={veh ? <Btn size="sm" tone="ghost" onClick={() => open('veh', veh.id)}>{t('Öffnen')}</Btn> : undefined}>
         {veh ? (() => { const cap = vehicleCap(veh); const u = usage(s.loadouts[holderKey('veh', veh.id)] ?? [], s.machines); const ru = (s.loadouts[roofKey(veh.id)] ?? []).reduce((a, x) => a + x.qty, 0); return (
-          <div className="space-y-1 text-xs"><div><b>{veh.modelName}</b> · {t('Laderaum')}: {u.slots}/{cap.slots} {t('Slots')} · {Math.round(u.kg)}/{cap.kg} kg</div><div>🪜 {t('Dach')}: {hasRoofRack(veh) ? `${ru}/${roofCap(veh).slots}` : t('kein Dachträger')}</div></div>); })() : <p className="text-xs text-slate-400">{t('Der Crew ist noch kein Fahrzeug zugeordnet (Fuhrpark).')}</p>}
+          <div className="space-y-1 text-xs"><div><b>{veh.modelName}</b> · {t('Laderaum')}: {u.slots}/{trN(cap.slots, 'Slots')} · {Math.round(u.kg)}/{cap.kg} kg</div><div>🪜 {t('Dach')}: {hasRoofRack(veh) ? `${ru}/${roofCap(veh).slots}` : t('kein Dachträger')}</div></div>); })() : <p className="text-xs text-slate-400">{t('Der Crew ist noch kein Fahrzeug zugeordnet (Fuhrpark).')}</p>}
       </Zone>
       <Zone testid="bel-crew-members" title={<>🎒 {t('Rucksäcke der Crew')}</>}>
         <ul className="space-y-1">{members.map((e) => { const c = backpackCap(e); const u = usage(s.loadouts[holderKey('emp', e.id)] ?? [], s.machines); return (
-          <li key={e.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{e.name}{cr.driverId === e.id ? ` · 🚗` : ''}</span><span className="text-xs text-slate-400">{u.slots}/{c.slots} {t('Slots')}</span><Btn size="sm" tone="ghost" onClick={() => open('emp', e.id)}>{t('Öffnen')}</Btn></li>); })}</ul>
+          <li key={e.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{e.name}{cr.driverId === e.id ? ` · 🚗` : ''}</span><span className="text-xs text-slate-400">{u.slots}/{trN(c.slots, 'Slots')}</span><Btn size="sm" tone="ghost" onClick={() => open('emp', e.id)}>{t('Öffnen')}</Btn></li>); })}</ul>
       </Zone>
       <Zone testid="bel-crew-jobs" title={<>📋 {t('Aufträge der Crew')}</>}>
         {sts.length ? <ul className="space-y-1.5">{sts.map((x) => { const c = s.contracts.find((y) => y.id === x.contractId)!; return (

@@ -57,7 +57,7 @@ export function nextActions(s: GameData): NextAction[] {
   const asks = (s.comms?.inbox ?? []).filter((m) => m.actions.length > 0);
   if (asks.length) {
     const hot = asks.filter((m) => m.expiresDay !== undefined && m.expiresDay - s.day <= 1);
-    a.push({ id: 'comms', tone: hot.length ? 'red' : 'sky', icon: '💬', title: `${asks.length} Nachricht${asks.length > 1 ? 'en' : ''} warten auf Antwort`, text: hot.length ? `„${hot[0].title}“ läuft heute/morgen ab – ein Klick genügt.` : `„${asks[0].title}“ – Team, Firmen oder Gewerkschaft fragen an.`, tab: 'comms', cta: 'Nachrichten' });
+    a.push({ id: 'comms', tone: hot.length ? 'red' : 'sky', icon: '💬', title: `${asks.length} Nachricht${asks.length > 1 ? 'en warten' : ' wartet'} auf Antwort`, text: hot.length ? `„${hot[0].title}“ läuft heute/morgen ab – ein Klick genügt.` : `„${asks[0].title}“ – Team, Firmen oder Gewerkschaft fragen an.`, tab: 'comms', cta: 'Nachrichten' });
   }
   if (s.union?.strikeDay !== null && s.union?.strikeDay !== undefined && s.union.strikeDay - s.day <= 1 && s.union.strikeDay >= s.day) a.push({ id: 'strike', tone: 'red', icon: '✊', title: s.union.strikeDay === s.day ? 'Warnstreik heute' : 'Warnstreik morgen', text: 'Das Team streikt einen Tag: Einsätze fallen aus. Kunden vorab beruhigen, Kasse und Termine prüfen.', tab: 'cal', cta: 'Kalender' });
   const soon = (s.training ?? []).filter((t) => t.startDay === s.day + 1 && trainingConflicts(s, t.empId, t.startDay, t.endDay - t.startDay + 1).length);

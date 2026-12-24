@@ -1,6 +1,7 @@
 // v1.58.2: Sicherheitsnetz – übersetzt verbliebene deutsche Textknoten (Katalogtexte, Engine-Zeilen) per Wörterbuch/Muster.
 // Ändert nur nodeValue (React-eigene Knoten bleiben bestehen); Originale werden für den Rückwechsel nach DE gemerkt.
 import { currentLang, translate, useDictStore, type Lang } from './index';
+import { fixCounts } from './plural';
 import { wdFromDe } from './weekday';
 import { useSettingsStore } from '../store/useSettingsStore';
 
@@ -46,7 +47,7 @@ function fixText(n: Text, lang: Lang): void {
   const rec = ORIG.get(n); const mine = !!rec && rec.out === cur; const base = mine ? rec!.de : cur; // eigener Text → vom Original neu übersetzen (Sprachwechsel)
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(base);
   if (!m || !m[2] || !(/[A-Za-zÄÖÜäöü]/.test(m[2]) || /\d.*(€|%)/.test(m[2]))) { if (mine) ORIG.delete(n); return; }
-  const out = wdFix(lang, numFix(lang, lang === 'de' ? m[2] : smart(lang, m[2])));
+  const out = fixCounts(lang, wdFix(lang, numFix(lang, lang === 'de' ? m[2] : smart(lang, m[2]))));
   const full = m[1] + out + m[3];
   if (out === m[2]) { if (mine) { n.nodeValue = base; ORIG.delete(n); } return; }
   ORIG.set(n, { de: base, out: full }); n.nodeValue = full;
@@ -62,7 +63,7 @@ function fixAttrs(el: Element, lang: Lang): void {
     const cur = el.getAttribute(a); if (cur === null) continue;
     const r = rec[a]; const base = r && r.out === cur ? r.de : cur;
     if (!/[A-Za-zÄÖÜäöü]/.test(base)) continue;
-    const out = wdFix(lang, numFix(lang, lang === 'de' ? base : smart(lang, base)));
+    const out = fixCounts(lang, wdFix(lang, numFix(lang, lang === 'de' ? base : smart(lang, base))));
     if (out === base) { if (r && r.out === cur) { el.setAttribute(a, base); delete rec[a]; } continue; }
     if (cur !== out) { rec[a] = { de: base, out }; el.setAttribute(a, out); }
   }

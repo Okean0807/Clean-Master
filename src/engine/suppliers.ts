@@ -10,6 +10,7 @@ import { tierUse, type MarketState } from './marketFx';
 import type { ChemicalBrandId, MachineItem } from '../types/game';
 import type { GameData } from '../types/state';
 import { CHEMICAL_BY_ID, CHEMICAL_CATALOG, MACHINE_CATALOG } from '../data/catalog';
+import { MACHINE_BRAND_NAMES } from '../data/brandNames';
 import { postMessage, type Message } from './commsCore';
 import { book } from './ledger';
 import { clamp, pick, randInt, type Rng } from './rng';
@@ -17,8 +18,7 @@ import { isClosed, supplierFactor } from './livingSuppliers';
 
 export type SupplierKind = 'CHEM' | 'MACHINE';
 /** v1.37: lesbare Markennamen (statt IDs wie DREITURM_CLASSIC). */
-const MACHINE_BRAND_NAMES: Record<string, string> = { KERCHER: 'Kerscher', SPRUTZ_EX: 'Sprutz-Ex', NILSFISK: 'Nilsfisk', HAKO_MAT: 'Hako-Mat', TASKI_PRO: 'Taski Pro', NUMMY: 'Nummy', UNGAR: 'Ungar', VERMOP: 'Vermop', DRYMASTER: 'DryMaster', CHEMOFORCE: 'ChemoForce', SCHNUR_TECH: 'Dr. Schnur' };
-const CHEM_BRAND_NAMES: Record<string, string> = { DREITURM_CLASSIC: 'Dreiturm Classic', TANA_GREEN: 'Tana Green', CHEMO_FORCE: 'Chemo Force', DIVERSEY_MAX: 'Diversey Max' };
+const CHEM_BRAND_NAMES: Record<string, string> = { DREITURM_CLASSIC: 'Altmeister Classic', TANA_GREEN: 'Naturkraft Profi', CHEMO_FORCE: 'Chemo Force', DIVERSEY_MAX: 'VeroClean Max' };
 export const brandLabel = (id: string): string => MACHINE_BRAND_NAMES[id] ?? CHEM_BRAND_NAMES[id] ?? CHEMICAL_BY_ID[id as ChemicalBrandId]?.name ?? id.toLowerCase().split('_').map((w) => w[0]?.toUpperCase() + w.slice(1)).join(' ');
 export interface SupplierFirm { id: string; name: string; kind: SupplierKind; brands: string[]; innovation: number; health: number; partner?: string; since: number }
 export interface Release { id: string; day: number; kind: SupplierKind; baseId: string; firmId: string; name: string; gen: number; note: string }
@@ -33,14 +33,14 @@ export const GEN_CHEM_SAVING = 0.08; // −8 % Verbrauch je Generation
 export const EXCLUSIVE_OTHER_SURCHARGE = 0.1;
 
 const FIRMS0: Omit<SupplierFirm, 'innovation' | 'health' | 'since'>[] = [
-  { id: 'sf_kiehl', name: 'Kiehl-Werke AG', kind: 'CHEM', brands: ['KIEFER', 'DREITURM_CLASSIC', 'BLITZCLEAN'] },
-  { id: 'sf_schnell', name: 'Dr. Schnell Chemie', kind: 'CHEM', brands: ['DR_SCHNUR', 'CHEMO_FORCE', 'BUZIL_PRO'] },
-  { id: 'sf_frosch', name: 'Frosch & EcoLab Gruppe', kind: 'CHEM', brands: ['OEKOFROSCH', 'TANA_GREEN', 'ECOLAB_MED'] },
-  { id: 'sf_diversity', name: 'Diversity Industrial', kind: 'CHEM', brands: ['DIVERSEY_MAX'] },
-  { id: 'sf_kerscher', name: 'Kerscher Technik', kind: 'MACHINE', brands: ['KERCHER', 'SPRUTZ_EX'] },
-  { id: 'sf_nilsfisk', name: 'Nilsfisk-Hako Maschinen', kind: 'MACHINE', brands: ['NILSFISK', 'HAKO_MAT'] },
-  { id: 'sf_taski', name: 'Taski & Nummy Systems', kind: 'MACHINE', brands: ['TASKI_PRO', 'NUMMY'] },
-  { id: 'sf_ungar', name: 'Ungar-Vermop Gerätebau', kind: 'MACHINE', brands: ['UNGAR', 'VERMOP'] },
+  { id: 'sf_kiehl', name: 'Waldkraft-Werke AG', kind: 'CHEM', brands: ['KIEFER', 'DREITURM_CLASSIC', 'BLITZCLEAN'] },
+  { id: 'sf_schnell', name: 'Dr. Klar Chemie', kind: 'CHEM', brands: ['DR_SCHNUR', 'CHEMO_FORCE', 'BUZIL_PRO'] },
+  { id: 'sf_frosch', name: 'GrünBlatt & HygiaMed Gruppe', kind: 'CHEM', brands: ['OEKOFROSCH', 'TANA_GREEN', 'ECOLAB_MED'] },
+  { id: 'sf_diversity', name: 'VeroClean Industrial', kind: 'CHEM', brands: ['DIVERSEY_MAX'] },
+  { id: 'sf_kerscher', name: 'KraftStrahl Technik', kind: 'MACHINE', brands: ['KERCHER', 'SPRUTZ_EX'] },
+  { id: 'sf_nilsfisk', name: 'NordSaug-KehrWerk Maschinen', kind: 'MACHINE', brands: ['NILSFISK', 'HAKO_MAT'] },
+  { id: 'sf_taski', name: 'SilentPro & KugelFix Systems', kind: 'MACHINE', brands: ['TASKI_PRO', 'NUMMY'] },
+  { id: 'sf_ungar', name: 'KlarSicht-WischWerk Gerätebau', kind: 'MACHINE', brands: ['UNGAR', 'VERMOP'] },
 ];
 export const initialSuppliers = (): SupplierState => ({
   firms: FIRMS0.map((f, i) => ({ ...f, innovation: 10 + i * 6, health: 70, since: 0 })), priceIdx: {}, shortage: {}, releases: [], machines: [], chemGen: {}, exclusive: null, news: [], lastDeal: -99,

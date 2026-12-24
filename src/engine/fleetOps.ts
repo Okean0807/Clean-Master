@@ -23,7 +23,7 @@ export const UPGRADES: Record<UpgradeId, { label: string; icon: string; cost: nu
   LADEBODEN: { label: 'Verstärkter Ladeboden', icon: '🏋', cost: 900, desc: '+150 kg Nutzlast' },
   WARTUNG: { label: 'Wartungsvertrag', icon: '🔧', cost: 480, desc: '−30 % Verschleiß je Fahrminute' },
   SPARPAKET: { label: 'Spritspar-Paket', icon: '⛽', cost: 800, desc: '−12 % Kraftstoff' },
-  DACHTRAEGER: { label: 'Dachträger', icon: '🪜', cost: 350, desc: 'Dach-Slots für lange Leitern und Stangen (Kombi 1 · Caddy 2 · Transporter 3)' },
+  DACHTRAEGER: { label: 'Dachträger', icon: '🪜', cost: 350, desc: 'Dach-Slots für lange Leitern und Stangen (Kombi 1 · Kastenwagen 2 · Transporter 3)' },
 };
 /** v1.61: Preis je Fahrzeugklasse (Dachträger 280/350/450 €), sonst Listenpreis. */
 export const upgradeCost = (v: Pick<FleetVehicle, 'vehicleClass'>, u: UpgradeId): number => (u === 'DACHTRAEGER' ? ROOF_RACK[v.vehicleClass].cost : UPGRADES[u].cost);
@@ -33,9 +33,9 @@ export const fuelFactor = (v: FleetVehicle) => (hasUpgrade(v, 'SPARPAKET') ? 0.8
 
 // ---------- Autohaus ----------
 const MODELS: { cls: FleetVehicle['vehicleClass']; names: string[]; price: [number, number]; fuel: number; heavy: boolean; dealer: string; tier: DealerOffer['dealerTier'] }[] = [
-  { cls: 'KOMBI', names: ['Skoda Octavia Combi', 'Opel Astra Caravan', 'Ford Focus Turnier', 'Seat Leon ST'], price: [2400, 6800], fuel: 12, heavy: false, dealer: 'Auto-Basar Südstadt (Gebrauchtwagen)', tier: 'GEBRAUCHT' },
-  { cls: 'KASTENWAGEN', names: ['VW Caddy Maxi', 'Renault Kangoo Rapid', 'Citroën Berlingo Kasten', 'Fiat Doblò Cargo'], price: [7500, 17500], fuel: 10, heavy: false, dealer: 'Nutzfahrzeug-Zentrum Nord', tier: 'NUTZFAHRZEUG' },
-  { cls: 'TRANSPORTER_RAMPE', names: ['Mercedes Sprinter mit Rampe', 'VW Crafter mit Rampe', 'Iveco Daily mit Rampe', 'Ford Transit mit Rampe'], price: [18500, 34500], fuel: 14, heavy: true, dealer: 'FlexLease Gewerbepark & Transporter', tier: 'LEASING_PRO' },
+  { cls: 'KOMBI', names: ['Familien-Kombi', 'Mittelklasse-Kombi', 'Kompakt-Kombi', 'Sport-Kombi'], price: [2400, 6800], fuel: 12, heavy: false, dealer: 'Auto-Basar Südstadt (Gebrauchtwagen)', tier: 'GEBRAUCHT' },
+  { cls: 'KASTENWAGEN', names: ['Hochdachkombi Lang', 'Hochdachkombi Kurz', 'Kompakt-Kastenwagen', 'Stadt-Kastenwagen'], price: [7500, 17500], fuel: 10, heavy: false, dealer: 'Nutzfahrzeug-Zentrum Nord', tier: 'NUTZFAHRZEUG' },
+  { cls: 'TRANSPORTER_RAMPE', names: ['Großtransporter Lang mit Rampe', 'Großtransporter Hochdach mit Rampe', 'Großtransporter Schwer mit Rampe', 'Großtransporter Standard mit Rampe'], price: [18500, 34500], fuel: 14, heavy: true, dealer: 'FlexLease Gewerbepark & Transporter', tier: 'LEASING_PRO' },
 ];
 export const weekOf = (day: number) => Math.floor(day / 7);
 /** Wöchentlich wechselnder Bestand: die drei festen Katalog-Angebote + 5 Inserate (2 Kombi, 2 Kastenwagen, 1 Transporter). Deterministisch je Woche. */

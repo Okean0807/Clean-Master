@@ -1,3 +1,4 @@
+import { countOf, fixCounts, type NounKey } from './plural';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { create } from 'zustand';
 
@@ -59,13 +60,15 @@ function viaPattern(lang: Lang, de: string): string | undefined {
 export function translate(lang: Lang, de: string, vars?: Record<string, string | number>): string {
   let out = DICT[lang]?.[de] ?? (lang !== 'de' && !vars ? viaPattern(lang, de) : undefined) ?? de;
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v));
-  return out;
+  return fixCounts(lang, out);
 }
 /** v1.62.6: Zahlenformat nach Sprache (EN: 18,960.5 · DE/RU: 18.960,5). */
 export const numLocale = (): string => (useSettingsStore.getState().lang === 'en' ? 'en-US' : 'de-DE');
 export const currentLang = (): Lang => { const l = useSettingsStore.getState().lang; return isLang(l) ? l : 'de'; };
 /** Ohne Hook (Engine-Texte, Handler). */
 export const tr = (de: string, vars?: Record<string, string | number>) => translate(currentLang(), de, vars);
+/** v1.73.3: Zahl + Nomen in der richtigen Form („1 Vertrag“, „2 договора“). Schlüssel = deutsche Mehrzahl. */
+export const trN = (n: number, key: NounKey): string => countOf(currentLang(), n, key);
 /** Hook: rendert neu, wenn die Sprache wechselt. */
 export function useT(): (de: string, vars?: Record<string, string | number>) => string {
   const lang = useSettingsStore((s) => s.lang);

@@ -42,7 +42,9 @@ const CH_IDS: string[] = ['PRUEFWELLE', 'PERSONALMANGEL', 'MATERIAL', 'SPITZE'];
 import { allPlaces, migrateSetupToMap } from '../engine/cityBind';
 import { pureId } from '../engine/rng';
 import { migrateEcon } from './econ173';
-export function migrateCore(raw: Partial<GameData>, base: GameData): GameData {
+import { renameLegacy } from '../data/brandNames';
+export function migrateCore(raw0: Partial<GameData>, base: GameData): GameData {
+  const raw = renameLegacy(raw0); // v1.73.2: alte Produkt-/Fahrzeug-/Kundennamen → fiktive Namen (IDs unverändert)
   const d = { ...base, ...raw } as GameData;
   d.founder = { ...base.founder, ...(raw.founder ?? {}) };
   for (const k of ['events', 'eventHistory', 'inspections', 'counters', 'ledger', 'shiftResults', 'employees', 'contracts', 'offers', 'invoices', 'zusatz', 'poaching', 'machines', 'chemicals', 'fleet', 'officeStaff', 'applicants', 'log'] as const) if (!Array.isArray(d[k])) (d as unknown as Record<string, unknown>)[k] = [];

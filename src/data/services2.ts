@@ -12,7 +12,7 @@ interface Def { label: string; segments: CustomerSegment[]; /** v1.73.0: Stunden
 export const NEW_SERVICES: Record<NewService, Def> = {
   TIEFGARAGE: { label: 'Tiefgaragen- & Parkhausreinigung', segments: ['HAUSVERWALTUNG', 'MITTELSTAND'], baseRate: 44, m2PerHour: 260, areaRange: [600, 4000], shifts: ['FRUEH', 'TAG'], surfaces: ['INDUSTRIEBETON'], oneTime: true },
   ROLLLADEN: { label: 'Rollladen-, Jalousien- & Wintergartenreinigung', segments: ['PRIVAT', 'KLEINGEWERBE'], baseRate: 46, m2PerHour: 28, areaRange: [20, 120], shifts: ['TAG'], surfaces: ['GLAS_METALL'], oneTime: true },
-  FERIENWOHNUNG: { label: 'Ferienwohnung / Airbnb-Wechselreinigung', segments: ['PRIVAT', 'KLEINGEWERBE'], baseRate: 37.5, m2PerHour: 55, areaRange: [35, 90], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: false },
+  FERIENWOHNUNG: { label: 'Kurzzeit- & Ferienwohnung-Wechselreinigung', segments: ['PRIVAT', 'KLEINGEWERBE'], baseRate: 37.5, m2PerHour: 55, areaRange: [35, 90], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'PARKETT', 'SANITAER_FLIESEN'], oneTime: false },
   MESSIE: { label: 'Messie- & Entrümpelungsreinigung', segments: ['PRIVAT', 'HAUSVERWALTUNG'], baseRate: 78, m2PerHour: 14, areaRange: [30, 120], shifts: ['TAG'], surfaces: ['STANDARD_PVC', 'TEXTIL_POLSTER', 'SANITAER_FLIESEN'], oneTime: true },
   SUPERMARKT: { label: 'Supermarkt- & Ladenreinigung (inkl. Schaufenster)', segments: ['MITTELSTAND', 'GROSSKONZERN'], baseRate: 38.5, m2PerHour: 180, areaRange: [300, 1800], shifts: ['FRUEH'], surfaces: ['SANITAER_FLIESEN', 'STANDARD_PVC'], oneTime: false },
   FITNESS: { label: 'Fitnessstudio-, Wellness- & Saunareinigung', segments: ['KLEINGEWERBE', 'MITTELSTAND'], baseRate: 40, m2PerHour: 110, areaRange: [250, 1200], shifts: ['FRUEH', 'SPAET'], surfaces: ['SANITAER_FLIESEN', 'STANDARD_PVC'], oneTime: false },
@@ -89,18 +89,18 @@ const c = (n: string, seg: CustomerSegment): ClientDef => ({ n, seg });
 export const SERVICE_CLIENTS: Record<NewService, ClientDef[]> = {
   TIEFGARAGE: [c('WEG Tiefgarage Wohnpark Süd', 'HAUSVERWALTUNG'), c('HV Stadtgrund – Parkhaus', 'HAUSVERWALTUNG'), c('Parkhaus Citycenter', 'MITTELSTAND'), c('Parkhaus Am Markt GmbH', 'MITTELSTAND')],
   ROLLLADEN: [c('Fam. Lindner (Wintergarten)', 'PRIVAT'), c('Fr. Albrecht', 'PRIVAT'), c('Hr. Demir (Rollläden)', 'PRIVAT'), c('Café Sonnenhof (Wintergarten)', 'KLEINGEWERBE')],
-  FERIENWOHNUNG: [c('Ferienwohnung Seeblick (Hr. Kraus)', 'PRIVAT'), c('Apartments Altstadt (Fr. Bauer)', 'PRIVAT'), c('Airbnb-Vermieterin Fr. Jung', 'PRIVAT'), c('Boardinghouse Linde', 'KLEINGEWERBE')],
+  FERIENWOHNUNG: [c('Ferienwohnung Seeblick (Hr. Kraus)', 'PRIVAT'), c('Apartments Altstadt (Fr. Bauer)', 'PRIVAT'), c('Kurzzeitvermietung Fr. Jung', 'PRIVAT'), c('Boardinghouse Linde', 'KLEINGEWERBE')],
   MESSIE: [c('Fr. Winkler (Messie-Wohnung)', 'PRIVAT'), c('Hr. Pohl (Entrümpelung)', 'PRIVAT'), c('Wohnbau Süd GmbH – Räumungsfall', 'HAUSVERWALTUNG'), c('Fam. Ostermann (Nachlass)', 'PRIVAT')],
   SUPERMARKT: [c('Frischemarkt Brandt', 'MITTELSTAND'), c('NordKauf Supermarkt', 'GROSSKONZERN'), c('Drogeriemarkt Rosenberg', 'MITTELSTAND'), c('Elektro-Fachmarkt Voss', 'MITTELSTAND')],
   FITNESS: [c('FitLife Fitnessclub', 'KLEINGEWERBE'), c('Wellness-Oase Therme Süd', 'MITTELSTAND'), c('Saunawelt Bergblick', 'MITTELSTAND'), c('Studio FitBox 24', 'KLEINGEWERBE')],
   AUTOHAUS: [c('Autohaus Brandt & Söhne', 'MITTELSTAND'), c('Kfz-Werkstatt Meier & Söhne', 'MITTELSTAND'), c('Autohaus Nordstern', 'MITTELSTAND'), c('Reifen-Service Kühn', 'MITTELSTAND')],
-  KITA_SCHULE: [c('Kita Sonnenschein', 'HAUSVERWALTUNG'), c('Grundschule am Park', 'HAUSVERWALTUNG'), c('Kita Kunterbunt (Träger AWO)', 'MITTELSTAND'), c('Gesamtschule Nord', 'HAUSVERWALTUNG')],
-  PFLEGEHEIM: [c('Seniorenresidenz Abendsonne', 'MITTELSTAND'), c('Pflegeheim St. Josef', 'MITTELSTAND'), c('Pflegezentrum Lindenhof', 'MITTELSTAND'), c('Caritas-Seniorenstift', 'GROSSKONZERN')],
+  KITA_SCHULE: [c('Kita Sonnenschein', 'HAUSVERWALTUNG'), c('Grundschule am Park', 'HAUSVERWALTUNG'), c('Kita Kunterbunt (freier Träger)', 'MITTELSTAND'), c('Gesamtschule Nord', 'HAUSVERWALTUNG')],
+  PFLEGEHEIM: [c('Seniorenresidenz Abendsonne', 'MITTELSTAND'), c('Pflegeheim St. Josef', 'MITTELSTAND'), c('Pflegezentrum Lindenhof', 'MITTELSTAND'), c('Marienhof-Seniorenstift', 'GROSSKONZERN')],
   BEHOERDE: [c('Rathaus Mitte', 'GROSSKONZERN'), c('Bezirksamt Nord', 'GROSSKONZERN'), c('Landratsamt Kreisverwaltung', 'GROSSKONZERN'), c('Stadtwerke Verwaltung', 'GROSSKONZERN')],
   GRAFFITI: [c('Wohnbau Süd GmbH – Fassade', 'HAUSVERWALTUNG'), c('HV Klar – Unterführung', 'HAUSVERWALTUNG'), c('Amt für Stadtbild', 'GROSSKONZERN'), c('Verkehrsbetriebe – Haltestelle', 'GROSSKONZERN')],
   BRAND_WASSER: [c('Allgäu Versicherung AG (Schadenfall)', 'GROSSKONZERN'), c('HV Stadtgrund – Wasserschaden', 'HAUSVERWALTUNG'), c('Wohnbau Süd – Brandschaden', 'HAUSVERWALTUNG'), c('Immo-Verwaltung Nordwest – Leitungsschaden', 'HAUSVERWALTUNG')],
   SERVERRAUM: [c('Rechenzentrum DataNord', 'GROSSKONZERN'), c('IT-Haus Kroll – Serverraum', 'MITTELSTAND'), c('Metropol Bank – Rechenzentrum', 'GROSSKONZERN'), c('EnerNord Leitstand (Serverraum)', 'GROSSKONZERN')],
-  REINRAUM: [c('Pharma-Labor BioNord', 'MITTELSTAND'), c('Reinraum Medtec GmbH', 'MITTELSTAND'), c('Labor Dr. Hartwig Analytik', 'MITTELSTAND'), c('Pharma Merz Produktion', 'GROSSKONZERN')],
+  REINRAUM: [c('Pharma-Labor BioNord', 'MITTELSTAND'), c('Reinraum Medtec GmbH', 'MITTELSTAND'), c('Labor Dr. Hartwig Analytik', 'MITTELSTAND'), c('Pharma Weserland Produktion', 'GROSSKONZERN')],
   EVENT_MESSE: [c('Messehalle Nord', 'GROSSKONZERN'), c('Eventhalle Arena 7', 'MITTELSTAND'), c('Stadthalle Kongresszentrum', 'MITTELSTAND'), c('Festival Open Air GmbH', 'MITTELSTAND')],
   OEPNV: [c('Verkehrsbetriebe Metropol (Busse)', 'GROSSKONZERN'), c('Regionalbahn Nord (Züge)', 'GROSSKONZERN'), c('Stadtwerke Fuhrpark', 'GROSSKONZERN'), c('Taxizentrale Fuhrpark', 'GROSSKONZERN')],
   DACHRINNE: [c('Fam. Brandt (Haus)', 'PRIVAT'), c('Fr. Kowalczyk', 'PRIVAT'), c('WEG Rosenweg', 'HAUSVERWALTUNG'), c('HV Klar – Dachrinnen', 'HAUSVERWALTUNG')],
@@ -114,7 +114,7 @@ export function clientKind(name: string, serviceType?: ServiceType | string): Cl
   if (/praxis|arzt|mvz|gesundheit|pflege|senioren|stift|labor|pharma|reinraum|medtec|klinik/.test(n)) return 'KLINIK';
   if (/markt|drogerie|fachmarkt|café|cafe|fitness|studio|wellness|sauna|therme|autohaus|reifen|friseur|bäckerei|backerei/.test(n)) return 'LADEN';
   if (/tiefgarage|parkhaus|halle|messe|festival|werkstatt|logistik|maschinenbau|rechenzentrum|serverraum|verkehr|bahn|fuhrpark|stadtwerke|taxi|unterführung|haltestelle|leitstand/.test(n)) return 'INDUSTRIE';
-  if (/^(fam|fr|hr)\.|weg |wohnbau|immo|hv |hausverwaltung|ferien|apartment|airbnb|boarding|wohnpark|kita|schule/.test(n)) return 'WOHNEN';
+  if (/^(fam|fr|hr)\.|weg |wohnbau|immo|hv |hausverwaltung|ferien|apartment|kurzzeit|boarding|wohnpark|kita|schule/.test(n)) return 'WOHNEN';
   if (/rathaus|amt|bezirk|landrat|kanzlei|versicherung|bank|ag\b|se\b|büro|it-haus/.test(n)) return 'BUERO';
   if (serviceType === 'PRAXIS_RKI' || serviceType === 'NOTDIENST_BIO') return 'KLINIK';
   if (serviceType === 'HAUSHALT' || serviceType === 'TREPPENHAUS' || serviceType === 'WOHNUNGSEND') return 'WOHNEN';

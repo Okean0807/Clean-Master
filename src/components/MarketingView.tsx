@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useState } from 'react';
 import RepCard from './RepCard';
 import { useGameStore } from '../store/useGameStore';
@@ -26,7 +27,7 @@ export default function MarketingView() {
   const go = (id: MktId) => {
     const d = MKT[id]; const o = opts(id); const target = d.target === 'NONE' ? undefined : (pick[id] && o.some((x) => x.v === pick[id]) ? pick[id] : o[0]?.v);
     confirmThen({ title: `${d.icon} ${t(d.label)}${target ? ` – ${targetName(g, id, target)}` : ''}`, cost: d.kind === 'MONTHLY' ? `${eur(d.cost)}/${t('Monat')}` : eur(d.cost), okLabel: t('Starten'),
-      lines: [t(d.teaser), d.days ? `${t('Laufzeit')}: ${d.days} ${t('Tage')}` : d.kind === 'MONTHLY' ? t('Monatlich kündbar.') : t('Einmalig, dauerhafte Wirkung.')], effects: [d.leadsPerWeek ? `≈ ${d.leadsPerWeek.toString().replace('.', ',')} ${t('Anfragen/Woche')}` : '', d.bid ? `+${Math.round(d.bid * 100)} % ${t('Zuschlag-Chance')}` : '', `+${d.brand} ${t('Marke')}`].filter(Boolean) },
+      lines: [t(d.teaser), d.days ? `${t('Laufzeit')}: ${trN(d.days, 'Tage')}` : d.kind === 'MONTHLY' ? t('Monatlich kündbar.') : t('Einmalig, dauerhafte Wirkung.')], effects: [d.leadsPerWeek ? `≈ ${d.leadsPerWeek.toString().replace('.', ',')} ${t('Anfragen/Woche')}` : '', d.bid ? `+${Math.round(d.bid * 100)} % ${t('Zuschlag-Chance')}` : '', `+${d.brand} ${t('Marke')}`].filter(Boolean) },
       () => { const r = s.launchCampaign(id, target); notify(r.message, r.ok); });
   };
   const tot = MKT_ORDER.reduce((a, id) => { const x = statOf(m, id); return { leads: a.leads + x.leads, won: a.won + x.won, revenue: a.revenue + x.revenue, spent: a.spent + x.spent }; }, { leads: 0, won: 0, revenue: 0, spent: 0 });
@@ -56,7 +57,7 @@ export default function MarketingView() {
           return (
             <div key={id} className="subcard p-2.5" data-testid={`mkt-${id}`}>
               <div className="flex items-start gap-2"><span className="text-2xl" aria-hidden>{d.icon}</span><div className="min-w-0 flex-1"><b className="block break-words text-sm leading-tight">{t(d.label)}</b><span className="block break-words text-[0.6875rem] text-slate-400">{t(d.teaser)}</span></div></div>
-              <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs"><Badge tone="amber">{d.kind === 'MONTHLY' ? `${eur(d.cost)}/${t('Monat')}` : d.kind === 'PER_VEHICLE' ? `${eur(d.cost)} / ${t('Fahrzeug')}` : eur(d.cost)}</Badge>{d.days > 0 && <Badge tone="slate">{d.days} {t('Tage')}</Badge>}{d.leadsPerWeek > 0 && <Badge tone="sky">≈ {String(d.leadsPerWeek).replace('.', ',')} {t('Anfragen/Woche')}</Badge>}{d.bid > 0 && <Badge tone="green">+{Math.round(d.bid * 100)} % {t('Zuschlag')}</Badge>}</div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs"><Badge tone="amber">{d.kind === 'MONTHLY' ? `${eur(d.cost)}/${t('Monat')}` : d.kind === 'PER_VEHICLE' ? `${eur(d.cost)} / ${t('Fahrzeug')}` : eur(d.cost)}</Badge>{d.days > 0 && <Badge tone="slate">{trN(d.days, 'Tage')}</Badge>}{d.leadsPerWeek > 0 && <Badge tone="sky">≈ {String(d.leadsPerWeek).replace('.', ',')} {t('Anfragen/Woche')}</Badge>}{d.bid > 0 && <Badge tone="green">+{Math.round(d.bid * 100)} % {t('Zuschlag')}</Badge>}</div>
               {(st.spent > 0 || st.leads > 0) && <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs" data-testid={`mkt-roi-${id}`}><Badge tone="slate">{t('Anfragen')} {st.leads}</Badge><Badge tone="green">{t('Zuschläge')} {st.won}</Badge><Badge tone="sky">{t('Umsatz')} {eur(st.revenue)}</Badge><Badge tone={roi === null ? 'slate' : roi >= 0 ? 'green' : 'red'} title={t('ROI = (Umsatz − Ausgaben) ÷ Ausgaben')}>ROI {roi === null ? '–' : `${roi} %`}</Badge></div>}
               {o.length > 1 && !running && !lock && <AppSelect aria-label={t(d.label)} data-testid={`mkt-target-${id}`} value={pick[id] ?? o[0]?.v} onChange={(e) => setPick({ ...pick, [id]: e.target.value })} className="mt-1.5 min-h-[40px] w-full rounded-lg bg-slate-800 px-2 text-sm ring-1 ring-slate-700">{o.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</AppSelect>}
               {lock ? <p className="mt-1.5 text-xs text-amber-200" data-testid={`mkt-lock-${id}`}>🔒 {t(lock)}</p> : need ? <p className="mt-1.5 text-xs text-amber-200">ℹ {t(need)}</p> : null}

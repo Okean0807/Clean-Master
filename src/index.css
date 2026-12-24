@@ -24,6 +24,11 @@ body { overflow-x: hidden; background: radial-gradient(1200px 600px at 10% -10%,
   .subcard { @apply rounded-lg border border-slate-800 bg-slate-950/70; }
 }
 .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 5rem); }
+/* v1.73.3: im Spiel Platz für Ordnerleiste + Feedback-Knopf, damit der letzte Inhalt ganz darüber gescrollt werden kann */
+.pb-game { padding-bottom: calc(env(safe-area-inset-bottom) + 9.5rem); }
+/* v1.73.3: Weiß auf festem Dunkelblau (≥ 8:1) in jedem Theme; Gefahr-Knopf im Theme „hell“ (dort ist rose-700 ein helles Rosa) */
+.btn-solid, .btn-solid[class] { background: #1e40af !important; color: #fff !important; }
+[data-theme="hell"] button[class*="bg-rose-700"] { background-color: #be123c; color: #fff; }
 
 
 /* ===== v1.36 Soft-3D: helle, plastische Oberfläche (Referenz concept.jpg) ===== */

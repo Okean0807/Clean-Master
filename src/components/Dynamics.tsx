@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { torchObject } from '../engine/torch';
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
@@ -42,7 +43,7 @@ export function SeasonCard({ stage }: { stage: number }) {
     <Card title={<span data-testid="season-card"><Tip title={`Jahreszeit: ${info.label}`} text={`${tr(SEASON_HELP[se]?.text ?? info.tip)} ${tr('Wirkt auf Zeit, Chemie und Ermüdung (auf 60 % abgeschwächt).')}`}><span>{info.icon} {info.label}</span></Tip> · {info.driver}</span>} subtitle={`Noch ${seasonDaysLeft(s.day)} Tage bis zum Saisonwechsel`}>
       <p className="text-xs text-slate-300">{info.tip}</p>
       <div data-testid="season-rhythm" className="mt-2 space-y-1 rounded-lg bg-slate-800/60 p-2 text-xs text-slate-200">
-        <div className="flex flex-wrap items-center gap-1.5"><Badge tone="sky">{info.icon} {tr(info.label)}</Badge><span className="text-slate-400">{tr('noch')} {rhythm.daysLeft} {tr('Tage')} · {tr('danach')} {SEASON_INFO[nextSeason(se)].icon} {tr(SEASON_INFO[nextSeason(se)].label)}</span></div>
+        <div className="flex flex-wrap items-center gap-1.5"><Badge tone="sky">{info.icon} {tr(info.label)}</Badge><span className="text-slate-400">{tr('noch')} {trN(rhythm.daysLeft, 'Tage')} · {tr('danach')} {SEASON_INFO[nextSeason(se)].icon} {tr(SEASON_INFO[nextSeason(se)].label)}</span></div>
         {rhythm.lines.map((l, i) => <div key={i}>{l.icon} {tr(l.text)}</div>)}
       </div>
       {imp.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-slate-400">{imp.map((x, i) => <li key={i}>{x.pct > 0 ? '▲' : '▼'} {x.title}: {x.pct > 0 ? '+' : ''}{x.pct} % Zeit · {x.why}</li>)}</ul>}

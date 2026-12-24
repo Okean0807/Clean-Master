@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { tr, nf } from '../i18n';
 import { confirmThen } from './ConfirmModal';
 import { notify } from '../store/notify';
@@ -37,11 +38,11 @@ export default function MarktView() {
                 <div className="mt-1 text-xs text-slate-400">{v.text}</div>
                 <FirmLive id={v.id} />
                 <div className="mt-1 text-xs text-slate-300">{tr(`Ruf ${v.reputation} · Preis ×${nf(v.priceMultiplier, 2)} · ${v.employees} MA · seit Tag ${(v.since ?? 0) + 1}`)}</div>
-                {(() => { const w = s.world.firms.find((x) => x.id === v.id); if (!w) return null; const sz = SIZE_INFO[sizeOf(w)]; const recent = w.lastGrowth !== undefined && s.day - w.lastGrowth <= 45; return <div className="mt-1 flex flex-wrap items-center gap-1 text-xs" data-testid="firm-growth"><Badge tone={w.employees >= 12 ? 'amber' : 'slate'}>{sz.icon} {sz.label}</Badge><span className="text-slate-400">🚐 {fleetOf(w)} Fahrzeuge</span>{recent && <Badge tone="green">📈 wächst</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance === 'KONKURRENT' && <Badge tone="red" title="Zuschlagschance im Stadtteil −2 %, wirbt häufiger Personal ab">Druck im Stadtteil</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance !== 'KONKURRENT' && <Badge tone="sky" title="Überlauf-Aufträge/Partnerschaft möglich">Partner-Chance</Badge>}</div>; })()}
+                {(() => { const w = s.world.firms.find((x) => x.id === v.id); if (!w) return null; const sz = SIZE_INFO[sizeOf(w)]; const recent = w.lastGrowth !== undefined && s.day - w.lastGrowth <= 45; return <div className="mt-1 flex flex-wrap items-center gap-1 text-xs" data-testid="firm-growth"><Badge tone={w.employees >= 12 ? 'amber' : 'slate'}>{sz.icon} {sz.label}</Badge><span className="text-slate-400">🚐 {trN(fleetOf(w), 'Fahrzeuge')}</span>{recent && <Badge tone="green">📈 wächst</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance === 'KONKURRENT' && <Badge tone="red" title="Zuschlagschance im Stadtteil −2 %, wirbt häufiger Personal ab">Druck im Stadtteil</Badge>}{w.employees >= 12 && stanceOfId(v.id)?.stance !== 'KONKURRENT' && <Badge tone="sky" title="Überlauf-Aufträge/Partnerschaft möglich">Partner-Chance</Badge>}</div>; })()}
                 {(() => { const q = acquireInfo(s, v.id); if (!q) return null; return (
                   <div className="mt-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-2 text-xs" data-testid="acquire-box">
                     <div className="font-medium text-amber-200">🏷 Zum Verkauf – schwach, aber mit Substanz</div>
-                    <div className="mt-0.5 text-slate-300">Preis {eur(q.price)} · {q.staff} Fachkräfte · {q.machines} Gerät(e) · {q.contracts} Vertrag/Verträge</div>
+                    <div className="mt-0.5 text-slate-300">Preis {eur(q.price)} · {trN(q.staff, 'Fachkräfte')} · {trN(q.machines, 'Geräte')} · {trN(q.contracts, 'Verträge')}</div>
                     {q.reasons.length > 0 && <ul className="mt-1 list-disc pl-4 text-rose-300">{q.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
                     <div className="mt-1.5"><Btn size="sm" disabled={!q.ok} onClick={() => { confirmThen({ title: `${q.name} übernehmen?`, cost: `Kaufpreis ${eur(q.price)}`, effects: ['Übernimmt Fachkräfte, Geräte und Verträge der Firma', 'Kasse sinkt sofort'], okLabel: 'Übernehmen' }, () => { const r = s.acquireFirm(v.id); useUiStore.getState().flash(r.message, r.ok ? 'green' : 'red'); }); }}>Übernehmen ({eur(q.price)})</Btn></div>
                   </div>); })()}

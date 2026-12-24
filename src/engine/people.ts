@@ -2,6 +2,7 @@
  * v1.8 Personen: deterministische Gesichter (Gründer, Team, Kandidaten, Kunden), Ansprechpartner der Kunden, kurze Biografien/Sprüche.
  * Alles rein und aus einem Seed (Name/ID) abgeleitet → alte Spielstände bekommen ohne Migration Gesichter.
  */
+import { clientKey } from '../data/brandNames';
 import type { CustomerSegment } from '../types/game';
 import { mulberry32 } from './rng';
 import { PORTRAIT_BY_ID } from '../data/portraitCatalog';
@@ -60,12 +61,12 @@ const ROLE: Record<CustomerSegment, string[]> = {
 const QUIRK = ['achtet auf pünktliche Schichten', 'schreibt gern lange E-Mails', 'will jeden Monat eine Rückmeldung', 'hängt sehr an Sauberkeit im Eingang', 'verhandelt hart, bleibt aber fair', 'liebt klare Preise ohne Überraschungen', 'hat wenig Zeit – ruft nur bei Problemen an', 'lobt gern, wenn alles stimmt'];
 export interface Contact { gender: 'm' | 'f'; name: string; role: string; quirk: string; age: number; face: FaceSpec }
 export function contactOf(clientName: string, segment: CustomerSegment): Contact {
-  const r = mulberry32(hashStr(`contact:${clientName}`));
+  const r = mulberry32(hashStr(`contact:${clientKey(clientName)}`));
   const age = 28 + Math.floor(r() * 36);
   const sal = salutationSex(clientName); // „Hr. Weber“ → Ansprechpartner ist ein Mann
   const pool = sal ? CONTACT_FIRST.filter((x) => x[1] === sal) : CONTACT_FIRST;
   const [first, gender] = pick(r, pool);
-  return { gender, name: `${first} ${pick(r, LAST)}`, role: pick(r, ROLE[segment]), quirk: pick(r, QUIRK), age, face: faceFrom(`client:${clientName}`, age) };
+  return { gender, name: `${first} ${pick(r, LAST)}`, role: pick(r, ROLE[segment]), quirk: pick(r, QUIRK), age, face: faceFrom(`client:${clientKey(clientName)}`, age) };
 }
 
 // ---------- Biografie & Sprüche ----------

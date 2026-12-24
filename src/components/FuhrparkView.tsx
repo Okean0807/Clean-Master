@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { MaintRow, AssetCard } from './MaintPanel';
 import SupplierBadge, { ClosedSuppliers } from './SupplierBadge';
 import { CarIcon, type CarKind } from './icons/ProductIcon';
@@ -103,7 +104,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                       <span className={v.condition < 25 ? 'opacity-60 grayscale' : ''}><CarIcon kind={carKind(v.vehicleClass)} size={56} /></span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1"><b className="truncate">{v.modelName}</b><span className="rounded bg-slate-800 px-1.5 text-[0.6875rem] text-slate-300 ring-1 ring-slate-600">{v.plate ?? '—'}</span></div>
-                        <div className="mt-1 flex flex-wrap gap-1"><Badge tone={v.acquisitionType === 'LEASE' ? 'violet' : 'slate'}>{v.acquisitionType === 'LEASE' ? 'Leasing' : 'Eigentum'}</Badge><Badge tone="sky">{cap.slots} Slots · {cap.kg} kg</Badge>{cr ? <Badge tone="green">👥 {cr.name}</Badge> : <Badge>ohne Crew</Badge>}{(v.mileageKm ?? 0) > 0 && <Badge>{(v.mileageKm ?? 0).toLocaleString(numLocale())} km</Badge>}</div>
+                        <div className="mt-1 flex flex-wrap gap-1"><Badge tone={v.acquisitionType === 'LEASE' ? 'violet' : 'slate'}>{v.acquisitionType === 'LEASE' ? 'Leasing' : 'Eigentum'}</Badge><Badge tone="sky">{trN(cap.slots, 'Slots')} · {cap.kg} kg</Badge>{cr ? <Badge tone="green">👥 {cr.name}</Badge> : <Badge>ohne Crew</Badge>}{(v.mileageKm ?? 0) > 0 && <Badge>{(v.mileageKm ?? 0).toLocaleString(numLocale())} km</Badge>}</div>
                       </div>
                     </div>
                     <div className="my-1.5"><Bar value={v.condition} tone={v.condition < 30 ? 'red' : v.condition < 60 ? 'amber' : 'green'} label="Zustand" right={`${Math.round(v.condition)} %`} /></div>
@@ -145,7 +146,7 @@ export default function FuhrparkView({ part }: { part: 'buy' | 'stock' }) {
                 <div key={g.key} className="subcard p-2.5 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-1"><b>{g.vehicle ? g.vehicle.modelName.slice(0, 30) : 'Ohne Fahrzeug'}</b><span className="flex gap-1">{g.crew && <Badge tone="green">👥 {g.crew.name}</Badge>}<Badge tone="sky">🚗 {g.tour.total} min</Badge></span></div>
                   <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs text-slate-300">{g.tour.order.map((c, i) => <li key={c.id}>{c.offer.title} <span className="text-slate-500">(+{g.tour.legs[i]} min)</span></li>)}</ol>
-                  {pl && <div className="mt-1.5 text-xs">{pl.overloaded ? <span className="text-rose-300">⚠ Überladen ({pl.usedKg}/{pl.cap.kg} kg, {pl.usedSlots}/{pl.cap.slots} Slots) – Verschleiß +25 %.</span> : <span className="text-slate-400">Beladung {pl.usedKg}/{pl.cap.kg} kg · {pl.usedSlots}/{pl.cap.slots} Slots</span>}</div>}
+                  {pl && <div className="mt-1.5 text-xs">{pl.overloaded ? <span className="text-rose-300">⚠ Überladen ({pl.usedKg}/{pl.cap.kg} kg, {pl.usedSlots}/{trN(pl.cap.slots, 'Slots')}) – Verschleiß +25 %.</span> : <span className="text-slate-400">Beladung {pl.usedKg}/{pl.cap.kg} kg · {pl.usedSlots}/{trN(pl.cap.slots, 'Slots')}</span>}</div>}
                 </div>
               ); })}
             </div>

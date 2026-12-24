@@ -831,3 +831,13 @@ Status des Imports (v0.8-ZIP): enthielt nur Typen, `catalog.ts` (Marketing/Büro
 - `annualTick`/`ANNUAL_TPL` (`u_weg_jahr`, nicht im Vorlagen-Pool), `SpecState.annualGr` je Objekt (360 Tage).
 - Monat: `ECON.absenceRate` 12 % (`absenceReserve`, Konto OVERHEAD), `overheadStep` +16 % ab 5.000 €. Bot 180 T 9,0 %, 360 T 12,5 %.
 - Minijob: Einzelaufträge zählen voll gegen 603 €. botTest `4bl`, i18n b109. `SAVE_VERSION` unverändert.
+
+## v1.73.2 – Marken-Audit
+- Reale Marken und Anklänge durch fiktive Namen ersetzt (Liste im Bericht v1.73.2), Feld `parodyOf` entfernt; IDs unverändert.
+- `data/brandNames.ts`: `MACHINE_BRAND_NAMES`, `LEGACY_NAMES`, `renameLegacy` (erster Schritt in `migrateCore`), `clientKey` (Hash-Schlüssel umbenannter Kunden bleibt → Balance bitgleich).
+- `LegalModal`: Abschnitt „Marken, Produktnamen & fiktive Unternehmen“ + Verweis im Impressum. botTest `4bm` (Kataloge + Quelltexte), i18n b110.
+
+## v1.73.3 – Politur: Ruhmeshalle, Feedback-Knopf, Plural
+- Ruhmeshalle: eigene Textfarbe (erbte das feste Hell des Titelbildschirms → weiß auf weiß in `soft3d`/`hell`), Knöpfe/Filter mit ≥ 4,5:1 in allen 5 Themes (`.btn-solid`); Gefahr-Knopf im Theme `hell` lesbar; Rückfragen liegen über der Ruhmeshalle (`z-[95]`).
+- `FeedbackFab` im Spiel: 60 % Deckkraft, „›“ klappt ihn für die Sitzung zur Randlasche ein (`sessionStorage cm_feedback_min`); `.pb-game` schafft unten Platz.
+- `i18n/plural.ts`: `pluralForm`, `countOf`/`trN` (Zahl + Nomen), `fixCounts` (korrigiert fertige Texte in `translate` und `domFallback`). botTest `4bn`, i18n b111–b113.

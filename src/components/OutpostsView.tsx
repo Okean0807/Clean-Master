@@ -1,3 +1,4 @@
+import { trN } from '../i18n';
 import { useState } from 'react';
 import { distOf, allPlaces } from '../engine/cityBind';
 import { useGameStore } from '../store/useGameStore';
@@ -37,7 +38,7 @@ export default function OutpostsView() {
           <div className="flex flex-wrap items-center gap-2"><b className="min-w-0 flex-1 break-words text-sm">🏢 {name(o.districtId)}</b><Btn size="sm" tone="ghost" data-testid={`op-close-${o.districtId}`} onClick={() => close(o.id)}>{t('Schließen')}</Btn></div>
           <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
             <Badge tone="slate">{t('Leitung')}: {mName(o.managerId)}</Badge><Badge tone="amber">{t('Miete')} {eur(o.rent)}/{t('Monat')}</Badge><Badge tone="slate">{t('Kaution')} {eur(o.deposit)}</Badge>
-            <Badge tone="green">+{OUTPOST.chem} l · +{OUTPOST.gear} {t('Inventar')} · +{OUTPOST.machines} {t('Geräte')}</Badge>
+            <Badge tone="green">+{OUTPOST.chem} l · +{OUTPOST.gear} {t('Inventar')} · +{trN(OUTPOST.machines, 'Geräte')}</Badge>
           </div>
           <p className="mt-1.5 break-words text-[0.6875rem] text-slate-400">{t('Umkreis mit mehr Anfragen')}: {outpostCatchment(g, o).map(name).join(', ')}</p>
         </div>))}
